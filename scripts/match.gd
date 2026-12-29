@@ -976,9 +976,12 @@ func team_step(dt: float) -> void:
 			var danger := clearance(p.position,p.team)<2.9
 			var open_lane:float=clearance(target,p.team)
 			if cooldown<=0 and held_time>0.18:
-				var in_box:=p.position.z*side>35.5 and absf(p.position.x)<15
+				var in_box:=p.position.z*side>35.5 and absf(p.position.x)<20
 				var goal_direction:=flat(Vector3(0,0,side*52.5)-p.position).normalized()
-				var open_edge_shot:bool=p.position.z*side>28.5 and absf(p.position.x)<11 and held_time>1.1 and p.facing.dot(goal_direction)>0.72 and danger and open_lane<2.3
+				# An open central shooting lane or a defender closing the escape lane
+				# warrants a strike from distance; otherwise carry toward the box.
+				var goal_open:bool=safe_lane(p,Vector3(0,0,side*52.5))
+				var open_edge_shot:bool=p.position.z*side>25.0 and absf(p.position.x)<13 and held_time>0.85 and p.facing.dot(goal_direction)>0.62 and ((danger and open_lane<2.7) or (goal_open and held_time>1.55 and open_lane<3.6))
 				if (in_box or open_edge_shot) and (clearance(p.position,p.team)>0.95 or p.position.z*side>40):
 					var keeper=players[21 if p.team==0 else 10]
 					kick(p,Vector3(-2.2 if keeper.position.x>=0 else 2.2,0,side*52.5),24,1.5,0,"shot")
