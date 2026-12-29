@@ -1,0 +1,164 @@
+extends Control
+
+const Career=preload("res://scripts/career.gd")
+const Profile=preload("res://scripts/profile.gd")
+var content:VBoxContainer
+var info:Label
+
+func _ready() -> void:
+	if Profile.current.is_empty():
+		Profile.current=Profile.load_saved()
+	if Profile.current.is_empty():
+		get_tree().call_deferred("change_scene_to_file","res://creator.tscn")
+		return
+	Career.ensure()
+	var bg:=ColorRect.new()
+	bg.color=Color("#0a1823")
+	add_child(bg)
+	bg.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	var margin:=MarginContainer.new()
+	add_child(margin)
+	margin.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	var inset:=32
+	if OS.get_name()=="Android":
+		var safe:=DisplayServer.get_display_safe_area()
+		var screen:=DisplayServer.screen_get_size()
+		if screen.x>0 and safe.size.x>0:
+			inset=maxi(inset,ceili(maxi(safe.position.x,screen.x-safe.end.x)*size.x/screen.x)+12)
+	for side in ["left","right"]:
+		margin.add_theme_constant_override("margin_"+side,inset)
+	margin.add_theme_constant_override("margin_top",18)
+	margin.add_theme_constant_override("margin_bottom",18)
+	var scroll:=ScrollContainer.new()
+	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	margin.add_child(scroll)
+	content=VBoxContainer.new()
+	content.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation",12)
+	scroll.add_child(content)
+	render()
+
+func label(parent:Control,value:String,px:int=19,color:=Color("#e8f4f0")) -> Label:
+	var l:=Label.new()
+	l.text=value
+	l.add_theme_font_size_override("font_size",px)
+	l.modulate=color
+	l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	parent.add_child(l)
+	return l
+
+func button(parent:Control,value:String,callback:Callable,primary:bool=false) -> Button:
+	var b:=Button.new()
+	b.text=value
+	b.custom_minimum_size=Vector2(0,44)
+	b.add_theme_font_size_override("font_size",19)
+	b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	for state in ["normal","hover","pressed"]:
+		var style:=StyleBoxFlat.new()
+		style.bg_color=(Color("#147e69") if state=="normal" else Color("#22a186")) if primary else (Color("#1d3341") if state=="normal" else Color("#2c4f5e"))
+		style.set_corner_radius_all(9)
+		style.content_margin_left=14
+		style.content_margin_right=14
+		b.add_theme_stylebox_override(state,style)
+	b.pressed.connect(callback)
+	parent.add_child(b)
+	return b
+
+func panel(parent:Control,weight:float=1.0) -> VBoxContainer:
+	var box:=PanelContainer.new()
+	box.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	box.size_flags_stretch_ratio=weight
+	var style:=StyleBoxFlat.new()
+	style.bg_color=Color("#142936")
+	style.set_corner_radius_all(12)
+	for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]:
+		style.set_content_margin(side,14)
+	box.add_theme_stylebox_override("panel",style)
+	parent.add_child(box)
+	var col:=VBoxContainer.new()
+	col.add_theme_constant_override("separation",8)
+	box.add_child(col)
+	return col
+
+func render() -> void:
+	for child in content.get_children():
+		content.remove_child(child)
+		child.queue_free()
+	var d:=Career.current
+	var p:=Profile.current
+	var top:=HBoxContainer.new()
+	content.add_child(top)
+	var title:=label(top,"KARİYERİM",29)
+	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var edit:=button(top,"Futbolcum",func():get_tree().change_scene_to_file("res://creator.tscn"))
+	edit.size_flags_horizontal=Control.SIZE_SHRINK_END
+	var row:=HBoxContainer.new()
+	row.add_theme_constant_override("separation",14)
+	content.add_child(row)
+	var left:=panel(row,0.85)
+	var middle:=panel(row,1.15)
+	var right:=panel(row,1.0)
+	label(left,p.first+" "+p.last,24)
+	label(left,"%s  •  %d yaş  •  #%d" % [p.role,p.age,p.number],17,Color("#adc5cd"))
+	label(left,"%d GEN" % Profile.rating(p),27,Color("#72eac3"))
+	label(left,"Teknik direktör güveni   %d / 100" % d.trust,17)
+	var bar:=ProgressBar.new()
+	bar.max_value=100
+	bar.value=d.trust
+	bar.show_percentage=false
+	bar.custom_minimum_size.y=10
+	left.add_child(bar)
+	var state:=Career.selection(d)
+	var status:String={"trial":"Altyapı / seçme","offer":"Sözleşme teklifi","starter":"İlk 11","bench":"Yedek kulübesi","reserve":"Rezerv kadro"}[state]
+	label(left,status,20,Color("#72eac3"))
+	label(left,"Pro. maç %d  •  Gol %d  •  Asist %d" % [d.matches,d.goals,d.assists],16)
+	var c:=Career.club(d.club)
+	if c.is_empty():
+		label(middle,"Akademini seç",23)
+	else:
+		label(middle,c.name,23)
+	if d.stage=="academy":
+		label(middle,"Seçmeler",20,Color("#72eac3"))
+		for club in Career.CLUBS:
+			var chosen:bool=d.club==club.id
+			button(middle,("✓ " if chosen else "")+club.name+" • "+str(club.threshold),func():if_choose(club.id),chosen)
+		if not c.is_empty():
+			label(middle,"Seçme: %d / 2  •  Gerekli ort. %.2f" % [d.trial_count,c.threshold],16)
+			button(middle,"Seçme maçına çık",launch,true)
+	elif d.stage=="offer":
+		label(middle,"İlk profesyonel sözleşme",20,Color("#72eac3"))
+		label(middle,"1 sezon\nAylık oyun içi maaş: ₺%d" % c.salary,20)
+		button(middle,"Sözleşmeyi imzala",accept,true)
+	else:
+		label(middle,"Sözleşme: %d sezon • ₺%d / ay" % [d.contract.get("seasons",1),d.contract.get("salary",0)],17)
+		label(middle,"İlk 11 için güven ≥65.\n30–64: yedek • 0–29: rezerv.",17)
+		button(middle,"Sıradaki maça çık" if state!="reserve" else "Rezerv maçına çık",launch,true)
+	label(right,"Son değerlendirme",21)
+	if d.last.is_empty():
+		label(right,"Henüz tamamlanmış maç yok.",17,Color("#adc5cd"))
+	else:
+		var e:Dictionary=d.last.stats
+		label(right,"%.1f / 10   •   %d - %d" % [d.last.rating,d.last.score[0],d.last.score[1]],26,Color("#72eac3"))
+		label(right,"%d dk • Gol %d • Asist %d" % [roundi(float(e.seconds)*90/240),e.goals,e.assists],17)
+		label(right,"Pas %d/%d • Şut %d" % [e.pass_completed,e.pass_attempts,e.shots],17)
+		label(right,"Top kazanma %d • Kayıp %d" % [e.recoveries,e.losses],17)
+		label(right,"Güven %+d" % d.last.trust_change,18)
+	info=label(content,d.message,17,Color("#adc5cd"))
+
+func if_choose(id:String) -> void:
+	if Career.choose(id):
+		render()
+	else:
+		info.text="Akademi seçimi kaydedilemedi."
+
+func accept() -> void:
+	if Career.sign_offer():
+		render()
+	else:
+		info.text="Sözleşme kaydedilemedi."
+
+func launch() -> void:
+	if Career.begin():
+		get_tree().change_scene_to_file("res://main.tscn")
+	else:
+		info.text="Maç başlatılamadı."

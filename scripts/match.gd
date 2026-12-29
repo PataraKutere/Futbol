@@ -2,6 +2,7 @@ extends Node3D
 
 const Player = preload("res://scripts/player.gd")
 const Profile = preload("res://scripts/profile.gd")
+const Career = preload("res://scripts/career.gd")
 const Controls = preload("res://scripts/controls.gd")
 const Football = preload("res://scripts/football.gd")
 const HALF_X := 34.0
@@ -125,8 +126,14 @@ func _ready() -> void:
 	referee.collision_mask=1
 	referee.official()
 	add_child(referee)
+	career_match=not Career.session.is_empty()
+	match_kind=str(Career.session.get("kind",""))
+	var club_color:=Color.TRANSPARENT
+	if career_match:
+		club_color=Color(Career.club(Career.session.club).color)
 	var profile:Dictionary=Profile.current
 	var user_slot:=Profile.slot(profile.get("role","ST"))
+	user_slot_index=user_slot
 	var numbers:=[9,7,11,8,10,6,3,4,5,2,1]
 	var desired:int=profile.get("number",numbers[user_slot])
 	var conflict:int=numbers.find(desired)
@@ -144,7 +151,7 @@ func _ready() -> void:
 			positions[5]=Vector2(23,16)
 		for i in range(11):
 			var p := Player.new()
-			p.setup(side,Vector3(positions[i].x,0.02,positions[i].y*(1 if side==0 else -1)),i==10,numbers[i] if side==0 else [9,7,11,8,10,6,3,4,5,2,1][i],profile if side==0 and i==user_slot else {})
+			p.setup(side,Vector3(positions[i].x,0.02,positions[i].y*(1 if side==0 else -1)),i==10,numbers[i] if side==0 else [9,7,11,8,10,6,3,4,5,2,1][i],profile if side==0 and i==user_slot else {},club_color if side==0 else Color.TRANSPARENT)
 			add_child(p)
 			players.append(p)
 			if side==0 and i==user_slot:
@@ -169,6 +176,8 @@ func _ready() -> void:
 	controls.game=self
 	canvas.add_child(controls)
 	reset_ball(Vector3(0,0.12,0.3))
+	if career_match and match_kind=="bench":
+		bench_start()
 	camera.position = user.position+Vector3(0,9.5,12.8)
 	camera.look_at(user.position+Vector3(0,0,-3.5))
 
@@ -198,7 +207,7 @@ func nearest(side: int) -> CharacterBody3D:
 			distance = d
 	return best
 
-func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, curl: float = 0.0) -> bool:
+func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, curl: float = 0.0, kind:String="pass") -> bool:
 	if cooldown > 0 or flat(p.position-ball.position).length() > 1.13 or ball.position.y > 0.72:
 		return false
 	if is_instance_valid(carrier) and carrier != p and flat(p.position-ball.position).length()>0.60:
@@ -206,6 +215,7 @@ func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, cur
 	var d := flat(target-ball.position).normalized()
 	if d.length_squared() < 0.1:
 		d = p.facing
+	record_kick(p,kind)
 	snapshot(p)
 	ball.strike(d,clampf(strength,3,29),loft,curl)
 	p.begin_kick(clampf(strength/29.0,0,1))
@@ -348,6 +358,8 @@ func keeper_step(p: CharacterBody3D, side: float, dt: float) -> void:
 	if incoming and offset.length()<1.15 and b.y<1.96 and absf(b.z)<52.5 and touch_delay<0.32:
 		ball.strike(Vector3(0.65 if b.x>=0 else -0.65,0,side),10,2)
 		last_touch=p.team
+		if career_match:
+			close_touch()
 		p.save_time=0.38
 		p.save_side=signf(offset.x)
 		carrier=null
@@ -384,7 +396,7 @@ func team_step(dt: float) -> void:
 			if cooldown<=0 and held_time>0.18:
 				if p.position.z*side>39 and absf(p.position.x)<10:
 					var keeper=players[21 if p.team==0 else 10]
-					kick(p,Vector3(-1.95 if keeper.position.x>=0 else 1.95,0,side*52.5),21,2.5)
+					kick(p,Vector3(-1.95 if keeper.position.x>=0 else 1.95,0,side*52.5),21,2.5,0,"shot")
 				elif danger or held_time>1.8 or (request>0 and p.team==0):
 					distribute(p,side)
 		elif carrier!=null and carrier.team==p.team:
@@ -439,6 +451,8 @@ func snapshot(p: CharacterBody3D) -> void:
 			flagged.append(q)
 
 func stop_play(kind:String, team:int, location:Vector3) -> void:
+	if career_match:
+		close_touch()
 	restart=kind
 	wait_time=1.35
 	flagged.clear()
@@ -454,7 +468,7 @@ func stop_play(kind:String, team:int, location:Vector3) -> void:
 			if d<best:
 				best=d
 				taker=p
-	if kind=="Penaltı" and team==0 and not user.is_keeper:
+	if kind=="Penaltı" and team==0 and not user.is_keeper and on_field:
 		taker=user
 	var sign_z := -1 if team==0 else 1
 	for p in players:
@@ -506,7 +520,7 @@ func resume_play(dt:float) -> void:
 		aim=Vector3(9,0,-dz*15)
 		power=25
 		lift=6
-	kick(taker,aim,power,lift)
+	kick(taker,aim,power,lift,0,"shot" if restart=="Penaltı" or (manual and controls.actions.has("ŞUT")) else "pass")
 	restart=""
 	controls.actions.clear()
 
@@ -522,6 +536,11 @@ func boundary() -> void:
 	if absf(b.z)>HALF_Z+Football.RADIUS:
 		var attack:=0 if b.z<0 else 1
 		if absf(b.x)<3.55 and b.y<2.33 and b.y>0:
+			if career_match and attack==0 and on_field:
+				if last_kicker==user:
+					career_stats.goals+=1
+				elif is_instance_valid(last_kicker) and last_kicker.team==0 and last_kicker==assisted_player:
+					career_stats.assists+=1
 			score[attack]+=1
 			stop_play("Santra",1-attack,Vector3.ZERO)
 			controls.status="GOL! • "+controls.status
@@ -532,8 +551,144 @@ func boundary() -> void:
 	elif absf(b.x)>HALF_X+Football.RADIUS:
 		stop_play("Taç",1-last_touch,Vector3(signf(b.x)*34,0,clampf(b.z,-52,52)))
 
+var career_match := false
+var on_field := true
+var substitute:CharacterBody3D
+var user_slot_index:=0
+var sub_at:=0.0
+var career_stats:=Career.events()
+var pass_pending:=false
+var last_kicker:CharacterBody3D
+var assisted_player:CharacterBody3D
+var result_saved:=false
+var match_kind:=""
+
+func bench_start() -> void:
+	on_field=false
+	sub_at=175.0 if Career.current.trust<45 else 155.0
+	var n:=99
+	for p in players:
+		if p.team==0 and p.jersey_number==n:
+			n=98
+	substitute=Player.new()
+	var c:=Career.club(Career.session.club)
+	substitute.setup(0,user.home,user.is_keeper,n,{},Color(c.color))
+	add_child(substitute)
+	players[user_slot_index]=substitute
+	user.position=Vector3(-36.5,0.02,2.5)
+	user.collision_layer=0
+	user.collision_mask=0
+	controls.clear_input()
+	controls.mode=1
+	notice="Yedeksin • Saha kenarında bekle"
+	notice_time=4
+
+func enter_from_bench() -> void:
+	if on_field or not is_instance_valid(substitute):
+		return
+	var old_pos:=substitute.position
+	if carrier==substitute:
+		carrier=null
+		ball.linear_velocity*=0.5
+	if last_kicker==substitute:
+		last_kicker=null
+	flagged.erase(substitute)
+	players[user_slot_index]=user
+	substitute.collision_layer=0
+	substitute.collision_mask=0
+	substitute.hide()
+	substitute.queue_free()
+	substitute=null
+	user.position=old_pos
+	user.collision_layer=2
+	user.collision_mask=3
+	user.velocity=Vector3.ZERO
+	on_field=true
+	controls.clear_input()
+	controls.mode=0
+	previous_mode=-1
+	notice="Oyuna girdin! Kendini göster."
+	notice_time=4
+
+func record_kick(p:CharacterBody3D,kind:String) -> void:
+	if not career_match:
+		return
+	if pass_pending:
+		if p.team==0 and p!=user:
+			career_stats.pass_completed+=1
+			assisted_player=p
+		else:
+			career_stats.losses+=1
+			assisted_player=null
+		pass_pending=false
+	if p!=assisted_player:
+		assisted_player=null
+	last_kicker=p
+	if p==user and on_field:
+		if kind=="shot":
+			career_stats.shots+=1
+		else:
+			career_stats.pass_attempts+=1
+			pass_pending=true
+
+func record_control(previous:CharacterBody3D) -> void:
+	if not career_match or not on_field or carrier==null or carrier==previous:
+		return
+	if pass_pending:
+		if carrier.team==0 and carrier!=user:
+			career_stats.pass_completed+=1
+			assisted_player=carrier
+		elif carrier.team==1:
+			career_stats.losses+=1
+			assisted_player=null
+		pass_pending=false
+	if carrier.team==1:
+		assisted_player=null
+		last_kicker=null
+	elif carrier!=last_kicker:
+		last_kicker=carrier
+		if carrier!=assisted_player:
+			assisted_player=null
+	if previous==user and carrier.team!=0:
+		career_stats.losses+=1
+	if carrier==user and previous!=user and (previous==null or previous.team!=0):
+		career_stats.recoveries+=1
+
+func close_touch() -> void:
+	if pass_pending:
+		career_stats.losses+=1
+	pass_pending=false
+	last_kicker=null
+	assisted_player=null
+
+func complete_career() -> void:
+	if result_saved:
+		return
+	close_touch()
+	result_saved=Career.finish(career_stats,user.identity.get("role","ST"),score)
+	controls.status="Sonuç kaydedildi • Kariyerim" if result_saved else "Kayıt başarısız • Tekrar dene"
+
+func leave_match() -> void:
+	if career_match:
+		if finished and not result_saved:
+			complete_career()
+			if not result_saved:
+				return
+		elif not finished and not Career.abandon():
+			controls.status="Kayıt hatası • Tekrar dene"
+			return
+		get_tree().call_deferred("change_scene_to_file","res://career.tscn")
+	else:
+		get_tree().call_deferred("change_scene_to_file","res://creator.tscn")
+
+
 func _physics_process(delta: float) -> void:
 	if finished:
+		if career_match:
+			if controls.actions.has("PAS") or controls.actions.has("RESET"):
+				leave_match()
+			controls.actions.clear()
+			return
 		if controls.actions.has("RESET") or controls.actions.has("PAS"):
 			score = [0,0]
 			clock = 0
@@ -546,6 +701,12 @@ func _physics_process(delta: float) -> void:
 		resume_play(delta)
 		return
 	clock += delta
+	if career_match:
+		if not on_field and clock>=sub_at:
+			enter_from_bench()
+		if on_field:
+			career_stats.seconds+=delta
+			career_stats.distance+=flat(user.velocity).length()*delta
 	if clock>=120 and not half:
 		half=true
 		stop_play("Santra",1,Vector3.ZERO)
@@ -557,19 +718,26 @@ func _physics_process(delta: float) -> void:
 	var axis: Vector2 = controls.movement()
 	if controls.mode==1:
 		axis=Vector2(axis.y,-axis.x)
-	user.drive(Vector3(axis.x,0,axis.y),controls.sprint or Input.is_physical_key_pressed(KEY_SHIFT),delta)
+	if on_field:
+		user.drive(Vector3(axis.x,0,axis.y),controls.sprint or Input.is_physical_key_pressed(KEY_SHIFT),delta)
+	else:
+		controls.actions.clear()
 	shot_charge = controls.shot_power
 	if carrier!=null:
 		for q in players:
 			if q.team!=carrier.team and flat(q.position-carrier.position).length()<0.64 and flat(q.velocity).length()>5.6 and flat(q.position-ball.position).length()>0.8 and flat(q.velocity).normalized().dot(carrier.facing)>0.65:
+				if career_match and q==user:
+					career_stats.fouls+=1
 				foul(carrier)
 				return
+	var previous_carrier:=carrier
 	update_carrier(delta)
 	if carrier!=null:
 		if flagged.has(carrier):
 			stop_play("Ofsayt",1-carrier.team,carrier.position)
 			return
 		flagged.clear()
+	record_control(previous_carrier)
 	for action in controls.actions:
 		match action:
 			"ŞUT":
@@ -582,9 +750,12 @@ func _physics_process(delta: float) -> void:
 					cooldown=0.34
 					touch_delay=0.45
 					saves+=1
+					if career_match:
+						close_touch()
+						career_stats.saves+=1
 					continue
 				var aim_x := clampf(user.position.x*0.10+axis.x*2.3,-2.65,2.65)
-				kick(user,Vector3(aim_x,0,-52.5),lerpf(14,28,shot_charge)*user.skill("shot"),lerpf(1.0,4.0,shot_charge),axis.x*4.0)
+				kick(user,Vector3(aim_x,0,-52.5),lerpf(14,28,shot_charge)*user.skill("shot"),lerpf(1.0,4.0,shot_charge),axis.x*4.0,"shot")
 			"PAS","ARA PAS":
 				if carrier!=null and carrier!=user and carrier.team==0:
 					request=1.25
@@ -593,7 +764,9 @@ func _physics_process(delta: float) -> void:
 					notice_time=1
 				else:
 					play_pass(user,action=="ARA PAS")
-			"RESET": reset_ball(user.position+user.facing*1.2+Vector3.UP*0.12)
+			"RESET":
+				if not career_match:
+					reset_ball(user.position+user.facing*1.2+Vector3.UP*0.12)
 	controls.actions.clear()
 	team_step(delta)
 	boundary()
@@ -607,6 +780,8 @@ func _physics_process(delta: float) -> void:
 	if remaining==0:
 		finished = true
 		controls.status = "Maç bitti • PAS veya R: yeniden"
+		if career_match:
+			complete_career()
 	camera_step(delta)
 var focus:=Vector3.ZERO
 var previous_mode:=-1
@@ -628,6 +803,11 @@ func camera_step(dt:float) -> void:
 		offset=Vector3(0.65,2.8,5.1)
 		aim=center+Vector3(0,1,-4)+lead.limit_length(4)*0.26
 		lens=68
+	if career_match and not on_field:
+		center=ball.position
+		aim=ball.position
+		offset=Vector3(22,20,0)
+		lens=54
 	var blend:=1.0 if previous_mode!=mode else 1.0-exp(-dt*7)
 	previous_mode=mode
 	focus=focus.lerp(aim,blend)
@@ -670,4 +850,4 @@ func batch_pitch() -> void:
 
 func _unhandled_key_input(event:InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE:
-		get_tree().change_scene_to_file("res://creator.tscn")
+		leave_match()

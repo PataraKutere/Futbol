@@ -1,4 +1,5 @@
 extends Control
+const Career=preload("res://scripts/career.gd")
 
 var axis := Vector2.ZERO
 var sprint := false
@@ -59,10 +60,15 @@ func touch(id: int, pos: Vector2, pressed: bool) -> void:
 		sprint = fingers.values().has("DEPAR")
 		return
 	if Rect2(size.x-inset-144,73,144,38).has_point(pos):
-		get_tree().call_deferred("change_scene_to_file","res://creator.tscn")
+		if game:
+			game.leave_match()
+		else:
+			get_tree().call_deferred("change_scene_to_file","res://creator.tscn")
 		return
 	if camera_button().has_point(pos):
 		mode=(mode+1)%3
+		return
+	if game and game.career_match and not game.on_field:
 		return
 	if pos.x < size.x*0.45 and pos.y > size.y*0.35 and stick_id == -1:
 		stick_id = id
@@ -157,20 +163,21 @@ func radar() -> void:
 func _draw() -> void:
 	var mint:=Color("#6df1ca")
 	var navy:=Color("081727df")
-	var origin:=stick_origin if stick_id!=-1 else Vector2(inset+122,size.y-126)
-	draw_circle(origin,78,Color("06182765"))
-	draw_arc(origin,78,0,TAU,52,Color("ffffff85"),2,true)
-	draw_circle(origin+axis*49,30,Color("e1fffaca"))
-	for k in btns:
-		var center:Vector2=btns[k]*size
-		var active:=fingers.values().has(k)
-		var strong:bool=k=="ŞUT"
-		draw_circle(center,51 if strong else 47,Color("117e70dc") if active else Color("081727b8"))
-		draw_arc(center,51 if strong else 47,0,TAU,48,mint if strong else Color("ffffffaa"),2,true)
-		if strong and shot_finger!=-1:
-			draw_arc(center,56,-PI/2,-PI/2+TAU*shot_hold,42,Color("#ffcc62"),6,true)
-		var caption:String="İSTE" if k=="PAS" and possession=="Takımında" else k
-		label_at(caption,center,18 if caption.length()>4 else 22)
+	if not game or not game.career_match or game.on_field:
+		var origin:=stick_origin if stick_id!=-1 else Vector2(inset+122,size.y-126)
+		draw_circle(origin,78,Color("06182765"))
+		draw_arc(origin,78,0,TAU,52,Color("ffffff85"),2,true)
+		draw_circle(origin+axis*49,30,Color("e1fffaca"))
+		for k in btns:
+			var center:Vector2=btns[k]*size
+			var active:=fingers.values().has(k)
+			var strong:bool=k=="ŞUT"
+			draw_circle(center,51 if strong else 47,Color("117e70dc") if active else Color("081727b8"))
+			draw_arc(center,51 if strong else 47,0,TAU,48,mint if strong else Color("ffffffaa"),2,true)
+			if strong and shot_finger!=-1:
+				draw_arc(center,56,-PI/2,-PI/2+TAU*shot_hold,42,Color("#ffcc62"),6,true)
+			var caption:String="İSTE" if k=="PAS" and possession=="Takımında" else k
+			label_at(caption,center,18 if caption.length()>4 else 22)
 	var mid:=Vector2(size.x/2,40)
 	panel(Rect2(mid-Vector2(154,25),Vector2(308,50)),navy)
 	label_at(hud,mid,23)
@@ -179,7 +186,7 @@ func _draw() -> void:
 	panel(camera_button(),navy)
 	label_at(modes[mode]+"   ⇄",camera_button().get_center(),18,mint)
 	panel(Rect2(size.x-inset-144,73,144,38),navy)
-	label_at("Futbolcum",Vector2(size.x-inset-72,92),16)
+	label_at("Kariyerim" if game and game.career_match else "Futbolcum",Vector2(size.x-inset-72,92),16)
 	panel(Rect2(inset,16,189,60),navy)
 	label_at(str(game.user.jersey_number if game else 9)+"   •   "+possession,Vector2(inset+94,37),17)
 	draw_rect(Rect2(inset+14,58,161,6),Color("#3d5160"))
@@ -188,6 +195,13 @@ func _draw() -> void:
 		var identity:Dictionary=game.user.identity
 		panel(Rect2(inset,82,189,32),navy)
 		label_at(str(identity.last).left(13)+" • "+str(identity.role),Vector2(inset+94,98),16)
+	if game and game.career_match:
+		var minutes:=roundi(float(game.career_stats.seconds)*90/240)
+		var grade:=0.0
+		if game.on_field:
+			grade=Career.rating(game.career_stats,game.user.identity.get("role","ST"),signi(game.score[0]-game.score[1]))
+		panel(Rect2(mid+Vector2(-165,76),Vector2(330,32)),navy)
+		label_at(("%d dk • %.1f puan" % [minutes,grade]) if game.on_field else "YEDEK • Oyuna giriş %d. dk" % roundi(game.sub_at*90/240),mid+Vector2(0,92),16,mint)
 	if status!="":
 		panel(Rect2(mid+Vector2(-186,33),Vector2(372,38)),navy)
 		label_at(status,mid+Vector2(0,52),17)

@@ -1,5 +1,6 @@
 extends SceneTree
 
+const Career=preload("res://scripts/career.gd")
 const Profile=preload("res://scripts/profile.gd")
 var failures := 0
 
@@ -184,5 +185,93 @@ func run() -> void:
 	keeper_match.queue_free()
 	Profile.current={}
 	await process_frame
+	# Career tests use an isolated save file, never overwrite the real slot.
+	Career.save_path="user://career_test_07.json"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Career.save_path))
+	Career.current={}
+	Career.session={}
+	Career.ensure()
+	check(Career.current.stage=="academy" and Career.current.trust==45,"career initial academy")
+	check(not Career.begin(),"academy must be selected")
+	check(Career.choose("marmara"),"academy selected and saved")
+	check(Career.begin() and Career.session.kind=="trial","playable trial session")
+	check(not Career.begin(),"one active fixture")
+	var good:=Career.events()
+	good.merge({"seconds":240.0,"pass_attempts":9,"pass_completed":8,"goals":1,"shots":3,"recoveries":3,"assists":1},true)
+	check(Career.finish(good,"ST",[2,0]),"record first trial")
+	check(Career.current.trial_count==1 and Career.current.stage=="academy","two trials required")
+	check(not Career.finish(good,"ST",[2,0]),"no repeated result")
+	check(Career.begin() and Career.finish(good,"ST",[2,0]),"record second trial")
+	check(Career.current.stage=="offer" and not Career.begin(),"contract offer blocks fixture")
+	check(Career.sign_offer() and Career.current.stage=="professional","sign professional contract")
+	check(Career.current.contract.salary==12500 and Career.current.contract.seasons==1,"contract terms")
+	check(Career.selection(Career.current)=="starter","high trust starts")
+	var bad:=Career.events()
+	bad.seconds=240
+	var failed:=Career.fresh()
+	failed.club="liman"
+	failed=Career.apply_result(failed,"trial",bad,"ST",[0,4])
+	failed=Career.apply_result(failed,"trial",bad,"ST",[0,4])
+	check(failed.stage=="academy" and failed.trial_count==0,"failed trial requires retry")
+	check(Career.rating(good,"ST",1)>Career.rating(bad,"ST",-1),"rating rewards performance")
+	var defense:=Career.events()
+	defense.seconds=240
+	defense.recoveries=3
+	check(Career.rating(defense,"CB",0)>Career.rating(defense,"ST",0),"role weighted defense")
+	profile.role="ST"
+	Profile.current=profile
+	var next:=Career.current.duplicate(true)
+	next.trust=50
+	check(Career.persist(next) and Career.selection(next)=="bench","trust selects bench")
+	check(Career.begin() and Career.session.kind=="bench","bench session")
+	var bench=load("res://main.tscn").instantiate()
+	root.add_child(bench)
+	await physics_frame
+	bench.set_physics_process(false)
+	check(not bench.on_field and bench.players.size()==22 and not bench.players.has(bench.user),"bench preserves 11v11")
+	var sub=bench.substitute
+	bench.enter_from_bench()
+	check(bench.on_field and bench.players.size()==22 and bench.players.has(bench.user) and not bench.players.has(sub),"real player substitution")
+	bench.record_kick(bench.user,"pass")
+	bench.carrier=bench.players[1]
+	bench.record_control(null)
+	check(bench.career_stats.pass_attempts==1 and bench.career_stats.pass_completed==1,"actual pass tracked")
+	bench.record_kick(bench.players[1],"shot")
+	bench.ball.position=Vector3(0,0.25,-53)
+	bench.boundary()
+	check(bench.career_stats.assists==1,"actual assist tracked")
+	bench.record_kick(bench.user,"shot")
+	bench.ball.position=Vector3(0,0.25,-53)
+	bench.boundary()
+	check(bench.career_stats.goals==1 and bench.career_stats.shots==1,"actual goal and shot tracked")
+	bench.career_stats.seconds=160
+	bench.complete_career()
+	check(bench.result_saved and Career.current.matches==1 and Career.current.sub_apps==1,"bench result counted once")
+	bench.complete_career()
+	check(Career.current.matches==1,"finish idempotent")
+	bench.queue_free()
+	await process_frame
+	var resume:=Career.load_saved(Career.save_path)
+	check(resume.stage=="professional" and resume.contract.salary==12500 and resume.goals==1,"career save survives reload")
+	var low:=resume.duplicate(true)
+	low.trust=20
+	check(Career.selection(low)=="reserve","low trust reserve")
+	var recovered:=Career.apply_result(low,"reserve",good,"ST",[3,0])
+	check(recovered.trust>20 and recovered.matches==low.matches,"reserve performance affects trust only")
+	Career.persist(resume)
+	var hub=load("res://career.tscn").instantiate()
+	root.add_child(hub)
+	await process_frame
+	check(is_instance_valid(hub.content) and hub.content.get_child_count()>=3,"career hub renders")
+	hub.queue_free()
+	await process_frame
+	check(Career.begin(),"next career fixture")
+	var trust_before:int=Career.current.trust
+	check(Career.abandon() and Career.current.trust==trust_before-3,"abandon no result")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Career.save_path))
+	Career.current={}
+	Career.session={}
+	Career.save_path=Career.FILE
+	Profile.current={}
 	print("Failures: ",failures)
 	quit(1 if failures else 0)

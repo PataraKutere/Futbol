@@ -1,7 +1,7 @@
 extends Control
 const Profile=preload("res://scripts/profile.gd")
 const Player=preload("res://scripts/player.gd")
-const MATCH="res://main.tscn"
+const MATCH="res://career.tscn"
 var data:Dictionary
 var preview:SubViewport
 var stage:Node3D
@@ -164,7 +164,7 @@ func _ready() -> void:
 	info.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	bottom.add_child(info)
 	var start:=Button.new()
-	start.text="Kaydet ve maça çık"
+	start.text="Kaydet ve kariyere geç"
 	start.custom_minimum_size=Vector2(242,52)
 	start.pressed.connect(start_match)
 	bottom.add_child(start)

@@ -89,7 +89,7 @@ func joint(parent: Node3D, p: Vector3) -> Node3D:
 	parent.add_child(node)
 	return node
 
-func setup(side: int, start: Vector3, keeper: bool, number: int = 9, custom: Dictionary = {}) -> void:
+func setup(side: int, start: Vector3, keeper: bool, number: int = 9, custom: Dictionary = {},club_color:Color=Color.TRANSPARENT) -> void:
 	identity=custom.duplicate()
 	jersey_number=number
 	kick_leg=0 if custom.get("foot","Sağ")=="Sol" else 1
@@ -99,6 +99,8 @@ func setup(side: int, start: Vector3, keeper: bool, number: int = 9, custom: Dic
 	is_keeper = keeper
 	facing = Vector3(0,0,-1 if side==0 else 1)
 	shirt = Color("#2982c9") if side == 0 else Color("#b43b49")
+	if side==0 and club_color.a>0.0:
+		shirt=club_color
 	if keeper:
 		shirt = Color("#d7b932") if side == 0 else Color("#59ad73")
 	shorts = Color("#17283e") if side == 0 else Color("#e8e5dd")
