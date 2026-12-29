@@ -2,11 +2,17 @@ extends RefCounted
 
 const FILE:="user://career_v1.json"
 const League=preload("res://scripts/league.gd")
+const Profile=preload("res://scripts/profile.gd")
 const SKILL_KEYS:=["speed","shot","pass","dribble","defense","stamina","physical"]
 const CLUBS:=[
 	{"id":"marmara","name":"Marmara Yıldızları","level":"Yerel akademi","threshold":6.25,"salary":12500,"color":"#277bad"},
 	{"id":"bogaz","name":"Boğaz Akademi","level":"Bölgesel akademi","threshold":6.65,"salary":21500,"color":"#257c65"},
 	{"id":"liman","name":"Kuzey Liman SK","level":"Seçkin akademi","threshold":7.15,"salary":32000,"color":"#8454b3"}
+]
+const PRO_CLUBS:=[
+	{"id":"anadolu","name":"Anadolu 1907","level":"Profesyonel","salary":45000,"color":"#305f95","min_gen":58,"min_trust":50},
+	{"id":"birlik","name":"Anka Birliği","level":"Üst lig","salary":68000,"color":"#a34639","min_gen":65,"min_trust":65},
+	{"id":"zirve","name":"Zirve FK","level":"Şampiyon adayı","salary":96000,"color":"#5b429a","min_gen":72,"min_trust":78}
 ]
 static var current:Dictionary={}
 static var session:Dictionary={}
@@ -15,13 +21,19 @@ static var save_path:=FILE
 static func fresh() -> Dictionary:
 	return {"stage":"academy","club":"","trial_count":0,"trial_sum":0.0,"trial_engaged":0,"academy_matches":0,
 		"trust":45,"matches":0,"starts":0,"sub_apps":0,"goals":0,"assists":0,"rating_sum":0.0,
-		"contract":{},"last":{},"level":1,"xp":0,"skill_points":0,"training":{},"league":{},"previous_season":{},"message":"Bir akademi seç ve sahada kendini göster."}
+		"contract":{},"last":{},"level":1,"xp":0,"skill_points":0,"training":{},"league":{},"previous_season":{},"wallet":0,"earnings":0,"season_form":{},"negotiations":{},"transfers":[],"message":"Bir akademi seç ve sahada kendini göster."}
 
 static func club(id:String) -> Dictionary:
-	for c in CLUBS:
+	for c in CLUBS+PRO_CLUBS:
 		if c.id==id:
 			return c
 	return {}
+
+static func academy(id:String) -> bool:
+	for c in CLUBS:
+		if c.id==id:
+			return true
+	return false
 
 static func save(state:Dictionary,path:String=FILE) -> bool:
 	var f:=FileAccess.open(path+".tmp",FileAccess.WRITE)
@@ -65,8 +77,12 @@ static func load_saved(path:String=FILE) -> Dictionary:
 		if raw is int or raw is float:
 			cleaned_training[key]=clampi(int(raw),0,64)
 	d.training=cleaned_training
+	d.wallet=clampi(d.wallet,0,2000000000)
+	d.earnings=clampi(d.earnings,0,2000000000)
 	if d.stage=="professional":
 		d.league=League.restore(d.league,d.club)
+		var c:=club(d.club)
+		d.contract={"salary":clampi(int(d.contract.get("salary",c.salary)),1000,1000000),"seasons":clampi(int(d.contract.get("seasons",1)),1,4),"club":d.club}
 	return d
 
 static func ensure() -> void:
@@ -83,7 +99,7 @@ static func persist(next:Dictionary) -> bool:
 
 static func choose(id:String) -> bool:
 	ensure()
-	if current.stage!="academy" or not session.is_empty() or club(id).is_empty():
+	if current.stage!="academy" or not session.is_empty() or not academy(id):
 		return false
 	var next:=current.duplicate(true)
 	if next.club!=id:
@@ -255,6 +271,20 @@ static func apply_result(state:Dictionary,kind:String,e:Dictionary,role:String,s
 			if season.is_empty():
 				season=League.fresh(next.club)
 			next.league=League.advance(season,next.club,score)
+			if next.league.round>season.round:
+				var form:Dictionary=next.get("season_form",{})
+				form.matches=int(form.get("matches",0))+1
+				form.rating_sum=float(form.get("rating_sum",0.0))+grade
+				form.goals=int(form.get("goals",0))+int(e.get("goals",0))
+				form.assists=int(form.get("assists",0))+int(e.get("assists",0))
+				next.season_form=form
+				var salary:int=next.contract.get("salary",0)
+				var wages:int=salary if int(next.league.round)%4==0 else (roundi(salary*0.5) if next.league.round==League.WEEKS else 0)
+				var bonus:int=roundi(salary*0.04) if meaningful and grade>=6.8 and result>0 else 0
+				next.wallet=clampi(int(next.get("wallet",0))+wages+bonus,0,2000000000)
+				next.earnings=clampi(int(next.get("earnings",0))+wages+bonus,0,2000000000)
+				next.last.wages=wages
+				next.last.bonus=bonus
 			if next.league.finished:
 				next.message="Lig sezonu tamamlandı. Puan tablosunu incele."
 	return next
@@ -281,19 +311,113 @@ static func sign_offer() -> bool:
 	next.message="İlk profesyonel sözleşmeni imzaladın. Forma rekabeti başladı."
 	return persist(next)
 
-static func new_season() -> bool:
+static func market_value(base:Dictionary,state:Dictionary) -> int:
+	var gen:=Profile.rating(effective_profile(base,state))
+	var average:float=float(state.rating_sum)/maxi(1,int(state.matches))
+	var price:float=50000.0+pow(maxi(0,gen-35),2)*350+maxf(0,average-5.5)*55000+int(state.trust)*1000+int(state.level)*3000
+	return clampi(roundi(price/1000)*1000,50000,12000000)
+
+static func season_average(state:Dictionary) -> float:
+	var form:Dictionary=state.get("season_form",{})
+	if int(form.get("matches",0))>0:
+		return float(form.get("rating_sum",0))/int(form.matches)
+	return float(state.rating_sum)/maxi(1,int(state.matches))
+
+static func offers(base:Dictionary,state:Dictionary) -> Array:
+	if state.stage!="professional" or not state.league.get("finished",false):
+		return []
+	var out:Array=[]
+	var gen:=Profile.rating(effective_profile(base,state))
+	var average:=season_average(state)
+	var salary:int=state.contract.get("salary",club(state.club).salary)
+	var active:int=int(state.contract.get("seasons",1))-1
+	var season:int=state.league.season
+	if active>0:
+		out.append({"id":"stay:%d" % season,"club":state.club,"kind":"stay","salary":salary,"years":active,"bonus":0})
+	else:
+		var raise_factor:=1.1 if average>=6.5 and state.trust>=60 else 1.0
+		out.append({"id":"renew:%d" % season,"club":state.club,"kind":"renew","salary":roundi(salary*raise_factor),"years":2 if state.trust>=65 else 1,"bonus":0})
+	for c in CLUBS+PRO_CLUBS:
+		if c.id==state.club:
+			continue
+		var minimum_gen:int=int(c.get("min_gen",50))
+		var minimum_trust:int=int(c.get("min_trust",38))
+		var grade_requirement:=6.6 if c.id in ["birlik","zirve"] else 5.8
+		if gen<minimum_gen or int(state.trust)<minimum_trust or average<grade_requirement:
+			continue
+		var proposed:=roundi(float(c.salary)*(1.0+clampf((average-6.0)*0.11,0,0.35)))
+		var offer_id:String="%s:%d" % [c.id,season]
+		var negotiation:Dictionary=state.negotiations.get(offer_id,{})
+		if negotiation.get("declined",false):
+			continue
+		if negotiation.get("accepted",false):
+			proposed+=roundi(proposed*0.10)
+		out.append({"id":offer_id,"club":c.id,"kind":"transfer","salary":proposed,"years":2 if state.trust>=65 else 1,"bonus":roundi(proposed*0.5),"negotiated":negotiation.get("attempted",false),"counter_accepted":negotiation.get("accepted",false)})
+	return out
+
+static func negotiate(base:Dictionary,offer_id:String) -> bool:
 	ensure()
-	if not session.is_empty() or current.stage!="professional" or not current.league.get("finished",false):
+	if not session.is_empty() or current.negotiations.has(offer_id):
+		return false
+	for offer in offers(base,current):
+		if offer.id==offer_id and offer.kind=="transfer":
+			var next:=current.duplicate(true)
+			var accepted:bool=season_average(current)>=6.9 and int(current.trust)>=65
+			next.negotiations[offer_id]={"attempted":true,"accepted":accepted}
+			next.message="Kulüp %10 maaş artışını kabul etti." if accepted else "Kulüp karşı teklifi reddetti. İlk teklif hâlâ geçerli."
+			return persist(next)
+	return false
+
+static func decline_transfer(base:Dictionary,offer_id:String) -> bool:
+	ensure()
+	if not session.is_empty():
+		return false
+	for offer in offers(base,current):
+		if offer.id==offer_id and offer.kind=="transfer":
+			var next:=current.duplicate(true)
+			next.negotiations[offer_id]={"declined":true}
+			next.message="Transfer teklifi reddedildi."
+			return persist(next)
+	return false
+
+static func accept_contract(base:Dictionary,offer_id:String) -> bool:
+	ensure()
+	if not session.is_empty():
+		return false
+	var selected:Dictionary={}
+	for offer in offers(base,current):
+		if offer.id==offer_id:
+			selected=offer
+			break
+	if selected.is_empty():
 		return false
 	var next:=current.duplicate(true)
 	var rows:=League.standings(next.league)
 	for i in range(rows.size()):
 		if rows[i].id==next.club:
-			next.previous_season={"season":next.league.season,"rank":i+1,"points":rows[i].points}
+			next.previous_season={"season":next.league.season,"rank":i+1,"points":rows[i].points,"club":next.club}
 			break
-	next.league=League.fresh(next.club,int(next.league.season)+1)
-	next.message="Yeni sezon başladı. Şimdilik aynı kulüp ve sözleşme koşulları korunuyor."
+	var old_club:String=next.club
+	var new_club:String=selected.club
+	var new_year:int=int(next.league.season)+1
+	next.club=new_club
+	next.contract={"salary":selected.salary,"seasons":selected.years,"club":new_club}
+	if new_club!=old_club:
+		next.transfers.append({"season":new_year,"from":old_club,"to":new_club,"salary":selected.salary,"years":selected.years})
+		next.trust=clampi(roundi(next.trust*0.72),40,68)
+	next.wallet=clampi(next.wallet+int(selected.bonus),0,2000000000)
+	next.earnings=clampi(next.earnings+int(selected.bonus),0,2000000000)
+	next.league=League.fresh(new_club,new_year)
+	next.season_form={}
+	next.negotiations={}
+	next.message="Yeni kulübüne transfer oldun!" if new_club!=old_club else "Sözleşme kararı tamamlandı, yeni sezon başladı."
 	return persist(next)
+
+static func new_season() -> bool:
+	ensure()
+	# Only explicit renewal/stay accepts the first offer. Transfers require selection.
+	var available:=offers(Profile.current,current)
+	return accept_contract(Profile.current,available[0].id) if not available.is_empty() else false
 
 static func abandon() -> bool:
 	if session.is_empty():

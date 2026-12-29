@@ -121,6 +121,9 @@ func render() -> void:
 	var status:String={"trial":"Altyapı / seçme","offer":"Sözleşme teklifi","starter":"İlk 11","bench":"Yedek kulübesi","reserve":"Rezerv kadro"}[state]
 	label(left,status,20,Color("#72eac3"))
 	label(left,"Pro. maç %d  •  Gol %d  •  Asist %d" % [d.matches,d.goals,d.assists],16)
+	if d.stage=="professional":
+		label(left,"Oyun içi bakiye: ₺%d" % d.wallet,18,Color("#72eac3"))
+		label(left,"Piyasa değeri: ₺%d" % Career.market_value(Profile.current,d),16)
 	var c:=Career.club(d.club)
 	if c.is_empty():
 		label(middle,"Akademini seç",23)
@@ -143,7 +146,7 @@ func render() -> void:
 		label(middle,"İlk 11 için güven ≥65.\n30–64: yedek • 0–29: rezerv.",17)
 		if d.league.finished:
 			label(middle,"Sezon tamamlandı",22,Color("#72eac3"))
-			button(middle,"Yeni sezon • Aynı kulüp",start_season,true)
+			label(middle,"Transfer dönemi açıldı. Aşağıdaki sözleşme tekliflerinden birini seç.",17,Color("#72eac3"))
 		else:
 			var fixture:=League.next_fixture(d.league,d.club)
 			var enemy:=League.opponent(fixture.get("opponent",""))
@@ -162,6 +165,27 @@ func render() -> void:
 		label(right,"Top kazanma %d • Kayıp %d" % [e.recoveries,e.losses],17)
 		label(right,"Güven %+d" % d.last.trust_change,18)
 		label(right,"+%d XP • +%d gelişim puanı" % [d.last.get("xp",0),d.last.get("earned_points",0)],16,Color("#72eac3"))
+		if int(d.last.get("wages",0))+int(d.last.get("bonus",0))>0:
+			label(right,"Maaş ₺%d • Prim ₺%d" % [d.last.get("wages",0),d.last.get("bonus",0)],16,Color("#72eac3"))
+	if d.stage=="professional" and d.league.finished:
+		var market:=panel(content)
+		label(market,"TRANSFER VE SÖZLEŞME DÖNEMİ",24)
+		label(market,"Sezon ortalaman %.1f • güven %d • GEN %d" % [Career.season_average(d),d.trust,Profile.rating(p)],18,Color("#adc5cd"))
+		for offer in Career.offers(Profile.current,d):
+			var offer_panel:=panel(market)
+			var club_data:=Career.club(offer.club)
+			var heading:String="Mevcut sözleşmeye devam" if offer.kind=="stay" else ("Sözleşmeni yenile" if offer.kind=="renew" else "Transfer teklifi")
+			label(offer_panel,heading+" • "+club_data.name,21,Color("#72eac3"))
+			label(offer_panel,"%d sezon • ₺%d / ay • ₺%d imza primi" % [offer.years,offer.salary,offer.bonus],17)
+			var actions_row:=HBoxContainer.new()
+			offer_panel.add_child(actions_row)
+			button(actions_row,"Kabul et",accept_market.bind(offer.id),true)
+			if offer.kind=="transfer":
+				var counter_btn:=button(actions_row,"%10 daha iste",counter.bind(offer.id))
+				counter_btn.disabled=offer.get("negotiated",false)
+				button(actions_row,"Reddet",reject_market.bind(offer.id))
+				if offer.get("negotiated",false):
+					label(offer_panel,"Karşı teklif kabul edildi." if offer.get("counter_accepted",false) else "Karşı teklif reddedildi; ilk teklif geçerli.",16)
 	if d.stage=="professional":
 		var league_panel:=panel(content)
 		label(league_panel,"LİG TABLOSU  •  %d. SEZON" % d.league.season,24)
@@ -183,6 +207,10 @@ func render() -> void:
 				cell.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		if not d.previous_season.is_empty():
 			label(league_panel,"Önceki sezon: %d. sıra • %d puan" % [d.previous_season.rank,d.previous_season.points],17)
+		if not d.transfers.is_empty():
+			label(league_panel,"TRANSFER GEÇMİŞİ",20)
+			for entry in d.transfers.slice(-5):
+				label(league_panel,"%d. sezon: %s → %s | ₺%d/ay" % [entry.season,Career.club(entry.from).get("name",entry.from),Career.club(entry.to).get("name",entry.to),entry.salary],16)
 		if not d.league.history.is_empty():
 			label(league_panel,"Son haftanın diğer maçları",19)
 			for game in d.league.history[-1]:
@@ -206,11 +234,23 @@ func render() -> void:
 		upgrade.disabled=cost<=0 or d.skill_points<cost
 	info=label(content,d.message,17,Color("#adc5cd"))
 
-func start_season() -> void:
-	if Career.new_season():
+func accept_market(id:String) -> void:
+	if Career.accept_contract(Profile.current,id):
 		render()
 	else:
-		info.text="Sezon henüz bitmedi."
+		info.text="Teklif artık geçerli değil."
+
+func counter(id:String) -> void:
+	if Career.negotiate(Profile.current,id):
+		render()
+	else:
+		info.text="Karşı teklif yapılamadı."
+
+func reject_market(id:String) -> void:
+	if Career.decline_transfer(Profile.current,id):
+		render()
+	else:
+		info.text="Teklif reddedilemedi."
 
 func train(key:String) -> void:
 	if Career.train(Profile.current,key):

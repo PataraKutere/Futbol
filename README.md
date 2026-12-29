@@ -1,5 +1,7 @@
 # FUTBOL — Sıfırdan Efsaneye
 Android için çevrimdışı 3D futbolcu kariyer simülasyonu.
+## 0.10.0
+Sezon bitiminde transfer dönemi açılır. Form, genel puan, güven ve performans yeni kulüp tekliflerini belirler. Mevcut sözleşmeye devam edebilir veya yenileyebilir, yeni kulüp teklifini kabul/reddedebilir ve bir defa %10 maaş karşı teklifi yapabilirsin. Transfer mevcut kayıt, özellikler, kariyer toplamları ve geçmişi korur; yeni kulüpte güven başlangıcı ve fikstür değişir. Her dört lig haftasında oyun içi maaş, 14. haftada yarım aylık ücret ve başarılı galibiyette maç primi ödenir. İmza primi yalnız kabul edilen transferde bir kez eklenir. Tüm tutarlar tamamen oyun içidir; gerçek ödeme, reklam veya satın alma yok. Eski kayıtlar bakiye ve transfer alanları için varsayılanlarla açılır.
 ## 0.9.0
 İlk profesyonel sözleşme sekiz kurgusal kulüpten oluşan 14 haftalık çift devreli ligi açar. Her takım her rakiple ev ve deplasmanda karşılaşır. Oynanan maçın sonucu doğrudan puan tablosuna yazılır; aynı haftanın diğer üç maçı deterministik simüle edilir. Rezerv maçları kıdemli lig haftasını ilerletmez, terk edilen maçın sonucu yazılmaz. Sıralama puan, gol farkı ve atılan gole göre belirlenir. Rakip formaları ve maç başlığında rakip kodu değişir. Sezon sonunda aynı kulüpte yeni sezon başlatabilir, önceki sezon sırasını görebilirsin. Transfer/sözleşme pazarlığı 10. aşama kapsamındadır. Eski kariyerler mevcut istatistiklerini koruyarak ilk lig sezonunu açar.
 ## 0.8.0

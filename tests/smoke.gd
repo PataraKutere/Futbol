@@ -376,6 +376,61 @@ func run() -> void:
 	season_state.league=league
 	check(Career.persist(season_state) and not Career.begin(),"completed season blocks extra fixture")
 	check(Career.new_season() and Career.current.league.season==2 and Career.current.league.round==0 and Career.current.previous_season.rank==1,"new season preserves previous finish")
+	# Contract window and in-game earnings follow the actual senior fixture result.
+	var payment_state:=Career.current.duplicate(true)
+	payment_state.wallet=0
+	payment_state.earnings=0
+	payment_state.contract={"salary":12000,"seasons":1,"club":payment_state.club}
+	for week in range(14):
+		payment_state=Career.apply_result(payment_state,"starter",good,"ST",[2,0])
+	check(payment_state.league.finished and payment_state.wallet==42000+14*480,"three monthly salaries and prorated final wages plus earned win bonuses")
+	check(payment_state.last.wages==6000 and payment_state.last.bonus==480,"last match financial breakdown")
+	var reserve_wallet:=Career.apply_result(payment_state,"reserve",good,"ST",[2,0])
+	check(reserve_wallet.wallet==payment_state.wallet,"reserve match does not pay twice")
+	payment_state.trust=85
+	payment_state.season_form={"matches":14,"rating_sum":105.0,"goals":10,"assists":5}
+	var elite:=profile.duplicate(true)
+	for key in Profile.STATS:
+		elite[key]=75
+	check(Career.persist(payment_state),"store completed transfer window")
+	Profile.current=elite
+	var market_hub=load("res://career.tscn").instantiate()
+	root.add_child(market_hub)
+	await process_frame
+	var has_counter:=false
+	for control in market_hub.find_children("*","Button",true,false):
+		if control.text=="%10 daha iste":
+			has_counter=true
+	check(has_counter,"transfer offers render actual negotiation buttons")
+	market_hub.queue_free()
+	await process_frame
+	check(Career.market_value(elite,payment_state)>50000,"performance-based market value")
+	var market:=Career.offers(elite,payment_state)
+	var chosen:Dictionary={}
+	var decline:Dictionary={}
+	for offer in market:
+		if offer.club=="zirve": chosen=offer
+		if offer.club=="birlik": decline=offer
+	check(not chosen.is_empty() and not decline.is_empty(),"strong season unlocks higher club offers")
+	check(not Career.accept_contract(elite,"bogus"),"cannot accept fabricated offer")
+	var old_salary:int=chosen.get("salary",0)
+	check(Career.negotiate(elite,chosen.id),"negotiate transfer once")
+	check(not Career.negotiate(elite,chosen.id),"counteroffer cannot be repeated")
+	var negotiated:Dictionary={}
+	for offer in Career.offers(elite,Career.current):
+		if offer.id==chosen.id: negotiated=offer
+	check(negotiated.salary>old_salary and negotiated.counter_accepted,"good performance improves offer salary")
+	check(Career.decline_transfer(elite,decline.id),"reject alternative")
+	check(not Career.accept_contract(elite,decline.id),"rejected offer unavailable")
+	var before_transfer:=Career.current.duplicate(true)
+	check(Career.accept_contract(elite,chosen.id),"accept genuine transfer")
+	check(Career.current.club=="zirve" and Career.current.league.round==0 and Career.current.league.season==before_transfer.league.season+1,"transfer starts club season")
+	check(Career.current.matches==before_transfer.matches and Career.current.level==before_transfer.level,"transfer preserves career progression")
+	check(Career.current.wallet==before_transfer.wallet+negotiated.bonus and Career.current.transfers.size()==1,"signing bonus and transfer history recorded")
+	check(not Career.accept_contract(elite,chosen.id),"cannot accept offer twice")
+	var transfer_save:=Career.load_saved(Career.save_path)
+	check(transfer_save.club=="zirve" and transfer_save.contract.salary==negotiated.salary and transfer_save.wallet==Career.current.wallet,"contract and wallet survive reload")
+	check(Career.offers(elite,transfer_save).is_empty(),"no mid-season transfer offers")
 
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Career.save_path))
 	Career.current={}
