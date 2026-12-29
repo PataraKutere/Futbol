@@ -284,8 +284,8 @@ func dribble_offset(heading:Vector3, pace:float) -> Vector3:
 	var run:=clampf(pace/7.4,0,1)
 	var cycle:=phase*TAU
 	var side:=heading.cross(Vector3.UP)
-	var lead:=lerpf(0.46,0.80,run)/skill("dribble")
-	return heading*(lead+0.09*run*(1.0-stamina)+0.095*run*sin(2.0*cycle))+side*(0.09*run*cos(cycle))
+	var lead:=lerpf(0.46,0.76,run)/skill("dribble")
+	return heading*(lead+0.09*run*(1.0-stamina)+0.065*run*sin(2.0*cycle))+side*(0.12*run*cos(cycle))
 
 func animate(delta: float, pace: float) -> void:
 	gait=move_toward(gait,clampf(pace/3.0,0,1),delta*5.0)
