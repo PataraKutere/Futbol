@@ -176,6 +176,10 @@ func pitch() -> void:
 		add_child(batch)
 
 func _ready() -> void:
+	match_rng.randomize()
+	for team in range(2):
+		attack_width[team]=match_rng.randf_range(0.82,1.18)
+		attack_tempo[team]=match_rng.randf_range(0.78,1.22)
 	var world := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
@@ -711,6 +715,7 @@ func distribute(p: CharacterBody3D, sign_z: float) -> void:
 			value+=float(Career.current.get("trust",45))*0.035
 		if asked:
 			value += 18
+		value+=match_rng.randf_range(-1.1,1.1)
 		if value>best:
 			best=value
 			aim=candidate
@@ -826,13 +831,13 @@ func team_step(dt: float) -> void:
 		var deep := absf(p.home.z)>=30
 		var press: bool = p==pressers[p.team]
 		if carrier==p:
-			target=Vector3(p.position.x*0.58,0,side*50)
+			target=Vector3(p.position.x*0.58*attack_width[p.team],0,side*50)
 			var danger := clearance(p.position,p.team)<2.9
 			if cooldown<=0 and held_time>0.18:
 				if p.position.z*side>29 and absf(p.position.x)<13 and (clearance(p.position,p.team)>1.4 or p.position.z*side>40):
 					var keeper=players[21 if p.team==0 else 10]
 					kick(p,Vector3(-2.2 if keeper.position.x>=0 else 2.2,0,side*52.5),24,1.5,0,"shot")
-				elif (danger and held_time>0.54) or held_time>2.7 or (request>0 and p.team==0):
+				elif (danger and held_time>0.54) or held_time>2.7*attack_tempo[p.team] or (request>0 and p.team==0):
 					distribute(p,side)
 		elif carrier==null and p==intended_receiver and receive_window>0:
 			target=receive_target(p)
@@ -841,7 +846,7 @@ func team_step(dt: float) -> void:
 			var role_depth:=absf(p.home.z)
 			var advance:=13.0 if role_depth<10.0 else (3.0 if role_depth<27.0 else -15.0)
 			var progress:float=clampf(b.z*side+advance,-43.0,44.0)
-			target=Vector3(p.home.x*0.92+b.x*0.16,0,side*progress)
+			target=Vector3(p.home.x*0.92*attack_width[p.team]+b.x*0.16,0,side*progress)
 			var alternate:=target+Vector3(-wing*4,0,-side*3)
 			if clearance(alternate,p.team)>clearance(target,p.team)+1.5:
 				target=alternate
@@ -989,6 +994,9 @@ var on_field := true
 var substitute:CharacterBody3D
 var user_slot_index:=0
 var sub_at:=0.0
+var match_rng:=RandomNumberGenerator.new()
+var attack_width: Array[float]=[1.0,1.0]
+var attack_tempo: Array[float]=[1.0,1.0]
 var career_stats:=Career.events()
 var pass_pending:=false
 var user_shot_pending:=false
@@ -1007,7 +1015,7 @@ func bench_start() -> void:
 	base_ticks=Engine.physics_ticks_per_second
 	bench_speed(1)
 	speed_button.pressed.connect(func():bench_speed(1 if rate==4 else rate*2))
-	sub_at=175.0 if Career.current.trust<45 else 155.0
+	sub_at=clampf(165.0+(45.0-float(Career.current.trust))*0.65+match_rng.randf_range(-35.0,35.0),120.0,215.0)
 	var n:=99
 	for p in players:
 		if p.team==0 and p.jersey_number==n:
@@ -1155,7 +1163,7 @@ func _physics_process(delta: float) -> void:
 		return
 	clock += delta
 	if career_match:
-		if not on_field and clock>=sub_at:
+		if not on_field and clock>=sub_at+clampf(float(score[0]-score[1])*8.0,-16.0,16.0):
 			enter_from_bench()
 		if on_field:
 			career_stats.seconds+=delta
