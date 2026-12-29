@@ -1,5 +1,13 @@
 # FUTBOL — Sıfırdan Efsaneye
 Android için çevrimdışı 3D futbolcu kariyer simülasyonu.
+## 0.12.13 — Karar anları, hava topu ve yayın HUD
+- Seçme ve profesyonel lig maçlarındaki gerçek performans, taktik hedefleri ve yorgunluk üzerinden yeni karar anları açar. Dinlenme seçmeleri erteler veya lig maçını oyuncusuz simüle eder; kişisel maç/XP yazmaz. Hafif sakatlıkla oynamak geçici fizik, hız ve dayanıklılık kaybı getirir. Schema 1 kayıt biçimi korunur; save_version 3 varsayılanlarıyla eski kariyerler açılır.
+- Hava topunun inişi, gerçek top sürüklenmesi, yerçekimi ve falsoyla öngörülür. Sarı zemin halkası süre azaldıkça küçülür; duran top hedefi mavi gösterilir. Yakın hava topunda ŞUT/MÜDAHALE düğmesi KAFA olarak görünür. Zıplamanın fiziksel yayı ile topun başa temas mesafesi ve yüksekliği uyuşmadan vuruş gerçekleşmez.
+- Yorgunluk depar ivmesini kademeli azaltır, çok hafif aralıklı nefes sesi ekler; AI enerjisini yakın pres ve hücum koşularına saklar. Boş ileri koridora pas ve şut kararı dengelenir.
+- Gerçek ResourceLoader ilerlemesi, kart geçişleri, yayın skoru, kısa bildirimler, şut/orta güç yayı, basma tepkisi ve birbirinden ayrı analog deadzone/uzun kaydırma iptal yarıçapı. Safe area korunur; iptal edilen dokunuş vuruş yapmaz.
+- Testler: mevcut smoke/live/career/visual/animation eşikleri, kariyer kararları, HUD, santra-pas zinciri, şut-kurtarış, kayma-faul, hava topu ve yorgunluk regresyonları. Android ARM64 Mobile Vulkan, önceki geliştirme imzası ve 60 FPS hedefi korunur; fiziksel POCO X6 Pro üzerinde FPS veya oynanabilirlik henüz doğrulanmadı.
+## 0.12.12 — MATCH_FLOW ve animasyon köprüsü
+Mesafeye göre pas hızı ve ilk kontrol, ileri koşu/alıcı takibi, açık dribling koridoru, AI taktikleri ve uzaktaki AI güncelleme aralığı; iskelet üzerinde ayrı pas/şut/karşılama/çalım/kayma animasyonları. Tek atlaslı reklam panoları, güvenli HUD ve performans göstergesi. Mevcut test eşikleri değiştirilmedi. Kariyer gelişimi ve eski kayıtlar korunur.
 ## 0.12.9
 Üç kariyer yuvası, onaylı sıfırlama ve maçta geri tuşuyla duraklatma. Yedekken 1×, 2× ve 4× seçilebilir. Oyuna girince normal hıza dönülür. Duran toplarda yeni diziliş ve vuruş arkası kamera. Uzak planda daha küçük top ve kariyer ekranında başa dönüş.
 ## 0.12.8

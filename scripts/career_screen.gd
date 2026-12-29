@@ -1,4 +1,5 @@
 extends Control
+const SceneLoading=preload("res://scripts/scene_loading.gd")
 
 const Career=preload("res://scripts/career.gd")
 const League=preload("res://scripts/league.gd")
@@ -130,6 +131,7 @@ func render() -> void:
 	label(left,status,20,Color("#72eac3"))
 	label(left,"Pro. maç %d  •  Gol %d  •  Asist %d" % [d.matches,d.goals,d.assists],16)
 	if d.stage=="professional":
+		label(left,"Soğukkanlılık %d / 100 • Sakatlık riski %d%%" % [d.composure,roundi(float(d.injury_risk)*100)],16)
 		label(left,"Oyun içi bakiye: ₺%d" % d.wallet,18,Color("#72eac3"))
 		label(left,"Piyasa değeri: ₺%d" % Career.market_value(Profile.current,d),16)
 	var c:=Career.club(d.club)
@@ -144,7 +146,19 @@ func render() -> void:
 			button(middle,("✓ " if chosen else "")+club.name+" • "+str(club.threshold),func():if_choose(club.id),chosen)
 		if not c.is_empty():
 			label(middle,"Seçme: %d / 2  •  Gerekli ort. %.2f" % [d.trial_count,c.threshold],16)
-			button(middle,"Maça devam et" if Career.session.has("resume") else "Seçme maçına çık",launch,true)
+			var trial_button:=button(middle,"Maça devam et" if Career.session.has("resume") else "Seçme maçına çık",launch,true)
+			trial_button.disabled=not d.story_pending.is_empty() and not Career.session.has("resume")
+			if d.story_pending.get("kind","")=="injury":
+				label(middle,"SAĞLIK KARARI: Hafif sakatlık",20,Color("#ffcf83"))
+				label(middle,"Dinlenme seçmeyi erteler; oynarsan geçici fizik ve hız kaybı olur.",16)
+				button(middle,"Dinlen ve seçmeyi ertele",decide_story.bind("rest"),true)
+				button(middle,"Riske rağmen oyna",decide_story.bind("play"))
+			elif d.story_pending.get("kind","")=="tactics":
+				label(middle,"SEÇME KARARI: Pas yaklaşımı",20,Color("#72eac3"))
+				button(middle,"Risk al: baskıda kilit pas",decide_story.bind("risk"),true)
+				button(middle,"Güvenli pasla topu koru",decide_story.bind("safe"))
+			if not d.story_tactic.is_empty():
+				label(middle,"Maç hedefi: "+("Baskıda kilit pas" if d.story_tactic=="risk" else "En az 3 pas, %75 isabet, en fazla 1 kayıp"),16,Color("#72eac3"))
 	elif d.stage=="offer":
 		label(middle,"İlk profesyonel sözleşme",20,Color("#72eac3"))
 		label(middle,"1 sezon\nAylık oyun içi maaş: ₺%d" % c.salary,20)
@@ -161,7 +175,20 @@ func render() -> void:
 			label(middle,"Hafta %d / 14 • %s" % [fixture.get("week",1),"Ev sahibi" if fixture.get("home",true) else "Deplasman"],17)
 			label(middle,"Rakip: "+str(enemy.get("name","")),20,Color("#72eac3"))
 			label(middle,"Rezerv maçları yalnızca teknik direktör güvenini etkiler." if state=="reserve" else "Sonuç doğrudan lig tablosuna işlenir.",16)
-			button(middle,"Maça devam et" if Career.session.has("resume") else ("Sıradaki maça çık" if state!="reserve" else "Rezerv maçına çık"),launch,true)
+			var match_button:=button(middle,"Maça devam et" if Career.session.has("resume") else ("Sıradaki maça çık" if state!="reserve" else "Rezerv maçına çık"),launch,true)
+			match_button.disabled=not d.story_pending.is_empty() and not Career.session.has("resume")
+			if d.story_pending.get("kind","")=="injury":
+				label(middle,"SAĞLIK KARARI: Hafif sakatlık",20,Color("#ffcf83"))
+				label(middle,"Dinlenirsen lig maçı sensiz simüle edilir. Oynarsan geçici olarak hız, fizik ve dayanıklılık düşer; risk artar.",16)
+				button(middle,"Dinlen ve maçı kaçır",decide_story.bind("rest"),true)
+				button(middle,"Riske rağmen oyna",decide_story.bind("play"))
+			elif d.story_pending.get("kind","")=="tactics":
+				label(middle,"TAKTİK KARARI",20,Color("#72eac3"))
+				label(middle,"Bir sonraki lig maçındaki gerçek pas performansın güvenini ve soğukkanlılığını değiştirecek.",16)
+				button(middle,"Risk al: baskıda kilit pas",decide_story.bind("risk"),true)
+				button(middle,"Güvenli pasla topu koru",decide_story.bind("safe"))
+			if not d.story_tactic.is_empty():
+				label(middle,"Maç hedefi: "+("Baskıda kilit pas" if d.story_tactic=="risk" else "En az 3 pas, %75 isabet ve en fazla 1 kayıp"),16,Color("#72eac3"))
 	label(right,"Son değerlendirme",21)
 	if d.last.is_empty():
 		label(right,"Henüz tamamlanmış maç yok.",17,Color("#adc5cd"))
@@ -265,6 +292,10 @@ func render() -> void:
 	else:
 		for milestone in d.milestones:
 			label(journey,"✓ "+str(milestone.title),17,Color("#72eac3"))
+	if not d.story_history.is_empty():
+		label(journey,"Karar günlüğü",19)
+		for entry in d.story_history.slice(-4):
+			label(journey,str(entry.text),16,Color("#adc5cd"))
 	var training_panel:=panel(content)
 	label(training_panel,"FUTBOLCU GELİŞİMİ   •   %d puan" % d.skill_points,24)
 	label(training_panel,"Maç performansından kazandığın puanları özelliklerine dağıt. Üç anlamlı maçtaki istikrarlı performans da özellik gelişimi sağlar.",17,Color("#adc5cd"))
@@ -282,6 +313,25 @@ func render() -> void:
 		var upgrade:=button(grid,title_text,train.bind(key))
 		upgrade.disabled=cost<=0 or d.skill_points<cost
 	info=label(content,d.message,17,Color("#adc5cd"))
+	animate_cards()
+
+func animate_cards() -> void:
+	var card_index:=0
+	for child in content.get_children():
+		if not child is Control or card_index>=7:
+			continue
+		child.modulate.a=0.0
+		child.scale=Vector2(0.985,0.965)
+		var fade:=child.create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		fade.tween_property(child,"modulate:a",1.0,0.24).set_delay(0.045*card_index)
+		fade.tween_property(child,"scale",Vector2.ONE,0.27).set_delay(0.045*card_index)
+		card_index+=1
+
+func decide_story(choice:String) -> void:
+	if Career.choose_story(choice):
+		render()
+	else:
+		info.text="Karar kaydedilemedi."
 
 func accept_market(id:String) -> void:
 	if Career.accept_contract(Profile.current,id):
@@ -321,19 +371,19 @@ func accept() -> void:
 
 func launch_competition(kind:String) -> void:
 	if Career.session.has("resume"):
-		get_tree().change_scene_to_file("res://main.tscn")
+		SceneLoading.open(get_tree(),"res://main.tscn")
 		return
 	if Career.begin_competition(kind,Profile.current):
-		get_tree().change_scene_to_file("res://main.tscn")
+		SceneLoading.open(get_tree(),"res://main.tscn")
 	else:
 		info.text="Turnuva maçı henüz açılmadı."
 
 func launch() -> void:
 	if Career.session.has("resume"):
-		get_tree().change_scene_to_file("res://main.tscn")
+		SceneLoading.open(get_tree(),"res://main.tscn")
 		return
 	if Career.begin():
-		get_tree().change_scene_to_file("res://main.tscn")
+		SceneLoading.open(get_tree(),"res://main.tscn")
 	else:
 		info.text="Maç başlatılamadı."
 

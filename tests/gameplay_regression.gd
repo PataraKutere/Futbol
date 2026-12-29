@@ -1,0 +1,165 @@
+extends SceneTree
+const Career=preload("res://scripts/career.gd")
+const Profile=preload("res://scripts/profile.gd")
+const Landing=preload("res://scripts/landing_indicator.gd")
+var failures:=0
+var checks:=0
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func check(ok:bool,label:String) -> void:
+	checks+=1
+	if ok: print("PASS REGRESSION ",label)
+	else:
+		failures+=1
+		push_error("FAIL REGRESSION "+label)
+
+func ticks(n:int) -> void:
+	for i in range(n):
+		await physics_frame
+
+func isolate(m) -> void:
+	for i in range(m.players.size()):
+		var p=m.players[i]
+		p.position=Vector3((24.0 if i%2==0 else -24.0),0.02,22.0+i)
+		p.velocity=Vector3.ZERO
+		p.clear_tackle()
+	m.restart=""
+	m.ball.freeze=false
+	m.carrier=null
+	m.cooldown=0
+	m.touch_delay=0
+
+func deliver(m,p,q) -> bool:
+	m.cooldown=0
+	m.touch_delay=0
+	m.carrier=p
+	m.ball.position=p.position+Vector3(0,0.10,-0.65)
+	m.ball.linear_velocity=Vector3.ZERO
+	if not m.kick(p,q.position,m.pass_speed(m.flat(q.position-m.ball.position).length()),0.12,0.0,"pass",q):
+		return false
+	for i in range(180):
+		await physics_frame
+		m.cooldown=maxf(0.0,m.cooldown-1.0/60.0)
+		m.update_carrier(1.0/60.0)
+		if m.carrier!=null:
+			return m.carrier==q
+	return false
+
+func run() -> void:
+	Career.session={}
+	Profile.current={}
+	var m=load("res://main.tscn").instantiate()
+	root.add_child(m)
+	await ticks(3)
+	m.set_physics_process(false)
+	m.stop_play("Santra",0,Vector3.ZERO)
+	check(m.restart=="Santra" and m.ball.freeze and m.taker.team==0,"kickoff frozen and correct team")
+	var before:int=m.match_passes[0]
+	m.resume_play(6.0)
+	check(m.restart=="" and not m.ball.freeze and m.match_passes[0]==before+1,"kickoff uses actual pass")
+	isolate(m)
+	var a=m.players[0]
+	var b=m.players[1]
+	var c=m.players[2]
+	a.position=Vector3(0,0.02,6)
+	b.position=Vector3(0,0.02,-6)
+	c.position=Vector3(0,0.02,-18)
+	var received:int=m.match_pass_completed[0]
+	check(await deliver(m,a,b),"first actual 12m pass received")
+	check(await deliver(m,b,c),"second actual 12m pass received")
+	check(m.match_pass_completed[0]==received+2,"two real receptions counted once")
+	isolate(m)
+	var keeper=m.players[21]
+	keeper.position=Vector3(0,0.02,-50.5)
+	keeper.save_time=0.0
+	m.reset_ball(Vector3(0,1.2,-44.5))
+	m.ball.strike(Vector3.FORWARD,23,4.85)
+	var saves:int=m.saves
+	for i in range(24):
+		await physics_frame
+		m.keeper_step(keeper,1.0,1.0/60.0)
+		if m.saves>saves: break
+	check(m.saves==saves+1,"penalty-area shot physically saved")
+	isolate(m)
+	var enemy=m.players[11]
+	var user=m.user
+	user.position=Vector3(0,0.02,0)
+	enemy.position=Vector3(0,0.02,-1.25)
+	enemy.facing=Vector3.BACK
+	m.reset_ball(Vector3(0,0.12,-0.65))
+	m.carrier=enemy
+	check(m.claim_lock>0.25,"new possession lock")
+	check(m.begin_user_tackle(true,Vector3.FORWARD) and m.resolve_user_tackle(true,Vector3.FORWARD),"clean slide reaches ball first")
+	check(m.carrier==null and m.last_touch==user.team and user.slide_resolved and m.touch_delay>0.2,"clean slide clears possession with touch delay")
+	user.clear_tackle()
+	user.stamina=1.0
+	user.position=Vector3(0,0.02,0)
+	enemy.position=Vector3(0,0.02,-0.60)
+	enemy.facing=Vector3.FORWARD
+	m.reset_ball(Vector3(0,0.12,-1.8))
+	m.carrier=enemy
+	m.begin_user_tackle(true,Vector3.FORWARD)
+	m.resolve_user_tackle(true,Vector3.FORWARD)
+	check(m.restart=="Serbest vuruş" and m.ball.freeze and m.carrier==null,"rear body contact creates foul and possession stoppage")
+	isolate(m)
+	m.reset_ball(Vector3(0,0.12,0))
+	m.ball.strike(Vector3.FORWARD,15.0,5.5,2.0)
+	await ticks(2)
+	var forecast:=Landing.predict(m.ball.position,m.ball.linear_velocity,m.ball.spin)
+	var point:Vector3=forecast.point
+	check(forecast.seconds>0.6 and point.z< -8.0,"air forecast has physical flight duration")
+	m.landing_indicator.update_ball(m.ball,0.1)
+	var start_radius:float=m.landing_indicator.scale.x
+	var contact:=Vector3.ZERO
+	for i in range(180):
+		await physics_frame
+		m.landing_indicator.update_ball(m.ball,1.0/60.0)
+		if m.ball.position.y<0.18 and m.ball.linear_velocity.y<0:
+			contact=m.ball.position
+			break
+	check(contact!=Vector3.ZERO and m.flat(point).distance_to(m.flat(contact))<1.4,"forecast within 1.4m of physical landing")
+	m.landing_indicator.forecast_time=0.20
+	m.landing_indicator.sample_delay=0.09
+	m.ball.position.y=1.0
+	m.landing_indicator.update_ball(m.ball,0.01)
+	check(m.landing_indicator.scale.x<start_radius,"landing ring contracts as contact approaches")
+	isolate(m)
+	user.position=Vector3(0,0.02,-35)
+	user.facing=Vector3.FORWARD
+	user.header_lock=0.0
+	user.stamina=1.0
+	m.reset_ball(Vector3(0,2.5,-35.12))
+	m.ball.linear_velocity=Vector3(0,-2,0)
+	# Reproduce a preceding kick whose normal cooldown elapsed during flight.
+	m.cooldown=0.0
+	check(m.can_request_header(user) and user.begin_header(Vector3.FORWARD),"airborne ball starts jump action")
+	check(not m.resolve_header(user),"too-early high ball cannot be headed")
+	user.drive(Vector3.ZERO,false,0.29)
+	check(user.jump_height>0.38 and user.header_ready(),"ballistic jump reaches header window")
+	m.ball.position=Vector3(0,user.header_height(),-35.12)
+	var old_shots:int=m.match_shots[0]
+	check(m.resolve_header(user) and m.match_shots[0]==old_shots+1 and user.header_resolved,"timed head contact strikes ball")
+	check(not m.resolve_header(user),"same jump cannot strike twice")
+	await ticks(2)
+	check(m.ball.linear_velocity.z< -5.0,"header sends actual rigid body toward goal")
+	isolate(m)
+	user.position=Vector3(0,0.02,0)
+	user.velocity=Vector3.ZERO
+	user.stamina=1.0
+	user.drive(Vector3.FORWARD,true,1.0/60.0)
+	var fresh:float=user.velocity.length()
+	user.position=Vector3(0,0.02,0)
+	user.velocity=Vector3.ZERO
+	user.stamina=0.17
+	user.drive(Vector3.FORWARD,true,1.0/60.0)
+	check(user.velocity.length()<fresh and user.fatigue_acceleration()<0.8,"low stamina reduces real sprint acceleration")
+	m.sounds.fatigue(0.15,5.0,0.1)
+	check(m.sounds.voices.breath.stream.get_length()>0.6 and m.sounds.breath_level> -45 and m.sounds.breath_delay>0.6,"quiet breath cue timed without per-frame replay")
+	m.sounds.fatigue(1.0,5.0,0.1)
+	check(m.sounds.breath_level< -70,"fresh athlete breath cue muted")
+	m.queue_free()
+	await process_frame
+	print("GAMEPLAY_REGRESSION ",checks-failures,"/",checks," passed")
+	quit(0 if failures==0 else 1)

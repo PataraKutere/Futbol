@@ -1,4 +1,5 @@
 extends Control
+const SceneLoading=preload("res://scripts/scene_loading.gd")
 const Profile=preload("res://scripts/profile.gd")
 const Player=preload("res://scripts/player.gd")
 const MATCH="res://career.tscn"
@@ -404,7 +405,7 @@ func start_match() -> void:
 		info.text="Profil kaydedilemedi. Tekrar dene."
 		return
 	Profile.current=p
-	get_tree().change_scene_to_file(MATCH)
+	SceneLoading.open(get_tree(),MATCH)
 
 func prop(parent:Node3D,at:Vector3,extent:Vector3,tint:Color) -> MeshInstance3D:
 	var node:=MeshInstance3D.new()

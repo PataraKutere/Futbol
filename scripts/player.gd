@@ -21,6 +21,13 @@ var elbows: Array[Node3D] = []
 var phase := 0.0
 var dive_time:=0.0
 var jump_height:=0.0
+var header_time:=0.0
+var header_direction:=Vector3.ZERO
+var header_resolved:=false
+var header_lock:=0.0
+const HEADER_DURATION:=0.64
+const JUMP_SPEED:=3.15
+const JUMP_GRAVITY:=9.8
 var reach_radius:=0.36
 var glove_side:=0.0
 var save_time := 0.0
@@ -258,6 +265,29 @@ func clear_tackle() -> void:
 	rig.position.y=0
 	rig.rotation.x=0
 	anim_bridge.clear()
+	header_time=0.0
+	header_resolved=false
+	if not is_keeper: jump_height=0.0
+
+func begin_header(direction:Vector3) -> bool:
+	if is_keeper or header_lock>0.0 or slide_time>0.0 or stamina<0.12:
+		return false
+	header_time=HEADER_DURATION
+	header_lock=0.98
+	header_direction=direction.normalized()
+	header_resolved=false
+	stamina=maxf(0.0,stamina-0.035)
+	anim_bridge.trigger(AnimBridge.Action.HEADER,HEADER_DURATION,0.8)
+	return true
+
+func header_height() -> float:
+	return position.y+1.69*rig.scale.y+jump_height
+
+func header_ready() -> bool:
+	return header_time>0.0 and not header_resolved and jump_height>0.09
+
+func fatigue_acceleration() -> float:
+	return lerpf(0.66,1.0,smoothstep(0.08,0.46,stamina))
 
 func begin_save(lateral:float) -> void:
 	anim_bridge.trigger(AnimBridge.Action.SAVE,0.38,0.8,lateral)
@@ -407,12 +437,29 @@ func animate(delta: float, pace: float) -> void:
 		rig.rotation.z+=anim_bridge.side*0.19*w
 		legs[kick_leg].rotation.z+=anim_bridge.side*0.25*w
 		arms[1-kick_leg].rotation.z-=anim_bridge.side*0.45*w
+	elif header_time>0.0 and not is_keeper:
+		var t:=HEADER_DURATION-header_time
+		var arc:=sin(PI*clampf(t/HEADER_DURATION,0.0,1.0))
+		rig.position.y+=jump_height
+		rig.rotation.x-=0.23*arc
+		for j in range(2):
+			legs[j].rotation.x=0.30*arc
+			knees[j].rotation.x=-0.72*arc
+			arms[j].rotation.z=(2*j-1)*0.80*arc
+			arms[j].rotation.x=-0.63*arc
+		if header_resolved:
+			rig.rotation.x+=0.35*arc
 	elif charge_pose>0.02 and not is_keeper and pace<3.5:
 		legs[kick_leg].rotation.x=lerpf(legs[kick_leg].rotation.x,-0.52,charge_pose*0.8)
 		knees[kick_leg].rotation.x=lerpf(knees[kick_leg].rotation.x,-0.55,charge_pose)
 	sync_skin()
 
 func drive(direction: Vector3, sprint: bool, delta: float) -> void:
+	header_lock=maxf(0.0,header_lock-delta)
+	if not is_keeper:
+		header_time=maxf(0.0,header_time-delta)
+		var jump_t:=HEADER_DURATION-header_time
+		jump_height=maxf(0.0,JUMP_SPEED*jump_t-0.5*JUMP_GRAVITY*jump_t*jump_t) if header_time>0.0 else 0.0
 	tackle_cooldown=maxf(0,tackle_cooldown-delta)
 	tackle_time=maxf(0,tackle_time-delta)
 	slide_time=maxf(0,slide_time-delta)
@@ -427,7 +474,7 @@ func drive(direction: Vector3, sprint: bool, delta: float) -> void:
 		speed*=0.45
 		sprint=false
 	if sprint and stamina > 0.08 and d.length()>0.15 and slide_time<=0 and slide_recovery<=0:
-		speed = 7.4*skill("speed")
+		speed = lerpf(5.6,7.4,smoothstep(0.08,0.46,stamina))*skill("speed")
 		stamina = maxf(0.0, stamina-delta*0.065/skill("stamina"))
 	elif slide_time<=0 and slide_recovery<=0:
 		stamina = minf(1.0, stamina+delta*0.035*skill("stamina"))
@@ -436,6 +483,10 @@ func drive(direction: Vector3, sprint: bool, delta: float) -> void:
 	var accel := (14.0 if d.length()>0.12 else 20.0)*skill("physical")*sqrt(skill("speed"))
 	if horizontal.length()>1.0 and d.dot(horizontal.normalized()) < 0.15:
 		accel = 19.0
+	if sprint:
+		accel*=fatigue_acceleration()
+	if header_time>0.0:
+		accel*=0.45
 	horizontal = target if slide_time>0 else horizontal.move_toward(target,delta*accel)
 	velocity = Vector3(horizontal.x,-2.0,horizontal.z)
 	move_and_slide()

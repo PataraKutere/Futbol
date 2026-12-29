@@ -2,7 +2,7 @@ class_name PlayerAnimBridge
 extends RefCounted
 # One physical-event input boundary for the weighted skeleton. It is independent
 # of touch controls and can later drive imported AnimationTree clips as well.
-enum Action { LOCOMOTION, RECEIVE, PASS, SHOOT, TACKLE, FEINT, SAVE }
+enum Action { LOCOMOTION, RECEIVE, PASS, SHOOT, TACKLE, FEINT, SAVE, HEADER }
 var active:Action=Action.LOCOMOTION
 var duration:=0.0
 var remaining:=0.0
@@ -17,7 +17,7 @@ var blend:=0.0
 func priority(action:Action) -> int:
 	match action:
 		Action.TACKLE,Action.SAVE: return 4
-		Action.PASS,Action.SHOOT: return 3
+		Action.PASS,Action.SHOOT,Action.HEADER: return 3
 		Action.FEINT: return 2
 		Action.RECEIVE: return 1
 	return 0

@@ -1,5 +1,6 @@
 extends Control
 const Career=preload("res://scripts/career.gd")
+const League=preload("res://scripts/league.gd")
 
 var axis := Vector2.ZERO
 var sprint := false
@@ -16,6 +17,20 @@ var shot_power := 0.5
 var style:=""
 var gesture_origin:=Vector2.ZERO
 var cross_id:=-1
+var cross_hold:=0.0
+var cross_power:=0.5
+var touch_deadzone:=0.10
+var swipe_cancel_radius:=155.0
+var gesture_cancelled:=false
+var toast_text:=""
+var toast_age:=0.0
+var last_status:=""
+var score_flash:=0.0
+var last_score:=""
+var banner_offset:=-28.0
+var toast_offset:=-12.0
+var toast_tween:Tween
+
 func swipe(offset:Vector2,crossing:bool) -> String:
 	if offset.length()<34: return ""
 	if not crossing and offset.y< -45 and absf(offset.x)>45: return "AŞIRT"
@@ -49,6 +64,8 @@ func _ready() -> void:
 
 	resized.connect(layout)
 	layout()
+	var banner:=create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	banner.tween_property(self,"banner_offset",0.0,0.32)
 
 func _process(dt: float) -> void:
 	if telemetry_enabled:
@@ -58,17 +75,40 @@ func _process(dt: float) -> void:
 		telemetry_last_tick=now
 	if shot_finger != -1:
 		shot_hold = minf(1.0,shot_hold+dt/0.8)
+	if cross_id!=-1:
+		cross_hold=minf(1.0,cross_hold+dt/0.8)
+	if status!=last_status:
+		last_status=status
+		if status!="" and not status.begins_with("Test maçı"):
+			toast_text=status
+			toast_age=0.0
+			if toast_tween and toast_tween.is_valid(): toast_tween.kill()
+			toast_offset=-12.0
+			toast_tween=create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			toast_tween.tween_property(self,"toast_offset",0.0,0.23)
+	toast_age+=dt
+	if is_instance_valid(game):
+		var score_state:="%d:%d"%[game.score[0],game.score[1]]
+		if last_score!="" and score_state!=last_score:
+			score_flash=0.7
+		last_score=score_state
+	score_flash=maxf(0,score_flash-dt)
 	redraw_time+=dt
-	if redraw_time>=0.033 or shot_finger!=-1 or stick_id!=-1:
+	if redraw_time>=0.033 or shot_finger!=-1 or stick_id!=-1 or cross_id!=-1:
 		redraw_time=0
 		queue_redraw()
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
-		touch(event.index,event.position,event.pressed)
+		if event.canceled:
+			cancel_finger(event.index)
+		else:
+			touch(event.index,event.position,event.pressed)
 	elif event is InputEventScreenDrag:
 		if event.index==shot_finger or event.index==cross_id:
-			var new_style:=swipe(event.position-gesture_origin,event.index==cross_id)
+			var displacement:Vector2=event.position-gesture_origin
+			gesture_cancelled=displacement.length()>swipe_cancel_radius
+			var new_style:="İPTAL" if gesture_cancelled else swipe(displacement,event.index==cross_id)
 			if style!=new_style and new_style!="" and OS.get_name()=="Android": Input.vibrate_handheld(22)
 			style=new_style
 		if event.index == stick_id:
@@ -92,11 +132,16 @@ func touch(id: int, pos: Vector2, pressed: bool) -> void:
 	if not pressed:
 		if id==cross_id:
 			cross_id=-1
-			actions.append("ORTA")
+			if not gesture_cancelled:
+				cross_power=maxf(0.20,cross_hold)
+				actions.append("ORTA")
+			gesture_cancelled=false
 		if id == shot_finger:
 			shot_power = maxf(0.20,shot_hold)
 			shot_finger = -1
-			actions.append("ŞUT")
+			if not gesture_cancelled:
+				actions.append("ŞUT")
+			gesture_cancelled=false
 		if id == stick_id:
 			stick_id = -1
 			axis = Vector2.ZERO
@@ -117,39 +162,60 @@ func touch(id: int, pos: Vector2, pressed: bool) -> void:
 		return
 	if game and game.career_match and not game.on_field:
 		return
-	if pos.x < size.x*0.45 and pos.y > size.y*0.35 and stick_id == -1:
+	if pos.x>=inset and pos.x < size.x*0.45 and pos.y > size.y*0.35 and pos.y<=size.y-safe_bottom and stick_id == -1:
 		stick_id = id
 		stick_origin = pos
 		axis = Vector2.ZERO
 		return
+	# Choose the nearest action center, not dictionary order if hit zones overlap.
+	var nearest:=""
+	var closest:=58.0
 	for name in btns:
 		if name=="LOB" and (defensive() or (game and game.carrier!=game.user)): continue
-		var center: Vector2 = btns[name]*size
-		if pos.distance_to(center) < 57.0:
-			var action := action_for(name)
-			fingers[id] = action
-			if action == "DEPAR":
-				sprint = true
-			elif action=="ORTA" and shot_finger==-1:
+		var distance:=pos.distance_to(btns[name]*size)
+		if distance<closest:
+			closest=distance
+			nearest=name
+	if nearest=="":
+		return
+	var action:=action_for(nearest)
+	fingers[id]=action
+	if action=="DEPAR":
+		sprint=true
+	elif action in ["ORTA","ŞUT"]:
+		if cross_id==-1 and shot_finger==-1:
+			gesture_origin=pos
+			style=""
+			gesture_cancelled=false
+			if action=="ORTA":
 				cross_id=id
-				gesture_origin=pos
-				style=""
-			elif action == "ŞUT" and cross_id==-1:
-				if shot_finger == -1:
-					gesture_origin=pos
-					style=""
-					shot_finger = id
-					shot_hold = 0.0
-			elif action != "BASKI":
-				actions.append(action)
-			return
+				cross_hold=0.0
+			else:
+				shot_finger=id
+				shot_hold=0.0
+	elif action!="BASKI":
+		actions.append(action)
+
+func cancel_finger(id:int) -> void:
+	if id==shot_finger:
+		shot_finger=-1
+	if id==cross_id:
+		cross_id=-1
+	if id==stick_id:
+		stick_id=-1
+		axis=Vector2.ZERO
+	fingers.erase(id)
+	sprint=fingers.values().has("DEPAR")
+	if shot_finger==-1 and cross_id==-1:
+		gesture_cancelled=false
+		style=""
 
 func movement() -> Vector2:
 	var keys := Vector2(
 		float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT))-float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT)),
 		float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN))-float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)))
 	var v:=(axis+keys).limit_length()
-	return v.normalized()*maxf(0,(v.length()-0.1)/0.9)
+	return v.normalized()*maxf(0,(v.length()-touch_deadzone)/maxf(0.01,1.0-touch_deadzone))
 
 var mode := 0
 var modes := ["Takip","Yayın","Omuz"]
@@ -252,6 +318,8 @@ func clear_input() -> void:
 	shot_finger=-1
 	sprint=false
 	shot_hold=0
+	cross_hold=0.0
+	gesture_cancelled=false
 
 func _notification(what:int) -> void:
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT or what==NOTIFICATION_WM_WINDOW_FOCUS_OUT:
@@ -326,21 +394,25 @@ func _draw() -> void:
 			var context_action := action_for(k)
 			var active:=fingers.values().has(context_action)
 			var strong:bool=k=="ŞUT"
-			draw_circle(center,51 if strong else 47,Color("117e70dc") if active else Color("081727c4"))
-			draw_arc(center,51 if strong else 47,0,TAU,48,mint if strong else Color("ffffffaa"),2,true)
-			if strong and shot_finger!=-1:
-				label_at(style if style!="" else ("HAVADAN" if shot_hold>=0.4 else "YERDEN"),center+Vector2(0,-72),16,mint)
-				draw_arc(center,56,-PI/2,-PI/2+TAU*shot_hold,42,Color("#ffcc62"),6,true)
+			var button_radius:float=(51.0 if strong else 47.0)*(0.94 if active else 1.0)
+			draw_circle(center,button_radius,Color("117e70f2") if active else Color("08172794"))
+			draw_arc(center,button_radius,0,TAU,48,mint if strong else Color("ffffffaa"),2,true)
+			if (strong and shot_finger!=-1) or (k=="ARA PAS" and cross_id!=-1):
+				var cross:bool=k=="ARA PAS"
+				var power:=cross_hold if cross else shot_hold
+				var caption_power:=style if style!="" else ("ORTA" if cross else ("HAVADAN" if shot_hold>=0.4 else "YERDEN"))
+				var color:=power_color(power,gesture_cancelled) if gesture_cancelled or style=="" else technique_color(style,power)
+				label_at("%s • %d%%"%[caption_power,roundi(power*100)],center+Vector2(0,-72),16,color)
+				draw_arc(center,56,-PI/2,-PI/2+TAU*maxf(power,0.01),42,color,6,true)
 			var caption:String="İSTE" if k=="PAS" and possession=="Takımında" else context_action
 			if k=="ARA PAS" and possession=="Takımında": caption="KOŞU İSTE"
-			if active and style!="" and context_action in ["ŞUT","ORTA"]: caption=style
+			if strong and is_instance_valid(game) and game.has_method("can_request_header") and game.can_request_header(game.user):
+				caption="KAFA"
+			if active and style!="" and context_action in ["ŞUT","ORTA"] and caption!="KAFA": caption=style
 			label_at(caption,center+Vector2(0,14),16)
 			action_mark(context_action,center-Vector2(0,11),Color.WHITE if active else mint)
 	var mid:=Vector2(size.x/2,40+safe_top)
-	panel(Rect2(mid-Vector2(194,23),Vector2(388,46)),navy)
-	label_at(hud,mid-Vector2(0,8) if game and game.career_match else mid,18)
-	draw_circle(mid-Vector2(131,0),6,Color("#54deff"))
-	draw_circle(mid+Vector2(131,0),6,Color("#ff7474"))
+	draw_broadcast(mid+Vector2(0,banner_offset))
 	panel(camera_button(),navy)
 	label_at(modes[mode]+"   ⇄",camera_button().get_center(),18,mint)
 	panel(career_button(),navy)
@@ -370,12 +442,51 @@ func _draw() -> void:
 			panel(Rect2(inset,120+safe_top,189,58),navy)
 			label_at("Pas %d/%d • Kilit %d" % [e.pass_completed,e.pass_attempts,e.key_passes],Vector2(inset+94,137+safe_top),14)
 			label_at("İsabet %d • Kayıp %d • Ofs %d" % [e.on_target,e.losses,e.offsides],Vector2(inset+94,160+safe_top),13)
-		label_at(summary if game.on_field else "YEDEK • Oyuna giriş %d. dk" % roundi(game.sub_at*90/240),mid+Vector2(0,11),14,mint)
-	if status!="" and not status.begins_with("Test maçı") and (not game or game.restart=="" or game.wait_time>0):
-		panel(Rect2(mid+Vector2(-186,33),Vector2(372,38)),navy)
-		label_at(status,mid+Vector2(0,52),17)
+		label_at(summary if game.on_field else "YEDEK • Oyuna giriş %d. dk" % roundi(game.sub_at*90/240),mid+Vector2(0,31),14,mint)
+	if toast_text!="" and (toast_age<3.2 or (is_instance_valid(game) and game.finished)):
+		var at:=mid+Vector2(0,59+toast_offset)
+		panel(Rect2(at-Vector2(186,19),Vector2(372,38)),navy)
+		draw_rect(Rect2(at-Vector2(186,19),Vector2(4,38)),mint)
+		label_at(toast_text.left(44),at,17)
 	if game:
 		radar()
+
+func power_color(power:float,cancelled:bool=false) -> Color:
+	if cancelled: return Color("#ff7979")
+	if power<0.34: return Color("#71ecd0")
+	if power<0.72: return Color("#ffd063")
+	return Color("#ff8a50")
+
+func technique_color(technique:String,power:float) -> Color:
+	match technique:
+		"PLASE": return Color("#38bdf8")
+		"GÜÇ","SERT": return Color("#f97316")
+		"DIŞ": return Color("#a855f7")
+		"YÜKSEK","AŞIRT": return Color("#facc15")
+	return power_color(power)
+
+func draw_broadcast(mid:Vector2) -> void:
+	if not game:
+		panel(Rect2(mid-Vector2(194,24),Vector2(388,48)),Color("#081727ed"))
+		label_at(hud,mid,18)
+		return
+	var minutes:=clampi(roundi(game.clock*90/240*60),0,5400)
+	var home:="MAV"
+	var away:="KIR"
+	if game.career_match:
+		var club:Dictionary=Career.club(str(Career.session.get("club","")))
+		home=str(club.get("short",str(club.get("name","MAV")).left(3).to_upper())).left(7)
+		var opponent:=League.opponent(str(Career.session.get("opponent","")))
+		away=str(Career.session.get("short",opponent.get("short","RAK"))).left(7)
+	var ink:=Color("#081727ed")
+	panel(Rect2(mid-Vector2(194,24),Vector2(388,48)),ink)
+	draw_rect(Rect2(mid-Vector2(194,24),Vector2(5,48)),Color("#54deff"))
+	draw_rect(Rect2(mid+Vector2(189,-24),Vector2(5,48)),Color("#ff7474"))
+	label_at(home,mid-Vector2(140,0),18,Color("#b4efff"))
+	label_at(away,mid+Vector2(140,0),18,Color("#ffd2d2"))
+	label_at("%02d:%02d"%[minutes/60,minutes%60],mid-Vector2(0,12),12,Color("#6df1ca"))
+	var score_ink:=Color("#ffdb7a") if score_flash>0 else Color.WHITE
+	label_at("%d  :  %d"%[game.score[0],game.score[1]],mid+Vector2(0,9),25,score_ink)
 
 func action_mark(action:String,c:Vector2,tint:Color) -> void:
 	match action:

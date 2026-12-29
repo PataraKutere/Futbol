@@ -1,7 +1,7 @@
 extends RefCounted
 
 const FILE:="user://career_v1.json"
-const SAVE_VERSION:=2
+const SAVE_VERSION:=3
 const GROWTH_MATCHES:=3
 const League=preload("res://scripts/league.gd")
 const Profile=preload("res://scripts/profile.gd")
@@ -22,7 +22,7 @@ static var session:Dictionary={}
 static var save_path:=FILE
 
 static func fresh() -> Dictionary:
-	return {"save_version":SAVE_VERSION,"growth_window":[],"milestones":[],"coach_feedback":"","stage":"academy","club":"","trial_count":0,"trial_sum":0.0,"trial_engaged":0,"academy_matches":0,
+	return {"save_version":SAVE_VERSION,"story_pending":{},"story_history":[],"story_tactic":"","composure":50,"injury_risk":0.0,"injury_weeks":0,"rested_matches":0,"growth_window":[],"milestones":[],"coach_feedback":"","stage":"academy","club":"","trial_count":0,"trial_sum":0.0,"trial_engaged":0,"academy_matches":0,
 		"trust":45,"matches":0,"starts":0,"sub_apps":0,"goals":0,"assists":0,"rating_sum":0.0,
 		"contract":{},"last":{},"level":1,"xp":0,"skill_points":0,"training":{},"league":{},"previous_season":{},"wallet":0,"earnings":0,"season_form":{},"negotiations":{},"transfers":[],"club_cup":{},"national":{},"national_caps":0,"national_goals":0,"national_assists":0,"trophies":[],"message":"Bir akademi seç ve sahada kendini göster."}
 
@@ -71,6 +71,19 @@ static func load_saved(path:String=FILE) -> Dictionary:
 	if d.stage!="academy" and d.club=="":
 		return fresh()
 	d.save_version=SAVE_VERSION
+	d.composure=clampi(d.composure,0,100)
+	d.injury_risk=clampf(d.injury_risk,0.0,1.0)
+	d.injury_weeks=clampi(d.injury_weeks,0,2)
+	d.rested_matches=maxi(0,d.rested_matches)
+	if not d.story_tactic in ["","risk","safe"]:
+		d.story_tactic=""
+	if not d.story_pending.get("kind","") in ["injury","tactics"] or d.stage not in ["professional","academy"]:
+		d.story_pending={}
+	var story_entries:Array=[]
+	for entry in d.story_history:
+		if entry is Dictionary and entry.get("text",null) is String:
+			story_entries.append(entry)
+	d.story_history=story_entries.slice(-24)
 	d.growth_window=clean_growth(d.growth_window)
 	var valid_milestones:Array=[]
 	for entry in d.milestones:
@@ -173,7 +186,7 @@ static func selection(state:Dictionary) -> String:
 
 static func begin() -> bool:
 	ensure()
-	if not session.is_empty() or club(current.club).is_empty() or current.stage=="offer":
+	if not session.is_empty() or club(current.club).is_empty() or current.stage=="offer" or not current.get("story_pending",{}).is_empty():
 		return false
 	var kind:=selection(current)
 	if current.stage=="professional" and current.league.get("finished",false):
@@ -202,7 +215,7 @@ static func competition_fixture(kind:String,base:Dictionary,state:Dictionary) ->
 
 static func begin_competition(kind:String,base:Dictionary) -> bool:
 	ensure()
-	if not session.is_empty():
+	if not session.is_empty() or not current.get("story_pending",{}).is_empty():
 		return false
 	var fixture:=competition_fixture(kind,base,current)
 	if fixture.is_empty():
@@ -286,12 +299,19 @@ static func effective_profile(base:Dictionary,state:Dictionary={}) -> Dictionary
 	var bonus:Dictionary=source.get("training",{})
 	for key in SKILL_KEYS:
 		output[key]=clampi(int(base.get(key,60))+clampi(int(bonus.get(key,0)),0,64),35,99)
+	# Story choices affect actual match ratings without changing permanent training.
+	if int(source.get("injury_weeks",0))>0:
+		for key in ["speed","stamina","physical"]:
+			output[key]=maxi(35,int(output[key])-5)
+	var calm:=clampi(int(source.get("composure",50)),0,100)
+	output["pass"]=clampi(int(output["pass"])+roundi((calm-50.0)/15.0),35,99)
 	return output
 
 static func training_cost(base:Dictionary,key:String,state:Dictionary={}) -> int:
 	if not key in SKILL_KEYS or base.is_empty():
 		return 0
-	var value:int=effective_profile(base,state).get(key,60)
+	var source:=current if state.is_empty() else state
+	var value:int=clampi(int(base.get(key,60))+int(source.get("training",{}).get(key,0)),35,99)
 	if value>=99:
 		return 0
 	return 1 if value<75 else (2 if value<85 else 3)
@@ -446,6 +466,108 @@ static func update_milestones(state:Dictionary) -> void:
 	if not state.trophies.is_empty():
 		career_milestone(state,"first_trophy","İlk kariyer kupası")
 
+static func story_log(state:Dictionary,message:String) -> void:
+	var history:Array=state.get("story_history",[])
+	history.append({"season":int(state.get("league",{}).get("season",1)),"week":int(state.get("league",{}).get("round",0)),"text":message})
+	state.story_history=history.slice(-24)
+
+static func story_choice(state:Dictionary,choice:String) -> Dictionary:
+	var pending:Dictionary=state.get("story_pending",{})
+	if state.stage not in ["professional","academy"] or pending.is_empty():
+		return {}
+	var next:=state.duplicate(true)
+	if pending.kind=="injury":
+		if choice not in ["rest","play"]:
+			return {}
+		if choice=="rest" and state.stage=="academy":
+			next.rested_matches=int(next.get("rested_matches",0))+1
+			next.injury_weeks=0
+			next.injury_risk=maxf(0.0,float(next.injury_risk)-0.45)
+			next.message="Seçme randevun dinlenme için ertelendi; maç veya XP eklenmedi."
+		elif choice=="rest":
+			var fixture:=League.next_fixture(next.league,next.club)
+			if fixture.is_empty():
+				return {}
+			var home:String=next.club if fixture.home else fixture.opponent
+			var away:String=fixture.opponent if fixture.home else next.club
+			var score:=League.simulated_score(home,away,int(next.league.season),int(fixture.week)-1)
+			if not fixture.home:
+				score.reverse()
+			next.league=League.advance(next.league,next.club,score)
+			next.rested_matches=int(next.get("rested_matches",0))+1
+			next.injury_weeks=0
+			next.injury_risk=maxf(0.0,float(next.injury_risk)-0.45)
+			var salary:int=int(next.contract.get("salary",0))
+			var wages:int=salary if int(next.league.round)%4==0 else (roundi(salary*0.5) if next.league.round==League.WEEKS else 0)
+			next.wallet=clampi(int(next.wallet)+wages,0,2000000000)
+			next.earnings=clampi(int(next.earnings)+wages,0,2000000000)
+			if next.league.finished:
+				var rows:=League.standings(next.league)
+				if not rows.is_empty() and rows[0].id==next.club:
+					trophy(next,"league","Lig şampiyonu",next.club)
+				if int(next.season_form.get("matches",0))>=10 and season_average(next)>=7.8:
+					trophy(next,"performance","Sezon performans ödülü",next.club)
+			next.message="Dinlendin. Takım sensiz %d-%d biten maçını simülasyonla oynadı; kişisel maç ve XP yazılmadı." % score
+		else:
+			next.injury_weeks=maxi(1,int(next.injury_weeks))
+			next.injury_risk=clampf(float(next.injury_risk)+0.20,0.0,1.0)
+			next.message="Hafif sakatlığa rağmen sahaya çıkmayı seçtin. Hız, dayanıklılık ve fizik geçici olarak 5 puan düşük."
+	elif pending.kind=="tactics":
+		if choice not in ["risk","safe"]:
+			return {}
+		next.story_tactic=choice
+		next.message="Bir sonraki maçında baskı altında başarılı kilit pas ara." if choice=="risk" else "Bir sonraki maçında güvenli pasla topu koru."
+	else:
+		return {}
+	next.story_pending={}
+	story_log(next,next.message)
+	update_milestones(next)
+	return next
+
+static func choose_story(choice:String) -> bool:
+	ensure()
+	if not session.is_empty():
+		return false
+	var next:=story_choice(current,choice)
+	return not next.is_empty() and persist(next)
+
+static func update_story(state:Dictionary,e:Dictionary,grade:float,meaningful:bool,score:Array) -> void:
+	if state.stage not in ["professional","academy","offer"]:
+		return
+	# Actual next match events resolve the tactical promise. Resting never grants XP or a fabricated pass.
+	var tactic:String=state.get("story_tactic","")
+	if not tactic.is_empty():
+		var pressure_ok:=int(e.get("pressured_completed",0))
+		var attempts:=int(e.get("pass_attempts",0))
+		var losses:=int(e.get("losses",0))
+		var success:=meaningful and ((pressure_ok>=1 and int(e.get("key_passes",0))>=1 and losses<=2) if tactic=="risk" else (attempts>=3 and int(e.get("pass_completed",0))*4>=attempts*3 and losses<=1))
+		var trust_delta:= (5 if tactic=="risk" else 3) if success else (-4 if tactic=="risk" else -2)
+		state.trust=clampi(int(state.trust)+trust_delta,0,100)
+		state.composure=clampi(int(state.composure)+(4 if success else -2),0,100)
+		state.last.trust_change=int(state.last.trust_change)+trust_delta
+		state.story_tactic=""
+		story_log(state,("Riskli pas" if tactic=="risk" else "Güvenli oyun")+(" hedefi başarıldı." if success else " hedefi gerçekleşmedi."))
+	# Injury risk builds from measured fatigue and reduces through lighter workloads.
+	var stamina:=stamina_ratio(e)
+	var risk:=float(state.get("injury_risk",0.0))
+	if meaningful and stamina>=0.0:
+		var exertion:=clampf(float(e.get("seconds",0.0))/180.0,0.0,1.0)
+		risk+= maxf(0.0,0.60-stamina)*0.95*exertion - maxf(0.0,stamina-0.50)*0.35
+		if int(state.get("injury_weeks",0))>0:
+			risk+=0.15*exertion
+	state.injury_risk=clampf(risk,0.0,1.0)
+	if int(state.get("injury_weeks",0))>0:
+		state.injury_weeks=1 if state.injury_risk>=0.8 else maxi(0,int(state.injury_weeks)-1)
+	if state.stage=="offer" or state.league.get("finished",false) or not state.get("story_pending",{}).is_empty() or not meaningful:
+		return
+	if state.injury_risk>=0.48:
+		state.injury_weeks=1
+		state.story_pending={"kind":"injury"}
+		return
+	# Tactical choice follows a competitive game with some documented creative pressure.
+	if absi(int(score[0])-int(score[1]))<=1 and int(e.get("pressured_passes",0))>=2 and ((state.stage=="academy" and int(state.trial_count)==1) or (state.stage=="professional" and int(state.matches)>=2 and int(state.league.round)%3==2)):
+		state.story_pending={"kind":"tactics"}
+
 static func apply_result(state:Dictionary,kind:String,e:Dictionary,role:String,score:Array) -> Dictionary:
 	var next:=state.duplicate(true)
 	if kind in ["club_cup","national"]:
@@ -479,6 +601,7 @@ static func apply_result(state:Dictionary,kind:String,e:Dictionary,role:String,s
 				next.message="Seçmelerde yeterli performans gösteremedin. Tekrar dene veya başka akademi seç."
 		else:
 			next.message="İlk seçme tamamlandı. İkinci maçta güven kazanmaya devam et."
+		update_story(next,e,grade,meaningful,score)
 	elif kind in ["club_cup","national"]:
 		var comp:Dictionary=next.get(kind,{})
 		if comp.is_empty():
@@ -546,6 +669,8 @@ static func apply_result(state:Dictionary,kind:String,e:Dictionary,role:String,s
 				next.message="Lig sezonu tamamlandı. Puan tablosunu incele."
 			if next.league.round>season.round and meaningful:
 				evaluate_growth(next,e,role)
+			if next.league.round>season.round:
+				update_story(next,e,grade,meaningful,score)
 	next.coach_feedback=coach_note(e,role,grade,meaningful)
 	update_milestones(next)
 	return next
