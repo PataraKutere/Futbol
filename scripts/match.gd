@@ -92,7 +92,7 @@ func pitch() -> void:
 		for j in range(12):
 			box(Vector3(side*36,0.52,j*8.5-46.75),Vector3(0.12,1.04,8.4),Color("135370") if j%2 else Color("128069"))
 			var ad:=Label3D.new()
-			ad.text="FUTBOL   •   34" if j%2 else "SAHA   /   SPOR"
+			ad.text=["Demir Games","Demir A. Ş.","PataraKutere"][j%3]
 			ad.position=Vector3(side*35.90,0.54,j*8.5-46.75)
 			ad.rotation.y=-side*PI/2
 			ad.pixel_size=0.015
@@ -264,15 +264,15 @@ func _ready() -> void:
 		shadow.position.y=0.032
 		shadow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		athlete.add_child(shadow)
-	var marker := MeshInstance3D.new()
-	var ring := TorusMesh.new()
-	ring.inner_radius = 0.39
-	ring.outer_radius = 0.47
-	ring.rings = 20
-	ring.ring_segments = 8
-	marker.mesh = ring
-	marker.position.y = 0.035
-	marker.material_override = material(Color("#59f8d4"))
+	var marker:=Label3D.new()
+	marker.text="★"
+	marker.font_size=48
+	marker.pixel_size=0.008
+	marker.modulate=Color("#ffdc35")
+	marker.outline_size=5
+	marker.outline_modulate=Color("#433500")
+	marker.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+	marker.position.y=2.12
 	user.add_child(marker)
 	camera = Camera3D.new()
 	camera.fov = 62
@@ -414,7 +414,7 @@ func pass_target(p: CharacterBody3D, through: bool = false, intent: Vector3 = Ve
 
 func pass_speed(distance:float, quality:float=1.0) -> float:
 	# Preserve a receiving speed at the target, accounting for rolling resistance.
-	return clampf(sqrt(3.3*maxf(0.0,distance)+100.0)*clampf(quality,0.90,1.15),8.0,19.0)
+	return clampf(sqrt(4.2*maxf(0.0,distance)+156.0)*clampf(quality,0.90,1.15),11.0,23.0)
 
 func play_pass(p: CharacterBody3D, through: bool, intent: Vector3 = Vector3.ZERO, lob:bool=false) -> bool:
 	var receiver:=select_pass_receiver(p,through,intent)
