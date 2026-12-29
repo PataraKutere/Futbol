@@ -43,6 +43,7 @@ var match_passes: Array[int]=[0,0]
 var match_pass_completed: Array[int]=[0,0]
 var last_pass_side := -1
 var pass_awaited := false
+var last_pass_distance:=0.0
 
 func material(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -267,9 +268,10 @@ func _ready() -> void:
 	var marker:=Label3D.new()
 	marker.text="★"
 	marker.font_size=48
-	marker.pixel_size=0.008
+	marker.pixel_size=0.010
 	marker.modulate=Color("#ffdc35")
-	marker.outline_size=5
+	marker.outline_size=8
+	marker.no_depth_test=true
 	marker.outline_modulate=Color("#433500")
 	marker.billboard=BaseMaterial3D.BILLBOARD_ENABLED
 	marker.position.y=2.12
@@ -356,6 +358,7 @@ func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, cur
 		receive_window=clampf(flat(target-ball.position).length()/maxf(6.0,strength*0.72)+0.8,0.7,5.0)
 		pass_awaited=true
 		last_pass_side=p.team
+		last_pass_distance=flat(target-ball.position).length()
 	elif kind=="shot":
 		match_shots[p.team]+=1
 	ball.strike(d,clampf(strength,3,29),loft,curl)
@@ -576,9 +579,10 @@ func update_carrier(delta: float) -> void:
 			# Cushion first touch via a physical impulse without teleporting the ball.
 			var incoming_planar:=flat(ball.linear_velocity)
 			var touch_skill:float=carrier.skill("dribble")
-			var deflection:=clampf((incoming_planar.length()-11.0*touch_skill)*0.20,0,2.4)
+			var first_touch_softness:=lerpf(0.98,0.86,smoothstep(6.0,32.0,last_pass_distance)) if carrier!=release_player else 0.94
+			var deflection:=clampf((incoming_planar.length()-11.0*touch_skill)*0.10*(1.0-first_touch_softness)*5.0,0,1.15)
 			var controlled_velocity: Vector3=flat(carrier.velocity)+carrier.facing*0.95+incoming_planar.normalized()*deflection
-			ball.apply_central_impulse((controlled_velocity-incoming_planar)*ball.mass*clampf(0.90*touch_skill,0.75,0.98))
+			ball.apply_central_impulse((controlled_velocity-incoming_planar)*ball.mass*clampf(first_touch_softness*touch_skill,0.85,0.99))
 	if is_instance_valid(carrier):
 		var pace:=flat(carrier.velocity).length()
 		var heading:Vector3=flat(carrier.velocity).normalized() if pace>1.2 else carrier.facing
