@@ -563,8 +563,8 @@ func update_carrier(delta: float) -> void:
 				continue
 			var distance:=flat(p.position-ball.position).length()
 			var incoming:=flat(ball.linear_velocity-p.velocity).length()
-			var reach:float=1.45 if receiver else (1.15 if p==user else 1.02)
-			var max_incoming:float=(25.0 if receiver else 18.0)*p.skill("dribble")
+			var reach:float=1.55 if receiver else (1.15 if p==user else 1.08)
+			var max_incoming:float=(28.0 if receiver else 18.0)*p.skill("dribble")
 			if distance<=reach and incoming<=max_incoming and ball.linear_velocity.y<2.0:
 				var quality:float=distance-(0.28 if receiver else 0.0)
 				if quality<closest:
@@ -842,7 +842,7 @@ func team_step(dt: float) -> void:
 			target=Vector3(p.position.x*0.58*attack_width[p.team],0,side*50)
 			var danger := clearance(p.position,p.team)<2.9
 			if cooldown<=0 and held_time>0.18:
-				if p.position.z*side>29 and absf(p.position.x)<13 and (clearance(p.position,p.team)>1.4 or p.position.z*side>40):
+				if p.position.z*side>25 and absf(p.position.x)<15 and (clearance(p.position,p.team)>1.4 or p.position.z*side>40):
 					var keeper=players[21 if p.team==0 else 10]
 					kick(p,Vector3(-2.2 if keeper.position.x>=0 else 2.2,0,side*52.5),24,1.5,0,"shot")
 				elif (danger and held_time>0.85) or held_time>3.5*attack_tempo[p.team] or (request>0 and p.team==0):
