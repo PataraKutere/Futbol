@@ -3,6 +3,7 @@ extends RefCounted
 const FILE:="user://career_v1.json"
 const League=preload("res://scripts/league.gd")
 const Profile=preload("res://scripts/profile.gd")
+const Competitions=preload("res://scripts/competitions.gd")
 const SKILL_KEYS:=["speed","shot","pass","dribble","defense","stamina","physical"]
 const CLUBS:=[
 	{"id":"marmara","name":"Marmara Yıldızları","level":"Yerel akademi","threshold":6.25,"salary":12500,"color":"#277bad"},
@@ -21,7 +22,7 @@ static var save_path:=FILE
 static func fresh() -> Dictionary:
 	return {"stage":"academy","club":"","trial_count":0,"trial_sum":0.0,"trial_engaged":0,"academy_matches":0,
 		"trust":45,"matches":0,"starts":0,"sub_apps":0,"goals":0,"assists":0,"rating_sum":0.0,
-		"contract":{},"last":{},"level":1,"xp":0,"skill_points":0,"training":{},"league":{},"previous_season":{},"wallet":0,"earnings":0,"season_form":{},"negotiations":{},"transfers":[],"message":"Bir akademi seç ve sahada kendini göster."}
+		"contract":{},"last":{},"level":1,"xp":0,"skill_points":0,"training":{},"league":{},"previous_season":{},"wallet":0,"earnings":0,"season_form":{},"negotiations":{},"transfers":[],"club_cup":{},"national":{},"national_caps":0,"national_goals":0,"national_assists":0,"trophies":[],"message":"Bir akademi seç ve sahada kendini göster."}
 
 static func club(id:String) -> Dictionary:
 	for c in CLUBS+PRO_CLUBS:
@@ -83,13 +84,25 @@ static func load_saved(path:String=FILE) -> Dictionary:
 		d.league=League.restore(d.league,d.club)
 		var c:=club(d.club)
 		d.contract={"salary":clampi(int(d.contract.get("salary",c.salary)),1000,1000000),"seasons":clampi(int(d.contract.get("seasons",1)),1,4),"club":d.club}
+		normalize_competitions(d)
 	return d
 
 static func ensure() -> void:
 	if current.is_empty():
 		current=load_saved(save_path)
-	if current.stage=="professional" and current.league.is_empty():
-		current.league=League.fresh(current.club)
+	if current.stage=="professional":
+		if current.league.is_empty():
+			current.league=League.fresh(current.club)
+		normalize_competitions(current)
+
+static func normalize_competitions(state:Dictionary) -> void:
+	for key in ["club_cup","national"]:
+		var comp:Dictionary=state.get(key,{})
+		if int(comp.get("season",0))!=int(state.league.season) or not comp.get("status","") in ["active","eliminated","champion"] or not comp.get("history",[]) is Array:
+			state[key]=Competitions.fresh(int(state.league.season))
+		else:
+			comp.round=clampi(int(comp.get("round",0)),0,3)
+			state[key]=comp
 
 static func persist(next:Dictionary) -> bool:
 	if not save(next,save_path):
@@ -136,6 +149,42 @@ static func begin() -> bool:
 			return false
 		session.merge(fixture,true)
 	return true
+
+static func competition_fixture(kind:String,base:Dictionary,state:Dictionary) -> Dictionary:
+	if state.stage!="professional" or not kind in ["club_cup","national"]:
+		return {}
+	var comp:Dictionary=state.get(kind,{})
+	if comp.is_empty():
+		comp=Competitions.fresh(int(state.league.season))
+	var nation:String=comp.get("country","")
+	if kind=="national" and nation.is_empty():
+		nation=str(base.get("country",""))
+		if not Competitions.eligible(state,nation,Profile.rating(effective_profile(base,state)),season_average(state)):
+			return {}
+	return Competitions.cup_fixture(comp,int(state.league.round),kind,state.club,nation)
+
+static func begin_competition(kind:String,base:Dictionary) -> bool:
+	ensure()
+	if not session.is_empty():
+		return false
+	var fixture:=competition_fixture(kind,base,current)
+	if fixture.is_empty():
+		return false
+	var next:=current.duplicate(true)
+	if kind=="national" and next.national.country.is_empty():
+		next.national.country=fixture.country
+		if not persist(next):
+			return false
+	session={"kind":kind,"club":current.club,"serial":current.matches+current.academy_matches+1}
+	session.merge(fixture,true)
+	return true
+
+static func trophy(state:Dictionary,kind:String,title:String,subject:String) -> void:
+	var season:int=int(state.league.season)
+	for won in state.trophies:
+		if won.get("kind")==kind and int(won.get("season"))==season:
+			return
+	state.trophies.append({"kind":kind,"title":title,"subject":subject,"season":season})
 
 static func events() -> Dictionary:
 	return {"seconds":0.0,"goals":0,"assists":0,"shots":0,"pass_attempts":0,"pass_completed":0,"recoveries":0,
@@ -226,6 +275,11 @@ static func train(base:Dictionary,key:String) -> bool:
 
 static func apply_result(state:Dictionary,kind:String,e:Dictionary,role:String,score:Array) -> Dictionary:
 	var next:=state.duplicate(true)
+	if kind in ["club_cup","national"]:
+		var comp:Dictionary=state.get(kind,{})
+		var country:String=comp.get("country","")
+		if comp.is_empty() or Competitions.cup_fixture(comp,int(state.league.round),kind,state.club,country).is_empty():
+			return next
 	var result:=signi(int(score[0])-int(score[1]))
 	var grade:=rating(e,role,result)
 	var engagement:=involved(e)
@@ -252,6 +306,30 @@ static func apply_result(state:Dictionary,kind:String,e:Dictionary,role:String,s
 				next.message="Seçmelerde yeterli performans gösteremedin. Tekrar dene veya başka akademi seç."
 		else:
 			next.message="İlk seçme tamamlandı. İkinci maçta güven kazanmaya devam et."
+	elif kind in ["club_cup","national"]:
+		var comp:Dictionary=next.get(kind,{})
+		if comp.is_empty():
+			comp=Competitions.fresh(int(next.league.season))
+		var identity:String=comp.get("country",next.club) if kind=="national" else next.club
+		var fixture:=Competitions.cup_fixture(comp,int(next.league.round),kind,next.club,identity)
+		if fixture.is_empty():
+			return next
+		next[kind]=Competitions.result(comp,score,identity,fixture.opponent)
+		var played:Dictionary=next[kind].history[-1]
+		next.last.penalties=played.penalties
+		if kind=="national":
+			next.national_caps+=1
+			next.national_goals+=int(e.get("goals",0))
+			next.national_assists+=int(e.get("assists",0))
+		else:
+			next.trust=clampi(next.trust+roundi(delta*0.5),0,100)
+		if next[kind].status=="champion":
+			trophy(next,kind,"Milli kupa şampiyonu" if kind=="national" else "Kulüp kupası şampiyonu",identity)
+		var result_text:String="Turu geçtin" if played.win else "Turnuvadan elendin"
+		if not played.penalties.is_empty():
+			result_text+=" • Simüle penaltılar %d-%d" % [played.penalties[0],played.penalties[1]]
+		next.message=result_text
+		next.last.trust_change=roundi(delta*0.5) if kind=="club_cup" else 0
 	elif kind=="reserve":
 		next.academy_matches+=1
 		next.trust=clampi(next.trust+delta,0,100)
@@ -286,6 +364,12 @@ static func apply_result(state:Dictionary,kind:String,e:Dictionary,role:String,s
 				next.last.wages=wages
 				next.last.bonus=bonus
 			if next.league.finished:
+				var rows:=League.standings(next.league)
+				if not rows.is_empty() and rows[0].id==next.club:
+					trophy(next,"league","Lig şampiyonu",next.club)
+				var final_form:Dictionary=next.season_form
+				if int(final_form.get("matches",0))>=10 and season_average(next)>=7.8:
+					trophy(next,"performance","Sezon performans ödülü",next.club)
 				next.message="Lig sezonu tamamlandı. Puan tablosunu incele."
 	return next
 
@@ -307,6 +391,7 @@ static func sign_offer() -> bool:
 	next.stage="professional"
 	next.contract={"salary":c.salary,"seasons":1,"club":current.club}
 	next.league=League.fresh(current.club)
+	normalize_competitions(next)
 	next.trust=clampi(next.trust,48,72)
 	next.message="İlk profesyonel sözleşmeni imzaladın. Forma rekabeti başladı."
 	return persist(next)
@@ -408,6 +493,7 @@ static func accept_contract(base:Dictionary,offer_id:String) -> bool:
 	next.wallet=clampi(next.wallet+int(selected.bonus),0,2000000000)
 	next.earnings=clampi(next.earnings+int(selected.bonus),0,2000000000)
 	next.league=League.fresh(new_club,new_year)
+	normalize_competitions(next)
 	next.season_form={}
 	next.negotiations={}
 	next.message="Yeni kulübüne transfer oldun!" if new_club!=old_club else "Sözleşme kararı tamamlandı, yeni sezon başladı."
@@ -423,7 +509,7 @@ static func abandon() -> bool:
 	if session.is_empty():
 		return true
 	var next:=current.duplicate(true)
-	if next.stage=="professional":
+	if next.stage=="professional" and session.kind!="national":
 		next.trust=maxi(0,next.trust-3)
 	next.message="Maçtan ayrıldın; maç sonucu ve istatistikler kaydedilmedi."
 	if not persist(next):

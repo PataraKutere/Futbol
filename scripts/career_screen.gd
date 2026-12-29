@@ -2,6 +2,7 @@ extends Control
 
 const Career=preload("res://scripts/career.gd")
 const League=preload("res://scripts/league.gd")
+const Competitions=preload("res://scripts/competitions.gd")
 const Profile=preload("res://scripts/profile.gd")
 var content:VBoxContainer
 var info:Label
@@ -165,8 +166,36 @@ func render() -> void:
 		label(right,"Top kazanma %d • Kayıp %d" % [e.recoveries,e.losses],17)
 		label(right,"Güven %+d" % d.last.trust_change,18)
 		label(right,"+%d XP • +%d gelişim puanı" % [d.last.get("xp",0),d.last.get("earned_points",0)],16,Color("#72eac3"))
+		var penalties:Array=d.last.get("penalties",[])
+		if not penalties.is_empty():
+			label(right,"Penaltılar (simüle): %d-%d" % [penalties[0],penalties[1]],16)
 		if int(d.last.get("wages",0))+int(d.last.get("bonus",0))>0:
 			label(right,"Maaş ₺%d • Prim ₺%d" % [d.last.get("wages",0),d.last.get("bonus",0)],16,Color("#72eac3"))
+	if d.stage=="professional":
+		var competitions:=panel(content)
+		label(competitions,"KUPALAR VE MİLLİ TAKIM",24)
+		for kind in ["club_cup","national"]:
+			var comp:Dictionary=d[kind]
+			var is_national:bool=kind=="national"
+			var card:=panel(competitions)
+			label(card,("Milli kupa" if is_national else "Kulüp kupası")+" • "+Competitions.status_text(comp),21,Color("#72eac3"))
+			var fixture:=Career.competition_fixture(kind,Profile.current,d)
+			if not fixture.is_empty():
+				label(card,fixture.label+" • "+fixture.opponent_name,18)
+				button(card,"Milli maça çık" if is_national else "Kupa maçına çık",launch_competition.bind(kind),true)
+			elif comp.status=="active":
+				if is_national and comp.country.is_empty():
+					label(card,"Davet: en az 64 GEN, 65 güven, 6,7 sezon ortalaması ve 4. hafta.",16,Color("#adc5cd"))
+				else:
+					var waits: Array=[4,8,12] if is_national else [2,6,10]
+					label(card,"Sonraki tur lig haftası %d tamamlanınca açılır." % waits[clampi(int(comp.round),0,2)],16)
+			if not comp.history.is_empty():
+				var last_game:Dictionary=comp.history[-1]
+				label(card,"Son maç %d - %d" % [last_game.score[0],last_game.score[1]]+(" • Penaltılar %d-%d (sim.)" % [last_game.penalties[0],last_game.penalties[1]] if not last_game.penalties.is_empty() else ""),16)
+		label(competitions,"Milli maç %d  •  Gol %d  •  Asist %d" % [d.national_caps,d.national_goals,d.national_assists],18)
+		label(competitions,"Ödül ve kupalar: %d" % d.trophies.size(),21)
+		for award in d.trophies.slice(-8):
+			label(competitions,"%d. sezon • %s" % [award.season,award.title],17,Color("#72eac3"))
 	if d.stage=="professional" and d.league.finished:
 		var market:=panel(content)
 		label(market,"TRANSFER VE SÖZLEŞME DÖNEMİ",24)
@@ -269,6 +298,12 @@ func accept() -> void:
 		render()
 	else:
 		info.text="Sözleşme kaydedilemedi."
+
+func launch_competition(kind:String) -> void:
+	if Career.begin_competition(kind,Profile.current):
+		get_tree().change_scene_to_file("res://main.tscn")
+	else:
+		info.text="Turnuva maçı henüz açılmadı."
 
 func launch() -> void:
 	if Career.begin():

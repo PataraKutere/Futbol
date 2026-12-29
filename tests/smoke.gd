@@ -2,6 +2,7 @@ extends SceneTree
 
 const Career=preload("res://scripts/career.gd")
 const League=preload("res://scripts/league.gd")
+const Competitions=preload("res://scripts/competitions.gd")
 const Profile=preload("res://scripts/profile.gd")
 var failures := 0
 
@@ -431,6 +432,70 @@ func run() -> void:
 	var transfer_save:=Career.load_saved(Career.save_path)
 	check(transfer_save.club=="zirve" and transfer_save.contract.salary==negotiated.salary and transfer_save.wallet==Career.current.wallet,"contract and wallet survive reload")
 	check(Career.offers(elite,transfer_save).is_empty(),"no mid-season transfer offers")
+	check(Career.competition_fixture("club_cup",elite,Career.current).is_empty(),"cup locked before league week two")
+	var comp_state:=Career.current.duplicate(true)
+	for week in range(4):
+		comp_state.league=League.advance(comp_state.league,comp_state.club,[1,0])
+	comp_state.trust=85
+	comp_state.season_form={"matches":4,"rating_sum":30.0,"goals":4,"assists":2}
+	check(Career.persist(comp_state),"competition fixture season setup")
+	var inactive:=comp_state.duplicate(true)
+	inactive.trust=30
+	check(Career.competition_fixture("national",elite,inactive).is_empty(),"national invitation requires selection threshold")
+	check(not Career.competition_fixture("national",elite,Career.current).is_empty(),"national invitation from form and rating")
+	var before_national:=Career.current.duplicate(true)
+	check(Career.begin_competition("national",elite),"national match session")
+	check(Career.session.country=="Türkiye","national selection uses player's nationality")
+	check(Career.abandon() and Career.current.national_caps==0 and Career.current.trust==before_national.trust,"abandoned national match has no result or club penalty")
+	check(Career.begin_competition("national",elite),"national fixture retry")
+	Profile.current=elite
+	var national_match=load("res://main.tscn").instantiate()
+	root.add_child(national_match)
+	await physics_frame
+	national_match.set_physics_process(false)
+	check(national_match.match_kind=="national" and national_match.players.size()==22 and national_match.on_field,"actual playable national scene")
+	check(national_match.user.shirt==Color("#b53238"),"national team kit applied")
+	national_match.career_stats=good.duplicate(true)
+	national_match.score=[2,0]
+	national_match.complete_career()
+	check(national_match.result_saved and Career.current.national_caps==1,"national result saved from actual scene")
+	check(Career.current.matches==before_national.matches and Career.current.league.round==4,"national game does not advance club league")
+	national_match.queue_free()
+	await process_frame
+	check(not Career.begin_competition("national",elite),"next national round waits for week eight")
+	check(Career.begin_competition("club_cup",elite) and Career.finish(good,"ST",[2,0]),"club cup result recorded")
+	check(Career.current.club_cup.round==1 and Career.current.league.round==4,"club cup retains league fixture")
+	var late:=Career.current.duplicate(true)
+	for week in range(4,12):
+		late.league=League.advance(late.league,late.club,[1,0])
+	check(Career.persist(late),"advance fixture calendar for finals")
+	for kind in ["club_cup","national"]:
+		for j in range(2):
+			check(Career.begin_competition(kind,elite) and Career.finish(good,"ST",[2,0]),kind+" knockout round")
+	check(Career.current.club_cup.status=="champion" and Career.current.national.status=="champion","both cups won")
+	check(Career.current.national_caps==3 and Career.current.national_goals==3,"national career counts separate")
+	var trophies: Array=Career.current.trophies
+	var kinds:Array=[]
+	for award in trophies:
+		kinds.append(award.kind)
+	check(kinds.has("club_cup") and kinds.has("national") and kinds.has("league"),"actual trophies awarded")
+	check(not Career.begin_competition("club_cup",elite) and not Career.begin_competition("national",elite),"completed tournaments cannot be replayed")
+	check(Career.apply_result(Career.current,"national",good,"ST",[5,0])==Career.current,"invalid replay cannot award XP")
+	var draw_a:=Competitions.result(Competitions.fresh(1),[1,1],"marmara","hisar")
+	var draw_b:=Competitions.result(Competitions.fresh(1),[1,1],"marmara","hisar")
+	check(draw_a==draw_b and draw_a.history[0].penalties.size()==2,"draw resolves deterministic simulated penalties")
+	var competition_reload:=Career.load_saved(Career.save_path)
+	check(competition_reload.national_caps==3 and competition_reload.trophies.size()==trophies.size(),"national and trophies persist")
+	var cups_hub=load("res://career.tscn").instantiate()
+	root.add_child(cups_hub)
+	await process_frame
+	var found_awards:=false
+	for control in cups_hub.find_children("*","Label",true,false):
+		if control.text.begins_with("Ödül ve kupalar"):
+			found_awards=true
+	check(found_awards,"competition UI renders awards")
+	cups_hub.queue_free()
+	await process_frame
 
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Career.save_path))
 	Career.current={}

@@ -177,10 +177,10 @@ func _ready() -> void:
 	var club_color:=Color.TRANSPARENT
 	var enemy_color:=Color.TRANSPARENT
 	if career_match:
-		club_color=Color(Career.club(Career.session.club).color)
+		club_color=Color(Career.session.get("self_color",Career.club(Career.session.club).color))
 		var opponent:=League.opponent(str(Career.session.get("opponent","")))
-		if not opponent.is_empty():
-			enemy_color=Color(opponent.color)
+		if Career.session.has("enemy_color") or not opponent.is_empty():
+			enemy_color=Color(Career.session.get("enemy_color",opponent.get("color","#b43b49")))
 			if Vector3(club_color.r,club_color.g,club_color.b).distance_to(Vector3(enemy_color.r,enemy_color.g,enemy_color.b))<0.38:
 				enemy_color=Color("#e4e0d0")
 	var profile:Dictionary=Career.effective_profile(Profile.current) if career_match else Profile.current
@@ -919,7 +919,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var remaining := maxi(0,240-int(clock))
 	var opposition:=League.opponent(str(Career.session.get("opponent",""))) if career_match else {}
-	controls.hud = "%02d:%02d   %d - %d  %s" % [remaining/60,remaining%60,score[0],score[1],opposition.get("short","")]
+	controls.hud = "%02d:%02d   %d - %d  %s" % [remaining/60,remaining%60,score[0],score[1],Career.session.get("short",opposition.get("short","")) if career_match else ""]
 	controls.status = notice if notice_time > 0 else ""
 	controls.stamina = user.stamina
 	controls.possession = "Top sende" if carrier==user else ("Takımında" if is_instance_valid(carrier) and carrier.team==0 else ("Rakipte" if is_instance_valid(carrier) else "Boş top"))

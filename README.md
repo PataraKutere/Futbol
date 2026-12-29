@@ -1,5 +1,7 @@
 # FUTBOL — Sıfırdan Efsaneye
 Android için çevrimdışı 3D futbolcu kariyer simülasyonu.
+## 0.11.0
+Kulüp kupası ve milli kupa gerçek 11'e 11 maç motoruyla çeyrek final, yarı final ve final olarak oynanır. Kulüp kupası 2, 6, 10. lig haftaları; milli kupa 4, 8, 12. haftalarda açılır. Milli davet için en az 64 GEN, 65 güven, 6,7 sezon formu ve geçerli milliyet gerekir. Milli takım seçildiğinde formalar ve rakip ülke değişir. Kupa maçları lig fikstürünü ilerletmez; milli maç, gol ve asistler ayrı kaydedilir. Berabere biten eleme maçlarında penaltılar açıkça deterministik simüle edilir (elle penaltı serisi henüz yok). Gerçek kazanılan lig/kupa şampiyonlukları ve 7,8+ sezon ortalamasıyla en az 10 maç performans ödülü kariyerde saklanır.
 ## 0.10.0
 Sezon bitiminde transfer dönemi açılır. Form, genel puan, güven ve performans yeni kulüp tekliflerini belirler. Mevcut sözleşmeye devam edebilir veya yenileyebilir, yeni kulüp teklifini kabul/reddedebilir ve bir defa %10 maaş karşı teklifi yapabilirsin. Transfer mevcut kayıt, özellikler, kariyer toplamları ve geçmişi korur; yeni kulüpte güven başlangıcı ve fikstür değişir. Her dört lig haftasında oyun içi maaş, 14. haftada yarım aylık ücret ve başarılı galibiyette maç primi ödenir. İmza primi yalnız kabul edilen transferde bir kez eklenir. Tüm tutarlar tamamen oyun içidir; gerçek ödeme, reklam veya satın alma yok. Eski kayıtlar bakiye ve transfer alanları için varsayılanlarla açılır.
 ## 0.9.0
