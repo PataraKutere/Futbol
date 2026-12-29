@@ -19,6 +19,10 @@ var vy:=0.0
 var ball:Node3D
 var start:Button
 var drill:=0
+var sprint_taps:=0
+var sprint_time:=0.0
+var sprint_started:=false
+var sprint_distance:=0.0
 var turns:=0
 var accuracy:=[0,0]
 var arena:Node3D
@@ -301,6 +305,13 @@ func ready_touch() -> bool:
 	return vy<0 and ball.position.y>=0.12 and ball.position.y<=0.64
 
 func _process(dt:float) -> void:
+	if drill==3 and sprint_started:
+		sprint_time+=dt
+		stats.text="Sprint • %.1f / 8 sn • %d adım" % [sprint_time,sprint_taps]
+		avatar.animate(dt,0)
+		if sprint_time>=8.0:
+			finish_sprint()
+		return
 	if drill in [1,2]:
 		step_drill(dt)
 		return
@@ -317,6 +328,15 @@ func _process(dt:float) -> void:
 		next_drop()
 
 func start_match() -> void:
+	if fresh and drill==3:
+		if not sprint_started:
+			sprint_started=true
+			start.text="KOŞ • Seri dokun"
+		else:
+			sprint_taps+=1
+			sprint_distance=minf(9.0,sprint_distance+0.12)
+			avatar.position.z=-sprint_distance
+		return
 	if fresh and attempts>=10 and drill<3:
 		if drill==0:
 			begin_drill()
@@ -430,6 +450,20 @@ func step_drill(dt:float) -> void:
 	data.shot=42+accuracy[1]*4
 	stats.text="Pas %d/5   •   Şut %d/5   •   %d GEN" % [accuracy[0],accuracy[1],Profile.rating(data)]
 	info.text="Top sürme %d   •   Pas %d   •   Şut %d" % [data.dribble,data.pass,data.shot]
+	start.text="Sprint testine başla"
+	info.text="8 saniye boyunca seri dokunarak hız ve dayanıklılığını göster."
+	gate.hide()
+	cursor.hide()
+	ball.hide()
+
+func finish_sprint() -> void:
+	sprint_started=false
+	drill=4
+	var build:=clampi(roundi((data.weight-70)*0.16+(data.height-178)*0.12),-5,5)
+	data.speed=clampi(40+roundi(sprint_taps*0.35)-build,35,65)
+	data.stamina=clampi(42+roundi(sprint_taps*0.28),40,65)
+	stats.text="Hız %d • Dayanıklılık %d • GEN %d" % [data.speed,data.stamina,Profile.rating(data)]
+	info.text="Seçmeler tamamlandı. Özelliklerin performansına göre belirlendi."
 	start.text="Kaydet ve kariyere geç"
 
 func _notification(what:int)->void:
