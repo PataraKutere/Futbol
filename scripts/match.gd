@@ -833,7 +833,7 @@ func dribble_lane(p:CharacterBody3D,side:float) -> Vector3:
 		var endpoint:=flat(p.position)+direction*4.4
 		endpoint.x=clampf(endpoint.x,-31.5,31.5)
 		endpoint.z=clampf(endpoint.z,-50.5,50.5)
-		var value:=direction.dot(forward)*2.1+direction.dot(flat(p.velocity).normalized())*0.65
+		var value:=direction.dot(forward)*2.65+direction.dot(flat(p.velocity).normalized())*0.65
 		for q in players:
 			if q==p:
 				continue
@@ -864,17 +864,26 @@ func try_progressive_pass(p:CharacterBody3D,side:float) -> bool:
 	for q in players:
 		if q==p or q.team!=p.team or q.is_keeper or likely_offside(q,p.team):
 			continue
-		var candidate:=q.position+flat(q.velocity)*0.32
-		var gain:float=(candidate.z-p.position.z)*side
-		var distance:=flat(candidate-p.position).length()
-		var space:=clearance(candidate,p.team)
-		if gain<4.5 or distance>24.0 or absf(candidate.x)>25.0 or space<1.6 or not safe_lane(p,candidate):
-			continue
-		var value:=gain+minf(5.0,space)*1.4-distance*0.17
-		if value>best:
-			best=value
-			aim=candidate
-			receiver=q
+		# A runner must be onside *when the ball leaves*, but the destination
+		# may be beyond the defender line. Try both his feet and open grass.
+		var at_feet:=q.position+flat(q.velocity)*0.32
+		var candidates:Array[Vector3]=[at_feet]
+		if q!=user or q.velocity.z*side>1.0:
+			var into_space:=q.position+flat(q.velocity)*0.42+Vector3(0,0,side*3.0)
+			into_space.z=clampf(into_space.z,-49.5,49.5)
+			if flat(into_space-q.position).length()<6.5:
+				candidates.append(into_space)
+		for candidate in candidates:
+			var gain:float=(candidate.z-p.position.z)*side
+			var distance:=flat(candidate-p.position).length()
+			var space:=clearance(candidate,p.team)
+			if gain<4.5 or distance>27.0 or absf(candidate.x)>25.0 or space<1.65 or not safe_lane(p,candidate):
+				continue
+			var value:=gain+minf(6.0,space)*1.4-distance*0.17
+			if value>best:
+				best=value
+				aim=candidate
+				receiver=q
 	if receiver!=null and kick(p,aim,pass_speed(flat(aim-ball.position).length(),p.skill("pass")),0.12,0.0,"pass",receiver):
 		passes+=1
 		return true
@@ -1068,7 +1077,7 @@ func team_step(dt: float) -> void:
 				var goal_open:bool=safe_lane(p,Vector3(0,0,side*52.5))
 				var shot_depth:float=p.position.z*side
 				var long_shot_rest:float=clock-last_long_shot[p.team]
-				var edge_range:float=25.0 if match_shots[p.team]==0 else 30.0
+				var edge_range:float=27.0 if match_shots[p.team]==0 else 31.0
 				var open_edge_shot:bool=shot_depth>edge_range and absf(p.position.x)<13 and held_time>0.85 and p.facing.dot(goal_direction)>0.62 and long_shot_rest>14.0 and ((danger and open_lane<2.7) or (goal_open and held_time>1.55 and open_lane<3.6))
 				if try_progressive_pass(p,side):
 					pass
