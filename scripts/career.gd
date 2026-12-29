@@ -87,9 +87,34 @@ static func load_saved(path:String=FILE) -> Dictionary:
 		normalize_competitions(d)
 	return d
 
+static func save_resume() -> bool:
+	if not session.has("resume"):
+		return false
+	var path:=save_path+".match"
+	var f:=FileAccess.open(path+".tmp",FileAccess.WRITE)
+	if not f:
+		return false
+	f.store_var(session)
+	f.close()
+	return DirAccess.rename_absolute(path+".tmp",path)==OK
+
+static func load_resume() -> void:
+	var f:=FileAccess.open(save_path+".match",FileAccess.READ)
+	if not f:
+		return
+	var data=f.get_var(false)
+	f.close()
+	if data is Dictionary and data.has("resume") and data.get("club")==current.get("club") and int(data.get("serial",-1))==int(current.matches)+int(current.academy_matches)+1:
+		session=data
+
+static func clear_resume() -> void:
+	if FileAccess.file_exists(save_path+".match"):
+		DirAccess.remove_absolute(save_path+".match")
+
 static func ensure() -> void:
 	if current.is_empty():
 		current=load_saved(save_path)
+		load_resume()
 	if current.stage=="professional":
 		if current.league.is_empty():
 			current.league=League.fresh(current.club)
@@ -400,6 +425,7 @@ static func finish(e:Dictionary,role:String,score:Array) -> bool:
 	if not persist(next):
 		return false
 	session={}
+	clear_resume()
 	return true
 
 static func sign_offer() -> bool:
@@ -535,4 +561,5 @@ static func abandon() -> bool:
 	if not persist(next):
 		return false
 	session={}
+	clear_resume()
 	return true
