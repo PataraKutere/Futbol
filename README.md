@@ -1,5 +1,7 @@
 # FUTBOL — Sıfırdan Efsaneye
 Android için çevrimdışı 3D futbolcu kariyer simülasyonu.
+## 0.12.4
+ŞUT düğmesine kısa dokunuş yerden, güç %40 ve üstünde havadan vurur. Yatay yön verilmezse kalecinin uzak köşesi seçilir. Top sendeyken LOB (klavyede L) havadan pas verir. Fizik yarıçapı 11 cm kalırken uzak çekimlerde topun görseli büyür. Sarı halka kaldırıldı. Yer direnci, ilk kontrol, şut tepkisi, çevrimdışı saha sesleri ve kamera güncellendi. Kariyer kayıtları değişmedi.
 ## 0.12.3
 Koşu ritmine bağlı değişken top kontrol kuvveti ve ayak bileği hareketi, yakın mesafede açı kapatan kaleci, topun yüksekliğine göre kurtarış pozu ve hücumda takım arkadaşlarıyla mesafe koruma. Kariyer kayıt biçimi değişmedi.
 ## 0.12.2 — Pas hedefi ve top hızı

@@ -22,6 +22,8 @@ var last_touch := 0
 var finished := false
 var carrier: CharacterBody3D
 var touch_delay := 0.0
+var sounds:=preload("res://scripts/sfx.gd").new()
+var impact:=0.0
 var shot_charge := 0.0
 var intended_receiver: CharacterBody3D
 var release_player: CharacterBody3D
@@ -56,6 +58,7 @@ func box(p: Vector3, s: Vector3, c: Color, solid: bool = false) -> MeshInstance3
 		var bounds := BoxShape3D.new()
 		bounds.size = s
 		shape.shape = bounds
+		if absf(p.z)>52.0: body.add_to_group("goal_frame")
 		body.position = p
 		body.add_child(shape)
 		add_child(body)
@@ -178,6 +181,12 @@ func _ready() -> void:
 	ball = Football.new()
 	ball.name = "Ball"
 	add_child(ball)
+	add_child(sounds)
+	ball.max_contacts_reported=4
+	ball.contact_monitor=true
+	ball.body_entered.connect(func(body:Node):
+		if body.is_in_group("goal_frame"): sounds.play("post")
+	)
 	referee=Player.new()
 	referee.setup(0,Vector3(7,0,0),false,0)
 	referee.collision_layer=0
@@ -312,6 +321,8 @@ func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, cur
 		match_shots[p.team]+=1
 	ball.strike(d,clampf(strength,3,29),loft,curl)
 	p.begin_kick(clampf(strength/29.0,0,1),flat(p.position-ball.position).length())
+	sounds.play("shot" if kind=="shot" else "pass")
+	if p==user: impact=1.0 if kind=="shot" else 0.42
 	last_touch = p.team
 	carrier = null
 	touch_delay = 0.26
@@ -357,13 +368,18 @@ func pass_target(p: CharacterBody3D, through: bool = false, intent: Vector3 = Ve
 
 func pass_speed(distance:float, quality:float=1.0) -> float:
 	# Preserve a receiving speed at the target, accounting for rolling resistance.
-	return clampf(sqrt(6.0*maxf(0.0,distance)+36.0)*clampf(quality,0.90,1.15),7.0,23.0)
+	return clampf(sqrt(3.3*maxf(0.0,distance)+100.0)*clampf(quality,0.90,1.15),8.0,19.0)
 
-func play_pass(p: CharacterBody3D, through: bool, intent: Vector3 = Vector3.ZERO) -> bool:
+func play_pass(p: CharacterBody3D, through: bool, intent: Vector3 = Vector3.ZERO, lob:bool=false) -> bool:
 	var receiver:=select_pass_receiver(p,through,intent)
 	var aim:=pass_aim(p,receiver,through)
 	var speed:=pass_speed(flat(aim-ball.position).length(),p.skill("pass"))
-	return kick(p,aim,speed+(1.0 if through else 0.0),0.12 if not through else 0.30,0.0,"pass",receiver)
+	if lob:
+		var dist:=flat(aim-ball.position).length()
+		var duration:=clampf(0.65+dist*0.038,0.65,2.35)
+		var launch:float=(exp(Football.AIR_DRAG*dist)-1.0)/(Football.AIR_DRAG*duration)
+		return kick(p,aim,clampf(launch,3.0,28.0),4.95*duration,0,"pass",receiver)
+	return kick(p,aim,speed+(1.0 if through else 0.0),0.25 if not through else 0.45,0.0,"pass",receiver)
 
 func queue_user_kick(action:String, direction:Vector3, power:float) -> void:
 	queued_action=action
@@ -384,10 +400,19 @@ func try_queued_kick(dt:float) -> void:
 		return
 	var accepted:=false
 	if queued_action=="ŞUT":
-		var aim_x:=clampf(user.position.x*0.06+queued_direction.x*2.4,-2.8,2.8)
-		accepted=kick(user,Vector3(aim_x,0,-52.5),lerpf(16.0,28.0,queued_power)*user.skill("shot"),lerpf(0.8,2.7,queued_power),queued_direction.x*2.7,"shot")
+		var keeper_x:float=players[21].position.x
+		var aim_x:=clampf(queued_direction.x*3.4,-3.3,3.3) if absf(queued_direction.x)>0.15 else (-2.4 if keeper_x>0.0 else 2.4)
+		var target:=Vector3(aim_x,0,-52.5)
+		var speed:=clampf(lerpf(17.0,28.5,queued_power)*user.skill("shot"),12,29)
+		var lift:=0.45
+		if queued_power>=0.4:
+			var distance:=flat(target-ball.position).length()
+			var t:=clampf((exp(Football.AIR_DRAG*distance)-1.0)/(Football.AIR_DRAG*speed),0.24,1.6)
+			var height:=lerpf(0.72,1.93,(queued_power-0.4)/0.6)
+			lift=clampf((height-ball.position.y)/t+4.98*t,3.1,8.7)
+		accepted=kick(user,target,speed,lift,queued_direction.x*0.7,"shot")
 	else:
-		accepted=play_pass(user,queued_action=="ARA PAS",queued_direction)
+		accepted=play_pass(user,queued_action=="ARA PAS",queued_direction,queued_action=="LOB")
 	if accepted:
 		queued_action=""
 		queued_time=0
@@ -418,9 +443,9 @@ func update_carrier(delta: float) -> void:
 				continue
 			var distance:=flat(p.position-ball.position).length()
 			var incoming:=flat(ball.linear_velocity-p.velocity).length()
-			var reach:float=1.30 if receiver else (1.0 if p==user else 0.90)
+			var reach:float=1.35 if receiver else (1.10 if p==user else 0.90)
 			var max_incoming:float=(24.0 if receiver else 17.0)*p.skill("dribble")
-			if distance<=reach and incoming<=max_incoming:
+			if distance<=reach and incoming<=max_incoming and ball.linear_velocity.y<2.0:
 				var quality:float=distance-(0.28 if receiver else 0.0)
 				if quality<closest:
 					closest=quality
@@ -434,7 +459,7 @@ func update_carrier(delta: float) -> void:
 			# Cushion first touch via a physical impulse without teleporting the ball.
 			var incoming_planar:=flat(ball.linear_velocity)
 			var controlled_velocity: Vector3=flat(carrier.velocity)+carrier.facing*1.2
-			ball.apply_central_impulse((controlled_velocity-incoming_planar)*ball.mass*0.72)
+			ball.apply_central_impulse((controlled_velocity-incoming_planar)*ball.mass*clampf(0.74+incoming_planar.length()*0.009,0.74,0.93))
 	if is_instance_valid(carrier):
 		var pace:=flat(carrier.velocity).length()
 		var heading:Vector3=flat(carrier.velocity).normalized() if pace>1.2 else carrier.facing
@@ -720,6 +745,7 @@ func snapshot(p: CharacterBody3D) -> void:
 			flagged.append(q)
 
 func stop_play(kind:String, team:int, location:Vector3) -> void:
+	if kind in ["Ofsayt","Serbest vuruş","Santra","Penaltı"]: sounds.play("whistle")
 	if career_match:
 		close_touch()
 	restart=kind
@@ -780,7 +806,7 @@ func resume_play(dt:float) -> void:
 	if restart=="Penaltı" or (manual and controls.actions.has("ŞUT")):
 		aim=Vector3(controls.movement().x*3 if manual else 2.3,0,dz*52.5)
 		power=23
-		lift=2.6
+		lift=5.2 if restart=="Penaltı" else 5.8
 	elif restart=="Korner":
 		aim=Vector3(0,0,dz*45)
 		power=26
@@ -1051,7 +1077,7 @@ func _physics_process(delta: float) -> void:
 				if restart!="":
 					controls.actions.clear()
 					return
-			"PAS","ARA PAS":
+			"PAS","ARA PAS","LOB":
 				if carrier!=null and carrier!=user and carrier.team==0:
 					request=1.25
 					through_request=action=="ARA PAS"
@@ -1106,6 +1132,10 @@ func camera_step(dt:float) -> void:
 		aim=ball.position
 		offset=Vector3(22,20,0)
 		lens=54
+	if on_field:
+		aim.y+=clampf(ball.position.y-0.15,0,6)*0.48
+	impact=move_toward(impact,0,dt*6.0)
+	camera.v_offset=0.045*impact*sin(impact*PI*2.0)
 	var blend:=1.0 if previous_mode!=mode else 1.0-exp(-dt*7)
 	previous_mode=mode
 	focus=focus.lerp(aim,blend)

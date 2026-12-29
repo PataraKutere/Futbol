@@ -207,7 +207,7 @@ func clear_tackle() -> void:
 	rig.rotation.x=0
 
 func begin_kick(power: float, contact_distance:float=0.70) -> void:
-	kick_duration=lerpf(0.30,0.46,power)
+	kick_duration=lerpf(0.22,0.36,power)
 	kick_time=kick_duration
 	kick_power=power
 	kick_contact_distance=clampf(contact_distance,0.35,1.40)
@@ -240,7 +240,7 @@ func dribble_offset(heading:Vector3, pace:float) -> Vector3:
 func animate(delta: float, pace: float) -> void:
 	gait=move_toward(gait,clampf(pace/3.0,0,1),delta*5.0)
 	var run_blend:=clampf(pace/7.4,0,1)
-	var cycles:=lerpf(0.90,2.35,run_blend)
+	var cycles:=lerpf(0.90,2.65,run_blend)
 	var stance:=lerpf(0.62,0.36,run_blend)
 	# During stance the foot travels backwards relative to the root at the
 	# actual movement speed, rather than a fixed animation played too fast.
@@ -299,11 +299,12 @@ func animate(delta: float, pace: float) -> void:
 		knees[kick_leg].rotation.x=-0.28*reach
 	if kick_time>0:
 		var t:=1.0-kick_time/kick_duration
+		rig.rotation.x+=0.035*kick_power*sin(TAU*t)
 		var follow:float=lerpf(0.57,1.25,smoothstep(0.0,0.30,t))
 		var blend:=1.0-smoothstep(0.36,1.0,t)
 		legs[kick_leg].rotation.x=lerpf(legs[kick_leg].rotation.x,follow*(0.72+0.28*kick_power),blend)
 		knees[kick_leg].rotation.x=lerpf(knees[kick_leg].rotation.x,-0.18-0.48*sin(t*PI),blend)
-		ankles[kick_leg].rotation.x=lerpf(ankles[kick_leg].rotation.x,-0.24,blend)
+		ankles[kick_leg].rotation.x=lerpf(ankles[kick_leg].rotation.x,-0.24-0.32*sin(PI*minf(t*3.0,1.0)),blend)
 		arms[1-kick_leg].rotation.x=lerpf(arms[1-kick_leg].rotation.x,-follow*0.62,blend)
 		if t<0.30:
 			pose_leg(1-kick_leg,0.04,0)

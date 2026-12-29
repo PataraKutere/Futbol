@@ -7,7 +7,7 @@ var actions: Array[String] = []
 var fingers: Dictionary = {}
 var stick_id := -1
 var stick_origin := Vector2.ZERO
-var btns := {"PAS":Vector2(0.79,0.79),"ŞUT":Vector2(0.92,0.69),"DEPAR":Vector2(0.92,0.91),"ARA PAS":Vector2(0.79,0.55)}
+var btns := {"LOB":Vector2(0.7,0.6),"PAS":Vector2(0.79,0.79),"ŞUT":Vector2(0.92,0.69),"DEPAR":Vector2(0.92,0.91),"ARA PAS":Vector2(0.79,0.55)}
 var hud := ""
 var status := ""
 var stamina := 1.0
@@ -58,6 +58,8 @@ func _input(event: InputEvent) -> void:
 			KEY_SPACE:
 				shot_power = 0.55
 				actions.append("ŞUT")
+			KEY_L:
+				if not defensive(): actions.append("LOB")
 			KEY_C: mode=(mode+1)%3
 			KEY_E: actions.append("MÜDAHALE" if defensive() else "PAS")
 			KEY_Q: actions.append("KAY" if defensive() else "ARA PAS")
@@ -94,6 +96,7 @@ func touch(id: int, pos: Vector2, pressed: bool) -> void:
 		axis = Vector2.ZERO
 		return
 	for name in btns:
+		if name=="LOB" and (defensive() or (game and game.carrier!=game.user)): continue
 		var center: Vector2 = btns[name]*size
 		if pos.distance_to(center) < 57.0:
 			var action := action_for(name)
@@ -132,7 +135,7 @@ func layout() -> void:
 			inset=maxf(30,maxi(safe.position.x,screen.x-safe.end.x)*size.x/screen.x+12)
 	var anchor:=Vector2(size.x-inset-62,size.y-78)
 	for k in btns:
-		var offsets={"PAS":Vector2(-171,-22),"ARA PAS":Vector2(-178,-139),"ŞUT":Vector2(-52,-133),"DEPAR":Vector2.ZERO}
+		var offsets={"LOB":Vector2(-290,-84),"PAS":Vector2(-171,-22),"ARA PAS":Vector2(-178,-139),"ŞUT":Vector2(-52,-133),"DEPAR":Vector2.ZERO}
 		btns[k]=(anchor+Vector2(offsets[k]))/size
 
 func clear_input() -> void:
@@ -187,7 +190,6 @@ func ball_indicator() -> void:
 	var behind:bool=game.camera.is_position_behind(point)
 	var safe:=Rect2(Vector2(30,125),size-Vector2(60,260))
 	if not behind and safe.has_point(screen):
-		draw_arc(screen,11,0,TAU,20,Color("#fff3a0"),1.6,true)
 		return
 	var delta:=screen-size*0.5
 	if behind:
@@ -211,6 +213,7 @@ func _draw() -> void:
 		draw_arc(origin,78,0,TAU,52,Color("ffffff85"),2,true)
 		draw_circle(origin+axis*49,30,Color("e1fffaca"))
 		for k in btns:
+			if k=="LOB" and (defensive() or (game and game.carrier!=game.user)): continue
 			var center:Vector2=btns[k]*size
 			var context_action := action_for(k)
 			var active:=fingers.values().has(context_action)
@@ -218,6 +221,7 @@ func _draw() -> void:
 			draw_circle(center,51 if strong else 47,Color("117e70dc") if active else Color("081727b8"))
 			draw_arc(center,51 if strong else 47,0,TAU,48,mint if strong else Color("ffffffaa"),2,true)
 			if strong and shot_finger!=-1:
+				label_at("HAVADAN" if shot_hold>=0.4 else "YERDEN",center+Vector2(0,-72),16,mint)
 				draw_arc(center,56,-PI/2,-PI/2+TAU*shot_hold,42,Color("#ffcc62"),6,true)
 			var caption:String="İSTE" if k=="PAS" and possession=="Takımında" else context_action
 			label_at(caption,center,15 if caption.length()>6 else (18 if caption.length()>4 else 22))

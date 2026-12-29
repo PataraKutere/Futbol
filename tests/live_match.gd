@@ -41,13 +41,17 @@ func run() -> void:
 	m.cooldown=0
 	m.touch_delay=0
 	var h=m.controls
+	for cue in ["pass","shot","whistle","post","crowd"]:
+		check(m.sounds.voices[cue].stream.get_length()>0.1,"generated sound "+cue)
 	check(h.action_for("ŞUT")=="MÜDAHALE","context before input")
 	h.touch(25,h.btns["ŞUT"]*h.size,true)
 	await ticks(2)
 	h.touch(25,Vector2.ZERO,false)
 	check(m.carrier==m.user,"touch action reaches active match")
 	check(h.action_for("ŞUT")=="ŞUT","context returns to attack")
-	m.reset_ball(Vector3(25,0.12,30))
+	m.reset_ball(Vector3(0,0.12,4.4))
+	m.carrier=m.user
+	enemy.position=Vector3(20,0,20)
 	m.user.position=Vector3(0,0.02,5)
 	m.user.velocity=Vector3.ZERO
 	h.touch(30,Vector2(120,440),true)
@@ -59,6 +63,7 @@ func run() -> void:
 	h.touch(31,Vector2.ZERO,false)
 	h.touch(30,Vector2.ZERO,false)
 	check(m.user.position.distance_to(start)>2.0,"simultaneous joystick and sprint move real player")
+	check(m.carrier==m.user and m.flat(m.ball.position-m.user.position).length()<1.4,"sprint keeps ball in striking range")
 	check(m.user.stamina<0.99,"sprint consumes stamina")
 	check(m.clock>time_before+0.8,"live match clock advances")
 	check(m.players.size()==22 and m.camera.position.is_finite() and m.ball.position.is_finite(),"live world remains valid")
@@ -80,10 +85,53 @@ func run() -> void:
 	var before_goal:int=m.score[0]
 	var before_shots:int=m.match_shots[0]
 	# Buffered control uses the same path as the phone's shot button.
-	m.queue_user_kick("ŞUT",Vector3.RIGHT,0.92)
-	await ticks(100)
+	h.axis=Vector2.RIGHT
+	h.touch(70,h.btns["ŞUT"]*h.size,true)
+	h._process(0.74)
+	h.touch(70,Vector2.ZERO,false)
+	var peak:=0.0
+	for i in range(100):
+		await physics_frame
+		if m.restart=="":
+			peak=maxf(peak,m.ball.position.y)
+		h.axis=Vector2.ZERO
+	print("SHOT peak=",peak)
+	check(peak>1.2,"charged touch shot rises")
 	check(m.match_shots[0]==before_shots+1,"shot button launches physical shot")
 	check(m.score[0]==before_goal+1,"physical aimed shot can score against goalkeeper")
+	m.set_physics_process(false)
+	m.restart=""
+	m.ball.freeze=false
+	var receiver=m.players[2] if m.players[2]!=m.user else m.players[3]
+	for action in ["PAS","LOB","ŞUT"]:
+		for i in range(m.players.size()):
+			m.players[i].position=Vector3(26,0,i*2)
+			m.players[i].velocity=Vector3.ZERO
+		m.user.position=Vector3(0,0,0.6)
+		m.user.facing=Vector3.FORWARD
+		receiver.position=Vector3(0,0,-16)
+		m.reset_ball(Vector3(0,0.12,0))
+		m.cooldown=0
+		m.carrier=m.user
+		h.clear_input()
+		h.touch(43,h.btns[action]*h.size,true)
+		h.touch(43,Vector2.ZERO,false)
+		check(h.actions.has(action),"touch "+action)
+		m.queue_user_kick(action,Vector3.FORWARD,h.shot_power)
+		peak=0
+		for j in range(150):
+			await physics_frame
+			peak=maxf(peak,m.ball.position.y)
+			if action=="ŞUT":
+				if j>=20: break
+			else:
+				m.update_carrier(1.0/60.0)
+				if m.carrier!=null: break
+		print(action," peak=",peak," z=",m.ball.position.z)
+		if action=="ŞUT":
+			check(peak<0.4 and m.ball.position.z< -3 and m.ball.position.x<0,"low shot away from keeper")
+		else:
+			check(m.carrier==receiver and (peak>1.4 if action=="LOB" else peak<0.45),"16m controlled "+action)
 	m.queue_free()
 	await process_frame
 	print("Live match failures: ",failures)

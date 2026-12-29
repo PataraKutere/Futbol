@@ -2,9 +2,10 @@ extends RigidBody3D
 
 const RADIUS := 0.11
 const MASS := 0.43
-const GROUND_DRAG := 1.65
-const AIR_DRAG := 0.035
+const GROUND_DRAG := 1.35
+const AIR_DRAG := 0.012
 const MAX_SPEED := 31.0
+var shell:=Node3D.new()
 var spin := 0.0
 
 func _ready() -> void:
@@ -16,7 +17,7 @@ func _ready() -> void:
 	collision_mask = 1
 	var pm := PhysicsMaterial.new()
 	pm.friction = 0.48
-	pm.bounce = 0.54
+	pm.bounce = 0.45
 	physics_material_override = pm
 	var col := CollisionShape3D.new()
 	var sphere := SphereShape3D.new()
@@ -30,35 +31,29 @@ func _ready() -> void:
 	sm.radial_segments = 24
 	sm.rings = 12
 	visual.mesh = sm
-	var white := StandardMaterial3D.new()
-	white.albedo_color = Color("#f4f2e7")
-	white.roughness = 0.72
-	visual.material_override = white
-	add_child(visual)
-	# Flat pentagonal surface panels following sphere curvature, not protruding spheres.
-	var dark := StandardMaterial3D.new()
-	dark.albedo_color = Color("#202e3d")
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for normal in [Vector3.UP,Vector3.DOWN,Vector3.LEFT,Vector3.RIGHT,Vector3.FORWARD,Vector3.BACK]:
-		var n: Vector3 = normal
-		var u := n.cross(Vector3.FORWARD).normalized()
-		if u.length_squared()<0.5:
-			u = n.cross(Vector3.UP).normalized()
-		var v := n.cross(u)
-		var center := n*(RADIUS+0.001)
-		for i in range(5):
-			var a := TAU*i/5.0
-			var b := TAU*(i+1)/5.0
-			var p := (n+0.42*(u*cos(a)+v*sin(a))).normalized()*(RADIUS+0.001)
-			var q := (n+0.42*(u*cos(b)+v*sin(b))).normalized()*(RADIUS+0.001)
-			for point in [center,q,p]:
-				st.add_vertex(point)
-	st.generate_normals()
-	var panels := MeshInstance3D.new()
-	panels.mesh = st.commit()
-	panels.material_override = dark
-	add_child(panels)
+	add_child(shell)
+	shell.add_child(visual)
+	# Twelve curved dark panels, shaded directly on the sphere.
+	var ink:=ShaderMaterial.new()
+	ink.shader=Shader.new()
+	ink.shader.code="""shader_type spatial;
+	varying vec3 pos;
+	void vertex(){pos=VERTEX;}
+	void fragment(){
+		vec3 n=abs(normalize(pos));
+		vec3 axes=n*0.525731+n.yzx*0.850651;
+		float panel=smoothstep(0.946,0.971,max(axes.x,max(axes.y,axes.z)));
+		ALBEDO=mix(vec3(1.0),vec3(0.006,0.015,0.03),panel);
+		EMISSION=ALBEDO*0.24;
+		ROUGHNESS=0.75;
+	}"""
+	visual.material_override=ink
+
+func _process(_dt:float) -> void:
+	var cam:=get_viewport().get_camera_3d()
+	if cam:
+		var size_factor:=clampf(cam.global_position.distance_to(global_position)*0.062,1.0,1.85)
+		shell.scale=Vector3.ONE*size_factor
 
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	var velocity_now := state.linear_velocity
@@ -88,5 +83,5 @@ func guide(target: Vector3, carrier_velocity: Vector3, delta: float) -> void:
 	# Match the carrier's velocity rather than constantly lagging behind the player.
 	var desired := (offset*9.5+carrier_velocity).limit_length(10.5)
 	var planar := Vector3(linear_velocity.x,0,linear_velocity.z)
-	var correction := (desired-planar).limit_length(42.0*delta)
+	var correction := (desired-planar).limit_length((60.0 if planar.dot(carrier_velocity)<0.0 or carrier_velocity.length()<1.0 else 46.0)*delta)
 	apply_central_impulse(correction*mass)
