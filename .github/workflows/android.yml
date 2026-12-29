@@ -11,6 +11,7 @@ jobs:
     timeout-minutes: 25
     env:
       GODOT_VERSION: 4.8
+      TEST_KEYSTORE_B64: ${{ secrets.FUTBOL_TEST_KEYSTORE_B64 }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -28,18 +29,39 @@ jobs:
           unzip -q /tmp/templates.zip -d /tmp/godot-templates
           mkdir -p "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
           cp /tmp/godot-templates/templates/* "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/"
+      - name: Restore persistent test-only signing key
+        if: env.TEST_KEYSTORE_B64 == ''
+        uses: actions/cache@v4
+        id: test-key
+        with:
+          path: ~/.android/futbol-test.keystore
+          key: futbol-android-test-signing-v1
       - name: Android SDK and debug signing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESTORED: ${{ steps.test-key.outputs.cache-hit }}
         run: |
           set -euo pipefail
           sdk="${ANDROID_HOME:?Android SDK missing}"
           mkdir -p "$HOME/.config/godot" "$HOME/.android" build
-          keytool -genkeypair -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          key="$HOME/.android/futbol-test.keystore"
+          if [ -n "$TEST_KEYSTORE_B64" ]; then
+            printf '%s' "$TEST_KEYSTORE_B64" | base64 -d > "$key"
+          elif [ ! -s "$key" ]; then
+            if gh release view v0.2.0 >/dev/null 2>&1; then
+              echo "::error::Existing test key unavailable. Restore the owner-held key; refusing to rotate the signing identity."
+              exit 1
+            fi
+            keytool -genkeypair -keystore "$key" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=FUTBOL Test,O=Development,C=TR"
+          fi
+          chmod 600 "$key"
+          keytool -list -keystore "$key" -storepass android -alias androiddebugkey >/dev/null
           cat > "$HOME/.config/godot/editor_settings-4.8.tres" <<SETTINGS
           [gd_resource type="EditorSettings" format=3]
           [resource]
           export/android/android_sdk_path = "$sdk"
           export/android/java_sdk_path = "$JAVA_HOME"
-          export/android/debug_keystore = "$HOME/.android/debug.keystore"
+          export/android/debug_keystore = "$HOME/.android/futbol-test.keystore"
           export/android/debug_keystore_user = "androiddebugkey"
           export/android/debug_keystore_pass = "android"
           SETTINGS
@@ -52,18 +74,18 @@ jobs:
       - name: Export signed ARM64 APK
         run: |
           set -euo pipefail
-          godot --headless --export-debug Android build/FUTBOL-0.1.0.apk
-          test -s build/FUTBOL-0.1.0.apk
+          godot --headless --export-debug Android build/FUTBOL-0.2.0.apk
+          test -s build/FUTBOL-0.2.0.apk
           signer="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
-          "$signer" verify --verbose build/FUTBOL-0.1.0.apk
-          unzip -l build/FUTBOL-0.1.0.apk | grep 'lib/arm64-v8a/libgodot_android.so'
+          "$signer" verify --verbose build/FUTBOL-0.2.0.apk
+          unzip -l build/FUTBOL-0.2.0.apk | grep 'lib/arm64-v8a/libgodot_android.so'
       - uses: actions/upload-artifact@v4
         with:
-          name: FUTBOL-0.1.0-ARM64
-          path: build/FUTBOL-0.1.0.apk
+          name: FUTBOL-0.2.0-ARM64
+          path: build/FUTBOL-0.2.0.apk
       - name: Publish test APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v0.1.0 >/dev/null 2>&1 || gh release create v0.1.0 --target "$GITHUB_SHA" --title "FUTBOL 0.1.0 Test" --notes "5e5 futbol motoru prototipi; debug imzalı test APK." --prerelease
-          gh release upload v0.1.0 build/FUTBOL-0.1.0.apk --clobber
+          gh release view v0.2.0 >/dev/null 2>&1 || gh release create v0.2.0 --target "$GITHUB_SHA" --title "FUTBOL 0.2.0 Test" --notes "5e5 futbol motoru; geliştirilmiş animasyon ve top fiziği; test imzalı APK." --prerelease
+          gh release upload v0.2.0 build/FUTBOL-0.2.0.apk --clobber

@@ -1,5 +1,9 @@
 # FUTBOL — Sıfırdan Efsaneye
 Android için çevrimdışı 3D futbolcu kariyer simülasyonu.
+## 0.2.0
+Eklemli prosedürel futbolcular: ortak gövde/forma meshleri, iki eklemli diz/ayak hareketi, dirsekler, numaralar ve farklı cilt/saç görünümleri. Top 0.11 m yarıçap, 0.43 kg; yuvarlanma direnci, hava direnci, falso, kontrollü sahiplik ve fiziksel vuruş. PAS hedefi rakip hattı/koşu yönünü, ARA PAS hareketli hedefi dikkate alır. ŞUT basılı tut ve bırak; güç göstergesi ve yönlendirme. Oyuncu takip kamerası yakınlaştırıldı. Hâlâ küçük saha test prototipi, profesyonel rig/mocap ve 11'e 11 yok.
+### Test imzası
+0.1.0 her derlemede yeni debug anahtarı üretiyordu; 0.2.0 ilk kez kurulurken eski sürümün kaldırılması gerekebilir. Yeni test anahtarı Actions cache ile yeniden kullanılır (önbellek kalıcı garanti değildir). v0.2.0 yayınlandıktan sonra cache kaybolursa iş akışı yeni anahtar üretmek yerine durur. Sahip tarafından korunan aynı keystore için FUTBOL_TEST_KEYSTORE_B64 repository secret seçeneği var. Cache yalnızca geliştirme anahtarı içindir; public depo cache erişimleri nedeniyle üretim imzası olarak kullanılmamalıdır. Yayın kimliği için ayrı gizli anahtar gerekir.
 ## 0.1.0
 Godot 4.8 Mobile Vulkan; ARM64, yatay dinamik ekran. 40 × 62 m küçük saha, 5'e 5 prototip, tek futbolcu kontrolü, geçici prosedürel insan modeli ve hareket animasyonu, rigid body top, pas/ara pas/şut, temel AI ve kaleciler, 4 dakikalık skor takibi. Saha dışına çıktığında basitleştirilmiş yeniden başlatma; henüz gerçek futbol kuralları yok.
 Android: joystick, PAS, ARA PAS, ŞUT, DEPAR. Masaüstü: WASD/oklar, E, Q, Space, Shift; R yeniden başlatma.
