@@ -19,6 +19,10 @@ var vy:=0.0
 var ball:Node3D
 var start:Button
 var drill:=0
+var slalom_index:=0
+var slalom_hits:=0
+var slalom_x:=0.0
+var slalom_elapsed:=0.0
 var sprint_taps:=0
 var sprint_time:=0.0
 var sprint_started:=false
@@ -305,6 +309,14 @@ func ready_touch() -> bool:
 	return vy<0 and ball.position.y>=0.12 and ball.position.y<=0.64
 
 func _process(dt:float) -> void:
+	if drill==4:
+		slalom_elapsed+=dt
+		slalom_x=3.0*sin(slalom_elapsed*2.1)
+		ball.position.x=slalom_x
+		avatar.position.x=slalom_x
+		avatar.animate(dt,0)
+		start.modulate=Color("54ffad") if absf(slalom_x-gate.position.x)<0.75 else Color.WHITE
+		return
 	if drill==3 and sprint_started:
 		sprint_time+=dt
 		stats.text="Sprint • %.1f / 8 sn • %d adım" % [sprint_time,sprint_taps]
@@ -328,6 +340,20 @@ func _process(dt:float) -> void:
 		next_drop()
 
 func start_match() -> void:
+	if fresh and drill==4:
+		if absf(slalom_x-gate.position.x)<0.75:
+			slalom_hits+=1
+		slalom_index+=1
+		if slalom_index>=8:
+			drill=5
+			data.dribble=clampi(38+hits+slalom_hits*2,38,65)
+			stats.text="Çalım %d/8 • GEN %d" % [slalom_hits,Profile.rating(data)]
+			info.text="Seçmeler tamamlandı."
+			start.modulate=Color.WHITE
+			start.text="Kaydet ve kariyere geç"
+		else:
+			set_slalom_gate()
+		return
 	if fresh and drill==3:
 		if not sprint_started:
 			sprint_started=true
@@ -463,8 +489,17 @@ func finish_sprint() -> void:
 	data.speed=clampi(40+roundi(sprint_taps*0.35)-build,35,65)
 	data.stamina=clampi(42+roundi(sprint_taps*0.28),40,65)
 	stats.text="Hız %d • Dayanıklılık %d • GEN %d" % [data.speed,data.stamina,Profile.rating(data)]
-	info.text="Seçmeler tamamlandı. Özelliklerin performansına göre belirlendi."
-	start.text="Kaydet ve kariyere geç"
+	info.text="Top hedef kapısına hizalandığında dokun. 8 yön değiştirme denemesi."
+	avatar.position=Vector3.ZERO
+	ball.position=Vector3(0,0.12,-0.5)
+	ball.show()
+	gate.show()
+	set_slalom_gate()
+
+func set_slalom_gate() -> void:
+	gate.position=Vector3(2.1 if slalom_index%2==0 else -2.1,0,-2.0)
+	stats.text="Çeviklik • %d/8 • İsabet %d" % [slalom_index+1,slalom_hits]
+	start.text="YÖN DEĞİŞTİR"
 
 func _notification(what:int)->void:
 	if what==NOTIFICATION_WM_GO_BACK_REQUEST:
