@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Career=preload("res://scripts/career.gd")
+const League=preload("res://scripts/league.gd")
 const Profile=preload("res://scripts/profile.gd")
 var failures := 0
 
@@ -246,6 +247,7 @@ func run() -> void:
 	check(Career.current.stage=="offer" and not Career.begin(),"contract offer blocks fixture")
 	check(Career.sign_offer() and Career.current.stage=="professional","sign professional contract")
 	check(Career.current.contract.salary==12500 and Career.current.contract.seasons==1,"contract terms")
+	check(Career.current.league.round==0 and Career.current.league.table.size()==8,"professional contract initializes eight-team league")
 	check(Career.selection(Career.current)=="starter","high trust starts")
 	# Progression derives from real match events and persists in the same career slot.
 	check(Career.current.level>=2 and Career.current.skill_points>=2,"meaningful matches earn skill points")
@@ -287,6 +289,7 @@ func run() -> void:
 	next.trust=50
 	check(Career.persist(next) and Career.selection(next)=="bench","trust selects bench")
 	check(Career.begin() and Career.session.kind=="bench","bench session")
+	check(Career.session.has("opponent") and Career.session.week==1,"live fixture selects actual opponent")
 	check(not Career.train(profile,"speed"),"no training during active fixture")
 	var bench=load("res://main.tscn").instantiate()
 	root.add_child(bench)
@@ -312,8 +315,10 @@ func run() -> void:
 	bench.career_stats.seconds=160
 	bench.complete_career()
 	check(bench.result_saved and Career.current.matches==1 and Career.current.sub_apps==1,"bench result counted once")
+	check(Career.current.league.round==1 and Career.current.league.table[Career.current.club].points==3 and Career.current.league.table[Career.current.club].gf==2,"played match feeds real standings")
+	check(Career.current.league.history[0].size()==4,"other fixtures filled once")
 	bench.complete_career()
-	check(Career.current.matches==1,"finish idempotent")
+	check(Career.current.matches==1 and Career.current.league.round==1,"finish idempotent")
 	bench.queue_free()
 	await process_frame
 	var resume:=Career.load_saved(Career.save_path)
@@ -324,6 +329,7 @@ func run() -> void:
 	check(Career.selection(low)=="reserve","low trust reserve")
 	var recovered:=Career.apply_result(low,"reserve",good,"ST",[3,0])
 	check(recovered.trust>20 and recovered.matches==low.matches,"reserve performance affects trust only")
+	check(recovered.league.round==low.league.round,"reserve does not advance senior league")
 	Career.persist(resume)
 	var hub=load("res://career.tscn").instantiate()
 	root.add_child(hub)
@@ -336,6 +342,41 @@ func run() -> void:
 	var xp_before:int=Career.current.xp
 	check(Career.abandon() and Career.current.trust==trust_before-3,"abandon no result")
 	check(Career.current.xp==xp_before,"abandon grants no XP")
+	check(Career.current.league.round==resume.league.round,"abandoned match not entered in standings")
+	var league:=League.fresh("marmara")
+	var seen:Dictionary={}
+	var all_rounds_valid:=true
+	for week in range(League.WEEKS):
+		var games:=League.fixtures("marmara",week)
+		var seen_week:Dictionary={}
+		for f in games:
+			var pairing:String=f.home+":"+f.away
+			if seen.has(pairing) or seen_week.has(f.home) or seen_week.has(f.away):
+				all_rounds_valid=false
+			seen[pairing]=true
+			seen_week[f.home]=true
+			seen_week[f.away]=true
+		all_rounds_valid=all_rounds_valid and seen_week.size()==8
+		league=League.advance(league,"marmara",[2,0])
+	check(all_rounds_valid and seen.size()==56,"14 unique home-away weeks")
+	check(league.finished and League.next_fixture(league,"marmara").is_empty(),"season completes after 14 fixtures")
+	check(league.table.marmara.played==14 and league.table.marmara.points==42 and league.table.marmara.gf==28,"actual user scores preserved through season")
+	check(League.standings(league)[0].id=="marmara","league sorted by points")
+	var restored:=League.restore(league,"marmara")
+	check(restored.table==league.table and restored.round==14,"history exactly reconstructs table")
+	var sums_ok:=true
+	var gf:=0
+	var ga:=0
+	for row in League.standings(league):
+		gf+=int(row.gf)
+		ga+=int(row.ga)
+		sums_ok=sums_ok and row.played==14 and row.wins+row.draws+row.losses==14 and row.points==3*row.wins+row.draws
+	check(sums_ok and gf==ga,"standings invariant")
+	var season_state:=Career.current.duplicate(true)
+	season_state.league=league
+	check(Career.persist(season_state) and not Career.begin(),"completed season blocks extra fixture")
+	check(Career.new_season() and Career.current.league.season==2 and Career.current.league.round==0 and Career.current.previous_season.rank==1,"new season preserves previous finish")
+
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Career.save_path))
 	Career.current={}
 	Career.session={}

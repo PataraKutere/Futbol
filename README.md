@@ -1,5 +1,7 @@
 # FUTBOL — Sıfırdan Efsaneye
 Android için çevrimdışı 3D futbolcu kariyer simülasyonu.
+## 0.9.0
+İlk profesyonel sözleşme sekiz kurgusal kulüpten oluşan 14 haftalık çift devreli ligi açar. Her takım her rakiple ev ve deplasmanda karşılaşır. Oynanan maçın sonucu doğrudan puan tablosuna yazılır; aynı haftanın diğer üç maçı deterministik simüle edilir. Rezerv maçları kıdemli lig haftasını ilerletmez, terk edilen maçın sonucu yazılmaz. Sıralama puan, gol farkı ve atılan gole göre belirlenir. Rakip formaları ve maç başlığında rakip kodu değişir. Sezon sonunda aynı kulüpte yeni sezon başlatabilir, önceki sezon sırasını görebilirsin. Transfer/sözleşme pazarlığı 10. aşama kapsamındadır. Eski kariyerler mevcut istatistiklerini koruyarak ilk lig sezonunu açar.
 ## 0.8.0
 Kariyer maçlarında gerçek saha içi olayları, oynanan süre ve performans puanı XP kazandırır. Maça yeterince katılmadıysan veya maçı terk edersen XP yok. Seviye arttığında iki gelişim puanı kazanırsın; kariyer ekranındaki yedi özellikten birine harcayabilirsin. 75 ve 85 üzerindeki artışlar daha pahalıdır, azami özellik 99. Eğitim bonusları kariyer maçında hız, şut, pas, top sürme, savunma, dayanıklılık ve fiziği gerçekten etkiler; temel futbolcu profilini değiştirmez. Eski schema 1 kariyer kayıtları varsayılan ilerleme alanlarıyla açılır; sözleşme, istatistikler ve güven korunur. 9. aşama lig/puan durumu/fikstür henüz başlamadı.
 ## 0.7.1

@@ -1,6 +1,7 @@
 extends RefCounted
 
 const FILE:="user://career_v1.json"
+const League=preload("res://scripts/league.gd")
 const SKILL_KEYS:=["speed","shot","pass","dribble","defense","stamina","physical"]
 const CLUBS:=[
 	{"id":"marmara","name":"Marmara Yıldızları","level":"Yerel akademi","threshold":6.25,"salary":12500,"color":"#277bad"},
@@ -14,7 +15,7 @@ static var save_path:=FILE
 static func fresh() -> Dictionary:
 	return {"stage":"academy","club":"","trial_count":0,"trial_sum":0.0,"trial_engaged":0,"academy_matches":0,
 		"trust":45,"matches":0,"starts":0,"sub_apps":0,"goals":0,"assists":0,"rating_sum":0.0,
-		"contract":{},"last":{},"level":1,"xp":0,"skill_points":0,"training":{},"message":"Bir akademi seç ve sahada kendini göster."}
+		"contract":{},"last":{},"level":1,"xp":0,"skill_points":0,"training":{},"league":{},"previous_season":{},"message":"Bir akademi seç ve sahada kendini göster."}
 
 static func club(id:String) -> Dictionary:
 	for c in CLUBS:
@@ -64,11 +65,15 @@ static func load_saved(path:String=FILE) -> Dictionary:
 		if raw is int or raw is float:
 			cleaned_training[key]=clampi(int(raw),0,64)
 	d.training=cleaned_training
+	if d.stage=="professional":
+		d.league=League.restore(d.league,d.club)
 	return d
 
 static func ensure() -> void:
 	if current.is_empty():
 		current=load_saved(save_path)
+	if current.stage=="professional" and current.league.is_empty():
+		current.league=League.fresh(current.club)
 
 static func persist(next:Dictionary) -> bool:
 	if not save(next,save_path):
@@ -104,7 +109,16 @@ static func begin() -> bool:
 	ensure()
 	if not session.is_empty() or club(current.club).is_empty() or current.stage=="offer":
 		return false
-	session={"kind":selection(current),"club":current.club,"serial":current.matches+current.academy_matches+1}
+	var kind:=selection(current)
+	if current.stage=="professional" and current.league.get("finished",false):
+		return false
+	session={"kind":kind,"club":current.club,"serial":current.matches+current.academy_matches+1}
+	if kind in ["starter","bench"]:
+		var fixture:=League.next_fixture(current.league,current.club)
+		if fixture.is_empty():
+			session={}
+			return false
+		session.merge(fixture,true)
 	return true
 
 static func events() -> Dictionary:
@@ -236,6 +250,13 @@ static func apply_result(state:Dictionary,kind:String,e:Dictionary,role:String,s
 			next.assists+=int(e.get("assists",0))
 			next.rating_sum+=grade
 		next.message="Maç değerlendirmesi tamamlandı. Bir sonraki kadro güvenine göre belirlendi."
+		if next.stage=="professional" and not next.club.is_empty():
+			var season: Dictionary=next.get("league",{})
+			if season.is_empty():
+				season=League.fresh(next.club)
+			next.league=League.advance(season,next.club,score)
+			if next.league.finished:
+				next.message="Lig sezonu tamamlandı. Puan tablosunu incele."
 	return next
 
 static func finish(e:Dictionary,role:String,score:Array) -> bool:
@@ -255,8 +276,23 @@ static func sign_offer() -> bool:
 	var next:=current.duplicate(true)
 	next.stage="professional"
 	next.contract={"salary":c.salary,"seasons":1,"club":current.club}
+	next.league=League.fresh(current.club)
 	next.trust=clampi(next.trust,48,72)
 	next.message="İlk profesyonel sözleşmeni imzaladın. Forma rekabeti başladı."
+	return persist(next)
+
+static func new_season() -> bool:
+	ensure()
+	if not session.is_empty() or current.stage!="professional" or not current.league.get("finished",false):
+		return false
+	var next:=current.duplicate(true)
+	var rows:=League.standings(next.league)
+	for i in range(rows.size()):
+		if rows[i].id==next.club:
+			next.previous_season={"season":next.league.season,"rank":i+1,"points":rows[i].points}
+			break
+	next.league=League.fresh(next.club,int(next.league.season)+1)
+	next.message="Yeni sezon başladı. Şimdilik aynı kulüp ve sözleşme koşulları korunuyor."
 	return persist(next)
 
 static func abandon() -> bool:

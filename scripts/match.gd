@@ -3,6 +3,7 @@ extends Node3D
 const Player = preload("res://scripts/player.gd")
 const Profile = preload("res://scripts/profile.gd")
 const Career = preload("res://scripts/career.gd")
+const League = preload("res://scripts/league.gd")
 const Controls = preload("res://scripts/controls.gd")
 const Football = preload("res://scripts/football.gd")
 const HALF_X := 34.0
@@ -174,8 +175,14 @@ func _ready() -> void:
 	career_match=not Career.session.is_empty()
 	match_kind=str(Career.session.get("kind",""))
 	var club_color:=Color.TRANSPARENT
+	var enemy_color:=Color.TRANSPARENT
 	if career_match:
 		club_color=Color(Career.club(Career.session.club).color)
+		var opponent:=League.opponent(str(Career.session.get("opponent","")))
+		if not opponent.is_empty():
+			enemy_color=Color(opponent.color)
+			if Vector3(club_color.r,club_color.g,club_color.b).distance_to(Vector3(enemy_color.r,enemy_color.g,enemy_color.b))<0.38:
+				enemy_color=Color("#e4e0d0")
 	var profile:Dictionary=Career.effective_profile(Profile.current) if career_match else Profile.current
 	var user_slot:=Profile.slot(profile.get("role","ST"))
 	user_slot_index=user_slot
@@ -196,7 +203,7 @@ func _ready() -> void:
 			positions[5]=Vector2(23,16)
 		for i in range(11):
 			var p := Player.new()
-			p.setup(side,Vector3(positions[i].x,0.02,positions[i].y*(1 if side==0 else -1)),i==10,numbers[i] if side==0 else [9,7,11,8,10,6,3,4,5,2,1][i],profile if side==0 and i==user_slot else {},club_color if side==0 else Color.TRANSPARENT)
+			p.setup(side,Vector3(positions[i].x,0.02,positions[i].y*(1 if side==0 else -1)),i==10,numbers[i] if side==0 else [9,7,11,8,10,6,3,4,5,2,1][i],profile if side==0 and i==user_slot else {},club_color if side==0 else enemy_color)
 			add_child(p)
 			players.append(p)
 			if side==0 and i==user_slot:
@@ -911,7 +918,8 @@ func _physics_process(delta: float) -> void:
 	if restart!="":
 		return
 	var remaining := maxi(0,240-int(clock))
-	controls.hud = "%02d:%02d     %d  -  %d" % [remaining/60,remaining%60,score[0],score[1]]
+	var opposition:=League.opponent(str(Career.session.get("opponent",""))) if career_match else {}
+	controls.hud = "%02d:%02d   %d - %d  %s" % [remaining/60,remaining%60,score[0],score[1],opposition.get("short","")]
 	controls.status = notice if notice_time > 0 else ""
 	controls.stamina = user.stamina
 	controls.possession = "Top sende" if carrier==user else ("Takımında" if is_instance_valid(carrier) and carrier.team==0 else ("Rakipte" if is_instance_valid(carrier) else "Boş top"))

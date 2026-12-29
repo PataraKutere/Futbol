@@ -113,7 +113,7 @@ func setup(side: int, start: Vector3, keeper: bool, number: int = 9, custom: Dic
 	is_keeper = keeper
 	facing = Vector3(0,0,-1 if side==0 else 1)
 	shirt = Color("#2982c9") if side == 0 else Color("#b43b49")
-	if side==0 and club_color.a>0.0:
+	if club_color.a>0.0:
 		shirt=club_color
 	if keeper:
 		shirt = Color("#d7b932") if side == 0 else Color("#59ad73")

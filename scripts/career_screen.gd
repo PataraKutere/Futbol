@@ -1,6 +1,7 @@
 extends Control
 
 const Career=preload("res://scripts/career.gd")
+const League=preload("res://scripts/league.gd")
 const Profile=preload("res://scripts/profile.gd")
 var content:VBoxContainer
 var info:Label
@@ -140,7 +141,16 @@ func render() -> void:
 	else:
 		label(middle,"Sözleşme: %d sezon • ₺%d / ay" % [d.contract.get("seasons",1),d.contract.get("salary",0)],17)
 		label(middle,"İlk 11 için güven ≥65.\n30–64: yedek • 0–29: rezerv.",17)
-		button(middle,"Sıradaki maça çık" if state!="reserve" else "Rezerv maçına çık",launch,true)
+		if d.league.finished:
+			label(middle,"Sezon tamamlandı",22,Color("#72eac3"))
+			button(middle,"Yeni sezon • Aynı kulüp",start_season,true)
+		else:
+			var fixture:=League.next_fixture(d.league,d.club)
+			var enemy:=League.opponent(fixture.get("opponent",""))
+			label(middle,"Hafta %d / 14 • %s" % [fixture.get("week",1),"Ev sahibi" if fixture.get("home",true) else "Deplasman"],17)
+			label(middle,"Rakip: "+str(enemy.get("name","")),20,Color("#72eac3"))
+			label(middle,"Rezerv maçları yalnızca teknik direktör güvenini etkiler." if state=="reserve" else "Sonuç doğrudan lig tablosuna işlenir.",16)
+			button(middle,"Sıradaki maça çık" if state!="reserve" else "Rezerv maçına çık",launch,true)
 	label(right,"Son değerlendirme",21)
 	if d.last.is_empty():
 		label(right,"Henüz tamamlanmış maç yok.",17,Color("#adc5cd"))
@@ -152,6 +162,33 @@ func render() -> void:
 		label(right,"Top kazanma %d • Kayıp %d" % [e.recoveries,e.losses],17)
 		label(right,"Güven %+d" % d.last.trust_change,18)
 		label(right,"+%d XP • +%d gelişim puanı" % [d.last.get("xp",0),d.last.get("earned_points",0)],16,Color("#72eac3"))
+	if d.stage=="professional":
+		var league_panel:=panel(content)
+		label(league_panel,"LİG TABLOSU  •  %d. SEZON" % d.league.season,24)
+		var table:=GridContainer.new()
+		table.columns=9
+		table.add_theme_constant_override("h_separation",12)
+		table.add_theme_constant_override("v_separation",4)
+		league_panel.add_child(table)
+		for col in ["#", "Takım","O","G","B","M","A","Y","P"]:
+			label(table,col,17,Color("#adc5cd"))
+		var standings:=League.standings(d.league)
+		for i in range(standings.size()):
+			var data:Dictionary=standings[i]
+			var own:bool=data.id==d.club
+			var team_name:String=Career.club(d.club).name if own else League.opponent(data.id).get("name","")
+			var ink:=Color("#72eac3") if own else Color("#e8f4f0")
+			for entry in [i+1,team_name,data.played,data.wins,data.draws,data.losses,data.gf,data.ga,data.points]:
+				var cell:=label(table,str(entry),17,ink)
+				cell.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		if not d.previous_season.is_empty():
+			label(league_panel,"Önceki sezon: %d. sıra • %d puan" % [d.previous_season.rank,d.previous_season.points],17)
+		if not d.league.history.is_empty():
+			label(league_panel,"Son haftanın diğer maçları",19)
+			for game in d.league.history[-1]:
+				if d.club in [game.home,game.away]:
+					continue
+				label(league_panel,"%s  %d - %d  %s" % [League.opponent(game.home).get("name",""),game.hs,game.as,League.opponent(game.away).get("name","")],16)
 	var training_panel:=panel(content)
 	label(training_panel,"FUTBOLCU GELİŞİMİ   •   %d puan" % d.skill_points,24)
 	label(training_panel,"Maç performansından kazandığın puanları özelliklerine dağıt. Artışlar sonraki kariyer maçlarında geçerli.",17,Color("#adc5cd"))
@@ -168,6 +205,12 @@ func render() -> void:
 		var upgrade:=button(grid,title_text,train.bind(key))
 		upgrade.disabled=cost<=0 or d.skill_points<cost
 	info=label(content,d.message,17,Color("#adc5cd"))
+
+func start_season() -> void:
+	if Career.new_season():
+		render()
+	else:
+		info.text="Sezon henüz bitmedi."
 
 func train(key:String) -> void:
 	if Career.train(Profile.current,key):
