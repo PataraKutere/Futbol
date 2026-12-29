@@ -90,6 +90,11 @@ func _ready() -> void:
 	title.add_theme_font_size_override("font_size",28)
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	top.add_child(title)
+	var version:=Label.new()
+	version.text="Sürüm "+str(ProjectSettings.get_setting("application/config/version",""))
+	version.add_theme_color_override("font_color",Color("#6df1ca"))
+	version.add_theme_font_size_override("font_size",16)
+	top.add_child(version)
 	var body:=HBoxContainer.new()
 	body.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation",24)
@@ -504,4 +509,4 @@ func set_slalom_gate() -> void:
 
 func _notification(what:int)->void:
 	if what==NOTIFICATION_WM_GO_BACK_REQUEST:
-		get_tree().call_deferred("change_scene_to_file","res://entry.tscn" if Profile.current.is_empty() else "res://career.tscn")
+		SceneLoading.open.call_deferred(get_tree(),"res://entry.tscn" if Profile.current.is_empty() else "res://career.tscn")

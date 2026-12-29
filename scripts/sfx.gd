@@ -4,6 +4,13 @@ const RATE:=22050
 const FOOTSTEP_COUNT:=8
 const FOOTSTEP_TIMEOUT:=0.18
 const FOOTSTEP_VOLUME:=-22.0
+const REMOTE_COUNT:=2
+const REMOTE_RANGE:=12.0
+const DUCK_DB:=-5.0
+const CROWD_NORMAL:=-18.0
+const CROWD_PRESSURE:=-12.0
+const CROWD_STOPPED:=-24.0
+const PRIORITY_CUES:=["post","whistle","cheer"]
 static var samples:Dictionary={}
 var voices:Dictionary={}
 var step_clips:Array[AudioStreamWAV]=[]
@@ -17,6 +24,18 @@ var step_gap:=0.0
 var step_active:=false
 var step_previous:=Vector3.ZERO
 var step_has_previous:=false
+var step_base_gain:=FOOTSTEP_VOLUME
+var remote_voices:Array[AudioStreamPlayer3D]=[]
+var remote_states:Array[Dictionary]=[]
+var remote_stale:=0.0
+var remote_step_count:=0
+var duck_now:=0.0
+var duck_hold:=0.0
+var stoppage:=false
+var crowd_level:=CROWD_NORMAL
+var cue_cooldowns:Dictionary={}
+var cue_count:Dictionary={}
+var base_gains:Dictionary={"pass":-8.0,"shot":-8.0,"post":-8.0,"whistle":-15.0,"crowd":CROWD_NORMAL,"gasp":-8.0,"cheer":-8.0,"breath":-80.0}
 
 func _ready() -> void:
 	var tracks:={"crowd":preload("res://assets/crowd.ogg"),"gasp":preload("res://assets/gasp.ogg"),"cheer":preload("res://assets/cheer.ogg")}
@@ -42,6 +61,17 @@ func _ready() -> void:
 	step_voice.volume_db=FOOTSTEP_VOLUME
 	add_child(step_voice)
 	voices["footstep"]=step_voice
+	for i in REMOTE_COUNT:
+		var voice:=AudioStreamPlayer3D.new()
+		voice.max_polyphony=1
+		# Distance gain is calculated relative to the controlled athlete; stereo location
+		# still follows the real 3D camera listener, so the high broadcast camera cannot mute it.
+		voice.attenuation_model=AudioStreamPlayer3D.ATTENUATION_DISABLED
+		voice.panning_strength=0.70
+		voice.volume_db=-60.0
+		add_child(voice)
+		remote_voices.append(voice)
+		remote_states.append({})
 
 # Original, seeded procedural foley: a muted stud impact followed by turf/leaf friction.
 # No downloaded recordings, musical content, loops, or per-player sample cache.
@@ -77,7 +107,7 @@ func render_grass_step(variant:int) -> AudioStreamWAV:
 # One local controlled athlete's actual planar displacement after movement. Teleports,
 # idle, sliding and visually airborne headers must not be mistaken for step contacts.
 func footsteps(world_position:Vector3,grounded:bool,dt:float) -> void:
-	if not is_instance_valid(step_voice) or dt<=0.0:
+	if stoppage or not is_instance_valid(step_voice) or dt<=0.0:
 		return
 	step_stale=0.0
 	step_gap+=dt
@@ -109,7 +139,8 @@ func footsteps(world_position:Vector3,grounded:bool,dt:float) -> void:
 		step_count+=1
 		step_voice.stream=step_clips[variant]
 		step_voice.pitch_scale=step_rng.randf_range(0.93,1.07)
-		step_voice.volume_db=FOOTSTEP_VOLUME+step_rng.randf_range(-2.0,2.0)
+		step_base_gain=FOOTSTEP_VOLUME+step_rng.randf_range(-2.0,2.0)
+		step_voice.volume_db=step_base_gain+duck_now
 		if AudioServer.get_driver_name()!="Dummy":
 			step_voice.play()
 
@@ -122,8 +153,142 @@ func stop_footsteps(reset_position:bool=true) -> void:
 	step_stale=0.0
 	if reset_position:
 		step_has_previous=false
+		stop_nearby_footsteps()
 		if voices.has("breath"):
 			voices.breath.stop()
+
+# Budget is fixed at two nearby field players plus one local athlete, irrespective
+# of team size. Retain a slot for an athlete who is still selected to avoid re-triggering.
+func nearby_footsteps(players:Array,controlled:Node3D,dt:float) -> void:
+	if stoppage or not is_instance_valid(controlled) or dt<=0.0 or remote_voices.is_empty():
+		return
+	remote_stale=0.0
+	var nearest:Array=[]
+	for p in players:
+		if not is_instance_valid(p) or p==controlled:
+			continue
+		var offset:Vector3=p.global_position-controlled.global_position
+		offset.y=0.0
+		var distance:=offset.length()
+		if distance>REMOTE_RANGE:
+			continue
+		var candidate:Dictionary={"player":p,"distance":distance}
+		var index:=nearest.size()
+		for j in nearest.size():
+			if distance<float(nearest[j].distance):
+				index=j
+				break
+		if index<REMOTE_COUNT:
+			nearest.insert(index,candidate)
+			if nearest.size()>REMOTE_COUNT:
+				nearest.pop_back()
+	# Clear departing slots before assigning newly selected athletes.
+	for i in REMOTE_COUNT:
+		var keep:=false
+		for entry in nearest:
+			if int(remote_states[i].get("id",0))==entry.player.get_instance_id():
+				keep=true
+		if not keep:
+			clear_remote(i)
+	for entry in nearest:
+		var p:Node3D=entry.player
+		var instance_id:=p.get_instance_id()
+		var index:=-1
+		for i in REMOTE_COUNT:
+			if int(remote_states[i].get("id",0))==instance_id:
+				index=i
+				break
+		if index<0:
+			for i in REMOTE_COUNT:
+				if remote_states[i].is_empty():
+					index=i
+					break
+			if index<0:
+				continue
+			remote_states[index]={"id":instance_id,"previous":p.global_position,"distance":0.0,"gap":0.0,"last":-1,"gain":-60.0,"variation":0.0}
+			remote_voices[index].global_position=p.global_position
+			continue
+		update_remote(index,p,float(entry.distance),dt)
+
+func update_remote(index:int,p:Node3D,distance:float,dt:float) -> void:
+	var state:Dictionary=remote_states[index]
+	var voice:=remote_voices[index]
+	var offset:Vector3=p.global_position-state.previous
+	state.previous=p.global_position
+	offset.y=0.0
+	var travelled:=offset.length()
+	var pace:=travelled/dt
+	var grounded:bool=p.is_on_floor() and float(p.get("jump_height"))<=0.035 and float(p.get("slide_time"))<=0.0 and float(p.get("dive_time"))<=0.0
+	voice.global_position=p.global_position
+	if not grounded or pace<0.35 or travelled>maxf(1.4,dt*12.0):
+		voice.stop()
+		state.distance=0.0
+		state.gap=0.0
+		return
+	state.gap=float(state.gap)+dt
+	var stride:=lerpf(0.50,1.22,smoothstep(1.0,8.0,pace))
+	state.distance=minf(float(state.distance)+travelled,stride*1.5)
+	if float(state.distance)>=stride and float(state.gap)>=0.125:
+		state.distance=float(state.distance)-stride
+		state.gap=0.0
+		var variant:=step_rng.randi_range(0,FOOTSTEP_COUNT-2)
+		if variant>=int(state.last) and int(state.last)>=0:
+			variant+=1
+		state.last=variant
+		remote_step_count+=1
+		voice.stream=step_clips[variant]
+		voice.pitch_scale=step_rng.randf_range(0.93,1.07)
+		state.variation=step_rng.randf_range(-2.0,2.0)
+		state.gain=remote_gain(distance)+float(state.variation)
+		voice.volume_db=float(state.gain)+duck_now
+		if AudioServer.get_driver_name()!="Dummy":
+			voice.play()
+	# Continuous distance gain follows a moving listener, even during an existing clip.
+	if voice.playing:
+		state.gain=lerpf(float(state.gain),remote_gain(distance)+float(state.variation),minf(1.0,dt*8.0))
+		voice.volume_db=float(state.gain)+duck_now
+
+func remote_gain(distance:float) -> float:
+	return lerpf(-28.0,-48.0,smoothstep(0.0,REMOTE_RANGE,distance))
+
+func clear_remote(index:int) -> void:
+	if is_instance_valid(remote_voices[index]):
+		remote_voices[index].stop()
+	remote_states[index]={}
+
+func stop_nearby_footsteps() -> void:
+	for i in remote_voices.size():
+		clear_remote(i)
+	remote_stale=0.0
+
+func set_stoppage(active:bool) -> void:
+	if stoppage==active:
+		return
+	stoppage=active
+	if stoppage:
+		stop_footsteps()
+
+func update_mix(delta:float) -> void:
+	duck_hold=maxf(0.0,duck_hold-delta)
+	var target:=DUCK_DB if duck_hold>0.0 else 0.0
+	# Smooth attack and release, no sudden mutes or global master-volume changes.
+	duck_now=move_toward(duck_now,target,delta*(65.0 if target<duck_now else 12.0))
+	var crowd_target:=CROWD_STOPPED if stoppage else (CROWD_PRESSURE if loud else CROWD_NORMAL)
+	crowd_level=move_toward(crowd_level,crowd_target,delta*9.0)
+	for key in base_gains:
+		if not voices.has(key):
+			continue
+		var gain:float=base_gains[key]
+		if key=="crowd":
+			gain=crowd_level
+		elif key=="breath":
+			gain=breath_level
+		voices[key].volume_db=gain if key in PRIORITY_CUES else gain+duck_now
+	if is_instance_valid(step_voice):
+		step_voice.volume_db=step_base_gain+duck_now
+	for i in remote_states.size():
+		if not remote_states[i].is_empty():
+			remote_voices[i].volume_db=float(remote_states[i].gain)+duck_now
 
 func _process(delta:float) -> void:
 	# Defensive timeout for match restarts, pauses, finished games or missed hooks.
@@ -131,6 +296,12 @@ func _process(delta:float) -> void:
 		step_stale+=delta
 		if step_stale>=FOOTSTEP_TIMEOUT:
 			stop_footsteps()
+	remote_stale+=delta
+	if remote_stale>=FOOTSTEP_TIMEOUT:
+		stop_nearby_footsteps()
+	for key in cue_cooldowns:
+		cue_cooldowns[key]=maxf(0.0,float(cue_cooldowns[key])-delta)
+	update_mix(delta)
 
 func render_sound(key:String) -> AudioStreamWAV:
 	var rng:=RandomNumberGenerator.new()
@@ -163,11 +334,26 @@ func render_sound(key:String) -> AudioStreamWAV:
 	return clip
 
 func play(key:String) -> void:
-	if AudioServer.get_driver_name()!="Dummy" and not voices[key].playing:
-		if key in ["pass","shot","whistle","post"]: voices[key].pitch_scale=randf_range(0.94,1.06)
+	if not voices.has(key) or float(cue_cooldowns.get(key,0.0))>0.0 or voices[key].playing:
+		return
+	if key in PRIORITY_CUES:
+		# Repeated goal-frame contacts or restart events cannot continually renew ducking.
+		var hold:float={"post":0.26,"whistle":0.40,"cheer":0.55}[key]
+		cue_cooldowns[key]=hold+0.25
+		duck_hold=maxf(duck_hold,hold)
+	elif key=="gasp":
+		cue_cooldowns[key]=0.8
+	elif key in ["pass","shot"]:
+		cue_cooldowns[key]=0.08
+	cue_count[key]=int(cue_count.get(key,0))+1
+	if key in ["pass","shot","whistle","post"]:
+		voices[key].pitch_scale=randf_range(0.94,1.06)
+	if AudioServer.get_driver_name()!="Dummy":
 		voices[key].play()
-		if key=="shot": play("gasp")
-		if key=="cheer": voices.gasp.stop()
+	if key=="shot":
+		play("gasp")
+	if key=="cheer":
+		voices.gasp.stop()
 
 var breath_delay:=0.0
 var breath_level:=-80.0
@@ -180,22 +366,18 @@ func fatigue(stamina:float,pace:float,dt:float) -> void:
 		if voices.has("breath") and voices.breath.playing:
 			voices.breath.stop()
 	if voices.has("breath"):
-		voices.breath.volume_db=breath_level
+		voices.breath.volume_db=breath_level+duck_now
 		if tired>0.05 and pace>1.5 and breath_delay<=0.0:
 			breath_delay=lerpf(2.5,0.95,tired)*randf_range(0.85,1.15)
 			voices.breath.pitch_scale=randf_range(0.93,1.07)
 			play("breath")
 
 var loud:=false
-var fade_track:Tween
 func pressure(active:bool) -> void:
-	if loud==active: return
 	loud=active
-	if fade_track: fade_track.kill()
-	fade_track=create_tween()
-	fade_track.tween_property(voices.crowd,"volume_db",-12.0 if active else -18.0,0.65)
 
 func _exit_tree() -> void:
+	stop_nearby_footsteps()
 	for voice in voices.values():
 		if is_instance_valid(voice):
 			voice.stop()

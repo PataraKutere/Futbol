@@ -1,6 +1,7 @@
 extends Control
 const Career=preload("res://scripts/career.gd")
 const League=preload("res://scripts/league.gd")
+const ControlPreferences=preload("res://scripts/control_preferences.gd")
 const ICONS={
 	"ŞUT":preload("res://assets/hud/shot.svg"),
 	"PAS":preload("res://assets/hud/pass.svg"),
@@ -23,6 +24,10 @@ var piece_fire_id:=-1
 var piece_aim_id:=-1
 var piece_contact_id:=-1
 var piece_active_last:=false
+var down_touch_ids:Dictionary={}
+var blocked_touch_ids:Dictionary={}
+var button_scale:=1.0
+
 var action_boxes:Dictionary={}
 
 
@@ -79,10 +84,12 @@ func action_for(button: String) -> String:
 	return button
 
 func pressing() -> bool:
+	if sync_input_mode(): return false
 	return defensive() and (fingers.values().has("BASKI") or Input.is_physical_key_pressed(KEY_V))
 
 
 func _ready() -> void:
+	button_scale=ControlPreferences.button_scale()
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -92,7 +99,9 @@ func _ready() -> void:
 	var banner:=create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	banner.tween_property(self,"banner_offset",0.0,0.32)
 
-func _process(dt: float) -> void:
+# Mode is synchronized before input dispatch, rather than one frame later.
+# A finger held across a mode transition remains quarantined until RELEASE.
+func sync_input_mode() -> bool:
 	var is_piece:=piece_active()
 	if is_piece!=piece_active_last:
 		clear_input()
@@ -101,6 +110,10 @@ func _process(dt: float) -> void:
 			set_piece_style="PLASE"
 			set_piece_contact=Vector2.ZERO
 			set_piece_power=0.2
+	return is_piece
+
+func _process(dt: float) -> void:
+	var is_piece:=sync_input_mode()
 	if is_piece:
 		if "piece_style" in game: set_piece_style=game.piece_style
 		if "piece_contact" in game: set_piece_contact=game.piece_contact
@@ -139,13 +152,15 @@ func _process(dt: float) -> void:
 		queue_redraw()
 
 func _input(event: InputEvent) -> void:
+	var is_piece:=sync_input_mode()
 	if event is InputEventScreenTouch:
 		if event.canceled:
 			cancel_finger(event.index)
 		else:
 			touch(event.index,event.position,event.pressed)
 	elif event is InputEventScreenDrag:
-		if piece_active():
+		if blocked_touch_ids.has(event.index): return
+		if is_piece:
 			piece_drag(event.index,event.position,event.relative)
 			return
 		if event.index==shot_finger or event.index==cross_id:
@@ -157,6 +172,8 @@ func _input(event: InputEvent) -> void:
 		if event.index == stick_id:
 			axis = ((event.position-stick_origin)/72.0).limit_length()
 	elif event is InputEventKey and event.pressed and not event.echo:
+		if is_piece and event.keycode not in [KEY_SPACE,KEY_C,KEY_F3]:
+			return
 		match event.keycode:
 			KEY_SPACE:
 				if piece_active():
@@ -176,6 +193,15 @@ func _input(event: InputEvent) -> void:
 			KEY_R: actions.append("RESET")
 
 func touch(id: int, pos: Vector2, pressed: bool) -> void:
+	var is_piece:=sync_input_mode()
+	if pressed:
+		if blocked_touch_ids.has(id) or down_touch_ids.has(id):
+			return
+		down_touch_ids[id]=true
+	else:
+		down_touch_ids.erase(id)
+		if blocked_touch_ids.erase(id):
+			return
 	if not pressed:
 		if piece_release(id): return
 		if id==cross_id:
@@ -208,7 +234,7 @@ func touch(id: int, pos: Vector2, pressed: bool) -> void:
 	if camera_button().has_point(pos):
 		mode=(mode+1)%3
 		return
-	if piece_active():
+	if is_piece:
 		piece_press(id,pos)
 		return
 	if game and game.career_match and not game.on_field:
@@ -220,7 +246,7 @@ func touch(id: int, pos: Vector2, pressed: bool) -> void:
 		return
 	# Choose the nearest action center, not dictionary order if hit zones overlap.
 	var nearest:=""
-	var closest:=58.0
+	var closest:=action_hit_radius()
 	for name in btns:
 		if name=="LOB" and (defensive() or (game and game.carrier!=game.user)): continue
 		var distance:=pos.distance_to(btns[name]*size)
@@ -248,6 +274,9 @@ func touch(id: int, pos: Vector2, pressed: bool) -> void:
 		actions.append(action)
 
 func cancel_finger(id:int) -> void:
+	sync_input_mode()
+	down_touch_ids.erase(id)
+	blocked_touch_ids.erase(id)
 	if id==piece_fire_id:
 		piece_fire_id=-1
 	if id==piece_aim_id:
@@ -268,6 +297,7 @@ func cancel_finger(id:int) -> void:
 		style=""
 
 func movement() -> Vector2:
+	if sync_input_mode(): return Vector2.ZERO
 	var keys := Vector2(
 		float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT))-float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT)),
 		float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN))-float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)))
@@ -366,6 +396,8 @@ func layout() -> void:
 		btns[k]=(anchor+Vector2(offsets[k]))/size
 
 func clear_input() -> void:
+	for id in down_touch_ids:
+		blocked_touch_ids[id]=true
 	piece_fire_id=-1
 	piece_aim_id=-1
 	piece_contact_id=-1
@@ -384,6 +416,8 @@ func clear_input() -> void:
 func _notification(what:int) -> void:
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT or what==NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		clear_input()
+		down_touch_ids.clear()
+		blocked_touch_ids.clear()
 
 func panel(rect:Rect2,c:Color) -> void:
 	if not panel_styles.has(c):
@@ -456,7 +490,7 @@ func _draw() -> void:
 			var context_action := action_for(k)
 			var active:=fingers.values().has(context_action)
 			var strong:bool=k=="ŞUT"
-			var scale_factor:=0.94 if active else 1.0
+			var scale_factor:=button_scale*(0.94 if active else 1.0)
 			var button_size:=Vector2(104,96)*scale_factor if strong else Vector2(94,90)*scale_factor
 			draw_glass(Rect2(center-button_size*0.5,button_size),active,strong)
 			if (strong and shot_finger!=-1) or (k=="ARA PAS" and cross_id!=-1):
@@ -464,19 +498,19 @@ func _draw() -> void:
 				var power:=cross_hold if cross else shot_hold
 				var caption_power:=style if style!="" else ("ORTA" if cross else ("HAVADAN" if shot_hold>=0.4 else "YERDEN"))
 				var color:=power_color(power,gesture_cancelled) if gesture_cancelled or style=="" else technique_color(style,power)
-				label_at("%s • %d%%"%[caption_power,roundi(power*100)],center+Vector2(0,-68),16,color)
-				power_strip(Rect2(center+Vector2(-44,-52),Vector2(88,5)),power,color)
+				label_at("%s • %d%%"%[caption_power,roundi(power*100)],center+Vector2(0,-68*button_scale),16,color)
+				power_strip(Rect2(center+Vector2(-44,-52)*button_scale,Vector2(88,5)*button_scale),power,color)
 				if style=="PLASE" or style=="DIŞ":
 					var curl_color:=technique_color(style,power)
-					power_strip(Rect2(center+Vector2(-44,48),Vector2(88,4)),power,curl_color)
+					power_strip(Rect2(center+Vector2(-44,48)*button_scale,Vector2(88,4)*button_scale),power,curl_color)
 			var caption:String="İSTE" if k=="PAS" and possession=="Takımında" else context_action
 			if k=="ARA PAS" and possession=="Takımında": caption="KOŞU İSTE"
 			if strong and is_instance_valid(game) and game.has_method("can_request_header") and game.can_request_header(game.user):
 				caption="KAFA"
 			if active and style!="" and context_action in ["ŞUT","ORTA"] and caption!="KAFA": caption=style
-			label_at(caption,center+Vector2(0,23),15 if caption.length()>8 else 17)
+			label_at(caption,center+Vector2(0,23)*scale_factor,roundi((15 if caption.length()>8 else 17)*scale_factor))
 			var icon_name:=caption if ICONS.has(caption) else context_action
-			action_mark(icon_name,center-Vector2(0,10),Color.WHITE if active else mint,scale_factor)
+			action_mark(icon_name,center-Vector2(0,10)*scale_factor,Color.WHITE if active else mint,scale_factor)
 	var mid:=Vector2(size.x/2,40+safe_top)
 	draw_broadcast(mid+Vector2(0,banner_offset))
 	panel(camera_button(),navy)
@@ -589,8 +623,13 @@ func piece_active() -> bool:
 func piece_contact_center() -> Vector2:
 	return Vector2(inset+112,size.y-safe_bottom-124)
 
+func action_hit_radius()->float:
+	return 58.0*button_scale
+
 func piece_fire_rect() -> Rect2:
-	return Rect2(size.x-inset-134,size.y-safe_bottom-156,124,110)
+	var center:=Vector2(size.x-inset-72,size.y-safe_bottom-101)
+	var extent:=Vector2(124,110)*button_scale
+	return Rect2(center-extent*0.5,extent)
 
 func piece_style_rect(index:int) -> Rect2:
 	var width:=minf(112.0,(size.x-inset*2-330.0)/4.0-8.0)
@@ -665,8 +704,11 @@ func draw_set_piece() -> void:
 	if piece_fire_id!=-1:
 		fire=Rect2(fire.get_center()-fire.size*0.47,fire.size*0.94)
 	draw_glass(fire,piece_fire_id!=-1,true)
-	action_mark("ŞUT",fire.get_center()-Vector2(0,18),mint)
-	label_at("VUR",fire.get_center()+Vector2(0,16),20)
+	action_mark("ŞUT",fire.get_center()-Vector2(0,18)*button_scale,mint,button_scale)
+	label_at("VUR",fire.get_center()+Vector2(0,16)*button_scale,roundi(20*button_scale))
 	power_strip(Rect2(fire.position+Vector2(15,fire.size.y-16),Vector2(fire.size.x-30,6)),set_piece_power,power_color(set_piece_power))
 	label_at("GÜÇ %d%%"%roundi(set_piece_power*100),fire.get_center()-Vector2(0,68),16,mint)
-	label_at("DURAN TOP • Nişan almak için sahayı sürükle",Vector2(size.x*0.5,size.y-safe_bottom-126),16,mint)
+	var zone:=""
+	if is_instance_valid(game) and "set_piece_runs" in game and is_instance_valid(game.set_piece_runs):
+		zone=game.set_piece_runs.selected_name()
+	label_at("DURAN TOP • "+("HEDEF "+zone if zone!="" else "Nişan almak için sahayı sürükle"),Vector2(size.x*0.5,size.y-safe_bottom-126),16,mint)

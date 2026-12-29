@@ -1,6 +1,8 @@
 extends Node
+const SceneLoading=preload("res://scripts/scene_loading.gd")
 const Profile=preload("res://scripts/profile.gd")
 const Career=preload("res://scripts/career.gd")
+const ControlPreferences=preload("res://scripts/control_preferences.gd")
 var dialog:ConfirmationDialog
 var status:=Label.new()
 
@@ -22,6 +24,13 @@ func _ready()->void:
 	title.text="FUTBOL    /    Kariyer seç"
 	title.add_theme_font_size_override("font_size",32)
 	list.add_child(title)
+	var version:=Label.new()
+	version.name="GameVersion"
+	version.text=ControlPreferences.version_label()
+	version.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
+	version.add_theme_color_override("font_color",Color("#6df1ca"))
+	version.add_theme_font_size_override("font_size",17)
+	list.add_child(version)
 	for i in range(1,4):
 		var row:=HBoxContainer.new()
 		list.add_child(row)
@@ -40,6 +49,35 @@ func _ready()->void:
 			reset.custom_minimum_size.x=162
 			row.add_child(reset)
 			reset.pressed.connect(confirm.bind(i,play,reset))
+	var options:=HBoxContainer.new()
+	options.add_theme_constant_override("separation",14)
+	list.add_child(options)
+	var description:=Label.new()
+	description.text="Dokunmatik tuş boyutu"
+	description.add_theme_font_size_override("font_size",18)
+	options.add_child(description)
+	var slider:=HSlider.new()
+	slider.name="TouchButtonSize"
+	slider.min_value=ControlPreferences.MIN_PERCENT
+	slider.max_value=ControlPreferences.MAX_PERCENT
+	slider.step=5
+	slider.value=ControlPreferences.get_percent()
+	slider.custom_minimum_size=Vector2(190,40)
+	slider.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	options.add_child(slider)
+	var value_label:=Label.new()
+	value_label.name="TouchButtonPercent"
+	value_label.text="%%%d"%roundi(slider.value)
+	value_label.custom_minimum_size.x=52
+	value_label.add_theme_color_override("font_color",Color("#6df1ca"))
+	options.add_child(value_label)
+	slider.value_changed.connect(func(value:float):
+		value_label.text="%%%d"%roundi(value)
+		if ControlPreferences.set_percent(roundi(value))!=OK:
+			status.text="Kontrol ayarı kaydedilemedi."
+		else:
+			status.text=""
+	)
 	list.add_child(status)
 
 func open_slot(i:int)->void:
@@ -48,7 +86,7 @@ func open_slot(i:int)->void:
 	Profile.current=Profile.load_saved(Profile.save_path)
 	Career.current={}
 	Career.session={}
-	get_tree().change_scene_to_file("res://creator.tscn" if Profile.current.is_empty() else "res://career.tscn")
+	SceneLoading.open(get_tree(),"res://creator.tscn" if Profile.current.is_empty() else "res://career.tscn")
 
 func confirm(i:int,play:Button,reset:Button)->void:
 	dialog=ConfirmationDialog.new()

@@ -12,7 +12,7 @@ func _ready() -> void:
 	if Profile.current.is_empty():
 		Profile.current=Profile.load_saved(Profile.save_path)
 	if Profile.current.is_empty():
-		get_tree().call_deferred("change_scene_to_file","res://creator.tscn")
+		SceneLoading.open.call_deferred(get_tree(),"res://creator.tscn")
 		return
 	Career.ensure()
 	var bg:=ColorRect.new()
@@ -100,7 +100,7 @@ func render() -> void:
 	var title:=label(top,"KARİYERİM",29)
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	button(top,"Kariyer seç",select_slot).size_flags_horizontal=Control.SIZE_SHRINK_END
-	var edit:=button(top,"Futbolcum",func():get_tree().change_scene_to_file("res://creator.tscn"))
+	var edit:=button(top,"Futbolcum",func():SceneLoading.open(get_tree(),"res://creator.tscn"))
 	edit.size_flags_horizontal=Control.SIZE_SHRINK_END
 	var row:=HBoxContainer.new()
 	row.add_theme_constant_override("separation",14)
@@ -388,7 +388,7 @@ func launch() -> void:
 		info.text="Maç başlatılamadı."
 
 func select_slot()->void:
-	get_tree().call_deferred("change_scene_to_file","res://entry.tscn")
+	SceneLoading.open.call_deferred(get_tree(),"res://entry.tscn")
 
 func _notification(what:int)->void:
 	if what==NOTIFICATION_WM_GO_BACK_REQUEST:
