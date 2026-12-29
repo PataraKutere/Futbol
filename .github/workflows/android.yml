@@ -72,30 +72,30 @@ jobs:
           godot --headless --editor --import --quit 2>&1 | tee /tmp/import.log
           ! grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/import.log
           godot --headless --script res://tests/smoke.gd
-          godot --headless --script res://tests/live_match.gd
+          godot --headless --fixed-fps 60 --script res://tests/live_match.gd
           timeout 120 godot --headless --fixed-fps 60 --script res://tests/match_flow.gd
       - name: Export signed ARM64 APK
         run: |
           set -euo pipefail
-          godot --headless --export-debug Android build/FUTBOL-0.12.4.apk
-          test -s build/FUTBOL-0.12.4.apk
+          godot --headless --export-debug Android build/FUTBOL-0.12.5.apk
+          test -s build/FUTBOL-0.12.5.apk
           signer="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
           curl -fsSL --retry 3 https://github.com/PataraKutere/Futbol/releases/download/v0.6.0/FUTBOL-0.6.0.apk -o /tmp/previous.apk
-          for apk in /tmp/previous.apk build/FUTBOL-0.12.4.apk; do
+          for apk in /tmp/previous.apk build/FUTBOL-0.12.5.apk; do
             "$signer" verify --print-certs "$apk" | grep 'certificate SHA-256 digest:' > "$apk.fingerprint"
             test -s "$apk.fingerprint"
           done
-          diff /tmp/previous.apk.fingerprint build/FUTBOL-0.12.4.apk.fingerprint
+          diff /tmp/previous.apk.fingerprint build/FUTBOL-0.12.5.apk.fingerprint
           echo "Signing certificate matches 0.6.0"
-          "$signer" verify --verbose build/FUTBOL-0.12.4.apk
-          unzip -l build/FUTBOL-0.12.4.apk | grep 'lib/arm64-v8a/libgodot_android.so'
+          "$signer" verify --verbose build/FUTBOL-0.12.5.apk
+          unzip -l build/FUTBOL-0.12.5.apk | grep 'lib/arm64-v8a/libgodot_android.so'
       - uses: actions/upload-artifact@v4
         with:
-          name: FUTBOL-0.12.4-ARM64
-          path: build/FUTBOL-0.12.4.apk
+          name: FUTBOL-0.12.5-ARM64
+          path: build/FUTBOL-0.12.5.apk
       - name: Publish test APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v0.12.4 >/dev/null 2>&1 || gh release create v0.12.4 --target "$GITHUB_SHA" --title "FUTBOL 0.12.4 Test" --notes "Kısa dokunuşla yerden, basılı tutarak havadan şut. LOB ile havadan pas. Top görünürlüğü, kontrol ve sesler; test imzalı APK." --prerelease
-          gh release upload v0.12.4 build/FUTBOL-0.12.4.apk --clobber
+          gh release view v0.12.5 >/dev/null 2>&1 || gh release create v0.12.5 --target "$GITHUB_SHA" --title "FUTBOL 0.12.5 Test" --notes "Kaleci uzanması, pas karşılama, dinamik kamera ve maç puanı; test imzalı APK." --prerelease
+          gh release upload v0.12.5 build/FUTBOL-0.12.5.apk --clobber

@@ -188,7 +188,7 @@ static func trophy(state:Dictionary,kind:String,title:String,subject:String) -> 
 
 static func events() -> Dictionary:
 	return {"seconds":0.0,"goals":0,"assists":0,"shots":0,"pass_attempts":0,"pass_completed":0,"recoveries":0,
-		"losses":0,"saves":0,"fouls":0,"distance":0.0}
+		"key_passes":0,"on_target":0,"offsides":0,"losses":0,"saves":0,"fouls":0,"distance":0.0}
 
 static func involved(e:Dictionary) -> int:
 	return int(e.get("pass_completed",0))+int(e.get("recoveries",0))+int(e.get("shots",0))+int(e.get("saves",0))
@@ -206,6 +206,8 @@ static func rating(e:Dictionary,role:String,result:int) -> float:
 		grade+=0.65*(float(complete)/attempts-0.55)
 	grade+=minf(0.9,int(e.get("recoveries",0))*(0.24 if defensive else 0.14))
 	grade+=minf(2.5,int(e.get("goals",0))*1.05+int(e.get("assists",0))*0.7+int(e.get("saves",0))*0.55)
+	grade+=minf(0.6,int(e.get("key_passes",0))*0.18+int(e.get("on_target",0))*0.12)
+	grade-=minf(0.5,int(e.get("offsides",0))*0.10)
 	grade+=minf(0.35,int(e.get("shots",0))*0.08)
 	grade-=minf(1.6,int(e.get("losses",0))*0.12+int(e.get("fouls",0))*0.3)
 	grade+=0.12*result if involved(e)>0 else -0.25

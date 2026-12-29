@@ -17,7 +17,6 @@ func _initialize() -> void:
 func ticks(n:int) -> void:
 	for i in range(n):
 		await physics_frame
-		await process_frame
 
 func run() -> void:
 	Career.session={}
@@ -132,6 +131,22 @@ func run() -> void:
 			check(peak<0.4 and m.ball.position.z< -3 and m.ball.position.x<0,"low shot away from keeper")
 		else:
 			check(m.carrier==receiver and (peak>1.4 if action=="LOB" else peak<0.45),"16m controlled "+action)
+	for point in [Vector3(3.66,1.1,-50),Vector3(0,2.44,-50)]:
+		m.reset_ball(point)
+		m.ball.strike(Vector3.FORWARD,29,0.42)
+		await ticks(10)
+		check(m.ball.linear_velocity.z>0,"frame stops fast shot "+str(point))
+	defending_keeper.position=Vector3(0,0,-50.5)
+	defending_keeper.velocity=Vector3.ZERO
+	defending_keeper.save_time=0
+	m.reset_ball(Vector3(0,1.2,-44.5))
+	m.ball.strike(Vector3.FORWARD,23,4.85)
+	var saves_before:int=m.saves
+	for i in range(24):
+		await physics_frame
+		m.keeper_step(defending_keeper,1.0,1.0/60)
+		if m.saves>saves_before: break
+	check(m.saves==saves_before+1 and m.ball.position.y>1.96,"keeper reaches high shot")
 	m.queue_free()
 	await process_frame
 	print("Live match failures: ",failures)

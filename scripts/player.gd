@@ -18,6 +18,10 @@ var ankles: Array[Node3D] = []
 var arms: Array[Node3D] = []
 var elbows: Array[Node3D] = []
 var phase := 0.0
+var dive_time:=0.0
+var jump_height:=0.0
+var reach_radius:=0.36
+var glove_side:=0.0
 var save_time := 0.0
 var save_side := 0.0
 var gait := 0.0
@@ -235,7 +239,7 @@ func dribble_offset(heading:Vector3, pace:float) -> Vector3:
 	var cycle:=phase*TAU
 	var side:=heading.cross(Vector3.UP)
 	var lead:=lerpf(0.46,0.80,run)/skill("dribble")
-	return heading*(lead+0.095*run*sin(2.0*cycle))+side*(0.09*run*cos(cycle))
+	return heading*(lead+0.09*run*(1.0-stamina)+0.095*run*sin(2.0*cycle))+side*(0.09*run*cos(cycle))
 
 func animate(delta: float, pace: float) -> void:
 	gait=move_toward(gait,clampf(pace/3.0,0,1),delta*5.0)
@@ -272,13 +276,15 @@ func animate(delta: float, pace: float) -> void:
 		save_time=maxf(0,save_time-delta)
 		var reach:=sin(PI*save_time/0.38)
 		var low:=1.0-smoothstep(0.25,1.65,save_height)
+		rig.position.y+=jump_height
+		var extension:=clampf(dive_time/0.18,0,1)
 		var local_side:=save_side if team==0 else -save_side
 		rig.rotation.z=-local_side*reach*(0.44+low*0.32)
 		rig.position.x=save_side*reach*0.24
 		rig.position.y-=low*reach*0.30
 		for j in range(2):
 			arms[j].rotation.z=(2*j-1)*(0.38+reach*1.45)
-			arms[j].rotation.x=0.45+reach*(0.55-low*0.40)
+			arms[j].rotation.x=0.45+reach*(0.55-low*0.40)+extension*(0.85+jump_height)
 			elbows[j].rotation.x=lerpf(0.55,0.10,reach)
 	if not is_keeper:
 		for j in range(2):
@@ -334,7 +340,7 @@ func drive(direction: Vector3, sprint: bool, delta: float) -> void:
 		stamina = minf(1.0, stamina+delta*0.035*skill("stamina"))
 	var target := d*speed
 	var horizontal := Vector3(velocity.x,0,velocity.z)
-	var accel := (14.0 if d.length()>0.12 else 20.0)*skill("physical")
+	var accel := (14.0 if d.length()>0.12 else 20.0)*skill("physical")*sqrt(skill("speed"))
 	if horizontal.length()>1.0 and d.dot(horizontal.normalized()) < 0.15:
 		accel = 19.0
 	horizontal = horizontal.move_toward(target,delta*accel)
@@ -346,7 +352,7 @@ func drive(direction: Vector3, sprint: bool, delta: float) -> void:
 		var angle := atan2(-d.x,-d.z)
 		var turn:float=wrapf(angle-rig.rotation.y,-PI,PI)
 		turn_lean=lerpf(turn_lean,clampf(-turn*0.11,-0.18,0.18),minf(1,delta*9))
-		rig.rotation.y=rotate_toward(rig.rotation.y,angle,delta*lerpf(13.0,8.5,clampf(horizontal.length()/7.4,0,1)))
+		rig.rotation.y=rotate_toward(rig.rotation.y,angle,delta*(1.0-0.16*dribble_weight)*lerpf(13.0,8.5,clampf(horizontal.length()/7.4,0,1)))
 		facing=Vector3(-sin(rig.rotation.y),0,-cos(rig.rotation.y))
 	else:
 		turn_lean=move_toward(turn_lean,0,delta*0.8)

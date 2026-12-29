@@ -224,6 +224,7 @@ func _draw() -> void:
 				label_at("HAVADAN" if shot_hold>=0.4 else "YERDEN",center+Vector2(0,-72),16,mint)
 				draw_arc(center,56,-PI/2,-PI/2+TAU*shot_hold,42,Color("#ffcc62"),6,true)
 			var caption:String="İSTE" if k=="PAS" and possession=="Takımında" else context_action
+			if k=="ARA PAS" and possession=="Takımında": caption="KOŞU İSTE"
 			label_at(caption,center,15 if caption.length()>6 else (18 if caption.length()>4 else 22))
 	var mid:=Vector2(size.x/2,40)
 	panel(Rect2(mid-Vector2(154,25),Vector2(308,50)),navy)
@@ -248,7 +249,15 @@ func _draw() -> void:
 		if game.on_field:
 			grade=Career.rating(game.career_stats,game.user.identity.get("role","ST"),signi(game.score[0]-game.score[1]))
 		panel(Rect2(mid+Vector2(-165,76),Vector2(330,32)),navy)
-		label_at(("%d dk • %.1f puan" % [minutes,grade]) if game.on_field else "YEDEK • Oyuna giriş %d. dk" % roundi(game.sub_at*90/240),mid+Vector2(0,92),16,mint)
+		var summary:="%d dk • %.1f puan" % [minutes,grade]
+		if Career.session.get("kind","")=="trial":
+			summary+=" • Baraj %.2f" % float(Career.club(Career.session.club).get("threshold",6.25))
+		if game.on_field:
+			var e:Dictionary=game.career_stats
+			panel(Rect2(inset,120,189,58),navy)
+			label_at("Pas %d/%d • Kilit %d" % [e.pass_completed,e.pass_attempts,e.key_passes],Vector2(inset+94,137),14)
+			label_at("İsabet %d • Kayıp %d • Ofs %d" % [e.on_target,e.losses,e.offsides],Vector2(inset+94,160),13)
+		label_at(summary if game.on_field else "YEDEK • Oyuna giriş %d. dk" % roundi(game.sub_at*90/240),mid+Vector2(0,92),16,mint)
 	if status!="":
 		panel(Rect2(mid+Vector2(-186,33),Vector2(372,38)),navy)
 		label_at(status,mid+Vector2(0,52),17)

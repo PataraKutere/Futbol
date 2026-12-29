@@ -70,6 +70,23 @@ func run() -> void:
 	other.position=runner.position+Vector3.RIGHT
 	check(match_scene.support_space(runner).x<0,"support runner separates from teammate")
 	other.position=old_pos
+	var goalie=match_scene.players[21]
+	var entry:Vector3=match_scene.forecast_crossing(Vector3(0,1,-42.5),Vector3(2,5,-20),-52.5)
+	check(absf(entry.x-1.0)<0.01 and entry.y>1.9,"gravity crossing forecast")
+	goalie.dive_time=0.18
+	goalie.jump_height=0.28
+	goalie.glove_side=1.0
+	goalie.save_height=2.23
+	check(match_scene.glove_contact(goalie,goalie.position+Vector3(1.32,2.23,-0.2),Vector3(0,0,-30),0.0167),"high glove segment")
+	check(not match_scene.glove_contact(goalie,goalie.position+Vector3(2.2,2.23,-0.2),Vector3(0,0,-30),0.0167),"wide shot beats reach")
+	goalie.dive_time=0
+	goalie.jump_height=0
+	var events:=Career.events()
+	events.seconds=30
+	var base_grade:=Career.rating(events,"ST",0)
+	events.key_passes=1
+	events.on_target=1
+	check(Career.rating(events,"ST",0)>base_grade,"key pass and accurate shot rating")
 	var hud = match_scene.controls
 	hud.touch(0,hud.size*Vector2(0.15,0.77),true)
 	hud.touch(1,hud.btns["DEPAR"]*hud.size,true)
