@@ -1139,6 +1139,9 @@ func suspend_match() -> void:
 	for p in players:
 		athletes.append({"position":p.position,"velocity":p.velocity,"stamina":p.stamina,"facing":p.facing})
 	Career.session["resume"]={"clock":clock,"score":score.duplicate(),"half":half,"on_field":on_field,"sub_at":sub_at,"stats":career_stats.duplicate(true),"athletes":athletes,"ball":ball.position,"velocity":ball.linear_velocity,"spin":ball.spin,"carrier":players.find(carrier),"restart":restart,"spot":spot,"taker":players.find(taker),"wait":wait_time,"width":attack_width.duplicate(),"tempo":attack_tempo.duplicate(),"rng":match_rng.state}
+	if not Career.save_resume():
+		controls.status="Maç kaydedilemedi • Tekrar dene"
+		return
 	if not on_field:
 		bench_speed(1)
 	controls.clear_input()
