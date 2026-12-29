@@ -438,8 +438,13 @@ func update_carrier(delta: float) -> void:
 	if is_instance_valid(carrier):
 		var pace:=flat(carrier.velocity).length()
 		var heading:Vector3=flat(carrier.velocity).normalized() if pace>1.2 else carrier.facing
-		var lead:float=lerpf(0.46,0.80,clampf(pace/7.4,0,1))/carrier.skill("dribble")
-		ball.guide(carrier.position+heading*lead,flat(carrier.velocity),delta)
+		var offset:Vector3=carrier.dribble_offset(heading,pace)
+		# Let the rigid body coast between foot contacts at running speed.
+		var contact:float=pow(absf(cos(carrier.phase*TAU)),4.0)
+		var control:float=lerpf(1.0,0.36+contact*1.54,smoothstep(1.5,5.0,pace))
+		if flat(ball.position-carrier.position).length()>1.10:
+			control=1.0
+		ball.guide(carrier.position+offset,flat(carrier.velocity),delta*control)
 		last_touch=carrier.team
 
 func receive_target(p:CharacterBody3D) -> Vector3:
@@ -570,12 +575,16 @@ func distribute(p: CharacterBody3D, sign_z: float) -> void:
 			notice="Pas sana geliyor" if receiver==user else "Takım arkadaşına pas"
 			notice_time=1.1
 
+func keeper_depth(b:Vector3, side:float) -> float:
+	var approach:=1.0-smoothstep(5.0,21.0,52.5+b.z*side)
+	return 50.5-approach*1.65*(1.0-smoothstep(5.0,16.0,absf(b.x)))
+
 func keeper_step(p: CharacterBody3D, side: float, dt: float) -> void:
 	var v := ball.linear_velocity
 	var b := ball.position
-	var depth := 50.5
+	var depth := keeper_depth(b,side)
 	var incoming := v.z*side < -3.0
-	var t := (-side*depth-b.z)/v.z if incoming else -1.0
+	var t := (p.position.z-b.z)/v.z if incoming else -1.0
 	var target := Vector3(clampf(b.x*0.38,-2.45,2.45),0,-side*depth)
 	if t>0 and t<0.85:
 		target.x=clampf(b.x+v.x*t,-2.8,2.8)
@@ -585,11 +594,12 @@ func keeper_step(p: CharacterBody3D, side: float, dt: float) -> void:
 	p.rig.rotation.y=0 if side<0 else PI
 	p.facing=Vector3(0,0,side)
 	var offset:=flat(b-p.position)
-	if incoming and offset.length()<1.15 and b.y<1.96 and absf(b.z)<52.5 and touch_delay<0.32:
+	if incoming and p.save_time<=0 and offset.length()<1.15 and b.y<1.96 and absf(b.z)<52.5 and touch_delay<0.32:
 		ball.strike(Vector3(0.65 if b.x>=0 else -0.65,0,side),10,2)
 		last_touch=p.team
 		if career_match:
 			close_touch()
+		p.save_height=b.y
 		p.save_time=0.38
 		p.save_side=signf(offset.x)
 		carrier=null
@@ -601,7 +611,19 @@ func keeper_step(p: CharacterBody3D, side: float, dt: float) -> void:
 		if carrier==p:
 			kick(p,Vector3(8,0,0),18,4)
 
+func support_space(p:CharacterBody3D) -> Vector3:
+	var away:=Vector3.ZERO
+	for mate in players:
+		if mate==p or mate.team!=p.team or mate.is_keeper:
+			continue
+		var separation:=flat(p.position-mate.position)
+		if separation.length_squared()<16.0:
+			away+=separation.normalized()*(4.0-separation.length())
+	return away.limit_length(3.0)
+
 func team_step(dt: float) -> void:
+	for athlete in players:
+		athlete.dribble_weight=move_toward(athlete.dribble_weight,1.0 if athlete==carrier else 0.0,dt*10.0)
 	request=maxf(0,request-dt)
 	if held_by!=carrier:
 		held_by=carrier
@@ -637,7 +659,7 @@ func team_step(dt: float) -> void:
 				if p.position.z*side>29 and absf(p.position.x)<13 and (clearance(p.position,p.team)>1.4 or p.position.z*side>40):
 					var keeper=players[21 if p.team==0 else 10]
 					kick(p,Vector3(-2.2 if keeper.position.x>=0 else 2.2,0,side*52.5),24,1.5,0,"shot")
-				elif danger or held_time>2.7 or (request>0 and p.team==0):
+				elif (danger and held_time>0.44) or held_time>2.7 or (request>0 and p.team==0):
 					distribute(p,side)
 		elif carrier==null and p==intended_receiver and receive_window>0:
 			target=receive_target(p)
@@ -650,6 +672,7 @@ func team_step(dt: float) -> void:
 			var alternate:=target+Vector3(-wing*4,0,-side*3)
 			if clearance(alternate,p.team)>clearance(target,p.team)+1.5:
 				target=alternate
+			target+=support_space(p)
 		elif press:
 			target=receive_target(p)
 		elif p==support[p.team]:
@@ -1002,6 +1025,7 @@ func _physics_process(delta: float) -> void:
 			"ŞUT","KURTAR":
 				if user.is_keeper and ball.position.y<2.3 and flat(ball.position-user.position).length()<1.6*user.skill("defense") and ball.linear_velocity.z>2.0:
 					ball.strike(Vector3(axis.x*0.4,0,-1),12,2.5)
+					user.save_height=ball.position.y
 					user.save_time=0.38
 					user.save_side=signf(ball.position.x-user.position.x)
 					last_touch=0

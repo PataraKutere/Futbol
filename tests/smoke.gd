@@ -51,6 +51,25 @@ func run() -> void:
 	check(absf(skeleton.get_bone_pose_rotation(right_bone).get_euler().x)>0.4,"kick contact rotates actual leg bone")
 	match_scene.user.kick_time=0
 	match_scene.user.animate(0.3,0)
+	var runner=match_scene.user
+	runner.phase=0
+	var right_touch:Vector3=runner.dribble_offset(Vector3.FORWARD,7.4)
+	runner.phase=0.5
+	var left_touch:Vector3=runner.dribble_offset(Vector3.FORWARD,7.4)
+	check(right_touch.x*left_touch.x<0 and left_touch.length()<1.1,"alternating dribble within reach")
+	check(match_scene.keeper_depth(Vector3(0,0,45),-1)<match_scene.keeper_depth(Vector3.ZERO,-1),"keeper narrows close angle")
+	for k in [match_scene.players[10],match_scene.players[21]]:
+		k.save_time=0.19
+		k.save_side=1
+		k.save_height=0.15
+		k.animate(0,0)
+		check(k.rig.position.y< -0.2 and (k.rig.basis*Vector3.UP).x>0,"low save toward world right")
+		k.animate(0.4,0)
+		check(is_zero_approx(k.rig.position.x),"keeper returns after dive")
+	var old_pos:Vector3=other.position
+	other.position=runner.position+Vector3.RIGHT
+	check(match_scene.support_space(runner).x<0,"support runner separates from teammate")
+	other.position=old_pos
 	var hud = match_scene.controls
 	hud.touch(0,hud.size*Vector2(0.15,0.77),true)
 	hud.touch(1,hud.btns["DEPAR"]*hud.size,true)

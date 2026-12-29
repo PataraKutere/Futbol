@@ -42,6 +42,8 @@ var athlete_mesh:MeshInstance3D
 var joint_bones:Array[int]=[]
 var charge_pose:=0.0
 var turn_lean:=0.0
+var save_height:=1.0
+var dribble_weight:=0.0
 var pelvis_bob:=0.0
 
 func mat(color: Color) -> StandardMaterial3D:
@@ -228,6 +230,13 @@ func pose_leg(index: int, forward: float, lift: float) -> void:
 	knees[index].rotation.x = -bend
 	ankles[index].rotation.x = -hip+bend
 
+func dribble_offset(heading:Vector3, pace:float) -> Vector3:
+	var run:=clampf(pace/7.4,0,1)
+	var cycle:=phase*TAU
+	var side:=heading.cross(Vector3.UP)
+	var lead:=lerpf(0.46,0.80,run)/skill("dribble")
+	return heading*(lead+0.095*run*sin(2.0*cycle))+side*(0.09*run*cos(cycle))
+
 func animate(delta: float, pace: float) -> void:
 	gait=move_toward(gait,clampf(pace/3.0,0,1),delta*5.0)
 	var run_blend:=clampf(pace/7.4,0,1)
@@ -253,17 +262,24 @@ func animate(delta: float, pace: float) -> void:
 			var t:float=(f-stance)/(1.0-stance)
 			step=lerpf(-1.0,1.0,smoothstep(0,1,t))
 			lift=sin(t*PI)*lerpf(0.075,0.23,run_blend)*gait
-		pose_leg(j,step*stride*gait,lift)
+		var tap:=dribble_weight*gait*pow(maxf(0,cos(f*TAU)),4.0)
+		pose_leg(j,step*stride*gait+0.075*tap,lift+0.032*tap)
+		ankles[j].rotation.y=(1-2*j)*tap*0.32
 		legs[j].rotation.z=lerpf(legs[j].rotation.z,turn_lean*0.25,minf(1,delta*10))
 		arms[j].rotation.x=-step*lerpf(0.25,0.92,run_blend)*gait
 		elbows[j].rotation.x=lerpf(0.12,1.12+0.18*step,gait)
 	if is_keeper:
 		save_time=maxf(0,save_time-delta)
 		var reach:=sin(PI*save_time/0.38)
-		rig.rotation.z=-save_side*reach*0.38
+		var low:=1.0-smoothstep(0.25,1.65,save_height)
+		var local_side:=save_side if team==0 else -save_side
+		rig.rotation.z=-local_side*reach*(0.44+low*0.32)
+		rig.position.x=save_side*reach*0.24
+		rig.position.y-=low*reach*0.30
 		for j in range(2):
 			arms[j].rotation.z=(2*j-1)*(0.38+reach*1.45)
-			arms[j].rotation.x=0.45
+			arms[j].rotation.x=0.45+reach*(0.55-low*0.40)
+			elbows[j].rotation.x=lerpf(0.55,0.10,reach)
 	if not is_keeper:
 		for j in range(2):
 			arms[j].rotation.z=lerpf(arms[j].rotation.z,(2*j-1)*0.11,minf(1,delta*12))

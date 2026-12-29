@@ -1,5 +1,7 @@
 # FUTBOL — Sıfırdan Efsaneye
 Android için çevrimdışı 3D futbolcu kariyer simülasyonu.
+## 0.12.3
+Koşu ritmine bağlı değişken top kontrol kuvveti ve ayak bileği hareketi, yakın mesafede açı kapatan kaleci, topun yüksekliğine göre kurtarış pozu ve hücumda takım arkadaşlarıyla mesafe koruma. Kariyer kayıt biçimi değişmedi.
 ## 0.12.2 — Pas hedefi ve top hızı
 Yönlü pas ve ara pas seçilen futbolcuyu doğrudan top kontrol sistemine aktarır; hedef noktaya daha yakın başka futbolcu yüzünden alıcı değişmez. Pas hızı mesafeye ve pas becerisine göre hesaplanır, uzun paslar için hız üst sınırı 23 m/s, ara pas için 24 m/s. Alıcı takip süresi uzun mesafelerde artırıldı. Takım yapay zekâsı aynı hız hesabını kullanır. Eski kayıtlar ve CC0 iskeletli model korunur. Telefon üzerinde oynanabilirlik ve FPS henüz doğrulanmadı.
 ## 0.12.1 — İskeletli futbolcu ve hareket
