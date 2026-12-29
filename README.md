@@ -1,5 +1,7 @@
 # FUTBOL — Sıfırdan Efsaneye
 Android için çevrimdışı 3D futbolcu kariyer simülasyonu.
+## 0.5.0
+Sağ üstten veya C ile Takip, Yayın ve Omuz arasında geçiş. Radar 22 oyuncuyu ve topu gösterir. Omuz kamerası hücum yönüne sabittir. Saha MultiMesh grupları ve uzak model ayrıntı sınırları kullanılır. 20:9 hedefi, 60 FPS cihaz ölçümü bekleniyor.
 ## 0.4.0
 105 × 68 m, 11’e 11, 4-3-3 ve 4-4-2. İki devre. Ofsayt pas anında işaretlenir ve top kontrolünde çalınır. Arkadan hızlı temas faul sayılır. Duran toplarda kullanıcı PAS veya ŞUT seçebilir, süre bitince otomatik kullanılır. Taç ve kaleci hareketleri basitleştirilmiştir.
 ## 0.3.0

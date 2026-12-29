@@ -19,10 +19,16 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
+	resized.connect(layout)
+	layout()
+
 func _process(dt: float) -> void:
 	if shot_finger != -1:
 		shot_hold = minf(1.0,shot_hold+dt/0.8)
-	queue_redraw()
+	redraw_time+=dt
+	if redraw_time>=0.033 or shot_finger!=-1 or stick_id!=-1:
+		redraw_time=0
+		queue_redraw()
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
@@ -35,6 +41,7 @@ func _input(event: InputEvent) -> void:
 			KEY_SPACE:
 				shot_power = 0.55
 				actions.append("ŞUT")
+			KEY_C: mode=(mode+1)%3
 			KEY_E: actions.append("PAS")
 			KEY_Q: actions.append("ARA PAS")
 			KEY_R: actions.append("RESET")
@@ -50,6 +57,9 @@ func touch(id: int, pos: Vector2, pressed: bool) -> void:
 			axis = Vector2.ZERO
 		fingers.erase(id)
 		sprint = fingers.values().has("DEPAR")
+		return
+	if camera_button().has_point(pos):
+		mode=(mode+1)%3
 		return
 	if pos.x < size.x*0.45 and pos.y > size.y*0.35 and stick_id == -1:
 		stick_id = id
@@ -74,29 +84,103 @@ func movement() -> Vector2:
 	var keys := Vector2(
 		float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT))-float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT)),
 		float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN))-float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)))
-	return (axis+keys).limit_length()
+	var v:=(axis+keys).limit_length()
+	return v.normalized()*maxf(0,(v.length()-0.1)/0.9)
+
+var mode := 0
+var modes := ["Takip","Yayın","Omuz"]
+var game: Node3D
+var redraw_time := 0.0
+var inset := 30.0
+
+func camera_button() -> Rect2:
+	return Rect2(size.x-inset-144,16,144,50)
+
+func layout() -> void:
+	if OS.get_name()=="Android":
+		var safe:=DisplayServer.get_display_safe_area()
+		var screen:=DisplayServer.screen_get_size()
+		if screen.x>0 and safe.size.x>0:
+			inset=maxf(30,maxi(safe.position.x,screen.x-safe.end.x)*size.x/screen.x+12)
+	var anchor:=Vector2(size.x-inset-62,size.y-78)
+	for k in btns:
+		var offsets={"PAS":Vector2(-171,-22),"ARA PAS":Vector2(-178,-139),"ŞUT":Vector2(-52,-133),"DEPAR":Vector2.ZERO}
+		btns[k]=(anchor+Vector2(offsets[k]))/size
+
+func clear_input() -> void:
+	fingers.clear()
+	actions.clear()
+	axis=Vector2.ZERO
+	stick_id=-1
+	shot_finger=-1
+	sprint=false
+	shot_hold=0
+
+func _notification(what:int) -> void:
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT or what==NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		clear_input()
+
+func panel(rect:Rect2,c:Color) -> void:
+	var style:=StyleBoxFlat.new()
+	style.bg_color=c
+	style.set_corner_radius_all(12)
+	draw_style_box(style,rect)
+
+func label_at(t:String,center:Vector2,px:int,c:=Color.WHITE) -> void:
+	var font:=ThemeDB.fallback_font
+	draw_string(font,center+Vector2(-font.get_string_size(t,0,-1,px).x/2,px*0.35),t,0,-1,px,c)
+
+func radar_point(pos:Vector3) -> Vector2:
+	var uv:=Vector2(pos.x/68,pos.z/105)
+	if mode==1:
+		uv=Vector2(-uv.y,uv.x)
+	return Vector2(size.x/2,size.y-74)+uv.clamp(Vector2(-0.5,-0.5),Vector2(0.5,0.5))*Vector2(178,108)
+
+func radar() -> void:
+	var mid:=Vector2(size.x/2,size.y-74)
+	var ink:=Color(1,1,1,0.42)
+	panel(Rect2(mid-Vector2(98,62),Vector2(196,124)),Color("081e2ac2"))
+	draw_rect(Rect2(mid-Vector2(89,54),Vector2(178,108)),ink,false,1)
+	var halfline:=Vector2(0,54) if mode==1 else Vector2(89,0)
+	draw_line(mid-halfline,mid+halfline,ink,1)
+	draw_arc(mid,13,0,TAU,24,ink,1)
+	for p in game.players:
+		var point:=radar_point(p.position)
+		if p==game.user:
+			draw_arc(point,6,0,TAU,16,Color.WHITE,1.5)
+		draw_circle(point,3.3,Color("#54deff") if p.team==0 else Color("#ff7474"))
+	draw_circle(radar_point(game.ball.position),3.1,Color("#ffe169"))
 
 func _draw() -> void:
-	var font := ThemeDB.fallback_font
-	var origin := stick_origin if stick_id != -1 else Vector2(size.x*0.15,size.y*0.77)
-	draw_circle(origin,76,Color(0.03,0.09,0.14,0.52))
-	draw_arc(origin,76,0,TAU,48,Color(0.8,0.9,1,0.5),2,true)
-	draw_circle(origin+axis*47,30,Color(0.85,0.93,1,0.55))
-	for name in btns:
-		var center: Vector2 = btns[name]*size
-		draw_circle(center,48,Color(0.04,0.12,0.2,0.68))
-		draw_arc(center,48,0,TAU,40,Color(0.7,0.87,1,0.8),2,true)
-		if name == "ŞUT" and shot_finger != -1:
-			draw_arc(center,53,-PI/2,-PI/2+TAU*shot_hold,40,Color("#f5bb53"),6,true)
-		var caption: String = "İSTE" if name=="PAS" and possession=="Takımında" else name
-		var w := font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x
-		draw_string(font,center+Vector2(-w/2,7),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,20,Color.WHITE)
-	draw_rect(Rect2(Vector2(size.x/2-150,14),Vector2(300,56)),Color(0.03,0.09,0.15,0.9))
-	var w := font.get_string_size(hud,HORIZONTAL_ALIGNMENT_LEFT,-1,24).x
-	draw_string(font,Vector2(size.x/2-w/2,49),hud,HORIZONTAL_ALIGNMENT_LEFT,-1,24,Color.WHITE)
-	draw_rect(Rect2(20,20,145,10),Color(0.08,0.12,0.16,0.9))
-	draw_rect(Rect2(20,20,145*stamina,10),Color("#4ee5a1"))
-	draw_string(font,Vector2(20,52),"DAYANIKLILIK",HORIZONTAL_ALIGNMENT_LEFT,-1,15,Color.WHITE)
-	draw_string(font,Vector2(20,80),status,HORIZONTAL_ALIGNMENT_LEFT,-1,19,Color.WHITE)
-
-	draw_string(font,Vector2(20,106),possession,HORIZONTAL_ALIGNMENT_LEFT,-1,17,Color("#b5ebd4"))
+	var mint:=Color("#6df1ca")
+	var navy:=Color("081727df")
+	var origin:=stick_origin if stick_id!=-1 else Vector2(inset+122,size.y-126)
+	draw_circle(origin,78,Color("06182765"))
+	draw_arc(origin,78,0,TAU,52,Color("ffffff85"),2,true)
+	draw_circle(origin+axis*49,30,Color("e1fffaca"))
+	for k in btns:
+		var center:Vector2=btns[k]*size
+		var active:=fingers.values().has(k)
+		var strong:bool=k=="ŞUT"
+		draw_circle(center,51 if strong else 47,Color("117e70dc") if active else Color("081727b8"))
+		draw_arc(center,51 if strong else 47,0,TAU,48,mint if strong else Color("ffffffaa"),2,true)
+		if strong and shot_finger!=-1:
+			draw_arc(center,56,-PI/2,-PI/2+TAU*shot_hold,42,Color("#ffcc62"),6,true)
+		var caption:String="İSTE" if k=="PAS" and possession=="Takımında" else k
+		label_at(caption,center,18 if caption.length()>4 else 22)
+	var mid:=Vector2(size.x/2,40)
+	panel(Rect2(mid-Vector2(154,25),Vector2(308,50)),navy)
+	label_at(hud,mid,23)
+	draw_circle(mid-Vector2(131,0),6,Color("#54deff"))
+	draw_circle(mid+Vector2(131,0),6,Color("#ff7474"))
+	panel(camera_button(),navy)
+	label_at(modes[mode]+"   ⇄",camera_button().get_center(),18,mint)
+	panel(Rect2(inset,16,189,60),navy)
+	label_at("9   •   "+possession,Vector2(inset+94,37),17)
+	draw_rect(Rect2(inset+14,58,161,6),Color("#3d5160"))
+	draw_rect(Rect2(inset+14,58,161*stamina,6),mint if stamina>0.25 else Color.ORANGE)
+	if status!="":
+		panel(Rect2(mid+Vector2(-186,33),Vector2(372,38)),navy)
+		label_at(status,mid+Vector2(0,52),17)
+	if game:
+		radar()

@@ -61,6 +61,9 @@ func profile_mesh(key: String, rings: Array) -> Mesh:
 func model(parent: Node3D, p: Vector3, mesh: Mesh, color: Color, scale_by := Vector3.ONE) -> MeshInstance3D:
 	var instance := MeshInstance3D.new()
 	instance.mesh = mesh
+	if scale_by.length()<0.19:
+		instance.visibility_range_end=17
+		instance.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	instance.position = p
 	instance.scale = scale_by
 	instance.material_override = mat(color)
@@ -122,7 +125,11 @@ func setup(side: int, start: Vector3, keeper: bool, number: int = 9) -> void:
 		oval(rig,Vector3(sign*0.044,1.655,-0.105),Vector3(0.028,0.012,0.012),Color("#30221e"))
 	oval(rig,Vector3(0,1.433,0),Vector3(0.228,0.052,0.177),trim)
 	oval(rig,Vector3(-0.105,1.315,-0.107),Vector3(0.055,0.066,0.018),trim)
+	if number%2==0:
+		oval(rig,Vector3(0,1.735,-0.032),Vector3(0.213,0.12,0.173),hair)
+	oval(rig,Vector3(0,1.423,0),Vector3(0.23,0.03,0.202),shorts)
 	var label := Label3D.new()
+	label.visibility_range_end=28
 	label.text = str(number)
 	label.font_size = 64
 	label.pixel_size = 0.0026
@@ -181,6 +188,8 @@ func pose_leg(index: int, forward: float, lift: float) -> void:
 func animate(delta: float, pace: float) -> void:
 	gait = move_toward(gait,clampf(pace/4.5,0,1),delta*5.5)
 	var stride := lerpf(0.22,0.44,clampf(pace/7.4,0,1))
+	if not is_keeper:
+		rig.rotation.z=lerpf(rig.rotation.z,0.032*sin(phase*TAU)*gait,delta*8)
 	rig.rotation.x = lerpf(rig.rotation.x,-0.1*gait,minf(1,delta*7))
 	phase = fposmod(phase+delta*pace/maxf(4*stride,0.1),1.0)
 	rig.position.y = (absf(sin(phase*TAU))*0.025-0.028)*gait
@@ -191,7 +200,7 @@ func animate(delta: float, pace: float) -> void:
 		var lift := sin((f-0.5)*TAU)*0.15*gait if f >= 0.5 else 0.0
 		pose_leg(j,step*stride*gait,lift)
 		arms[j].rotation.x = -step*0.55*gait
-		elbows[j].rotation.x = lerpf(0.12,1.0,gait)
+		elbows[j].rotation.x = lerpf(0.14,0.94+0.18*step,gait)
 	if is_keeper:
 		save_time=maxf(0,save_time-delta)
 		var reach:=sin(PI*save_time/0.38)

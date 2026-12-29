@@ -71,7 +71,17 @@ func pitch() -> void:
 		var a:=TAU*i/64
 		var b:=TAU*(i+1)/64
 		line(Vector3(9.15*cos(a),0.018,9.15*sin(a)),Vector3(9.15*cos(b),0.018,9.15*sin(b)))
+	box(Vector3(0,0.02,0),Vector3(0.25,0.01,0.25),Color.WHITE)
 	for d in [-1,1]:
+		for i in range(24):
+			var a:float=-0.923+i*1.846/24
+			var b:float=a+1.846/24
+			line(Vector3(sin(a)*9.15,0.018,d*(41.5-cos(a)*9.15)),Vector3(sin(b)*9.15,0.018,d*(41.5-cos(b)*9.15)))
+		for x in [-34,34]:
+			box(Vector3(x,0.77,d*52.5),Vector3(0.035,1.54,0.035),Color.WHITE)
+			box(Vector3(x+0.2,1.4,d*52.5),Vector3(0.4,0.27,0.025),Color.ORANGE)
+		for j in range(30):
+			box(Vector3(d*37,0.54,j*3.5-50.75),Vector3(0.12,1.08,3.44),Color("#15394a") if j%3 else Color("#38ae94"))
 		var z:float=d*52.5
 		rectangle(-20.16,minf(z,d*36),40.32,16.5)
 		rectangle(-9.16,minf(z,d*47),18.32,5.5)
@@ -104,6 +114,7 @@ func _ready() -> void:
 	sun.directional_shadow_max_distance = 55
 	add_child(sun)
 	pitch()
+	batch_pitch()
 	ball = Football.new()
 	ball.name = "Ball"
 	add_child(ball)
@@ -146,6 +157,7 @@ func _ready() -> void:
 	var canvas := CanvasLayer.new()
 	add_child(canvas)
 	controls = Controls.new()
+	controls.game=self
 	canvas.add_child(controls)
 	reset_ball(Vector3(0,0.12,0.3))
 	camera.position = user.position+Vector3(0,9.5,12.8)
@@ -459,6 +471,7 @@ func stop_play(kind:String, team:int, location:Vector3) -> void:
 
 func resume_play(dt:float) -> void:
 	wait_time-=dt
+	previous_mode=-1
 	camera.position=taker.position+Vector3(0,10,14)
 	camera.look_at(taker.position)
 	var manual:bool=taker==user and not controls.actions.is_empty()
@@ -533,6 +546,8 @@ func _physics_process(delta: float) -> void:
 	cooldown = maxf(0,cooldown-delta)
 	notice_time = maxf(0,notice_time-delta)
 	var axis: Vector2 = controls.movement()
+	if controls.mode==1:
+		axis=Vector2(axis.y,-axis.x)
 	user.drive(Vector3(axis.x,0,axis.y),controls.sprint or Input.is_physical_key_pressed(KEY_SHIFT),delta)
 	shot_charge = controls.shot_power
 	if carrier!=null:
@@ -573,5 +588,63 @@ func _physics_process(delta: float) -> void:
 	if remaining==0:
 		finished = true
 		controls.status = "Maç bitti • PAS veya R: yeniden"
-	camera.position = camera.position.lerp(user.position+Vector3(0,9.5,12.8),minf(delta*5,1.0))
-	camera.look_at(user.position+Vector3(0,0,-3.5))
+	camera_step(delta)
+var focus:=Vector3.ZERO
+var previous_mode:=-1
+func camera_step(dt:float) -> void:
+	var mode:int=controls.mode
+	var lead:=flat(ball.position-user.position)
+	var center:=user.position+lead.limit_length(7)*0.4
+	var offset:=Vector3(0,10,13)
+	var aim:=center+Vector3(0,0,-3)
+	var lens:=60.0
+	if mode==1:
+		var zoom:=clampf(lead.length()*0.22,0,9)
+		center=user.position+lead.limit_length(30)*0.5
+		offset=Vector3(22+zoom,19+zoom,0)
+		aim=center
+		lens=53
+	elif mode==2:
+		center=user.position
+		offset=Vector3(0.65,2.8,5.1)
+		aim=center+Vector3(0,1,-4)+lead.limit_length(4)*0.26
+		lens=68
+	var blend:=1.0 if previous_mode!=mode else 1.0-exp(-dt*7)
+	previous_mode=mode
+	focus=focus.lerp(aim,blend)
+	camera.position=camera.position.lerp(center+offset,blend)
+	camera.fov=lerpf(camera.fov,lens,blend)
+	camera.look_at(focus)
+
+func batch_pitch() -> void:
+	var groups:={}
+	for child in get_children():
+		if child is MeshInstance3D and child.mesh is BoxMesh:
+			var color:Color=child.material_override.albedo_color
+			if not groups.has(color):
+				groups[color]=[]
+			groups[color].append(child)
+	for color in groups:
+		var parts:Array=groups[color]
+		if parts.size()<2:
+			continue
+		var batch:=MultiMeshInstance3D.new()
+		var mm:=MultiMesh.new()
+		mm.transform_format=MultiMesh.TRANSFORM_3D
+		mm.mesh=BoxMesh.new()
+		mm.instance_count=parts.size()
+		for i in parts.size():
+			var part:MeshInstance3D=parts[i]
+			mm.set_instance_transform(i,part.transform.scaled_local(part.mesh.size))
+			part.visible=false
+			part.queue_free()
+		batch.multimesh=mm
+		if color==Color("#3e884a") or color==Color("#377c44"):
+			var turf:=ShaderMaterial.new()
+			turf.shader=preload("res://turf.gdshader")
+			turf.set_shader_parameter("grass",color)
+			batch.material_override=turf
+		else:
+			batch.material_override=material(color)
+		batch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(batch)

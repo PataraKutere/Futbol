@@ -113,6 +113,23 @@ func run() -> void:
 	m.clock=120
 	m._physics_process(0.016)
 	check(m.half and m.restart=="Santra" and m.taker.team==1,"second half")
+	hud.size=Vector2(1280,576)
+	hud.layout()
+	for k in hud.btns:
+		var center:Vector2=hud.btns[k]*hud.size
+		check(Rect2(Vector2(56,56),hud.size-Vector2(112,112)).has_point(center),"20:9 "+k)
+	hud.touch(7,Vector2(120,420),true)
+	hud.touch(8,hud.btns["DEPAR"]*hud.size,true)
+	hud.touch(9,hud.camera_button().get_center(),true)
+	check(hud.mode==1 and hud.sprint and hud.stick_id==7,"camera during sprint")
+	hud.clear_input()
+	check(not hud.sprint and hud.stick_id==-1,"focus loss")
+	for mode in range(3):
+		hud.mode=mode
+		m.camera_step(0.016)
+		check(m.camera.is_position_in_frustum(m.user.position+Vector3.UP),"camera framing "+str(mode))
+		check(hud.radar_point(Vector3.ZERO)==Vector2(640,502),"radar center "+str(mode))
+	check(m.find_children("*","MultiMeshInstance3D",false,false).size()>=4,"pitch batches")
 	match_scene.queue_free()
 	await process_frame
 	print("Failures: ",failures)
