@@ -85,7 +85,7 @@ func render() -> void:
 		content.remove_child(child)
 		child.queue_free()
 	var d:=Career.current
-	var p:=Profile.current
+	var p:=Career.effective_profile(Profile.current,d)
 	var top:=HBoxContainer.new()
 	content.add_child(top)
 	var title:=label(top,"KARİYERİM",29)
@@ -101,6 +101,14 @@ func render() -> void:
 	label(left,p.first+" "+p.last,24)
 	label(left,"%s  •  %d yaş  •  #%d" % [p.role,p.age,p.number],17,Color("#adc5cd"))
 	label(left,"%d GEN" % Profile.rating(p),27,Color("#72eac3"))
+	label(left,"Seviye %d • %d gelişim puanı" % [d.level,d.skill_points],17,Color("#72eac3"))
+	var xp_bar:=ProgressBar.new()
+	xp_bar.max_value=Career.xp_goal(d.level)
+	xp_bar.value=xp_bar.max_value if d.level>=99 else d.xp
+	xp_bar.show_percentage=false
+	xp_bar.custom_minimum_size.y=9
+	left.add_child(xp_bar)
+	label(left,"XP %d / %d" % [d.xp,Career.xp_goal(d.level)] if d.level<99 else "Azami seviye",16)
 	label(left,"Teknik direktör güveni   %d / 100" % d.trust,17)
 	var bar:=ProgressBar.new()
 	bar.max_value=100
@@ -143,7 +151,29 @@ func render() -> void:
 		label(right,"Pas %d/%d • Şut %d" % [e.pass_completed,e.pass_attempts,e.shots],17)
 		label(right,"Top kazanma %d • Kayıp %d" % [e.recoveries,e.losses],17)
 		label(right,"Güven %+d" % d.last.trust_change,18)
+		label(right,"+%d XP • +%d gelişim puanı" % [d.last.get("xp",0),d.last.get("earned_points",0)],16,Color("#72eac3"))
+	var training_panel:=panel(content)
+	label(training_panel,"FUTBOLCU GELİŞİMİ   •   %d puan" % d.skill_points,24)
+	label(training_panel,"Maç performansından kazandığın puanları özelliklerine dağıt. Artışlar sonraki kariyer maçlarında geçerli.",17,Color("#adc5cd"))
+	var grid:=GridContainer.new()
+	grid.columns=2
+	grid.add_theme_constant_override("h_separation",12)
+	grid.add_theme_constant_override("v_separation",8)
+	training_panel.add_child(grid)
+	var names: Dictionary={"speed":"Hız","shot":"Şut","pass":"Pas","dribble":"Top sürme","defense":"Savunma","stamina":"Dayanıklılık","physical":"Fizik"}
+	for key in Career.SKILL_KEYS:
+		var value:int=p.get(key,60)
+		var cost:=Career.training_cost(Profile.current,key,d)
+		var title_text:String="%s  %d  →  %d   (%d puan)" % [names[key],value,value+1,cost] if cost>0 else "%s  %d  •  MAKS" % [names[key],value]
+		var upgrade:=button(grid,title_text,train.bind(key))
+		upgrade.disabled=cost<=0 or d.skill_points<cost
 	info=label(content,d.message,17,Color("#adc5cd"))
+
+func train(key:String) -> void:
+	if Career.train(Profile.current,key):
+		render()
+	else:
+		info.text="Yeterli puan yok veya antrenman şu an kullanılamıyor."
 
 func if_choose(id:String) -> void:
 	if Career.choose(id):

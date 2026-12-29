@@ -247,6 +247,28 @@ func run() -> void:
 	check(Career.sign_offer() and Career.current.stage=="professional","sign professional contract")
 	check(Career.current.contract.salary==12500 and Career.current.contract.seasons==1,"contract terms")
 	check(Career.selection(Career.current)=="starter","high trust starts")
+	# Progression derives from real match events and persists in the same career slot.
+	check(Career.current.level>=2 and Career.current.skill_points>=2,"meaningful matches earn skill points")
+	var old_speed:int=profile.speed
+	var old_points:int=Career.current.skill_points
+	var old_value:int=Career.effective_profile(profile).speed
+	var cost:=Career.training_cost(profile,"speed")
+	check(Career.train(profile,"speed"),"spend earned points")
+	check(Career.current.skill_points==old_points-cost and Career.effective_profile(profile).speed==old_value+1,"training changes effective match attribute")
+	check(profile.speed==old_speed,"training does not overwrite base profile")
+	check(not Career.train(profile,"invalid"),"invalid training rejected")
+	var old_schema:=Career.current.duplicate(true)
+	for key in ["level","xp","skill_points","training"]:
+		old_schema.erase(key)
+	var migration_path:="user://career_migration_08.json"
+	check(Career.save(old_schema,migration_path),"write legacy career fixture")
+	var migrated:=Career.load_saved(migration_path)
+	check(migrated.level==1 and migrated.xp==0 and migrated.skill_points==0 and migrated.stage=="professional","legacy career migrates without losing contract")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(migration_path))
+	var cap_state:=Career.fresh()
+	cap_state.training={"speed":64}
+	check(Career.effective_profile(profile,cap_state).speed==99 and Career.training_cost(profile,"speed",cap_state)==0,"attribute cap")
+	check(Career.awarded_xp(Career.events(),9.0)==0,"idle match grants no XP")
 	var bad:=Career.events()
 	bad.seconds=240
 	var failed:=Career.fresh()
@@ -265,11 +287,13 @@ func run() -> void:
 	next.trust=50
 	check(Career.persist(next) and Career.selection(next)=="bench","trust selects bench")
 	check(Career.begin() and Career.session.kind=="bench","bench session")
+	check(not Career.train(profile,"speed"),"no training during active fixture")
 	var bench=load("res://main.tscn").instantiate()
 	root.add_child(bench)
 	await physics_frame
 	bench.set_physics_process(false)
 	check(not bench.on_field and bench.players.size()==22 and not bench.players.has(bench.user),"bench preserves 11v11")
+	check(bench.user.identity.speed==old_value+1,"trained attributes applied in actual career scene")
 	var sub=bench.substitute
 	bench.enter_from_bench()
 	check(bench.on_field and bench.players.size()==22 and bench.players.has(bench.user) and not bench.players.has(sub),"real player substitution")
@@ -294,6 +318,7 @@ func run() -> void:
 	await process_frame
 	var resume:=Career.load_saved(Career.save_path)
 	check(resume.stage=="professional" and resume.contract.salary==12500 and resume.goals==1,"career save survives reload")
+	check(resume.training.speed==1 and resume.level>=2,"training and experience survive reload")
 	var low:=resume.duplicate(true)
 	low.trust=20
 	check(Career.selection(low)=="reserve","low trust reserve")
@@ -308,7 +333,9 @@ func run() -> void:
 	await process_frame
 	check(Career.begin(),"next career fixture")
 	var trust_before:int=Career.current.trust
+	var xp_before:int=Career.current.xp
 	check(Career.abandon() and Career.current.trust==trust_before-3,"abandon no result")
+	check(Career.current.xp==xp_before,"abandon grants no XP")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Career.save_path))
 	Career.current={}
 	Career.session={}

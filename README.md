@@ -1,5 +1,7 @@
 # FUTBOL — Sıfırdan Efsaneye
 Android için çevrimdışı 3D futbolcu kariyer simülasyonu.
+## 0.8.0
+Kariyer maçlarında gerçek saha içi olayları, oynanan süre ve performans puanı XP kazandırır. Maça yeterince katılmadıysan veya maçı terk edersen XP yok. Seviye arttığında iki gelişim puanı kazanırsın; kariyer ekranındaki yedi özellikten birine harcayabilirsin. 75 ve 85 üzerindeki artışlar daha pahalıdır, azami özellik 99. Eğitim bonusları kariyer maçında hız, şut, pas, top sürme, savunma, dayanıklılık ve fiziği gerçekten etkiler; temel futbolcu profilini değiştirmez. Eski schema 1 kariyer kayıtları varsayılan ilerleme alanlarıyla açılır; sözleşme, istatistikler ve güven korunur. 9. aşama lig/puan durumu/fikstür henüz başlamadı.
 ## 0.7.1
 Top rakipteyken PAS düğmesi basılı BASKI, ARA PAS düğmesi KAY, ŞUT düğmesi (kaleci hariç) MÜDAHALE olur; takım topu kazandığında hücum düğmeleri geri gelir. Baskı topu otomatik çalmaz, joystick oyuncunun kontrolündedir. Ayakta müdahale ve kayma için topa erişim, yön, dayanıklılık, toparlanma ve faul kontrolü vardır. Klavye: V basılı baskı, F ayakta müdahale, X kayma. Yönlü pas, ikinci savunmacının pas koridoru kapatması, fiziksel top teması, yeni tribün sıraları, koltuklar, saha çizgileri ve kale yan/üst ağı, daha doğal forma yüzey normalleri ve çim varyasyonu. Eski kariyer ve futbolcu kayıt biçimi değiştirilmedi. İnsan modelleri hâlâ özgün prosedürel rig; lisanslı iskeletli insan modeli ve gerçek telefon FPS doğrulaması sonraki aşamada.
 ## 0.7.0

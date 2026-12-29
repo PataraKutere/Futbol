@@ -176,7 +176,7 @@ func _ready() -> void:
 	var club_color:=Color.TRANSPARENT
 	if career_match:
 		club_color=Color(Career.club(Career.session.club).color)
-	var profile:Dictionary=Profile.current
+	var profile:Dictionary=Career.effective_profile(Profile.current) if career_match else Profile.current
 	var user_slot:=Profile.slot(profile.get("role","ST"))
 	user_slot_index=user_slot
 	var numbers:=[9,7,11,8,10,6,3,4,5,2,1]
