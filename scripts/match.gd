@@ -3,8 +3,8 @@ extends Node3D
 const Player = preload("res://scripts/player.gd")
 const Controls = preload("res://scripts/controls.gd")
 const Football = preload("res://scripts/football.gd")
-const HALF_X := 20.0
-const HALF_Z := 31.0
+const HALF_X := 34.0
+const HALF_Z := 52.5
 var players: Array[CharacterBody3D] = []
 var user: CharacterBody3D
 var ball: RigidBody3D
@@ -13,7 +13,7 @@ var controls: Control
 var score := [0,0]
 var clock := 0.0
 var cooldown := 0.0
-var notice := "Test maçı • 5'e 5"
+var notice := "Test maçı • 11'e 11"
 var notice_time := 4.0
 var last_touch := 0
 var finished := false
@@ -62,32 +62,30 @@ func rectangle(x: float,z: float,w: float,h: float) -> void:
 	line(d,a)
 
 func pitch() -> void:
-	box(Vector3(0,-0.16,0),Vector3(50,0.3,72),Color("#265f39"),true)
-	for i in range(10):
-		box(Vector3(0,0.001,-27.9+i*6.2),Vector3(40,0.01,6.2),Color("#3e884a") if i%2==0 else Color("#377c44"))
-	rectangle(-20,-31,40,62)
-	line(Vector3(-20,0.018,0),Vector3(20,0.018,0))
-	for i in range(48):
-		var a := float(i)/48*TAU
-		var b := float(i+1)/48*TAU
-		line(Vector3(cos(a)*5.5,0.018,sin(a)*5.5),Vector3(cos(b)*5.5,0.018,sin(b)*5.5))
-	for side in [-1,1]:
-		var end: float = 31.0*side
-		rectangle(-12,minf(end,end-side*9.0),24,9)
-		rectangle(-5,minf(end,end-side*3.5),10,3.5)
-		for x in [-3.0,3.0]:
-			box(Vector3(x,1.05,end),Vector3(0.12,2.1,0.12),Color.WHITE,true)
-			box(Vector3(x,2.1,end+side*1.6),Vector3(0.08,0.08,3.2),Color.WHITE)
-			box(Vector3(x,1.05,end+side*3.0),Vector3(0.08,2.1,0.08),Color.WHITE)
-		box(Vector3(0,2.1,end),Vector3(6.1,0.12,0.12),Color.WHITE,true)
-		for i in range(13):
-			box(Vector3(-3+i*0.5,1.05,end+side*3.0),Vector3(0.022,2.1,0.022),Color("#c6d5cf"))
+	box(Vector3(0,-0.15,0),Vector3(80,0.3,120),Color("#265f39"),true)
+	for i in range(14):
+		box(Vector3(0,0.002,-48.75+i*7.5),Vector3(68,0.008,7.5),Color("#3e884a") if i%2==0 else Color("#377c44"))
+	rectangle(-34,-52.5,68,105)
+	line(Vector3(-34,0.018,0),Vector3(34,0.018,0))
+	for i in range(64):
+		var a:=TAU*i/64
+		var b:=TAU*(i+1)/64
+		line(Vector3(9.15*cos(a),0.018,9.15*sin(a)),Vector3(9.15*cos(b),0.018,9.15*sin(b)))
+	for d in [-1,1]:
+		var z:float=d*52.5
+		rectangle(-20.16,minf(z,d*36),40.32,16.5)
+		rectangle(-9.16,minf(z,d*47),18.32,5.5)
+		box(Vector3(0,0.02,d*41.5),Vector3(0.24,0.01,0.24),Color.WHITE)
+		for x in [-3.66,3.66]:
+			box(Vector3(x,1.22,z),Vector3(0.12,2.44,0.12),Color.WHITE,true)
+			box(Vector3(x,2.44,z+d),Vector3(0.06,0.06,2),Color.WHITE)
+		box(Vector3(0,2.44,z),Vector3(7.44,0.12,0.12),Color.WHITE,true)
+		for i in range(21):
+			box(Vector3(-3.66+i*0.366,1.22,z+2*d),Vector3(0.018,2.44,0.018),Color.WHITE)
+		for i in range(8):
+			box(Vector3(0,i*0.34,z+2*d),Vector3(7.32,0.018,0.018),Color.WHITE)
 		for i in range(5):
-			box(Vector3(0,i*0.5,end+side*3.0),Vector3(6,0.022,0.022),Color("#c6d5cf"))
-	for side in [-1,1]:
-		for i in range(4):
-			box(Vector3(side*(26+i*1.8),0.45+i*0.65,0),Vector3(1.8,0.9+i*1.3,65),Color("#374557") if i%2==0 else Color("#45596b"))
-		box(Vector3(side*22,0.55,0),Vector3(0.3,1.1,64),Color("#d0d5d2"))
+			box(Vector3(d*(39+i*2),i*0.6,0),Vector3(2,1+i,108),Color("#35475b"))
 
 func _ready() -> void:
 	var world := WorldEnvironment.new()
@@ -109,11 +107,24 @@ func _ready() -> void:
 	ball = Football.new()
 	ball.name = "Ball"
 	add_child(ball)
-	var positions := [Vector3(0,0.02,4),Vector3(-10,0.02,8),Vector3(10,0.02,8),Vector3(0,0.02,17),Vector3(0,0.02,28)]
+	referee=Player.new()
+	referee.setup(0,Vector3(7,0,0),false,0)
+	referee.collision_layer=0
+	referee.collision_mask=1
+	referee.official()
+	add_child(referee)
 	for side in range(2):
-		for i in range(5):
+		var positions := [Vector2(0,1),Vector2(-21,5),Vector2(21,5),Vector2(-11,16),Vector2(11,16),Vector2(0,23),Vector2(-25,30),Vector2(-8,34),Vector2(8,34),Vector2(25,30),Vector2(0,50)]
+		if side==1:
+			positions[0]=Vector2(-6,2)
+			positions[1]=Vector2(6,2)
+			positions[2]=Vector2(-23,16)
+			positions[3]=Vector2(-8,19)
+			positions[4]=Vector2(8,19)
+			positions[5]=Vector2(23,16)
+		for i in range(11):
 			var p := Player.new()
-			p.setup(side,positions[i]*(1 if side==0 else -1)+Vector3(0,0.02,0),i==4, [9,7,11,6,1][i])
+			p.setup(side,Vector3(positions[i].x,0.02,positions[i].y*(1 if side==0 else -1)),i==10,[9,7,11,8,10,6,3,4,5,2,1][i])
 			add_child(p)
 			players.append(p)
 			if side==0 and i==0:
@@ -136,7 +147,7 @@ func _ready() -> void:
 	add_child(canvas)
 	controls = Controls.new()
 	canvas.add_child(controls)
-	reset_ball(Vector3(0,0.12,3))
+	reset_ball(Vector3(0,0.12,0.3))
 	camera.position = user.position+Vector3(0,9.5,12.8)
 	camera.look_at(user.position+Vector3(0,0,-3.5))
 
@@ -174,6 +185,7 @@ func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, cur
 	var d := flat(target-ball.position).normalized()
 	if d.length_squared() < 0.1:
 		d = p.facing
+	snapshot(p)
 	ball.strike(d,clampf(strength,3,29),loft,curl)
 	p.begin_kick(clampf(strength/29.0,0,1))
 	last_touch = p.team
@@ -208,7 +220,7 @@ func pass_target(p: CharacterBody3D, through: bool = false) -> Vector3:
 	if through:
 		lead += Vector3(0,0,-3.5 if p.team==0 else 3.5)
 	var aim: Vector3 = best.position+lead
-	return Vector3(clampf(aim.x,-19,19),0,clampf(aim.z,-30,30))
+	return Vector3(clampf(aim.x,-33,33),0,clampf(aim.z,-51,51))
 
 func play_pass(p: CharacterBody3D, through: bool) -> bool:
 	var aim := pass_target(p,through)
@@ -281,7 +293,7 @@ func distribute(p: CharacterBody3D, sign_z: float) -> void:
 		if ahead:
 			candidate.z += sign_z*2.2
 		candidate.x = clampf(candidate.x,-18,18)
-		candidate.z = clampf(candidate.z,-29,29)
+		candidate.z = clampf(candidate.z,-51,51)
 		if not safe_lane(p,candidate):
 			continue
 		var value := (candidate.z-p.position.z)*sign_z*0.45+minf(6,clearance(candidate,p.team))-candidate.distance_to(p.position)*0.13
@@ -300,20 +312,21 @@ func distribute(p: CharacterBody3D, sign_z: float) -> void:
 func keeper_step(p: CharacterBody3D, side: float, dt: float) -> void:
 	var v := ball.linear_velocity
 	var b := ball.position
-	var depth := 29.4
+	var depth := 50.5
 	var incoming := v.z*side < -3.0
 	var t := (-side*depth-b.z)/v.z if incoming else -1.0
 	var target := Vector3(clampf(b.x*0.38,-2.45,2.45),0,-side*depth)
 	if t>0 and t<0.85:
 		target.x=clampf(b.x+v.x*t,-2.8,2.8)
-	elif absf(b.z+side*31)<5 and absf(b.x)<4:
+	elif absf(b.z+side*52.5)<5 and absf(b.x)<4:
 		target=b
 	p.drive((flat(target-p.position)*2.5).limit_length(),incoming,dt)
 	p.rig.rotation.y=0 if side<0 else PI
 	p.facing=Vector3(0,0,side)
 	var offset:=flat(b-p.position)
-	if incoming and offset.length()<1.15 and b.y<1.96 and absf(b.z)<31 and touch_delay<0.32:
+	if incoming and offset.length()<1.15 and b.y<1.96 and absf(b.z)<52.5 and touch_delay<0.32:
 		ball.strike(Vector3(0.65 if b.x>=0 else -0.65,0,side),10,2)
+		last_touch=p.team
 		p.save_time=0.38
 		p.save_side=signf(offset.x)
 		carrier=null
@@ -342,20 +355,20 @@ func team_step(dt: float) -> void:
 		var b := ball.position
 		var target := Vector3.ZERO
 		var wing := signf(p.home.x)
-		var deep := absf(p.home.z)>14
+		var deep := absf(p.home.z)>=30
 		var press: bool = p==pressers[p.team]
 		if carrier==p:
-			target=Vector3(p.position.x*0.58,0,side*29)
+			target=Vector3(p.position.x*0.58,0,side*50)
 			var danger := clearance(p.position,p.team)<2.9
 			if cooldown<=0 and held_time>0.18:
-				if p.position.z*side>19 and absf(p.position.x)<10:
-					var keeper=players[9 if p.team==0 else 4]
-					kick(p,Vector3(-1.95 if keeper.position.x>=0 else 1.95,0,side*31),21,2.5)
+				if p.position.z*side>39 and absf(p.position.x)<10:
+					var keeper=players[21 if p.team==0 else 10]
+					kick(p,Vector3(-1.95 if keeper.position.x>=0 else 1.95,0,side*52.5),21,2.5)
 				elif danger or held_time>1.8 or (request>0 and p.team==0):
 					distribute(p,side)
 		elif carrier!=null and carrier.team==p.team:
 			var advance := -9.0 if deep else (8.0 if wing*b.x<=0 else 4.0)
-			target=Vector3(wing*11+b.x*0.24,0,b.z+side*advance)
+			target=Vector3(p.home.x*0.95+b.x*0.21,0,b.z*0.68+side*(advance+9-absf(p.home.z)*0.45))
 			if deep:
 				target.z=side*minf(side*target.z,4)
 			var alternate:=target+Vector3(-wing*4,0,-side*3)
@@ -364,7 +377,7 @@ func team_step(dt: float) -> void:
 		elif press:
 			target=b+flat(ball.linear_velocity)*0.19+Vector3(0.32*sin(clock*3.0),0,0)
 		else:
-			target=Vector3(wing*6+b.x*0.4,0,b.z*0.62-side*(12 if deep else 5))
+			target=Vector3(p.home.x*0.74+b.x*0.32,0,b.z*0.65-side*(absf(p.home.z)*0.54))
 			var mark: CharacterBody3D
 			var gap:=9.0
 			for q in players:
@@ -376,32 +389,168 @@ func team_step(dt: float) -> void:
 					mark=q
 			if mark:
 				target=target.lerp(mark.position-Vector3(0,0,side*1.65),0.68)
-		target.x=clampf(target.x,-19,19)
-		target.z=clampf(target.z,-29,29)
+		target.x=clampf(target.x,-33,33)
+		target.z=clampf(target.z,-51,51)
 		var move:=flat(target-p.position)
 		p.drive((move*1.6).limit_length(),move.length()>6 or (press and carrier!=p),dt)
+
+var referee: CharacterBody3D
+var flagged := []
+var restart := ""
+var wait_time := 0.0
+var taker: CharacterBody3D
+var spot := Vector3.ZERO
+var half := false
+
+func snapshot(p: CharacterBody3D) -> void:
+	flagged.clear()
+	if restart in ["Taç","Korner","Aut"]:
+		return
+	var direction := -1 if p.team==0 else 1
+	var defenders := []
+	for q in players:
+		if q.team!=p.team:
+			defenders.append(q.position.z*direction)
+	defenders.sort()
+	var limit := maxf(0,maxf(defenders[-2],ball.position.z*direction))
+	for q in players:
+		if q.team==p.team and q!=p and q.position.z*direction>limit+0.05:
+			flagged.append(q)
+
+func stop_play(kind:String, team:int, location:Vector3) -> void:
+	restart=kind
+	wait_time=1.35
+	flagged.clear()
+	spot=Vector3(location.x,0.12,location.z)
+	reset_ball(spot)
+	ball.freeze=true
+	var best:=INF
+	for p in players:
+		if kind=="Santra":
+			p.position=p.home
+		if p.team==team and p.is_keeper==(kind=="Aut"):
+			var d:=p.position.distance_to(spot)
+			if d<best:
+				best=d
+				taker=p
+	if kind=="Penaltı" and team==0:
+		taker=user
+	var sign_z := -1 if team==0 else 1
+	for p in players:
+		if p==taker:
+			continue
+		if kind=="Penaltı" and p.is_keeper and p.team!=team:
+			p.position=Vector3(0,0,sign_z*52.2)
+		elif kind=="Penaltı" and p.position.z*sign_z>32:
+			p.position.z=sign_z*31
+		elif p.team!=team and flat(p.position-spot).length()<9.15:
+			var away:=flat(p.position-spot).normalized()
+			if away==Vector3.ZERO:
+				away=Vector3.RIGHT
+			p.position=Vector3(clampf(spot.x+away.x*9.2,-33,33),0,clampf(spot.z+away.z*9.2,-51,51))
+	taker.position=Vector3(spot.x,0,spot.z-sign_z*0.65)
+	if kind=="Korner" or kind=="Taç":
+		taker.position.x=spot.x-signf(spot.x)*0.45
+	for p in players:
+		p.velocity=Vector3.ZERO
+	controls.status=kind+" • "+("Mavi" if team==0 else "Kırmızı")
+	notice=controls.status
+	notice_time=1.5
+
+func resume_play(dt:float) -> void:
+	wait_time-=dt
+	camera.position=taker.position+Vector3(0,10,14)
+	camera.look_at(taker.position)
+	var manual:bool=taker==user and not controls.actions.is_empty()
+	if wait_time>0 or (taker==user and not manual and wait_time> -4):
+		return
+	ball.freeze=false
+	cooldown=0
+	var dz := -1 if taker.team==0 else 1
+	var aim:=pass_target(taker)
+	var power:=13.0
+	var lift:=0.6
+	if restart=="Penaltı" or (manual and controls.actions.has("ŞUT")):
+		aim=Vector3(controls.movement().x*3 if manual else 2.3,0,dz*52.5)
+		power=23
+		lift=2.6
+	elif restart=="Korner":
+		aim=Vector3(0,0,dz*45)
+		power=26
+		lift=7
+	elif restart=="Taç":
+		lift=3
+	elif restart=="Aut":
+		aim=Vector3(9,0,-dz*15)
+		power=25
+		lift=6
+	kick(taker,aim,power,lift)
+	restart=""
+	controls.actions.clear()
+
+func foul(victim:CharacterBody3D) -> void:
+	var dz := -1 if victim.team==0 else 1
+	if absf(victim.position.x)<=20.16 and victim.position.z*dz>=36:
+		stop_play("Penaltı",victim.team,Vector3(0,0,dz*41.5))
+	else:
+		stop_play("Serbest vuruş",victim.team,victim.position)
+
+func boundary() -> void:
+	var b:=ball.position
+	if absf(b.z)>HALF_Z+Football.RADIUS:
+		var attack:=0 if b.z<0 else 1
+		if absf(b.x)<3.55 and b.y<2.33 and b.y>0:
+			score[attack]+=1
+			stop_play("Santra",1-attack,Vector3.ZERO)
+			controls.status="GOL! • "+controls.status
+		elif last_touch!=attack:
+			stop_play("Korner",attack,Vector3(33.9 if b.x>=0 else -33.9,0,signf(b.z)*52.4))
+		else:
+			stop_play("Aut",1-attack,Vector3(0,0,signf(b.z)*47))
+	elif absf(b.x)>HALF_X+Football.RADIUS:
+		stop_play("Taç",1-last_touch,Vector3(signf(b.x)*34,0,clampf(b.z,-52,52)))
 
 func _physics_process(delta: float) -> void:
 	if finished:
 		if controls.actions.has("RESET") or controls.actions.has("PAS"):
 			score = [0,0]
 			clock = 0
+			half=false
 			finished = false
-			reset_ball(Vector3(0,0.12,3))
+			stop_play("Santra",0,Vector3.ZERO)
 		controls.actions.clear()
 		return
+	if restart!="":
+		resume_play(delta)
+		return
 	clock += delta
+	if clock>=120 and not half:
+		half=true
+		stop_play("Santra",1,Vector3.ZERO)
+		controls.status="İkinci yarı"
+		return
+	referee.drive((flat(ball.position-referee.position)+Vector3(7,0,5)).limit_length(),false,delta)
 	cooldown = maxf(0,cooldown-delta)
 	notice_time = maxf(0,notice_time-delta)
 	var axis: Vector2 = controls.movement()
 	user.drive(Vector3(axis.x,0,axis.y),controls.sprint or Input.is_physical_key_pressed(KEY_SHIFT),delta)
 	shot_charge = controls.shot_power
+	if carrier!=null:
+		for q in players:
+			if q.team!=carrier.team and flat(q.position-carrier.position).length()<0.64 and flat(q.velocity).length()>5.6 and flat(q.position-ball.position).length()>0.8 and flat(q.velocity).normalized().dot(carrier.facing)>0.65:
+				foul(carrier)
+				return
 	update_carrier(delta)
+	if carrier!=null:
+		if flagged.has(carrier):
+			stop_play("Ofsayt",1-carrier.team,carrier.position)
+			return
+		flagged.clear()
 	for action in controls.actions:
 		match action:
 			"ŞUT":
 				var aim_x := clampf(user.position.x*0.10+axis.x*2.3,-2.65,2.65)
-				kick(user,Vector3(aim_x,0,-31),lerpf(14,28,shot_charge),lerpf(1.0,4.0,shot_charge),axis.x*4.0)
+				kick(user,Vector3(aim_x,0,-52.5),lerpf(14,28,shot_charge),lerpf(1.0,4.0,shot_charge),axis.x*4.0)
 			"PAS","ARA PAS":
 				if carrier!=null and carrier!=user and carrier.team==0:
 					request=1.25
@@ -413,22 +562,9 @@ func _physics_process(delta: float) -> void:
 			"RESET": reset_ball(user.position+user.facing*1.2+Vector3.UP*0.12)
 	controls.actions.clear()
 	team_step(delta)
-	if absf(ball.position.z)>HALF_Z+Football.RADIUS and absf(ball.position.x)<2.94 and ball.position.y<1.99 and ball.position.y>0:
-		var side := 0 if ball.position.z<0 else 1
-		score[side] += 1
-		notice = "GOL! " + ("Mavi takım" if side==0 else "Kırmızı takım")
-		notice_time = 3
-		for p in players:
-			p.position = p.home
-			p.velocity = Vector3.ZERO
-			p.facing = Vector3(0,0,-1 if p.team==0 else 1)
-			p.rig.rotation.y = 0.0 if p.team==0 else PI
-		reset_ball(Vector3(0,0.12,0))
-	elif absf(ball.position.x)>HALF_X+0.3 or absf(ball.position.z)>HALF_Z+0.3 or ball.position.y < -2:
-		var spot := Vector3(clampf(ball.position.x,-19.0,19.0),0.12,clampf(ball.position.z,-29.5,29.5))
-		reset_ball(spot)
-		notice = "Top dışarıda • Oyun yeniden başladı"
-		notice_time = 2
+	boundary()
+	if restart!="":
+		return
 	var remaining := maxi(0,240-int(clock))
 	controls.hud = "%02d:%02d     %d  -  %d" % [remaining/60,remaining%60,score[0],score[1]]
 	controls.status = notice if notice_time > 0 else ""

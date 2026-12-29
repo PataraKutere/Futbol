@@ -1,5 +1,7 @@
 # FUTBOL — Sıfırdan Efsaneye
 Android için çevrimdışı 3D futbolcu kariyer simülasyonu.
+## 0.4.0
+105 × 68 m, 11’e 11, 4-3-3 ve 4-4-2. İki devre. Ofsayt pas anında işaretlenir ve top kontrolünde çalınır. Arkadan hızlı temas faul sayılır. Duran toplarda kullanıcı PAS veya ŞUT seçebilir, süre bitince otomatik kullanılır. Taç ve kaleci hareketleri basitleştirilmiştir.
 ## 0.3.0
 5’e 5 taktikler, kanat koşuları, pas koridoru ve kaleci müdahalesi. Takım arkadaşında top varken İSTE veya ARA PAS kullan. Riskli istekler reddedilebilir. Derleme 0.2.0 sertifikasını karşılaştırır.
 ## 0.2.0

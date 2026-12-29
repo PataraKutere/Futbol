@@ -146,6 +146,7 @@ func setup(side: int, start: Vector3, keeper: bool, number: int = 9) -> void:
 		oval(knee,Vector3.ZERO,Vector3(0.13,0.15,0.13),skin)
 		model(knee,Vector3.ZERO,sock,shirt)
 		oval(knee,Vector3(0,-0.11,0),Vector3(0.134,0.085,0.135),trim)
+		oval(knee,Vector3(0,-0.155,0),Vector3(0.13,0.023,0.14),Color.WHITE)
 		var foot := joint(knee,Vector3(0,-SHIN,0))
 		ankles.append(foot)
 		oval(foot,Vector3(0,-0.012,-0.067),Vector3(0.113,0.083,0.255),Color("#19242d"))
@@ -180,6 +181,7 @@ func pose_leg(index: int, forward: float, lift: float) -> void:
 func animate(delta: float, pace: float) -> void:
 	gait = move_toward(gait,clampf(pace/4.5,0,1),delta*5.5)
 	var stride := lerpf(0.22,0.44,clampf(pace/7.4,0,1))
+	rig.rotation.x = lerpf(rig.rotation.x,-0.1*gait,minf(1,delta*7))
 	phase = fposmod(phase+delta*pace/maxf(4*stride,0.1),1.0)
 	rig.position.y = (absf(sin(phase*TAU))*0.025-0.028)*gait
 	kick_time = maxf(0,kick_time-delta)
@@ -221,10 +223,17 @@ func drive(direction: Vector3, sprint: bool, delta: float) -> void:
 	horizontal = horizontal.move_toward(target,delta*accel)
 	velocity = Vector3(horizontal.x,-2.0,horizontal.z)
 	move_and_slide()
-	position.x = clampf(position.x,-21.5,21.5)
-	position.z = clampf(position.z,-32.5,32.5)
+	position.x = clampf(position.x,-34.5,34.5)
+	position.z = clampf(position.z,-53,53)
 	if d.length() > 0.12:
 		var angle := atan2(-d.x,-d.z)
 		rig.rotation.y = rotate_toward(rig.rotation.y,angle,delta*lerpf(11.0,6.5,horizontal.length()/7.4))
 		facing = -rig.global_basis.z.normalized()
 	animate(delta,Vector2(velocity.x,velocity.z).length())
+
+func official() -> void:
+	for node in rig.find_children("*","MeshInstance3D",true,false):
+		if node.material_override==mat(shirt):
+			node.material_override=mat(Color("#f4cf32"))
+	for label in rig.find_children("*","Label3D",true,false):
+		label.hide()

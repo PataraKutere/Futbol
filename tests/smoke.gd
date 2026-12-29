@@ -17,7 +17,7 @@ func run() -> void:
 	root.add_child(match_scene)
 	await physics_frame
 	match_scene.set_physics_process(false)
-	check(match_scene.players.size()==10,"5v5 roster")
+	check(match_scene.players.size()==22,"11v11 roster")
 	check(match_scene.user.team==0,"single controlled player")
 	check(match_scene.ball.mass==0.43 or absf(match_scene.ball.mass-0.43)<0.001,"ball mass")
 	check(match_scene.camera.current,"follow camera")
@@ -44,7 +44,7 @@ func run() -> void:
 	check(hud.actions.has("ŞUT") and hud.shot_power>0.4,"shot release")
 	hud.actions.clear()
 	var target: Vector3 = match_scene.pass_target(match_scene.user,true)
-	check(absf(target.x)<=19 and absf(target.z)<=30,"through pass stays in pitch")
+	check(absf(target.x)<=34 and absf(target.z)<=52.5,"through pass stays in pitch")
 	match_scene.ball.position = match_scene.user.position+Vector3(0,0.25,-0.8)
 	match_scene.cooldown = 0.0
 	check(match_scene.kick(match_scene.user,Vector3(0,0,-31),19,2.6),"shot accepted")
@@ -62,16 +62,17 @@ func run() -> void:
 	match_scene.ball.position = match_scene.user.position+Vector3(0,0.12,-4)
 	match_scene.update_carrier(0.016)
 	check(match_scene.carrier==null,"possession breaks beyond reach")
-	match_scene.ball.position = Vector3(0,0.25,-31.5)
+	match_scene.ball.position = Vector3(0,0.25,-53)
 	match_scene._physics_process(0.016)
 	check(match_scene.score[0]==1,"goal counted")
 	var m=match_scene
+	m.resume_play(7)
 	m.ball.position=Vector3(0,0.12,0)
-	m.players[5].position=Vector3(4,0,0)
+	m.players[11].position=Vector3(4,0,0)
 	check(not m.safe_lane(m.user,Vector3(8,0,0)),"blocked pass")
-	m.players[5].position=Vector3(4,0,-6)
+	m.players[11].position=Vector3(4,0,-6)
 	check(m.safe_lane(m.user,Vector3(8,0,0)),"open pass")
-	var keeper=m.players[4]
+	var keeper=m.players[10]
 	keeper.position=Vector3(0,0,29)
 	m.ball.position=Vector3(0.4,1.2,28.8)
 	m.ball.linear_velocity=Vector3(0,0,19)
@@ -86,6 +87,32 @@ func run() -> void:
 	check(m.request>0,"delayed pass request")
 	m.reset_ball(Vector3(0,0.12,0))
 	check(m.request==0,"cancel on restart")
+	check(m.referee!=null and not m.players.has(m.referee),"neutral referee")
+	m.players[1].position=Vector3(0,0,-48)
+	m.snapshot(m.user)
+	check(m.flagged.has(m.players[1]),"beyond second last defender")
+	m.players[1].position.z=3
+	check(m.flagged.has(m.players[1]),"snapshot retained")
+	m.snapshot(m.user)
+	check(not m.flagged.has(m.players[1]),"own half exempt")
+	for test in [[Vector3(34.3,0.12,2),0,"Taç",1],[Vector3(6,0.12,-53),1,"Korner",0],[Vector3(6,0.12,-53),0,"Aut",1],[Vector3(0,3,53),0,"Korner",1]]:
+		m.last_touch=test[1]
+		m.ball.position=test[0]
+		m.boundary()
+		check(m.restart==test[2] and m.taker.team==test[3],test[2]+" ownership")
+		m.resume_play(7.0)
+		check(not m.ball.freeze and m.cooldown>0,"restart released")
+	m.user.position=Vector3(0,0,-36.1)
+	m.foul(m.user)
+	check(m.restart=="Penaltı" and m.spot.z==-41.5,"penalty spot")
+	m.resume_play(7)
+	m.user.position=Vector3(0,0,-35.9)
+	m.foul(m.user)
+	check(m.restart=="Serbest vuruş","outside box")
+	m.resume_play(7)
+	m.clock=120
+	m._physics_process(0.016)
+	check(m.half and m.restart=="Santra" and m.taker.team==1,"second half")
 	match_scene.queue_free()
 	await process_frame
 	print("Failures: ",failures)
