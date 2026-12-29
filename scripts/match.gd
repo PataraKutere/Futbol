@@ -585,9 +585,9 @@ func update_carrier(delta: float) -> void:
 		var offset:Vector3=carrier.dribble_offset(heading,pace)
 		# Let the rigid body coast between foot contacts at running speed.
 		var contact:float=pow(absf(cos(carrier.phase*TAU)),4.0)
-		var control:float=lerpf(1.0,0.36+contact*1.54,smoothstep(1.5,5.0,pace))
+		var control:float=lerpf(1.0,0.72+contact*1.18,smoothstep(1.5,5.0,pace))
 		if flat(ball.position-carrier.position).length()>1.10:
-			control=1.0
+			control=1.55
 		ball.guide(carrier.position+offset,flat(carrier.velocity),delta*control)
 		last_touch=carrier.team
 
@@ -839,7 +839,7 @@ func team_step(dt: float) -> void:
 				if p.position.z*side>29 and absf(p.position.x)<13 and (clearance(p.position,p.team)>1.4 or p.position.z*side>40):
 					var keeper=players[21 if p.team==0 else 10]
 					kick(p,Vector3(-2.2 if keeper.position.x>=0 else 2.2,0,side*52.5),24,1.5,0,"shot")
-				elif (danger and held_time>0.54) or held_time>2.7*attack_tempo[p.team] or (request>0 and p.team==0):
+				elif (danger and held_time>0.85) or held_time>3.5*attack_tempo[p.team] or (request>0 and p.team==0):
 					distribute(p,side)
 		elif carrier==null and p==intended_receiver and receive_window>0:
 			target=receive_target(p)
