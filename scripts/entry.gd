@@ -81,4 +81,6 @@ static func erase_slot(p:String,c:String)->bool:
 		DirAccess.rename_absolute(p+".reset",p)
 		return false
 	DirAccess.remove_absolute(p+".reset")
+	if FileAccess.file_exists(c+".match"):
+		DirAccess.remove_absolute(c+".match")
 	return true
