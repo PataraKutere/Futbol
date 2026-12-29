@@ -327,7 +327,7 @@ func drive(direction: Vector3, sprint: bool, delta: float) -> void:
 	var speed := 5.0*skill("speed")
 	if slide_time>0:
 		d=slide_direction
-		speed=lerpf(2.5,7.8,slide_time/0.46)*skill("physical")
+		speed=lerpf(0.3,7.8,slide_time/0.46)*skill("physical")
 		sprint=false
 	elif slide_recovery>0:
 		slide_recovery=maxf(0,slide_recovery-delta)
@@ -343,7 +343,7 @@ func drive(direction: Vector3, sprint: bool, delta: float) -> void:
 	var accel := (14.0 if d.length()>0.12 else 20.0)*skill("physical")*sqrt(skill("speed"))
 	if horizontal.length()>1.0 and d.dot(horizontal.normalized()) < 0.15:
 		accel = 19.0
-	horizontal = horizontal.move_toward(target,delta*accel)
+	horizontal = target if slide_time>0 else horizontal.move_toward(target,delta*accel)
 	velocity = Vector3(horizontal.x,-2.0,horizontal.z)
 	move_and_slide()
 	position.x = clampf(position.x,-34.5,34.5)

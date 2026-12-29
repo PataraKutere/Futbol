@@ -20,7 +20,13 @@ var notice := "Test maçı • 11'e 11"
 var notice_time := 4.0
 var last_touch := 0
 var finished := false
-var carrier: CharacterBody3D
+var claim_lock:=0.0
+var jam_time:=0.0
+var carrier: CharacterBody3D:
+	set(value):
+		if value!=carrier:
+			claim_lock=0.28 if value!=null else 0.0
+			carrier=value
 var touch_delay := 0.0
 var sounds:=preload("res://scripts/sfx.gd").new()
 var impact:=0.0
@@ -82,6 +88,15 @@ func rectangle(x: float,z: float,w: float,h: float) -> void:
 func pitch() -> void:
 	var seat_batches: Dictionary={}
 	box(Vector3(0,-0.15,0),Vector3(80,0.3,120),Color("#265f39"),true)
+	for side in [-1,1]:
+		for j in range(12):
+			box(Vector3(side*36,0.52,j*8.5-46.75),Vector3(0.12,1.04,8.4),Color("135370") if j%2 else Color("128069"))
+			var ad:=Label3D.new()
+			ad.text="FUTBOL   •   34" if j%2 else "SAHA   /   SPOR"
+			ad.position=Vector3(side*35.90,0.54,j*8.5-46.75)
+			ad.rotation.y=-side*PI/2
+			ad.pixel_size=0.015
+			add_child(ad)
 	for i in range(14):
 		box(Vector3(0,0.002,-48.75+i*7.5),Vector3(68,0.008,7.5),Color("#3e884a") if i%2==0 else Color("#377c44"))
 	rectangle(-34,-52.5,68,105)
@@ -171,7 +186,7 @@ func _ready() -> void:
 	world.environment = env
 	add_child(world)
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-48,-28,0)
+	sun.rotation_degrees = Vector3(-56,-32,0)
 	sun.light_energy = 1.1
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 55
@@ -229,6 +244,20 @@ func _ready() -> void:
 			players.append(p)
 			if side==0 and i==user_slot:
 				user = p
+	var shade:=ShaderMaterial.new()
+	shade.shader=Shader.new()
+	shade.shader.code="""shader_type spatial;
+	render_mode unshaded, blend_mix, depth_draw_never;
+	void fragment(){ALBEDO=vec3(0.01,0.035,0.02); ALPHA=0.46*(1.0-smoothstep(0.08,0.5,length(UV-vec2(0.5))));}"""
+	var plane:=PlaneMesh.new()
+	plane.size=Vector2(1.28,0.92)
+	for athlete in players:
+		var shadow:=MeshInstance3D.new()
+		shadow.mesh=plane
+		shadow.material_override=shade
+		shadow.position.y=0.032
+		shadow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		athlete.add_child(shadow)
 	var marker := MeshInstance3D.new()
 	var ring := TorusMesh.new()
 	ring.inner_radius = 0.39
@@ -255,6 +284,7 @@ func _ready() -> void:
 	camera.look_at(user.position+Vector3(0,0,-3.5))
 
 func reset_ball(at: Vector3) -> void:
+	jam_time=0
 	ball.position = at
 	ball.linear_velocity = Vector3.ZERO
 	ball.angular_velocity = Vector3.ZERO
@@ -388,7 +418,18 @@ func play_pass(p: CharacterBody3D, through: bool, intent: Vector3 = Vector3.ZERO
 		return kick(p,aim,clampf(launch,3.0,28.0),4.95*duration,0,"pass",receiver)
 	return kick(p,aim,speed+(1.0 if through else 0.0),0.25 if not through else 0.45,0.0,"pass",receiver)
 
+var queued_style:=""
+func shot_direction(input:Vector3) -> Vector3:
+	var manual:=flat(input if input.length()>0.12 else user.facing).normalized()
+	var goal:=flat(Vector3(0,0,-52.5)-ball.position)
+	if manual.z>=-0.01 or manual.dot(goal.normalized())<cos(deg_to_rad(25.0)): return manual
+	var x:=ball.position.x+manual.x*goal.z/manual.z
+	var assisted:=Vector3(clampf(x,-3.25,3.25)-ball.position.x,0,goal.z).normalized()
+	return manual.lerp(assisted,0.30).normalized()
+
 func queue_user_kick(action:String, direction:Vector3, power:float) -> void:
+	queued_style=controls.style
+	controls.style=""
 	queued_action=action
 	queued_time=0.34
 	queued_direction=direction
@@ -407,11 +448,10 @@ func try_queued_kick(dt:float) -> void:
 		return
 	var accepted:=false
 	if queued_action=="ŞUT":
-		var keeper_x:float=players[21].position.x
-		var aim_x:=clampf(queued_direction.x*3.4,-3.3,3.3) if absf(queued_direction.x)>0.15 else (-2.4 if keeper_x>0.0 else 2.4)
-		var error:float=clampf(1.2-user.skill("shot"),0,0.5)
-		aim_x+=sin(clock*11.0)*error*clampf(flat(ball.position-Vector3(0,0,-52.5)).length()/18.0,0.1,1.5)
-		var target:=Vector3(aim_x,0,-52.5)
+		var dir:=shot_direction(queued_direction)
+		if queued_direction.length()>0.12:
+			dir=dir.rotated(Vector3.UP,sin(clock*11.0)*clampf(1.20-user.skill("shot"),0,0.5)*0.025)
+		var target:=ball.position+dir*clampf(flat(Vector3(0,0,-52.5)-ball.position).length(),1,45)
 		var speed:=clampf(lerpf(17.0,28.5,queued_power)*user.skill("shot"),12,29)
 		var lift:=0.45
 		if queued_power>=0.4:
@@ -419,14 +459,62 @@ func try_queued_kick(dt:float) -> void:
 			var t:=clampf((exp(Football.AIR_DRAG*distance)-1.0)/(Football.AIR_DRAG*speed),0.24,1.6)
 			var height:=lerpf(0.72,1.93,(queued_power-0.4)/0.6)
 			lift=clampf((height-ball.position.y)/t+4.98*t,3.1,8.7)
-		accepted=kick(user,target,speed,lift,queued_direction.x*0.7,"shot")
+		var foot:=1.0 if user.kick_leg==1 else -1.0
+		var spin:=0.0
+		match queued_style:
+			"PLASE":
+				speed*=0.85
+				spin=-7.0*foot
+				lift=maxf(3.6,lift)
+			"GÜÇ":
+				speed=29.0
+				lift=lerpf(3.2,7.0,queued_power)
+			"DIŞ":
+				spin=8.5*foot
+				lift=maxf(3.8,lift)
+		accepted=kick(user,target,speed,lift,spin,"shot")
+	elif queued_action=="ORTA":
+		var near_post:=queued_style=="SERT"
+		var high:=queued_style=="YÜKSEK"
+		var aim:=Vector3(signf(user.position.x)*(2.6 if near_post else (-3.0 if high else -1.5)),0,-46 if near_post else (-47 if high else -42))
+		var dist:=flat(aim-ball.position).length()
+		var duration:=clampf(dist/16.0,1.0,2.1)+(0.42 if high else 0.0)
+		var speed:float=(exp(Football.AIR_DRAG*dist)-1.0)/(Football.AIR_DRAG*duration)
+		accepted=kick(user,aim,21.0 if near_post else speed,0.35 if near_post else duration*4.98)
 	else:
 		accepted=play_pass(user,queued_action=="ARA PAS",queued_direction,queued_action=="LOB")
 	if accepted:
 		queued_action=""
 		queued_time=0
 
+func check_jam(dt:float) -> bool:
+	if ball.freeze or restart!="" or ball.position.y>0.25 or ball.linear_velocity.length()>1.2 or touch_delay>0:
+		jam_time=0
+		return false
+	var a:CharacterBody3D
+	var b:CharacterBody3D
+	for p in players:
+		if flat(p.position-ball.position).length_squared()>0.49: continue
+		if p.team==0: a=p
+		else: b=p
+	if not a or not b or flat(a.position-ball.position).dot(flat(b.position-ball.position))>=0:
+		jam_time=0
+		return false
+	jam_time+=dt
+	if jam_time<0.45: return false
+	var side:=flat(a.position-b.position).cross(Vector3.UP).normalized()
+	if side.dot(ball.position)>0: side=-side
+	carrier=null
+	intended_receiver=null
+	pass_awaited=false
+	ball.strike(side,4.2,1.45)
+	touch_delay=0.34
+	jam_time=0
+	return true
+
 func update_carrier(delta: float) -> void:
+	claim_lock=maxf(0,claim_lock-delta)
+	if check_jam(delta): return
 	touch_delay=maxf(0,touch_delay-delta)
 	receive_window=maxf(0,receive_window-delta)
 	if receive_window<=0:
@@ -439,7 +527,7 @@ func update_carrier(delta: float) -> void:
 			for p in players:
 				if p!=user and p.team!=carrier.team and p.slide_time<=0 and flat(p.position-ball.position).length()<0.42*p.skill("defense"):
 					var ball_distance:=flat(carrier.position-ball.position).length()
-					if ball_distance>0.70 and held_time>0.3:
+					if claim_lock<=0 and ball_distance>0.70 and held_time>0.3:
 						carrier=p
 						break
 	if not is_instance_valid(carrier) and ball.position.y<0.48:
@@ -536,7 +624,7 @@ func resolve_user_tackle(sliding: bool, direction: Vector3) -> bool:
 		if sliding:
 			user.slide_resolved=true
 			carrier=null
-			ball.strike(direction.normalized(),6.2,0.15)
+			ball.strike(direction.rotated(Vector3.UP,0.14 if user.kick_leg==1 else -0.14),6.2,0.15)
 			touch_delay=0.25
 			last_touch=user.team
 			# Count the successful defensive intervention, not an invented pass.
@@ -885,6 +973,7 @@ func boundary() -> void:
 					career_stats.goals+=1
 				elif is_instance_valid(last_kicker) and last_kicker.team==0 and last_kicker==assisted_player:
 					career_stats.assists+=1
+			sounds.play("cheer")
 			score[attack]+=1
 			stop_play("Santra",1-attack,Vector3.ZERO)
 			controls.status="GOL! • "+controls.status
@@ -1074,7 +1163,7 @@ func _physics_process(delta: float) -> void:
 		axis=Vector2(axis.y,-axis.x)
 	if on_field:
 		var manual := Vector3(axis.x,0,axis.y)
-		user.charge_pose=controls.shot_hold if controls.shot_finger!=-1 and carrier==user else 0.0
+		user.charge_pose=(maxf(0.85,controls.shot_hold) if controls.style=="GÜÇ" else controls.shot_hold) if controls.shot_finger!=-1 and carrier==user else 0.0
 		user.drive(press_direction(manual),controls.sprint or Input.is_physical_key_pressed(KEY_SHIFT),delta)
 		if user.slide_time>0 and not user.slide_resolved:
 			resolve_user_tackle(true,user.slide_direction)
@@ -1131,7 +1220,7 @@ func _physics_process(delta: float) -> void:
 				if restart!="":
 					controls.actions.clear()
 					return
-			"PAS","ARA PAS","LOB":
+			"PAS","ARA PAS","LOB","ORTA":
 				if carrier!=null and carrier!=user and carrier.team==0:
 					request=1.25
 					through_request=action=="ARA PAS"
@@ -1143,6 +1232,7 @@ func _physics_process(delta: float) -> void:
 				if not career_match:
 					reset_ball(user.position+user.facing*1.2+Vector3.UP*0.12)
 	controls.actions.clear()
+	sounds.pressure(absf(ball.position.z)>36 and absf(ball.position.x)<20)
 	team_step(delta)
 	boundary()
 	if restart!="":

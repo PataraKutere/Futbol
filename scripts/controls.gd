@@ -13,6 +13,15 @@ var status := ""
 var stamina := 1.0
 var shot_hold := 0.0
 var shot_power := 0.5
+var style:=""
+var gesture_origin:=Vector2.ZERO
+var cross_id:=-1
+func swipe(offset:Vector2,crossing:bool) -> String:
+	if offset.length()<48: return ""
+	if absf(offset.x)>absf(offset.y): return "" if crossing else "DIŞ"
+	if crossing: return "SERT" if offset.y>0 else "YÜKSEK"
+	return "PLASE" if offset.y>0 else "GÜÇ"
+
 var shot_finger := -1
 var possession := ""
 # Buttons keep their touch positions while their labels/actions follow team possession.
@@ -21,6 +30,7 @@ func defensive() -> bool:
 
 func action_for(button: String) -> String:
 	if not defensive():
+		if button=="ARA PAS" and game and game.carrier==game.user and absf(game.user.position.x)>17 and game.user.position.z< -22: return "ORTA"
 		return button
 	match button:
 		"PAS": return "BASKI"
@@ -51,6 +61,8 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		touch(event.index,event.position,event.pressed)
 	elif event is InputEventScreenDrag:
+		if event.index==shot_finger or event.index==cross_id:
+			style=swipe(event.position-gesture_origin,event.index==cross_id)
 		if event.index == stick_id:
 			axis = ((event.position-stick_origin)/72.0).limit_length()
 	elif event is InputEventKey and event.pressed and not event.echo:
@@ -69,6 +81,9 @@ func _input(event: InputEvent) -> void:
 
 func touch(id: int, pos: Vector2, pressed: bool) -> void:
 	if not pressed:
+		if id==cross_id:
+			cross_id=-1
+			actions.append("ORTA")
 		if id == shot_finger:
 			shot_power = maxf(0.20,shot_hold)
 			shot_finger = -1
@@ -103,8 +118,14 @@ func touch(id: int, pos: Vector2, pressed: bool) -> void:
 			fingers[id] = action
 			if action == "DEPAR":
 				sprint = true
-			elif action == "ŞUT":
+			elif action=="ORTA" and shot_finger==-1:
+				cross_id=id
+				gesture_origin=pos
+				style=""
+			elif action == "ŞUT" and cross_id==-1:
 				if shot_finger == -1:
+					gesture_origin=pos
+					style=""
 					shot_finger = id
 					shot_hold = 0.0
 			elif action != "BASKI":
@@ -139,6 +160,8 @@ func layout() -> void:
 		btns[k]=(anchor+Vector2(offsets[k]))/size
 
 func clear_input() -> void:
+	style=""
+	cross_id=-1
 	fingers.clear()
 	actions.clear()
 	axis=Vector2.ZERO
@@ -218,17 +241,24 @@ func _draw() -> void:
 			var context_action := action_for(k)
 			var active:=fingers.values().has(context_action)
 			var strong:bool=k=="ŞUT"
-			draw_circle(center,51 if strong else 47,Color("117e70dc") if active else Color("081727b8"))
+			draw_circle(center,51 if strong else 47,Color("117e70dc") if active else Color("08172794"))
 			draw_arc(center,51 if strong else 47,0,TAU,48,mint if strong else Color("ffffffaa"),2,true)
 			if strong and shot_finger!=-1:
 				label_at("HAVADAN" if shot_hold>=0.4 else "YERDEN",center+Vector2(0,-72),16,mint)
 				draw_arc(center,56,-PI/2,-PI/2+TAU*shot_hold,42,Color("#ffcc62"),6,true)
 			var caption:String="İSTE" if k=="PAS" and possession=="Takımında" else context_action
 			if k=="ARA PAS" and possession=="Takımında": caption="KOŞU İSTE"
-			label_at(caption,center,15 if caption.length()>6 else (18 if caption.length()>4 else 22))
+			if active and style!="" and context_action in ["ŞUT","ORTA"]: caption=style
+			label_at(caption,center+Vector2(0,14),14)
+			var d:=Vector2(12,-12) if strong else Vector2(14,0)
+			var a:=center-Vector2(7,10)
+			draw_line(a,a+d,mint,3,true)
+			for sign_y in [-1,1]:
+				draw_line(a+d,a+d-d.rotated(sign_y*0.65)*0.48,mint,3,true)
+			if k=="DEPAR": draw_line(a-Vector2(0,6),a+d-Vector2(0,6),mint,2,true)
 	var mid:=Vector2(size.x/2,40)
-	panel(Rect2(mid-Vector2(154,25),Vector2(308,50)),navy)
-	label_at(hud,mid,23)
+	panel(Rect2(mid-Vector2(194,23),Vector2(388,46)),navy)
+	label_at(hud,mid-Vector2(0,8) if game and game.career_match else mid,18)
 	draw_circle(mid-Vector2(131,0),6,Color("#54deff"))
 	draw_circle(mid+Vector2(131,0),6,Color("#ff7474"))
 	panel(camera_button(),navy)
@@ -248,7 +278,6 @@ func _draw() -> void:
 		var grade:=0.0
 		if game.on_field:
 			grade=Career.rating(game.career_stats,game.user.identity.get("role","ST"),signi(game.score[0]-game.score[1]))
-		panel(Rect2(mid+Vector2(-165,76),Vector2(330,32)),navy)
 		var summary:="%d dk • %.1f puan" % [minutes,grade]
 		if Career.session.get("kind","")=="trial":
 			summary+=" • Baraj %.2f" % float(Career.club(Career.session.club).get("threshold",6.25))
@@ -257,8 +286,8 @@ func _draw() -> void:
 			panel(Rect2(inset,120,189,58),navy)
 			label_at("Pas %d/%d • Kilit %d" % [e.pass_completed,e.pass_attempts,e.key_passes],Vector2(inset+94,137),14)
 			label_at("İsabet %d • Kayıp %d • Ofs %d" % [e.on_target,e.losses,e.offsides],Vector2(inset+94,160),13)
-		label_at(summary if game.on_field else "YEDEK • Oyuna giriş %d. dk" % roundi(game.sub_at*90/240),mid+Vector2(0,92),16,mint)
-	if status!="":
+		label_at(summary if game.on_field else "YEDEK • Oyuna giriş %d. dk" % roundi(game.sub_at*90/240),mid+Vector2(0,11),14,mint)
+	if status!="" and not status.begins_with("Test maçı") and (not game or game.restart=="" or game.wait_time>0):
 		panel(Rect2(mid+Vector2(-186,33),Vector2(372,38)),navy)
 		label_at(status,mid+Vector2(0,52),17)
 	if game:

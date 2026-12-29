@@ -88,6 +88,10 @@ func run() -> void:
 	events.on_target=1
 	check(Career.rating(events,"ST",0)>base_grade,"key pass and accurate shot rating")
 	var hud = match_scene.controls
+	check(hud.swipe(Vector2.DOWN*60,false)=="PLASE" and hud.swipe(Vector2.UP*60,false)=="GÜÇ" and hud.swipe(Vector2.LEFT*60,false)=="DIŞ","three shot gestures")
+	check(hud.swipe(Vector2.DOWN*60,true)=="SERT" and hud.swipe(Vector2.UP*60,true)=="YÜKSEK","cross gestures")
+	check(match_scene.shot_direction(Vector3.RIGHT).is_equal_approx(Vector3.RIGHT),"outside cone no assist")
+	check(match_scene.sounds.voices.crowd.stream.get_length()>30,"long crowd ambience")
 	hud.touch(0,hud.size*Vector2(0.15,0.77),true)
 	hud.touch(1,hud.btns["DEPAR"]*hud.size,true)
 	check(hud.stick_id==0 and hud.sprint,"simultaneous sprint and movement")

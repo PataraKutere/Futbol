@@ -84,7 +84,7 @@ func run() -> void:
 	var before_goal:int=m.score[0]
 	var before_shots:int=m.match_shots[0]
 	# Buffered control uses the same path as the phone's shot button.
-	h.axis=Vector2.RIGHT
+	h.axis=Vector2(0.21,-1).normalized()
 	h.touch(70,h.btns["ŞUT"]*h.size,true)
 	h._process(0.74)
 	h.touch(70,Vector2.ZERO,false)
@@ -128,7 +128,7 @@ func run() -> void:
 				if m.carrier!=null: break
 		print(action," peak=",peak," z=",m.ball.position.z)
 		if action=="ŞUT":
-			check(peak<0.4 and m.ball.position.z< -3 and m.ball.position.x<0,"low shot away from keeper")
+			check(peak<0.4 and m.ball.position.z< -3 and absf(m.ball.position.x)<0.2,"low shot follows manual forward direction")
 		else:
 			check(m.carrier==receiver and (peak>1.4 if action=="LOB" else peak<0.45),"16m controlled "+action)
 	for point in [Vector3(3.66,1.1,-50),Vector3(0,2.44,-50)]:
@@ -147,6 +147,16 @@ func run() -> void:
 		m.keeper_step(defending_keeper,1.0,1.0/60)
 		if m.saves>saves_before: break
 	check(m.saves==saves_before+1 and m.ball.position.y>1.96,"keeper reaches high shot")
+	m.reset_ball(Vector3(0,0.12,0))
+	for p in m.players: p.position=Vector3(22,0,22)
+	check(not m.check_jam(0.6),"isolated ball stays still")
+	m.user.position=Vector3(-0.36,0,0)
+	enemy.position=Vector3(0.36,0,0)
+	check(not m.check_jam(0.2) and m.check_jam(0.26),"opposing players release jam after delay")
+	m.reset_ball(Vector3(22,0.12,-30))
+	m.carrier=m.user
+	m.user.position=Vector3(22,0,-29.5)
+	check(h.action_for("ARA PAS")=="ORTA" and m.claim_lock>0.25,"wing cross and claim protection")
 	m.queue_free()
 	await process_frame
 	print("Live match failures: ",failures)

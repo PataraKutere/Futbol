@@ -1,5 +1,7 @@
 # FUTBOL — Sıfırdan Efsaneye
 Android için çevrimdışı 3D futbolcu kariyer simülasyonu.
+## 0.12.6
+ŞUT: joystick yönü, kale yönünde 25 derece içinde yüzde 30 yardım. Aşağı plase, yukarı güçlü, yana ayak dışı. Hücum kanadında ARA PAS yerine ORTA: dokun normal, aşağı sert, yukarı yüksek. Top sıkışması için çift taraflı yakınlık denetimi. Sound ile üretilen 32 saniyelik tribün ortamı, şut ve gol tepkileri çevrimdışı paketlenir.
 ## 0.12.5
 Kaleci topun geleceği noktayı hesaplar ve son yaklaşmada el temasını fizik adımı boyunca sınar. Yönlü pas konisi, pası karşılama, beceriye bağlı ilk dokunuş, depar ve dönüş dengesi, ceza alanında kamera yakınlaşması. Maç puanında kilit pas, isabetli şut ve ofsayt, seçmelerde baraj göstergesi.
 ## 0.12.4

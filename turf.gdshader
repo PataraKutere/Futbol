@@ -16,6 +16,6 @@ void fragment(){
  float coarse=grain(floor(field*0.78));
  float patch=mix(coarse, grain(floor(field*2.7)), 0.28);
  float wear=exp(-pow(field.x/13.5,2.0))*(0.6+0.4*cos(field.y*0.115));
- ALBEDO=mix(grass.rgb*(1.0+0.24*blades+0.08*(patch-0.5)),grass.rgb*vec3(1.10,1.02,0.86),wear*0.13);
+ ALBEDO=mix(grass.rgb*(1.0+0.06*sign(sin(field.y*0.418879))+0.28*blades+0.08*(patch-0.5)),grass.rgb*vec3(1.10,1.02,0.86),wear*0.13);
  ROUGHNESS=0.94;
 }
