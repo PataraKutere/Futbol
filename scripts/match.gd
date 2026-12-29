@@ -178,8 +178,8 @@ func pitch() -> void:
 func _ready() -> void:
 	match_rng.randomize()
 	for team in range(2):
-		attack_width[team]=match_rng.randf_range(0.82,1.18)
-		attack_tempo[team]=match_rng.randf_range(0.78,1.22)
+		attack_width[team]=match_rng.randf_range(0.94,1.06)
+		attack_tempo[team]=match_rng.randf_range(0.95,1.05)
 	var world := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
@@ -560,8 +560,8 @@ func update_carrier(delta: float) -> void:
 				continue
 			var distance:=flat(p.position-ball.position).length()
 			var incoming:=flat(ball.linear_velocity-p.velocity).length()
-			var reach:float=1.35 if receiver else (1.10 if p==user else 0.90)
-			var max_incoming:float=(24.0 if receiver else 17.0)*p.skill("dribble")
+			var reach:float=1.45 if receiver else (1.15 if p==user else 1.02)
+			var max_incoming:float=(25.0 if receiver else 18.0)*p.skill("dribble")
 			if distance<=reach and incoming<=max_incoming and ball.linear_velocity.y<2.0:
 				var quality:float=distance-(0.28 if receiver else 0.0)
 				if quality<closest:
@@ -717,7 +717,7 @@ func distribute(p: CharacterBody3D, sign_z: float) -> void:
 			value+=float(Career.current.get("trust",45))*0.035
 		if asked:
 			value += 18
-		value+=match_rng.randf_range(-1.1,1.1)
+		value+=match_rng.randf_range(-0.35,0.35)
 		if value>best:
 			best=value
 			aim=candidate
