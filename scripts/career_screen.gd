@@ -144,7 +144,7 @@ func render() -> void:
 			button(middle,("✓ " if chosen else "")+club.name+" • "+str(club.threshold),func():if_choose(club.id),chosen)
 		if not c.is_empty():
 			label(middle,"Seçme: %d / 2  •  Gerekli ort. %.2f" % [d.trial_count,c.threshold],16)
-			button(middle,"Seçme maçına çık",launch,true)
+			button(middle,"Maça devam et" if Career.session.has("resume") else "Seçme maçına çık",launch,true)
 	elif d.stage=="offer":
 		label(middle,"İlk profesyonel sözleşme",20,Color("#72eac3"))
 		label(middle,"1 sezon\nAylık oyun içi maaş: ₺%d" % c.salary,20)
@@ -161,7 +161,7 @@ func render() -> void:
 			label(middle,"Hafta %d / 14 • %s" % [fixture.get("week",1),"Ev sahibi" if fixture.get("home",true) else "Deplasman"],17)
 			label(middle,"Rakip: "+str(enemy.get("name","")),20,Color("#72eac3"))
 			label(middle,"Rezerv maçları yalnızca teknik direktör güvenini etkiler." if state=="reserve" else "Sonuç doğrudan lig tablosuna işlenir.",16)
-			button(middle,"Sıradaki maça çık" if state!="reserve" else "Rezerv maçına çık",launch,true)
+			button(middle,"Maça devam et" if Career.session.has("resume") else ("Sıradaki maça çık" if state!="reserve" else "Rezerv maçına çık"),launch,true)
 	label(right,"Son değerlendirme",21)
 	if d.last.is_empty():
 		label(right,"Henüz tamamlanmış maç yok.",17,Color("#adc5cd"))
@@ -307,12 +307,18 @@ func accept() -> void:
 		info.text="Sözleşme kaydedilemedi."
 
 func launch_competition(kind:String) -> void:
+	if Career.session.has("resume"):
+		get_tree().change_scene_to_file("res://main.tscn")
+		return
 	if Career.begin_competition(kind,Profile.current):
 		get_tree().change_scene_to_file("res://main.tscn")
 	else:
 		info.text="Turnuva maçı henüz açılmadı."
 
 func launch() -> void:
+	if Career.session.has("resume"):
+		get_tree().change_scene_to_file("res://main.tscn")
+		return
 	if Career.begin():
 		get_tree().change_scene_to_file("res://main.tscn")
 	else:
