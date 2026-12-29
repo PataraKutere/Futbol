@@ -65,6 +65,27 @@ func run() -> void:
 	match_scene.ball.position = Vector3(0,0.25,-31.5)
 	match_scene._physics_process(0.016)
 	check(match_scene.score[0]==1,"goal counted")
+	var m=match_scene
+	m.ball.position=Vector3(0,0.12,0)
+	m.players[5].position=Vector3(4,0,0)
+	check(not m.safe_lane(m.user,Vector3(8,0,0)),"blocked pass")
+	m.players[5].position=Vector3(4,0,-6)
+	check(m.safe_lane(m.user,Vector3(8,0,0)),"open pass")
+	var keeper=m.players[4]
+	keeper.position=Vector3(0,0,29)
+	m.ball.position=Vector3(0.4,1.2,28.8)
+	m.ball.linear_velocity=Vector3(0,0,19)
+	m.touch_delay=0
+	m.keeper_step(keeper,-1,0.016)
+	check(m.saves==1 and keeper.save_time>0,"keeper parry")
+	m.reset_ball(Vector3(0,0.12,0))
+	m.carrier=m.players[1]
+	m.controls.actions.append("PAS")
+	m.players[1].position=Vector3(0,0,0.3)
+	m._physics_process(0.016)
+	check(m.request>0,"delayed pass request")
+	m.reset_ball(Vector3(0,0.12,0))
+	check(m.request==0,"cancel on restart")
 	match_scene.queue_free()
 	await process_frame
 	print("Failures: ",failures)

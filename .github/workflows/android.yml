@@ -74,18 +74,25 @@ jobs:
       - name: Export signed ARM64 APK
         run: |
           set -euo pipefail
-          godot --headless --export-debug Android build/FUTBOL-0.2.0.apk
-          test -s build/FUTBOL-0.2.0.apk
+          godot --headless --export-debug Android build/FUTBOL-0.3.0.apk
+          test -s build/FUTBOL-0.3.0.apk
           signer="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
-          "$signer" verify --verbose build/FUTBOL-0.2.0.apk
-          unzip -l build/FUTBOL-0.2.0.apk | grep 'lib/arm64-v8a/libgodot_android.so'
+          curl -fsSL --retry 3 https://github.com/PataraKutere/Futbol/releases/download/v0.2.0/FUTBOL-0.2.0.apk -o /tmp/previous.apk
+          for apk in /tmp/previous.apk build/FUTBOL-0.3.0.apk; do
+            "$signer" verify --print-certs "$apk" | grep 'certificate SHA-256 digest:' > "$apk.fingerprint"
+            test -s "$apk.fingerprint"
+          done
+          diff /tmp/previous.apk.fingerprint build/FUTBOL-0.3.0.apk.fingerprint
+          echo "Signing certificate matches 0.2.0"
+          "$signer" verify --verbose build/FUTBOL-0.3.0.apk
+          unzip -l build/FUTBOL-0.3.0.apk | grep 'lib/arm64-v8a/libgodot_android.so'
       - uses: actions/upload-artifact@v4
         with:
-          name: FUTBOL-0.2.0-ARM64
-          path: build/FUTBOL-0.2.0.apk
+          name: FUTBOL-0.3.0-ARM64
+          path: build/FUTBOL-0.3.0.apk
       - name: Publish test APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v0.2.0 >/dev/null 2>&1 || gh release create v0.2.0 --target "$GITHUB_SHA" --title "FUTBOL 0.2.0 Test" --notes "5e5 futbol motoru; geliştirilmiş animasyon ve top fiziği; test imzalı APK." --prerelease
-          gh release upload v0.2.0 build/FUTBOL-0.2.0.apk --clobber
+          gh release view v0.3.0 >/dev/null 2>&1 || gh release create v0.3.0 --target "$GITHUB_SHA" --title "FUTBOL 0.3.0 Test" --notes "5e5 futbol motoru; takım taktikleri ve kaleci refleksleri; test imzalı APK." --prerelease
+          gh release upload v0.3.0 build/FUTBOL-0.3.0.apk --clobber

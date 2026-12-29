@@ -17,6 +17,8 @@ var ankles: Array[Node3D] = []
 var arms: Array[Node3D] = []
 var elbows: Array[Node3D] = []
 var phase := 0.0
+var save_time := 0.0
+var save_side := 0.0
 var gait := 0.0
 var kick_time := 0.0
 var kick_duration := 0.36
@@ -118,6 +120,8 @@ func setup(side: int, start: Vector3, keeper: bool, number: int = 9) -> void:
 	for sign in [-1,1]:
 		oval(rig,Vector3(sign*0.111,1.62,0),Vector3(0.038,0.08,0.042),skin)
 		oval(rig,Vector3(sign*0.044,1.655,-0.105),Vector3(0.028,0.012,0.012),Color("#30221e"))
+	oval(rig,Vector3(0,1.433,0),Vector3(0.228,0.052,0.177),trim)
+	oval(rig,Vector3(-0.105,1.315,-0.107),Vector3(0.055,0.066,0.018),trim)
 	var label := Label3D.new()
 	label.text = str(number)
 	label.font_size = 64
@@ -150,6 +154,7 @@ func setup(side: int, start: Vector3, keeper: bool, number: int = 9) -> void:
 		arms.append(arm)
 		arm.rotation.z = i*0.11
 		model(arm,Vector3.ZERO,sleeve,shirt)
+		oval(arm,Vector3(0,-0.154,0),Vector3(0.145,0.045,0.145),trim)
 		model(arm,Vector3.ZERO,upper_arm,skin)
 		var elbow := joint(arm,Vector3(0,-0.29,0))
 		elbows.append(elbow)
@@ -185,6 +190,13 @@ func animate(delta: float, pace: float) -> void:
 		pose_leg(j,step*stride*gait,lift)
 		arms[j].rotation.x = -step*0.55*gait
 		elbows[j].rotation.x = lerpf(0.12,1.0,gait)
+	if is_keeper:
+		save_time=maxf(0,save_time-delta)
+		var reach:=sin(PI*save_time/0.38)
+		rig.rotation.z=-save_side*reach*0.38
+		for j in range(2):
+			arms[j].rotation.z=(2*j-1)*(0.38+reach*1.45)
+			arms[j].rotation.x=0.45
 	if kick_time > 0:
 		var t := 1.0-kick_time/kick_duration
 		var swing := lerpf(-0.65,1.05,t/0.52) if t<0.52 else lerpf(1.05,0,(t-0.52)/0.48)

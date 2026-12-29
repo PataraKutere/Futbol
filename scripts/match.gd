@@ -146,6 +146,7 @@ func reset_ball(at: Vector3) -> void:
 	ball.angular_velocity = Vector3.ZERO
 	ball.sleeping = false
 	ball.spin = 0.0
+	request=0
 	carrier = null
 	touch_delay = 0.0
 	cooldown = 0.8
@@ -221,15 +222,15 @@ func update_carrier(delta: float) -> void:
 			carrier = null
 		else:
 			for p in players:
-				if p.team != carrier.team and flat(p.position-ball.position).length()<0.48 and flat(carrier.position-ball.position).length()>0.60:
+				if p.team != carrier.team and flat(p.position-ball.position).length()<0.48 and (flat(carrier.position-ball.position).length()>0.60 or held_time>0.65):
 					carrier = p
 					break
 	if not is_instance_valid(carrier) and touch_delay<=0 and ball.position.y<0.37:
-		var closest := 0.78
+		var closest := 0.94
 		for p in players:
 			var distance := flat(p.position-ball.position).length()
 			var incoming := flat(ball.linear_velocity-p.velocity).length()
-			if distance<closest and incoming<13.0:
+			if distance<closest and incoming<18.0 and (p!=user or distance<0.85):
 				closest = distance
 				carrier = p
 	if is_instance_valid(carrier):
@@ -238,6 +239,147 @@ func update_carrier(delta: float) -> void:
 		var target: Vector3 = carrier.position+carrier.facing*lead
 		ball.guide(target,flat(carrier.velocity),delta)
 		last_touch = carrier.team
+
+var held_by: CharacterBody3D
+var held_time := 0.0
+var request := 0.0
+var through_request := false
+var saves := 0
+var passes := 0
+
+func clearance(point: Vector3, team: int) -> float:
+	var gap := 20.0
+	for q in players:
+		if q.team != team:
+			gap = minf(gap,flat(q.position-point).length())
+	return gap
+
+func safe_lane(p: CharacterBody3D, aim: Vector3) -> bool:
+	var start := flat(ball.position)
+	var end := flat(aim)
+	if start.distance_to(end)<1.4 or start.distance_to(end)>27 or clearance(end,p.team)<1.35:
+		return false
+	for q in players:
+		if q.team == p.team:
+			continue
+		var pred := flat(q.position+q.velocity*0.18)
+		var near := Geometry3D.get_closest_point_to_segment(pred,start,end)
+		if near.distance_to(pred)<0.95:
+			return false
+	return true
+
+func distribute(p: CharacterBody3D, sign_z: float) -> void:
+	var best := -INF
+	var aim := Vector3.ZERO
+	var called: bool = request>0 and p.team==0
+	for q in players:
+		if q==p or q.team!=p.team or q.is_keeper:
+			continue
+		var asked: bool = called and q==user
+		var ahead := through_request if asked else q.velocity.z*sign_z>3.0
+		var candidate := q.position+flat(q.velocity)*(0.48 if ahead else 0.21)
+		if ahead:
+			candidate.z += sign_z*2.2
+		candidate.x = clampf(candidate.x,-18,18)
+		candidate.z = clampf(candidate.z,-29,29)
+		if not safe_lane(p,candidate):
+			continue
+		var value := (candidate.z-p.position.z)*sign_z*0.45+minf(6,clearance(candidate,p.team))-candidate.distance_to(p.position)*0.13
+		if asked:
+			value += 18
+		if value>best:
+			best=value
+			aim=candidate
+	if called:
+		request=0
+		notice="Pas geliyor" if best>10 else "Pas yolu riskli"
+		notice_time=1.1
+	if best>-INF and kick(p,aim,clampf(6+flat(aim-ball.position).length()*0.61,8,21),0.5):
+		passes+=1
+
+func keeper_step(p: CharacterBody3D, side: float, dt: float) -> void:
+	var v := ball.linear_velocity
+	var b := ball.position
+	var depth := 29.4
+	var incoming := v.z*side < -3.0
+	var t := (-side*depth-b.z)/v.z if incoming else -1.0
+	var target := Vector3(clampf(b.x*0.38,-2.45,2.45),0,-side*depth)
+	if t>0 and t<0.85:
+		target.x=clampf(b.x+v.x*t,-2.8,2.8)
+	elif absf(b.z+side*31)<5 and absf(b.x)<4:
+		target=b
+	p.drive((flat(target-p.position)*2.5).limit_length(),incoming,dt)
+	p.rig.rotation.y=0 if side<0 else PI
+	p.facing=Vector3(0,0,side)
+	var offset:=flat(b-p.position)
+	if incoming and offset.length()<1.15 and b.y<1.96 and absf(b.z)<31 and touch_delay<0.32:
+		ball.strike(Vector3(0.65 if b.x>=0 else -0.65,0,side),10,2)
+		p.save_time=0.38
+		p.save_side=signf(offset.x)
+		carrier=null
+		cooldown=0.34
+		touch_delay=0.45
+		saves+=1
+	elif carrier==p and held_time>0.35 and cooldown<=0:
+		distribute(p,side)
+		if carrier==p:
+			kick(p,Vector3(8,0,0),18,4)
+
+func team_step(dt: float) -> void:
+	request=maxf(0,request-dt)
+	if held_by!=carrier:
+		held_by=carrier
+		held_time=0
+	held_time+=dt
+	var pressers := [nearest(0),nearest(1)]
+	for p in players:
+		if p==user:
+			continue
+		var side := -1.0 if p.team==0 else 1.0
+		if p.is_keeper:
+			keeper_step(p,side,dt)
+			continue
+		var b := ball.position
+		var target := Vector3.ZERO
+		var wing := signf(p.home.x)
+		var deep := absf(p.home.z)>14
+		var press: bool = p==pressers[p.team]
+		if carrier==p:
+			target=Vector3(p.position.x*0.58,0,side*29)
+			var danger := clearance(p.position,p.team)<2.9
+			if cooldown<=0 and held_time>0.18:
+				if p.position.z*side>19 and absf(p.position.x)<10:
+					var keeper=players[9 if p.team==0 else 4]
+					kick(p,Vector3(-1.95 if keeper.position.x>=0 else 1.95,0,side*31),21,2.5)
+				elif danger or held_time>1.8 or (request>0 and p.team==0):
+					distribute(p,side)
+		elif carrier!=null and carrier.team==p.team:
+			var advance := -9.0 if deep else (8.0 if wing*b.x<=0 else 4.0)
+			target=Vector3(wing*11+b.x*0.24,0,b.z+side*advance)
+			if deep:
+				target.z=side*minf(side*target.z,4)
+			var alternate:=target+Vector3(-wing*4,0,-side*3)
+			if clearance(alternate,p.team)>clearance(target,p.team)+1.5:
+				target=alternate
+		elif press:
+			target=b+flat(ball.linear_velocity)*0.19+Vector3(0.32*sin(clock*3.0),0,0)
+		else:
+			target=Vector3(wing*6+b.x*0.4,0,b.z*0.62-side*(12 if deep else 5))
+			var mark: CharacterBody3D
+			var gap:=9.0
+			for q in players:
+				if q.team==p.team or q==carrier or q.is_keeper:
+					continue
+				var d:=flat(q.position-target).length()
+				if d<gap:
+					gap=d
+					mark=q
+			if mark:
+				target=target.lerp(mark.position-Vector3(0,0,side*1.65),0.68)
+		target.x=clampf(target.x,-19,19)
+		target.z=clampf(target.z,-29,29)
+		var move:=flat(target-p.position)
+		p.drive((move*1.6).limit_length(),move.length()>6 or (press and carrier!=p),dt)
 
 func _physics_process(delta: float) -> void:
 	if finished:
@@ -260,37 +402,17 @@ func _physics_process(delta: float) -> void:
 			"ŞUT":
 				var aim_x := clampf(user.position.x*0.10+axis.x*2.3,-2.65,2.65)
 				kick(user,Vector3(aim_x,0,-31),lerpf(14,28,shot_charge),lerpf(1.0,4.0,shot_charge),axis.x*4.0)
-			"PAS":
-				if not play_pass(user,false) and is_instance_valid(carrier) and carrier.team==0:
-					kick(carrier,user.position+flat(user.velocity)*0.4,13.0,0.35)
-			"ARA PAS": play_pass(user,true)
+			"PAS","ARA PAS":
+				if carrier!=null and carrier!=user and carrier.team==0:
+					request=1.25
+					through_request=action=="ARA PAS"
+					notice="Pas istedin"
+					notice_time=1
+				else:
+					play_pass(user,action=="ARA PAS")
 			"RESET": reset_ball(user.position+user.facing*1.2+Vector3.UP*0.12)
 	controls.actions.clear()
-	var n0 := nearest(0)
-	var n1 := nearest(1)
-	for p in players:
-		if p == user:
-			continue
-		var target: Vector3 = p.home
-		var attacking_sign: float = -1.0 if p.team==0 else 1.0
-		if p.is_keeper:
-			target.x = clampf(ball.position.x*0.7,-2.6,2.6)
-			if absf(ball.position.z-p.home.z)<5.0 and absf(ball.position.x)<6:
-				target = ball.position
-		elif p == carrier:
-			target = Vector3(clampf(p.position.x*0.8,-15,15),0,attacking_sign*27)
-		elif p == n0 or p == n1:
-			target = ball.position+flat(ball.linear_velocity)*0.24
-		else:
-			target += Vector3(clampf(ball.position.x*0.27,-5,5),0,clampf(ball.position.z*0.35,-9,9))
-		var direction := flat(target-p.position)
-		p.drive(direction.normalized() if direction.length()>0.55 else Vector3.ZERO,direction.length()>9.0,delta)
-		if flat(ball.position-p.position).length()<1.05 and cooldown<=0 and (p==carrier or p.is_keeper or not is_instance_valid(carrier)):
-			var shooting: bool = absf(ball.position.z-attacking_sign*31)<12
-			if shooting or p.is_keeper:
-				kick(p,Vector3(0,0,attacking_sign*31),19.0 if shooting else 15.0,1.6)
-			elif p==carrier and (p.position.distance_to(p.home)>10.0 or p.facing.dot(Vector3(0,0,attacking_sign))<0.3):
-				play_pass(p,false)
+	team_step(delta)
 	if absf(ball.position.z)>HALF_Z+Football.RADIUS and absf(ball.position.x)<2.94 and ball.position.y<1.99 and ball.position.y>0:
 		var side := 0 if ball.position.z<0 else 1
 		score[side] += 1

@@ -88,8 +88,9 @@ func _draw() -> void:
 		draw_arc(center,48,0,TAU,40,Color(0.7,0.87,1,0.8),2,true)
 		if name == "ŞUT" and shot_finger != -1:
 			draw_arc(center,53,-PI/2,-PI/2+TAU*shot_hold,40,Color("#f5bb53"),6,true)
-		var w := font.get_string_size(name,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x
-		draw_string(font,center+Vector2(-w/2,7),name,HORIZONTAL_ALIGNMENT_LEFT,-1,20,Color.WHITE)
+		var caption: String = "İSTE" if name=="PAS" and possession=="Takımında" else name
+		var w := font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x
+		draw_string(font,center+Vector2(-w/2,7),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,20,Color.WHITE)
 	draw_rect(Rect2(Vector2(size.x/2-150,14),Vector2(300,56)),Color(0.03,0.09,0.15,0.9))
 	var w := font.get_string_size(hud,HORIZONTAL_ALIGNMENT_LEFT,-1,24).x
 	draw_string(font,Vector2(size.x/2-w/2,49),hud,HORIZONTAL_ALIGNMENT_LEFT,-1,24,Color.WHITE)

@@ -1,5 +1,7 @@
 # FUTBOL — Sıfırdan Efsaneye
 Android için çevrimdışı 3D futbolcu kariyer simülasyonu.
+## 0.3.0
+5’e 5 taktikler, kanat koşuları, pas koridoru ve kaleci müdahalesi. Takım arkadaşında top varken İSTE veya ARA PAS kullan. Riskli istekler reddedilebilir. Derleme 0.2.0 sertifikasını karşılaştırır.
 ## 0.2.0
 Eklemli prosedürel futbolcular: ortak gövde/forma meshleri, iki eklemli diz/ayak hareketi, dirsekler, numaralar ve farklı cilt/saç görünümleri. Top 0.11 m yarıçap, 0.43 kg; yuvarlanma direnci, hava direnci, falso, kontrollü sahiplik ve fiziksel vuruş. PAS hedefi rakip hattı/koşu yönünü, ARA PAS hareketli hedefi dikkate alır. ŞUT basılı tut ve bırak; güç göstergesi ve yönlendirme. Oyuncu takip kamerası yakınlaştırıldı. Hâlâ küçük saha test prototipi, profesyonel rig/mocap ve 11'e 11 yok.
 ### Test imzası
