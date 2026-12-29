@@ -1,7 +1,8 @@
 extends CharacterBody3D
 
 const THIGH := 0.43
-const SHIN := 0.43
+const SHIN := 0.405
+const ATHLETE_SCENE = preload("res://assets/athlete.glb")
 const HIP_Y := 0.89
 static var material_cache: Dictionary = {}
 static var mesh_cache: Dictionary = {}
@@ -23,6 +24,7 @@ var gait := 0.0
 var kick_time := 0.0
 var kick_duration := 0.36
 var kick_power := 0.0
+var kick_contact_distance:=0.70
 var identity: Dictionary = {}
 var jersey_number := 9
 var kick_leg := 1
@@ -34,6 +36,13 @@ var tackle_time := 0.0
 var tackle_cooldown := 0.0
 var shirt: Color
 var shorts: Color
+var athlete:Node3D
+var athlete_skeleton:Skeleton3D
+var athlete_mesh:MeshInstance3D
+var joint_bones:Array[int]=[]
+var charge_pose:=0.0
+var turn_lean:=0.0
+var pelvis_bob:=0.0
 
 func mat(color: Color) -> StandardMaterial3D:
 	if not material_cache.has(color):
@@ -42,38 +51,6 @@ func mat(color: Color) -> StandardMaterial3D:
 		m.roughness = 0.86
 		material_cache[color] = m
 	return material_cache[color]
-
-# Smooth elliptical cross sections, shared by all players. One mesh per garment/limb.
-func profile_mesh(key: String, rings: Array) -> Mesh:
-	if mesh_cache.has(key):
-		return mesh_cache[key]
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var segments := 12
-	for j in range(rings.size()-1):
-		var low: Vector3 = rings[j]
-		var high: Vector3 = rings[j+1]
-		for i in range(segments):
-			var a := TAU*float(i)/segments
-			var b := TAU*float(i+1)/segments
-			var p := Vector3(cos(a)*low.y,low.x,sin(a)*low.z)
-			var q := Vector3(cos(b)*low.y,low.x,sin(b)*low.z)
-			var r := Vector3(cos(a)*high.y,high.x,sin(a)*high.z)
-			var s := Vector3(cos(b)*high.y,high.x,sin(b)*high.z)
-			for v in [p,q,r,q,s,r]:
-				var section:Vector3=low if is_equal_approx(v.y,low.x) else high
-				var ry:=maxf(section.y,0.001)
-				var rz:=maxf(section.z,0.001)
-				var dy:=maxf(high.x-low.x,0.001)
-				var nx: float=v.x/(ry*ry)
-				var nz: float=v.z/(rz*rz)
-				var slope:float=-(nx*v.x*(high.y-low.y)/ry+nz*v.z*(high.z-low.z)/rz)/dy
-				st.set_normal(Vector3(nx,slope,nz).normalized())
-				st.set_uv(Vector2(fposmod(atan2(v.z/rz,v.x/ry),TAU)/TAU,v.y))
-				st.add_vertex(v)
-	var mesh := st.commit()
-	mesh_cache[key] = mesh
-	return mesh
 
 func model(parent: Node3D, p: Vector3, mesh: Mesh, color: Color, scale_by := Vector3.ONE) -> MeshInstance3D:
 	var instance := MeshInstance3D.new()
@@ -140,71 +117,65 @@ func setup(side: int, start: Vector3, keeper: bool, number: int = 9, custom: Dic
 	rig = joint(self,Vector3.ZERO)
 	rig.rotation.y = 0.0 if side==0 else PI
 	rig.scale=Vector3(bulk,stature,bulk)
-	var torso := profile_mesh("jersey",[
-		Vector3(0.91,0.14,0.105),Vector3(0.94,0.17,0.12),Vector3(1.10,0.167,0.116),
-		Vector3(1.27,0.215,0.126),Vector3(1.39,0.224,0.105),Vector3(1.45,0.105,0.082)])
-	model(rig,Vector3.ZERO,torso,shirt)
-	oval(rig,Vector3(0,0.93,0),Vector3(0.34,0.22,0.24),shorts)
-	oval(rig,Vector3(0,1.46,0),Vector3(0.12,0.18,0.12),skin)
-	var face: int=int(custom.get("face",0))
-	var face_scale:Vector3=[Vector3(0.221,0.28,0.23),Vector3(0.246,0.258,0.23),Vector3(0.204,0.302,0.22)][face]
-	oval(rig,Vector3(0,1.62,0),face_scale,skin)
+	athlete=ATHLETE_SCENE.instantiate()
+	rig.add_child(athlete)
+	athlete_skeleton=athlete.find_children("*","Skeleton3D",true,false)[0]
+	athlete_mesh=athlete.find_children("*","MeshInstance3D",true,false)[0]
+	for j in athlete_mesh.mesh.get_surface_count():
+		var material_name:String=athlete_mesh.mesh.surface_get_material(j).resource_name
+		match material_name:
+			"skin": athlete_mesh.set_surface_override_material(j,mat(skin))
+			"shirt","socks": athlete_mesh.set_surface_override_material(j,mat(shirt))
+			"shorts": athlete_mesh.set_surface_override_material(j,mat(shorts))
+			"boots": athlete_mesh.set_surface_override_material(j,mat(Color("#19242d")))
+	var head_attachment:=BoneAttachment3D.new()
+	head_attachment.bone_name="head"
+	athlete_skeleton.add_child(head_attachment)
 	var hairstyle:int=int(custom.get("hair",1 if number%2==0 else 0))
 	if hairstyle!=3:
-		oval(rig,Vector3(0,1.71,0.025),Vector3(0.23,0.095 if hairstyle==0 else 0.13,0.225),hair)
+		oval(head_attachment,Vector3(0,0.20,0.025),Vector3(0.23,0.095 if hairstyle==0 else 0.13,0.225),hair)
 	if hairstyle==1:
-		oval(rig,Vector3(0,1.755,-0.03),Vector3(0.18,0.12,0.17),hair)
+		oval(head_attachment,Vector3(0,0.235,-0.03),Vector3(0.18,0.12,0.17),hair)
 	if hairstyle==2:
 		for n in range(5):
-			oval(rig,Vector3(-0.078+n*0.039,1.735+0.026*sin(n*1.57),0),Vector3(0.08,0.12,0.16),hair)
-	oval(rig,Vector3(0,1.61,-0.112),Vector3(0.055,0.075,0.065),skin)
-	for sign in [-1,1]:
-		oval(rig,Vector3(sign*0.111,1.62,0),Vector3(0.038,0.08,0.042),skin)
-		oval(rig,Vector3(sign*0.044,1.655,-0.105),Vector3(0.028,0.012,0.012),Color("#30221e"))
-	oval(rig,Vector3(0,1.433,0),Vector3(0.228,0.052,0.177),trim)
-	oval(rig,Vector3(-0.105,1.315,-0.107),Vector3(0.055,0.066,0.018),trim)
-	oval(rig,Vector3(0,1.423,0),Vector3(0.23,0.03,0.202),shorts)
+			oval(head_attachment,Vector3(-0.078+n*0.039,0.215+0.026*sin(n*1.57),0),Vector3(0.08,0.12,0.16),hair)
+	var face: int=int(custom.get("face",0))
+	var face_scale:Vector3=[Vector3.ONE,Vector3(1.07,0.96,1.03),Vector3(0.94,1.04,1.0)][face]
+	athlete_skeleton.set_bone_pose_scale(athlete_skeleton.find_bone("head"),face_scale)
 	var label := Label3D.new()
 	label.visibility_range_end=28
-	label.text = str(number)
-	label.font_size = 64
-	label.pixel_size = 0.0026
-	label.outline_size = 0
-	label.modulate = Color.WHITE if not keeper else Color("#17283e")
-	label.position = Vector3(0,1.25,0.128)
+	label.text=str(number)
+	label.font_size=64
+	label.pixel_size=0.0026
+	label.outline_size=1
+	label.modulate=Color.WHITE if not keeper else Color("#17283e")
+	label.position=Vector3(0,1.25,0.17)
 	rig.add_child(label)
-	var thigh_mesh := profile_mesh("short_leg",[Vector3(-0.28,0.08,0.085),Vector3(-0.23,0.096,0.10),Vector3(-0.04,0.105,0.11),Vector3(0.04,0.08,0.083)])
-	var thigh_skin := profile_mesh("thigh_skin",[Vector3(-0.44,0.066,0.065),Vector3(-0.32,0.077,0.08),Vector3(-0.23,0.083,0.085)])
-	var sock := profile_mesh("sock",[Vector3(-0.43,0.037,0.045),Vector3(-0.34,0.045,0.055),Vector3(-0.18,0.06,0.07),Vector3(-0.095,0.064,0.067)])
-	var sleeve := profile_mesh("sleeve",[Vector3(-0.17,0.065,0.064),Vector3(-0.12,0.081,0.08),Vector3(0.03,0.087,0.083)])
-	var upper_arm := profile_mesh("upper_arm",[Vector3(-0.29,0.046,0.048),Vector3(-0.15,0.056,0.055)])
-	var forearm := profile_mesh("forearm",[Vector3(-0.255,0.033,0.04),Vector3(-0.12,0.047,0.049),Vector3(0.02,0.046,0.047)])
+	# Invisible joint control nodes feed the real weighted mesh (no legacy shell pieces).
 	for i in [-1,1]:
-		var leg := joint(rig,Vector3(i*0.095,HIP_Y,0))
+		var leg:=joint(rig,Vector3(i*0.095,HIP_Y,0))
 		legs.append(leg)
-		model(leg,Vector3.ZERO,thigh_mesh,shorts)
-		model(leg,Vector3.ZERO,thigh_skin,skin)
-		var knee := joint(leg,Vector3(0,-THIGH,0))
+		var knee:=joint(leg,Vector3(0,-THIGH,0))
 		knees.append(knee)
-		oval(knee,Vector3.ZERO,Vector3(0.13,0.15,0.13),skin)
-		model(knee,Vector3.ZERO,sock,shirt)
-		oval(knee,Vector3(0,-0.11,0),Vector3(0.134,0.085,0.135),trim)
-		oval(knee,Vector3(0,-0.155,0),Vector3(0.13,0.023,0.14),Color.WHITE)
-		var foot := joint(knee,Vector3(0,-SHIN,0))
-		ankles.append(foot)
-		oval(foot,Vector3(0,-0.012,-0.067),Vector3(0.113,0.083,0.255),Color("#19242d"))
-		oval(foot,Vector3(0,-0.04,-0.065),Vector3(0.116,0.025,0.25),Color("#c7d3d6"))
-		var arm := joint(rig,Vector3(i*0.215,1.39,0))
+		ankles.append(joint(knee,Vector3(0,-SHIN,0)))
+		var arm:=joint(rig,Vector3(i*0.215,1.39,0))
 		arms.append(arm)
-		arm.rotation.z = i*0.11
-		model(arm,Vector3.ZERO,sleeve,shirt)
-		oval(arm,Vector3(0,-0.154,0),Vector3(0.145,0.045,0.145),trim)
-		model(arm,Vector3.ZERO,upper_arm,skin)
-		var elbow := joint(arm,Vector3(0,-0.29,0))
-		elbows.append(elbow)
-		oval(elbow,Vector3.ZERO,Vector3(0.09,0.10,0.09),skin)
-		model(elbow,Vector3.ZERO,forearm,skin)
-		oval(elbow,Vector3(0,-0.28,0),Vector3(0.085,0.125,0.06),Color("#d6d7c9") if keeper else skin)
+		arm.rotation.z=i*0.09
+		elbows.append(joint(arm,Vector3(0,-0.29,0)))
+		elbows[-1].rotation.x=0.15
+	for side_name in ["L","R"]:
+		for part in ["thigh_","shin_","foot_","upper_","lower_","hand_"]:
+			joint_bones.append(athlete_skeleton.find_bone(part+side_name))
+	sync_skin()
+
+func sync_skin() -> void:
+	# The imported glTF bones are aligned to the same local axes as the joint control nodes.
+	if not is_instance_valid(athlete_skeleton):
+		return
+	for i in range(2):
+		var rotations:Array[Vector3]=[legs[i].rotation,knees[i].rotation,ankles[i].rotation,arms[i].rotation,elbows[i].rotation,Vector3.ZERO]
+		for j in range(rotations.size()):
+			athlete_skeleton.set_bone_pose_rotation(joint_bones[i*6+j],Quaternion.from_euler(rotations[j]))
 
 func begin_tackle(direction: Vector3, sliding: bool) -> bool:
 	if tackle_cooldown>0 or slide_time>0 or stamina<0.12:
@@ -233,10 +204,19 @@ func clear_tackle() -> void:
 	rig.position.y=0
 	rig.rotation.x=0
 
-func begin_kick(power: float) -> void:
-	kick_duration = lerpf(0.29,0.45,power)
-	kick_time = kick_duration
-	kick_power = power
+func begin_kick(power: float, contact_distance:float=0.70) -> void:
+	kick_duration=lerpf(0.30,0.46,power)
+	kick_time=kick_duration
+	kick_power=power
+	kick_contact_distance=clampf(contact_distance,0.35,1.40)
+	# Same frame as the impulse: support leg planted, striking boot reaches
+	# the low ball, followed by distinct swing-through and recovery.
+	pose_leg(1-kick_leg,0.05,0.0)
+	pose_leg(kick_leg,clampf(kick_contact_distance-0.18,0.12,0.52),0.035)
+	ankles[kick_leg].rotation.x-=0.12
+	arms[1-kick_leg].rotation.x=-0.70
+	arms[kick_leg].rotation.x=0.35
+	sync_skin()
 
 # Two-link sagittal leg IK. Feet alternate planted and swing phases.
 func pose_leg(index: int, forward: float, lift: float) -> void:
@@ -249,21 +229,34 @@ func pose_leg(index: int, forward: float, lift: float) -> void:
 	ankles[index].rotation.x = -hip+bend
 
 func animate(delta: float, pace: float) -> void:
-	gait = move_toward(gait,clampf(pace/4.5,0,1),delta*5.5)
-	var stride := lerpf(0.22,0.44,clampf(pace/7.4,0,1))
+	gait=move_toward(gait,clampf(pace/3.0,0,1),delta*5.0)
+	var run_blend:=clampf(pace/7.4,0,1)
+	var cycles:=lerpf(0.90,2.35,run_blend)
+	var stance:=lerpf(0.62,0.36,run_blend)
+	# During stance the foot travels backwards relative to the root at the
+	# actual movement speed, rather than a fixed animation played too fast.
+	var stride:=clampf(pace*stance/(2.0*cycles),0.0,0.54)
+	phase=fposmod(phase+delta*cycles*gait,1.0)
 	if not is_keeper:
-		rig.rotation.z=lerpf(rig.rotation.z,0.032*sin(phase*TAU)*gait,delta*8)
-	rig.rotation.x = lerpf(rig.rotation.x,-0.1*gait,minf(1,delta*7))
-	phase = fposmod(phase+delta*pace/maxf(4*stride,0.1),1.0)
-	rig.position.y = (absf(sin(phase*TAU))*0.025-0.028)*gait
-	kick_time = maxf(0,kick_time-delta)
+		rig.rotation.z=lerpf(rig.rotation.z,turn_lean+0.026*sin(phase*TAU)*gait,minf(1,delta*8))
+	rig.rotation.x=lerpf(rig.rotation.x,-lerpf(0.015,0.19,run_blend)*gait,minf(1,delta*7))
+	pelvis_bob=lerpf(pelvis_bob,(-0.035-0.035*run_blend+absf(sin(phase*TAU))*0.026)*gait,minf(1,delta*12))
+	rig.position.y=pelvis_bob
+	kick_time=maxf(0,kick_time-delta)
 	for j in range(2):
-		var f := fposmod(phase+j*0.5,1.0)
-		var step := 1.0-4.0*f if f < 0.5 else -1.0+4.0*(f-0.5)
-		var lift := sin((f-0.5)*TAU)*0.15*gait if f >= 0.5 else 0.0
+		var f:=fposmod(phase+float(j)*0.5,1.0)
+		var step:=0.0
+		var lift:=0.0
+		if f<stance:
+			step=1.0-2.0*f/stance
+		else:
+			var t:float=(f-stance)/(1.0-stance)
+			step=lerpf(-1.0,1.0,smoothstep(0,1,t))
+			lift=sin(t*PI)*lerpf(0.075,0.23,run_blend)*gait
 		pose_leg(j,step*stride*gait,lift)
-		arms[j].rotation.x = -step*0.55*gait
-		elbows[j].rotation.x = lerpf(0.14,0.94+0.18*step,gait)
+		legs[j].rotation.z=lerpf(legs[j].rotation.z,turn_lean*0.25,minf(1,delta*10))
+		arms[j].rotation.x=-step*lerpf(0.25,0.92,run_blend)*gait
+		elbows[j].rotation.x=lerpf(0.12,1.12+0.18*step,gait)
 	if is_keeper:
 		save_time=maxf(0,save_time-delta)
 		var reach:=sin(PI*save_time/0.38)
@@ -288,13 +281,20 @@ func animate(delta: float, pace: float) -> void:
 		var reach:=sin(PI*clampf(tackle_time/0.25,0,1))
 		legs[kick_leg].rotation.x=0.62*reach
 		knees[kick_leg].rotation.x=-0.28*reach
-	if kick_time > 0:
-		var t := 1.0-kick_time/kick_duration
-		var swing := lerpf(-0.65,1.05,t/0.52) if t<0.52 else lerpf(1.05,0,(t-0.52)/0.48)
-		legs[kick_leg].rotation.x = swing*(0.65+0.35*kick_power)
-		knees[kick_leg].rotation.x = -sin(t*PI)*0.72
-		ankles[kick_leg].rotation.x = -0.16
-		arms[1-kick_leg].rotation.x = -swing*0.45
+	if kick_time>0:
+		var t:=1.0-kick_time/kick_duration
+		var follow:float=lerpf(0.57,1.25,smoothstep(0.0,0.30,t))
+		var blend:=1.0-smoothstep(0.36,1.0,t)
+		legs[kick_leg].rotation.x=lerpf(legs[kick_leg].rotation.x,follow*(0.72+0.28*kick_power),blend)
+		knees[kick_leg].rotation.x=lerpf(knees[kick_leg].rotation.x,-0.18-0.48*sin(t*PI),blend)
+		ankles[kick_leg].rotation.x=lerpf(ankles[kick_leg].rotation.x,-0.24,blend)
+		arms[1-kick_leg].rotation.x=lerpf(arms[1-kick_leg].rotation.x,-follow*0.62,blend)
+		if t<0.30:
+			pose_leg(1-kick_leg,0.04,0)
+	elif charge_pose>0.02 and not is_keeper and pace<3.5:
+		legs[kick_leg].rotation.x=lerpf(legs[kick_leg].rotation.x,-0.52,charge_pose*0.8)
+		knees[kick_leg].rotation.x=lerpf(knees[kick_leg].rotation.x,-0.55,charge_pose)
+	sync_skin()
 
 func drive(direction: Vector3, sprint: bool, delta: float) -> void:
 	tackle_cooldown=maxf(0,tackle_cooldown-delta)
@@ -327,14 +327,19 @@ func drive(direction: Vector3, sprint: bool, delta: float) -> void:
 	position.z = clampf(position.z,-53,53)
 	if d.length() > 0.12:
 		var angle := atan2(-d.x,-d.z)
-		rig.rotation.y = rotate_toward(rig.rotation.y,angle,delta*lerpf(11.0,6.5,horizontal.length()/7.4))
-		facing = -rig.global_basis.z.normalized()
+		var turn:float=wrapf(angle-rig.rotation.y,-PI,PI)
+		turn_lean=lerpf(turn_lean,clampf(-turn*0.11,-0.18,0.18),minf(1,delta*9))
+		rig.rotation.y=rotate_toward(rig.rotation.y,angle,delta*lerpf(13.0,8.5,clampf(horizontal.length()/7.4,0,1)))
+		facing=Vector3(-sin(rig.rotation.y),0,-cos(rig.rotation.y))
+	else:
+		turn_lean=move_toward(turn_lean,0,delta*0.8)
 	animate(delta,Vector2(velocity.x,velocity.z).length())
 
 func official() -> void:
-	for node in rig.find_children("*","MeshInstance3D",true,false):
-		if node.material_override==mat(shirt):
-			node.material_override=mat(Color("#f4cf32"))
+	if is_instance_valid(athlete_mesh):
+		for j in athlete_mesh.mesh.get_surface_count():
+			if athlete_mesh.mesh.surface_get_material(j).resource_name in ["shirt","socks"]:
+				athlete_mesh.set_surface_override_material(j,mat(Color("#f4cf32")))
 	for label in rig.find_children("*","Label3D",true,false):
 		label.hide()
 

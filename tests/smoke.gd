@@ -28,11 +28,29 @@ func run() -> void:
 	check(is_equal_approx(match_scene.ball.get_child(0).shape.radius,0.11),"regulation ball radius")
 	check(match_scene.user.knees.size()==2 and match_scene.user.ankles.size()==2 and match_scene.user.elbows.size()==2,"articulated rig")
 	var other = match_scene.players[1]
-	check(match_scene.user.mesh_cache["jersey"]==other.mesh_cache["jersey"],"shared garment mesh")
+	check(match_scene.user.athlete_mesh.mesh==other.athlete_mesh.mesh,"shared imported athlete mesh")
+	var skeleton:Skeleton3D=match_scene.user.athlete_skeleton
+	check(skeleton.get_bone_count()==14 and match_scene.user.athlete_mesh.skin.get_bind_count()==14,"real imported Skin and Skeleton3D")
+	var mesh_arrays:Array=match_scene.user.athlete_mesh.mesh.surface_get_arrays(0)
+	check(mesh_arrays[Mesh.ARRAY_BONES].size()>0 and mesh_arrays[Mesh.ARRAY_WEIGHTS].size()>0,"actual weighted vertices, not rigid shell")
+	check(match_scene.user.rig.find_children("*","MeshInstance3D",true,false).size()<10,"one skinned body with no legacy rigid limb meshes")
 	match_scene.user.pose_leg(0,0.22,0.08)
 	check(match_scene.user.knees[0].rotation.x<0,"knee flexion")
 	match_scene.user.animate(0.1,0)
 	check(match_scene.user.gait==0,"idle pose")
+	var left_bone:int=skeleton.find_bone("thigh_L")
+	var right_bone:int=skeleton.find_bone("thigh_R")
+	var first_pose:=skeleton.get_bone_pose_rotation(left_bone)
+	var diverse:=false
+	for i in range(30):
+		match_scene.user.animate(1.0/60.0,6.0)
+		if not skeleton.get_bone_pose_rotation(left_bone).is_equal_approx(first_pose):
+			diverse=true
+	check(diverse and not skeleton.get_bone_pose_rotation(left_bone).is_equal_approx(skeleton.get_bone_pose_rotation(right_bone)),"actual skin bones cycle with alternating stride")
+	match_scene.user.begin_kick(0.8)
+	check(absf(skeleton.get_bone_pose_rotation(right_bone).get_euler().x)>0.4,"kick contact rotates actual leg bone")
+	match_scene.user.kick_time=0
+	match_scene.user.animate(0.3,0)
 	var hud = match_scene.controls
 	hud.touch(0,hud.size*Vector2(0.15,0.77),true)
 	hud.touch(1,hud.btns["DEPAR"]*hud.size,true)
@@ -56,12 +74,15 @@ func run() -> void:
 	check(match_scene.user.kick_time>0.0,"kick animation")
 	check(match_scene.carrier==null,"release possession on shot")
 	match_scene.user.position=Vector3(0,0,5)
-	match_scene.ball.position=Vector3(0,0.12,3.65)
+	match_scene.ball.position=Vector3(0,0.12,3.45)
 	match_scene.carrier=match_scene.user
 	match_scene.cooldown=0.05
 	match_scene.queue_user_kick("ŞUT",Vector3.FORWARD,0.6)
 	check(match_scene.queued_action=="ŞUT","shot buffers during short cooldown")
 	match_scene.cooldown=0
+	match_scene.try_queued_kick(0.08)
+	check(match_scene.queued_action=="ŞUT","no remote kick while ball outside foot reach")
+	match_scene.ball.position=match_scene.user.position+Vector3(0,0.12,-0.82)
 	match_scene.try_queued_kick(0.08)
 	check(match_scene.queued_action=="" and match_scene.match_shots[0]==1,"dribbling carrier can release delayed shot")
 	match_scene.user.position=Vector3(0,0,1)

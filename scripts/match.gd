@@ -278,7 +278,7 @@ func nearest(side: int) -> CharacterBody3D:
 	return best
 
 func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, curl: float = 0.0, kind:String="pass") -> bool:
-	var reach:=1.65 if carrier==p else 1.13
+	var reach:=1.40 if carrier==p else 1.10
 	if cooldown > 0 or flat(p.position-ball.position).length() > reach or ball.position.y > 0.72:
 		return false
 	if is_instance_valid(carrier) and carrier != p and flat(p.position-ball.position).length()>0.60:
@@ -309,7 +309,7 @@ func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, cur
 	elif kind=="shot":
 		match_shots[p.team]+=1
 	ball.strike(d,clampf(strength,3,29),loft,curl)
-	p.begin_kick(clampf(strength/29.0,0,1))
+	p.begin_kick(clampf(strength/29.0,0,1),flat(p.position-ball.position).length())
 	last_touch = p.team
 	carrier = null
 	touch_delay = 0.26
@@ -962,6 +962,7 @@ func _physics_process(delta: float) -> void:
 		axis=Vector2(axis.y,-axis.x)
 	if on_field:
 		var manual := Vector3(axis.x,0,axis.y)
+		user.charge_pose=controls.shot_hold if controls.shot_finger!=-1 and carrier==user else 0.0
 		user.drive(press_direction(manual),controls.sprint or Input.is_physical_key_pressed(KEY_SHIFT),delta)
 		if user.slide_time>0 and not user.slide_resolved:
 			resolve_user_tackle(true,user.slide_direction)
