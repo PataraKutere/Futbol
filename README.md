@@ -1,5 +1,7 @@
 # FUTBOL — Sıfırdan Efsaneye
 Android için çevrimdışı 3D futbolcu kariyer simülasyonu.
+## 0.12.2 — Pas hedefi ve top hızı
+Yönlü pas ve ara pas seçilen futbolcuyu doğrudan top kontrol sistemine aktarır; hedef noktaya daha yakın başka futbolcu yüzünden alıcı değişmez. Pas hızı mesafeye ve pas becerisine göre hesaplanır, uzun paslar için hız üst sınırı 23 m/s, ara pas için 24 m/s. Alıcı takip süresi uzun mesafelerde artırıldı. Takım yapay zekâsı aynı hız hesabını kullanır. Eski kayıtlar ve CC0 iskeletli model korunur. Telefon üzerinde oynanabilirlik ve FPS henüz doğrulanmadı.
 ## 0.12.1 — İskeletli futbolcu ve hareket
 Önceki parçalı oval/elbise gövdeleri kaldırıldı. [MakeHuman](https://github.com/makehumancommunity/makehuman) CC0 insan base mesh, yetişkin erkek morph ve ağırlık verilerinden türetilen 14 kemikli ağırlıklı gerçek 3B model; 4.779 vertex, 9.546 üçgen, 5 forma/ten/ayakkabı materyal yüzeyi. Kaynak SHA ve lisans `assets/athlete-source.json`; dönüştürme `tools/build_athlete.py`. Tüm 22 futbolcu, hakem ve karakter önizlemesi aynı mesh'i paylaşır, kendi iskeletleri hareket eder. Hızla uyumlu karşı adımlı koşu, diz/ayak IK, kalça salınımı, kol-dirsek döngüsü, dönüş eğimi, şut hazırlığı/teması/takip ve kayma gerçek kemiklere uygulanır. Pas alma, şut ve top temas mesafesi korundu; uzaktan ayak değmeden vuruş engellenir. Bunlar özgün prosedürel kemik animasyonlarıdır, motion-capture klipleri değildir. Nihai grafik veya fiziksel telefon oynanabilirlik onayı değildir.
 ## 0.12.0 — Oynanabilirlik düzeltmesi

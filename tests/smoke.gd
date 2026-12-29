@@ -136,6 +136,16 @@ func run() -> void:
 	m.update_carrier(0.16)
 	check(m.carrier==receive_player and m.match_pass_completed[0]>=1,"receiver cushions realistic incoming pass")
 	m.reset_ball(Vector3(0,0.12,0))
+	m.user.position=Vector3(0,0,0.7)
+	m.ball.position=Vector3(0,0.12,0)
+	m.cooldown=0
+	var intended=m.players[3]
+	intended.position=Vector3(0,0,-5)
+	intended.velocity=Vector3.ZERO
+	receive_player.position=Vector3(0,0,-12)
+	check(m.kick(m.user,receive_player.position,12,0.12,0,"pass",intended) and m.intended_receiver==intended,"explicit receiver survives nearby teammate")
+	check(m.pass_speed(35)>m.pass_speed(10) and m.pass_speed(35)<=23,"distance-aware pass pace")
+	m.reset_ball(Vector3(0,0.12,0))
 	# Defense controls must explicitly win the ball; holding pressure does not kick.
 	var defender=m.players[11]
 	m.user.position=Vector3(0,0,8)

@@ -277,7 +277,7 @@ func nearest(side: int) -> CharacterBody3D:
 			distance = d
 	return best
 
-func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, curl: float = 0.0, kind:String="pass") -> bool:
+func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, curl: float = 0.0, kind:String="pass", receiver:CharacterBody3D=null) -> bool:
 	var reach:=1.40 if carrier==p else 1.10
 	if cooldown > 0 or flat(p.position-ball.position).length() > reach or ball.position.y > 0.72:
 		return false
@@ -303,7 +303,9 @@ func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, cur
 			if gap<nearest_target:
 				nearest_target=gap
 				intended_receiver=teammate
-		receive_window=clampf(flat(target-ball.position).length()/maxf(6.0,strength)+0.8,0.7,3.5)
+		if is_instance_valid(receiver) and receiver!=p and receiver.team==p.team:
+			intended_receiver=receiver
+		receive_window=clampf(flat(target-ball.position).length()/maxf(6.0,strength*0.72)+0.8,0.7,5.0)
 		pass_awaited=true
 		last_pass_side=p.team
 	elif kind=="shot":
@@ -316,7 +318,7 @@ func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, cur
 	cooldown = 0.22
 	return true
 
-func pass_target(p: CharacterBody3D, through: bool = false, intent: Vector3 = Vector3.ZERO) -> Vector3:
+func select_pass_receiver(p: CharacterBody3D, through: bool = false, intent: Vector3 = Vector3.ZERO) -> CharacterBody3D:
 	var aim_direction: Vector3 = intent.normalized() if intent.length_squared()>0.05 else p.facing
 	var best: CharacterBody3D
 	var score_best := -INF
@@ -339,7 +341,10 @@ func pass_target(p: CharacterBody3D, through: bool = false, intent: Vector3 = Ve
 		if s > score_best:
 			best = other
 			score_best = s
-	if not best:
+	return best
+
+func pass_aim(p:CharacterBody3D, best:CharacterBody3D, through:bool) -> Vector3:
+	if not is_instance_valid(best):
 		return p.position+p.facing*10
 	var lead: Vector3 = flat(best.velocity)* (0.55 if through else 0.24)
 	if through:
@@ -347,12 +352,18 @@ func pass_target(p: CharacterBody3D, through: bool = false, intent: Vector3 = Ve
 	var aim: Vector3 = best.position+lead
 	return Vector3(clampf(aim.x,-33,33),0,clampf(aim.z,-51,51))
 
+func pass_target(p: CharacterBody3D, through: bool = false, intent: Vector3 = Vector3.ZERO) -> Vector3:
+	return pass_aim(p,select_pass_receiver(p,through,intent),through)
+
+func pass_speed(distance:float, quality:float=1.0) -> float:
+	# Preserve a receiving speed at the target, accounting for rolling resistance.
+	return clampf(sqrt(6.0*maxf(0.0,distance)+36.0)*clampf(quality,0.90,1.15),7.0,23.0)
+
 func play_pass(p: CharacterBody3D, through: bool, intent: Vector3 = Vector3.ZERO) -> bool:
-	var aim := pass_target(p,through,intent)
-	var distance := flat(aim-ball.position).length()
-	# Ground passes retain a receivable pace, with more lead for a through ball.
-	var speed:float=clampf(sqrt(5.0*distance+36.0)*p.skill("pass"),7,17)
-	return kick(p,aim,speed+(1.0 if through else 0.0),0.12 if not through else 0.30)
+	var receiver:=select_pass_receiver(p,through,intent)
+	var aim:=pass_aim(p,receiver,through)
+	var speed:=pass_speed(flat(aim-ball.position).length(),p.skill("pass"))
+	return kick(p,aim,speed+(1.0 if through else 0.0),0.12 if not through else 0.30,0.0,"pass",receiver)
 
 func queue_user_kick(action:String, direction:Vector3, power:float) -> void:
 	queued_action=action
@@ -552,8 +563,7 @@ func distribute(p: CharacterBody3D, sign_z: float) -> void:
 			best=value
 			aim=candidate
 			receiver=q
-	if best>-INF and kick(p,aim,clampf(sqrt(5.0*flat(aim-ball.position).length()+36.0),7,17),0.12):
-		intended_receiver=receiver
+	if best>-INF and kick(p,aim,pass_speed(flat(aim-ball.position).length(),p.skill("pass")),0.12,0.0,"pass",receiver):
 		passes+=1
 		if called:
 			request=0
