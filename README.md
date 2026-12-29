@@ -1,5 +1,7 @@
 # FUTBOL — Sıfırdan Efsaneye
 Android için çevrimdışı 3D futbolcu kariyer simülasyonu.
+## 0.12.8
+Forma numarası artık ayrı Label3D yerine sırt yüzeyinde gölgelendiriciyle basılır. Yeni profilde top sektirmeden sonra beş hareketli pas ve beş şut hedefi gelir. Sarı işaretle zamanlama yap. Son pas puanı 42 + yuvarlanmış sektirme başarısı / 2 + isabet başına 4, şut 42 + isabet başına 4. Eski profiller yeniden sınanmaz.
 ## 0.12.7
 Yeni profilde 10 top sektirme denemesi. Top inerken yeşil SEKTİR düğmesine dokun. Boy ve kilo hız ve fiziği, başarı sayısı teknik, pas ve şutu etkiler. Eski profiller sınava girmez. Her üç lig haftasında yeterli performansla ilgili beceri +1 alabilir. ŞUT çapraz yukarı aşırtma, alçalan topa zamanında şut vole. Ayrı aksiyon simgeleri, forma dokusu ve ışık ayarları.
 ## 0.12.6

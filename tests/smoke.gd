@@ -27,6 +27,13 @@ func run() -> void:
 	check(match_scene.camera.current,"follow camera")
 	check(is_equal_approx(match_scene.ball.get_child(0).shape.radius,0.11),"regulation ball radius")
 	check(match_scene.user.knees.size()==2 and match_scene.user.ankles.size()==2 and match_scene.user.elbows.size()==2,"articulated rig")
+	for athlete in match_scene.players:
+		var correct:=false
+		for surface in athlete.athlete_mesh.mesh.get_surface_count():
+			var fabric=athlete.athlete_mesh.get_surface_override_material(surface)
+			if fabric is ShaderMaterial and fabric.get_shader_parameter("shirt_no")==athlete.jersey_number:
+				correct=true
+		check(correct and athlete.rig.find_children("*","Label3D",true,false).is_empty(),"shirt surface number "+str(athlete.jersey_number))
 	var other = match_scene.players[1]
 	check(match_scene.user.athlete_mesh.mesh==other.athlete_mesh.mesh,"shared imported athlete mesh")
 	var skeleton:Skeleton3D=match_scene.user.athlete_skeleton
@@ -309,6 +316,12 @@ func run() -> void:
 			creator._process(1.0/60)
 			if creator.playing and creator.ready_touch() and attempt<6: creator.start_match()
 	check(not creator.playing and creator.hits==6 and creator.data.dribble==54 and creator.data.pass==52,"six successful timed touches set skills")
+	creator.start_match()
+	for n in 10:
+		creator.cursor.position.x=creator.gate.position.x if n<5 else 5.0
+		creator.start_match()
+		for frame in 45: creator._process(1.0/60)
+	check(creator.drill==3 and creator.accuracy==[5,0] and creator.data.pass==65 and creator.data.shot==42,"pass and shooting grades independent")
 	creator.queue_free()
 	await process_frame
 	Profile.current=profile

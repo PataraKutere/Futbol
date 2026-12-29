@@ -52,11 +52,32 @@ var dribble_weight:=0.0
 var pelvis_bob:=0.0
 
 static var kits:Dictionary={}
+static var digit_sheet:ImageTexture
+static var shirt_shader:Shader
+static func make_digits() -> ImageTexture:
+	# Five-column athletic numerals, padded cells prevent mip bleed.
+	var rows:=[[14,27,27,27,27,27,14],[6,14,6,6,6,6,15],[30,3,3,14,24,24,31],[30,3,3,14,3,3,30],[3,7,15,27,31,3,3],[31,24,24,30,3,3,30],[14,24,24,30,27,27,14],[31,3,6,6,12,12,12],[14,27,27,14,27,27,14],[14,27,27,15,3,3,14]]
+	var img:=Image.create(320,48,false,Image.FORMAT_R8)
+	img.fill(Color.BLACK)
+	for n in 10:
+		for y in 7:
+			for x in 5:
+				if int(rows[n][y]) & (16>>x):
+					img.fill_rect(Rect2i(n*32+6+x*4,3+y*6,4,6),Color.WHITE)
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
 func kit(tint:Color) -> ShaderMaterial:
-	if not kits.has(tint):
+	var key:=[tint,jersey_number]
+	if not kits.has(key):
 		var fabric:=ShaderMaterial.new()
-		fabric.shader=Shader.new()
-		fabric.shader.code="""shader_type spatial;
+		if not shirt_shader:
+			digit_sheet=make_digits()
+			shirt_shader=Shader.new()
+			shirt_shader.code="""shader_type spatial;
+		uniform sampler2D digits:filter_linear_mipmap,repeat_disable;
+		uniform int shirt_no;
+		uniform vec4 ink:source_color;
 		uniform vec4 team_color:source_color;
 		varying vec3 local;
 		void vertex(){local=VERTEX;}
@@ -64,11 +85,23 @@ func kit(tint:Color) -> ShaderMaterial:
 			float band=smoothstep(0.42,0.52,abs(fract((local.x+local.y*0.18)*9.0)-0.5));
 			float trim=1.0-smoothstep(0.005,0.014,abs(local.y-1.02));
 			ALBEDO=mix(team_color.rgb*(0.88+0.20*band),vec3(0.88),trim*0.65);
+			float count=shirt_no>=10 ? 2.0 : 1.0;
+			vec2 q=vec2(local.x/0.116+count*0.5,(1.365-local.y)/0.208);
+			float digit=float(q.x<1.0 && count>1.0 ? shirt_no/10 : shirt_no%10);
+			vec2 uv=vec2((digit+0.125+fract(q.x)*0.75)*0.1,q.y);
+			float mark=texture(digits,uv).r;
+			if(local.z>0.01 && q.x>=0.0 && q.x<count && q.y>0.0 && q.y<1.0){
+				ALBEDO=mix(ALBEDO,ink.rgb,mark);
+			}
 			ROUGHNESS=0.78;
 		}"""
+		fabric.shader=shirt_shader
+		fabric.set_shader_parameter("digits",digit_sheet)
+		fabric.set_shader_parameter("shirt_no",jersey_number)
+		fabric.set_shader_parameter("ink",Color("#101d30") if tint.get_luminance()>0.62 else Color.WHITE)
 		fabric.set_shader_parameter("team_color",tint)
-		kits[tint]=fabric
-	return kits[tint]
+		kits[key]=fabric
+	return kits[key]
 
 func mat(color: Color) -> StandardMaterial3D:
 	if not material_cache.has(color):
@@ -169,15 +202,6 @@ func setup(side: int, start: Vector3, keeper: bool, number: int = 9, custom: Dic
 	var face: int=int(custom.get("face",0))
 	var face_scale:Vector3=[Vector3.ONE,Vector3(1.07,0.96,1.03),Vector3(0.94,1.04,1.0)][face]
 	athlete_skeleton.set_bone_pose_scale(athlete_skeleton.find_bone("head"),face_scale)
-	var label := Label3D.new()
-	label.visibility_range_end=28
-	label.text=str(number)
-	label.font_size=64
-	label.pixel_size=0.0026
-	label.outline_size=1
-	label.modulate=Color.WHITE if not keeper else Color("#17283e")
-	label.position=Vector3(0,1.25,0.17)
-	rig.add_child(label)
 	# Invisible joint control nodes feed the real weighted mesh (no legacy shell pieces).
 	for i in [-1,1]:
 		var leg:=joint(rig,Vector3(i*0.095,HIP_Y,0))
@@ -398,8 +422,7 @@ func official() -> void:
 		for j in athlete_mesh.mesh.get_surface_count():
 			if athlete_mesh.mesh.surface_get_material(j).resource_name in ["shirt","socks"]:
 				athlete_mesh.set_surface_override_material(j,mat(Color("#f4cf32")))
-	for label in rig.find_children("*","Label3D",true,false):
-		label.hide()
+
 
 func skill(key: String) -> float:
 	return 1.0+(float(identity.get(key,60))-60.0)*0.009

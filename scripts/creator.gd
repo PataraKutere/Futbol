@@ -18,6 +18,16 @@ var hits:=0
 var vy:=0.0
 var ball:Node3D
 var start:Button
+var drill:=0
+var turns:=0
+var accuracy:=[0,0]
+var arena:Node3D
+var gate:Node3D
+var cursor:Node3D
+var elapsed:=0.0
+var flight:=0.0
+var aim_x:=0.0
+var rotate_buttons:HBoxContainer
 var touch_id:=-1
 
 func theme_setup() -> void:
@@ -124,6 +134,7 @@ func _ready() -> void:
 	camera.look_at(Vector3(0,0.95,0))
 	camera.current=true
 	var rotation_controls:=HBoxContainer.new()
+	rotate_buttons=rotation_controls
 	left.add_child(rotation_controls)
 	for direction in [-1,1]:
 		var b:=Button.new()
@@ -252,7 +263,7 @@ func rebuild() -> void:
 	refresh_rating()
 
 func rotate_preview(event:InputEvent) -> void:
-	if playing: return
+	if playing or drill>0: return
 	if event is InputEventScreenTouch:
 		touch_id=event.index if event.pressed else -1
 	elif event is InputEventScreenDrag and event.index==touch_id:
@@ -278,9 +289,9 @@ func next_drop() -> void:
 		ball.hide()
 		assign_skills()
 		refresh_rating()
-		stats.text+="   •   Teknik %d" % data.dribble
-		info.text="%d/10 başarılı • Pas %d • Şut %d" % [hits,data.pass,data.shot]
-		start.text="Kaydet ve kariyere geç"
+		stats.text="Top kontrolü   •   %d" % data.dribble
+		info.text="%d/10 başarılı • Sırada 5 pas ve 5 şut var." % hits
+		start.text="Pas testine geç"
 		return
 	ball.position=Vector3(0.15,1.1+0.18*(attempts%4),-0.46)
 	vy=0
@@ -290,6 +301,9 @@ func ready_touch() -> bool:
 	return vy<0 and ball.position.y>=0.12 and ball.position.y<=0.64
 
 func _process(dt:float) -> void:
+	if drill in [1,2]:
+		step_drill(dt)
+		return
 	if not playing: return
 	avatar.animate(dt,0)
 	vy-=6.5*dt
@@ -303,6 +317,14 @@ func _process(dt:float) -> void:
 		next_drop()
 
 func start_match() -> void:
+	if fresh and attempts>=10 and drill<3:
+		if drill==0:
+			begin_drill()
+		elif flight<=0:
+			aim_x=cursor.position.x
+			flight=0.001
+			avatar.begin_kick(0.4 if drill==1 else 0.85)
+		return
 	if playing:
 		if vy>=0: return
 		if ready_touch():
@@ -319,6 +341,7 @@ func start_match() -> void:
 		return
 	if fresh and attempts<10:
 		playing=true
+		rotate_buttons.hide()
 		rotation_angle=PI
 		avatar.rotation.y=PI
 		form.get_parent().hide()
@@ -336,3 +359,75 @@ func start_match() -> void:
 		return
 	Profile.current=p
 	get_tree().change_scene_to_file(MATCH)
+
+func prop(parent:Node3D,at:Vector3,extent:Vector3,tint:Color) -> MeshInstance3D:
+	var node:=MeshInstance3D.new()
+	var shape:=BoxMesh.new()
+	shape.size=extent
+	node.mesh=shape
+	var mat:=StandardMaterial3D.new()
+	mat.albedo_color=tint
+	node.material_override=mat
+	parent.add_child(node)
+	node.position=at
+	return node
+
+func begin_drill() -> void:
+	drill=1
+	arena=Node3D.new()
+	stage.add_child(arena)
+	var cam:=preview.get_camera_3d()
+	cam.position=Vector3(0,5.4,7.5)
+	cam.fov=52
+	cam.look_at(Vector3(0,0,-3.8))
+	avatar.rotation.y=0
+	for i in 10:
+		prop(arena,Vector3(0,-0.07,2-i*1.5),Vector3(22,0.1,1.5),Color("286348") if i%2 else Color("317653"))
+	for side in [-1,1]:
+		prop(arena,Vector3(side*3.66,1.22,-9),Vector3(0.10,2.44,0.10),Color.WHITE)
+	prop(arena,Vector3(0,2.44,-9),Vector3(7.42,0.1,0.10),Color.WHITE)
+	prop(arena,Vector3(0,0.02,-9),Vector3(17,0.03,0.08),Color.WHITE)
+	gate=Node3D.new()
+	arena.add_child(gate)
+	for side in [-1,1]:
+		prop(gate,Vector3(side*0.84,0.65,0),Vector3(0.09,1.3,0.09),Color("8affe0"))
+	prop(gate,Vector3(0,1.3,0),Vector3(1.76,0.09,0.09),Color("8affe0"))
+	cursor=prop(arena,Vector3.ZERO,Vector3(0.18,0.12,0.55),Color("ffcd52"))
+	ball.show()
+	next_target()
+
+func next_target() -> void:
+	flight=0
+	elapsed=0
+	ball.position=Vector3(0,0.12,-0.5)
+	gate.position=Vector3([-2.3,1.6,-0.8,2.45,-1.65][turns],0,-9)
+	cursor.position=Vector3(0,0.08,-8.6)
+	start.text="PAS" if drill==1 else "ŞUT"
+	stats.text="%s   •   %d/5   •   İsabet %d" % [start.text,turns+1,accuracy[drill-1]]
+	info.text="Sarı işaret hedefe geldiğinde vur. Pas testinde hedef de hareket eder."
+
+func step_drill(dt:float) -> void:
+	avatar.animate(dt,0)
+	elapsed+=dt
+	if drill==1: gate.position.x+=0.55*(sin(elapsed*1.6)-sin((elapsed-dt)*1.6))
+	if flight<=0:
+		cursor.position.x=3.55*sin(elapsed*(1.65 if drill==1 else 2.15))
+		return
+	flight+=dt
+	var t:=minf(1,flight/(0.68 if drill==1 else 0.45))
+	ball.position=Vector3(aim_x*t,0.12+(0.0 if drill==1 else 0.85*t+1.1*t*(1.0-t)),lerpf(-0.5,-9.0,t))
+	ball.rotate_x(-dt*16)
+	if t<1: return
+	if absf(aim_x-gate.position.x)<=0.84: accuracy[drill-1]+=1
+	turns+=1
+	if turns==5:
+		turns=0
+		drill+=1
+	if drill<3:
+		next_target()
+		return
+	data.pass=42+roundi(hits*0.5)+accuracy[0]*4
+	data.shot=42+accuracy[1]*4
+	stats.text="Pas %d/5   •   Şut %d/5   •   %d GEN" % [accuracy[0],accuracy[1],Profile.rating(data)]
+	info.text="Top sürme %d   •   Pas %d   •   Şut %d" % [data.dribble,data.pass,data.shot]
+	start.text="Kaydet ve kariyere geç"
