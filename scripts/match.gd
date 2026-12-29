@@ -98,7 +98,7 @@ func pitch() -> void:
 			ad.pixel_size=0.015
 			add_child(ad)
 	for i in range(14):
-		box(Vector3(0,0.002,-48.75+i*7.5),Vector3(68,0.008,7.5),Color("#3e884a") if i%2==0 else Color("#377c44"))
+		box(Vector3(0,0.002,-48.75+i*7.5),Vector3(68,0.008,7.5),Color("#367747") if i%2==0 else Color("#316d40"))
 	rectangle(-34,-52.5,68,105)
 	line(Vector3(-34,0.018,0),Vector3(34,0.018,0))
 	for i in range(64):
@@ -182,7 +182,9 @@ func _ready() -> void:
 	env.background_color = Color("#96bed0")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("#e2edff")
-	env.ambient_light_energy = 0.7
+	env.ambient_light_energy = 0.55
+	env.tonemap_mode=Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure=1.14
 	world.environment = env
 	add_child(world)
 	var sun := DirectionalLight3D.new()
@@ -318,7 +320,8 @@ func nearest(side: int) -> CharacterBody3D:
 
 func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, curl: float = 0.0, kind:String="pass", receiver:CharacterBody3D=null) -> bool:
 	var reach:=1.40 if carrier==p else 1.10
-	if cooldown > 0 or flat(p.position-ball.position).length() > reach or ball.position.y > 0.72:
+	var volley:=kind=="shot" and p==user and carrier==null and ball.linear_velocity.y<0 and flat(p.position-ball.position).length()<0.94
+	if cooldown > 0 or flat(p.position-ball.position).length() > reach or ball.position.y > (1.15 if volley else 0.72):
 		return false
 	if is_instance_valid(carrier) and carrier != p and flat(p.position-ball.position).length()>0.60:
 		return false
@@ -461,16 +464,24 @@ func try_queued_kick(dt:float) -> void:
 			lift=clampf((height-ball.position.y)/t+4.98*t,3.1,8.7)
 		var foot:=1.0 if user.kick_leg==1 else -1.0
 		var spin:=0.0
+		if carrier==null and ball.position.y>0.55 and ball.linear_velocity.y<0: queued_style="VOLE"
 		match queued_style:
+			"VOLE":
+				speed=clampf(speed+2,18,29)
+				lift=2.2
+			"AŞIRT":
+				var chip_time:=clampf(target.distance_to(ball.position)/12.0,1.1,1.85)
+				speed=clampf((exp(Football.AIR_DRAG*target.distance_to(ball.position))-1.0)/(Football.AIR_DRAG*chip_time),6,23)
+				lift=5.05*chip_time+0.45
 			"PLASE":
 				speed*=0.85
-				spin=-7.0*foot
+				spin=-9.0*foot
 				lift=maxf(3.6,lift)
 			"GÜÇ":
-				speed=29.0
-				lift=lerpf(3.2,7.0,queued_power)
+				speed=lerpf(25,29,queued_power)
+				lift=lerpf(1.8,5.1,queued_power)
 			"DIŞ":
-				spin=8.5*foot
+				spin=9.0*foot
 				lift=maxf(3.8,lift)
 		accepted=kick(user,target,speed,lift,spin,"shot")
 	elif queued_action=="ORTA":
@@ -480,10 +491,13 @@ func try_queued_kick(dt:float) -> void:
 		var dist:=flat(aim-ball.position).length()
 		var duration:=clampf(dist/16.0,1.0,2.1)+(0.42 if high else 0.0)
 		var speed:float=(exp(Football.AIR_DRAG*dist)-1.0)/(Football.AIR_DRAG*duration)
-		accepted=kick(user,aim,21.0 if near_post else speed,0.35 if near_post else duration*4.98)
+		var curve:=0.0 if near_post else signf(user.position.x)*(2.0 if high else 5.0)
+		var path:=flat(aim-ball.position).rotated(Vector3.UP,-curve*0.022*duration)
+		accepted=kick(user,ball.position+path,23.0 if near_post else speed,0.35 if near_post else duration*4.98,curve)
 	else:
 		accepted=play_pass(user,queued_action=="ARA PAS",queued_direction,queued_action=="LOB")
 	if accepted:
+		user.technique=queued_style
 		queued_action=""
 		queued_time=0
 
@@ -1314,7 +1328,7 @@ func batch_pitch() -> void:
 			part.visible=false
 			part.queue_free()
 		batch.multimesh=mm
-		if color==Color("#3e884a") or color==Color("#377c44"):
+		if color==Color("#367747") or color==Color("#316d40"):
 			var turf:=ShaderMaterial.new()
 			turf.shader=preload("res://turf.gdshader")
 			turf.set_shader_parameter("grass",color)

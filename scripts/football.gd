@@ -66,7 +66,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 			planar = Vector3.ZERO
 	else:
 		planar *= maxf(0,1.0-AIR_DRAG*speed*state.step)
-		var curve := Vector3.UP.cross(planar)*spin*0.028
+		var curve := Vector3.UP.cross(planar)*spin*(0.052 if absf(spin)>3.0 else 0.028)
 		planar += curve*state.step
 	spin = move_toward(spin,0,state.step*1.8)
 	state.linear_velocity = Vector3(planar.x,velocity_now.y,planar.z).limit_length(MAX_SPEED)

@@ -157,6 +157,31 @@ func run() -> void:
 	m.carrier=m.user
 	m.user.position=Vector3(22,0,-29.5)
 	check(h.action_for("ARA PAS")=="ORTA" and m.claim_lock>0.25,"wing cross and claim protection")
+	var paths:Dictionary={}
+	for variant in ["PLASE","GÜÇ","DIŞ","SERT","YÜKSEK","NORMAL"]:
+		var cross:bool=variant in ["SERT","YÜKSEK","NORMAL"]
+		var origin:=Vector3(22,0.12,-30) if cross else Vector3(0,0.12,0)
+		m.reset_ball(origin)
+		m.user.position=origin+Vector3(0,-0.1,0.6)
+		m.carrier=m.user
+		m.cooldown=0
+		h.clear_input()
+		var pos:Vector2=h.btns["ARA PAS" if cross else "ŞUT"]*h.size
+		h.touch(7,pos,true)
+		var drag:=InputEventScreenDrag.new()
+		drag.index=7
+		drag.position=pos+Vector2(0,70)
+		if variant in ["GÜÇ","YÜKSEK"]: drag.position=pos+Vector2(0,-70)
+		if variant=="DIŞ": drag.position=pos+Vector2(70,0)
+		if variant!="NORMAL": h._input(drag)
+		h.touch(7,drag.position,false)
+		m.queue_user_kick(h.actions[0],Vector3.FORWARD,0.72)
+		await ticks(30)
+		paths[variant]=m.ball.position-origin
+	print("TRAJECTORIES ",paths)
+	check(paths["PLASE"].x*paths["DIŞ"].x<0 and absf(paths["PLASE"].x-paths["DIŞ"].x)>1,"swipe produces opposite curves")
+	check(paths["GÜÇ"].z<paths["PLASE"].z-2,"power travels faster")
+	check(paths["SERT"].y<0.4 and paths["YÜKSEK"].y>paths["NORMAL"].y+0.5,"three cross heights")
 	m.queue_free()
 	await process_frame
 	print("Live match failures: ",failures)

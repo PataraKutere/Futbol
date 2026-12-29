@@ -11,6 +11,13 @@ var info:Label
 var fields:Dictionary={}
 var form:GridContainer
 var rotation_angle:=PI
+var fresh:=false
+var playing:=false
+var attempts:=0
+var hits:=0
+var vy:=0.0
+var ball:Node3D
+var start:Button
 var touch_id:=-1
 
 func theme_setup() -> void:
@@ -34,6 +41,7 @@ func theme_setup() -> void:
 func _ready() -> void:
 	data=Profile.load_saved()
 	if data.is_empty():
+		fresh=true
 		data=Profile.defaults()
 	theme_setup()
 	var bg:=ColorRect.new()
@@ -153,9 +161,6 @@ func _ready() -> void:
 	choice_idx("hair","Saç",["Kısa","Üstü hacimli","Dalgalı","Tıraşlı"])
 	choice_idx("skin","Ten rengi",["Buğday","Orta koyu","Açık","Koyu"])
 	choice_idx("hair_color","Saç rengi",["Siyah","Kahverengi","Kumral"])
-	var labels:=["Hız","Şut","Pas","Top sürme","Savunma","Dayanıklılık","Fizik"]
-	for i in Profile.STATS.size():
-		numeric(Profile.STATS[i],labels[i],35,75)
 	var bottom:=HBoxContainer.new()
 	root.add_child(bottom)
 	info=Label.new()
@@ -163,8 +168,9 @@ func _ready() -> void:
 	info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	info.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	bottom.add_child(info)
-	var start:=Button.new()
-	start.text="Kaydet ve kariyere geç"
+	start=Button.new()
+	start.text="Top sektirmeye başla" if fresh else "Kaydet ve kariyere geç"
+	if fresh: info.text="10 deneme • Top inerken yeşil anda dokun."
 	start.custom_minimum_size=Vector2(242,52)
 	start.pressed.connect(start_match)
 	bottom.add_child(start)
@@ -228,6 +234,9 @@ func changed(key:String) -> void:
 		refresh_rating()
 
 func refresh_rating() -> void:
+	if fresh and attempts<10:
+		stats.text="İlk seçme • Top sektirme"
+		return
 	stats.text="%s   •   %d GEN" % [data.role,Profile.rating(data)]
 
 func rebuild() -> void:
@@ -243,6 +252,7 @@ func rebuild() -> void:
 	refresh_rating()
 
 func rotate_preview(event:InputEvent) -> void:
+	if playing: return
 	if event is InputEventScreenTouch:
 		touch_id=event.index if event.pressed else -1
 	elif event is InputEventScreenDrag and event.index==touch_id:
@@ -252,10 +262,74 @@ func rotate_preview(event:InputEvent) -> void:
 	if is_instance_valid(avatar):
 		avatar.rotation.y=rotation_angle
 
+func assign_skills() -> void:
+	var build:=clampi(roundi((data.weight-70)*0.16+(data.height-178)*0.12),-5,5)
+	data.speed=52-build
+	data.physical=51+build
+	data.defense=49
+	data.stamina=52
+	data.dribble=42+hits*2
+	data.pass=46+hits
+	data.shot=48+roundi(hits*0.6)
+
+func next_drop() -> void:
+	if attempts>=10:
+		playing=false
+		ball.hide()
+		assign_skills()
+		refresh_rating()
+		stats.text+="   •   Teknik %d" % data.dribble
+		info.text="%d/10 başarılı • Pas %d • Şut %d" % [hits,data.pass,data.shot]
+		start.text="Kaydet ve kariyere geç"
+		return
+	ball.position=Vector3(0.15,1.1+0.18*(attempts%4),-0.46)
+	vy=0
+	start.text="SEKTİR"
+
+func ready_touch() -> bool:
+	return vy<0 and ball.position.y>=0.12 and ball.position.y<=0.64
+
+func _process(dt:float) -> void:
+	if not playing: return
+	avatar.animate(dt,0)
+	vy-=6.5*dt
+	ball.position.y+=vy*dt
+	ball.rotate_x(dt*3)
+	stats.text="Deneme %d/10   •   Başarılı %d" % [attempts+1,hits]
+	start.modulate=Color("54ffad") if ready_touch() else Color.WHITE
+	if ball.position.y<0.08 or (vy>0 and ball.position.y>1.35):
+		start.modulate=Color.WHITE
+		attempts+=1
+		next_drop()
+
 func start_match() -> void:
+	if playing:
+		if vy>=0: return
+		if ready_touch():
+			hits+=1
+			vy=4.6
+			avatar.begin_kick(0.35)
+		else:
+			attempts+=1
+			next_drop()
+		return
 	var p:=Profile.clean(data)
 	if p.first.is_empty() or p.last.is_empty():
 		info.text="Ad ve soyad gerekli."
+		return
+	if fresh and attempts<10:
+		playing=true
+		rotation_angle=PI
+		avatar.rotation.y=PI
+		form.get_parent().hide()
+		var source=preload("res://scripts/football.gd").new()
+		source.freeze=true
+		stage.add_child(source)
+		ball=source.shell
+		ball.reparent(stage)
+		source.queue_free()
+		info.text="Top ayağa inerken yeşil düğmeye dokun."
+		next_drop()
 		return
 	if not Profile.save(p):
 		info.text="Profil kaydedilemedi. Tekrar dene."

@@ -1,5 +1,7 @@
 # FUTBOL — Sıfırdan Efsaneye
 Android için çevrimdışı 3D futbolcu kariyer simülasyonu.
+## 0.12.7
+Yeni profilde 10 top sektirme denemesi. Top inerken yeşil SEKTİR düğmesine dokun. Boy ve kilo hız ve fiziği, başarı sayısı teknik, pas ve şutu etkiler. Eski profiller sınava girmez. Her üç lig haftasında yeterli performansla ilgili beceri +1 alabilir. ŞUT çapraz yukarı aşırtma, alçalan topa zamanında şut vole. Ayrı aksiyon simgeleri, forma dokusu ve ışık ayarları.
 ## 0.12.6
 ŞUT: joystick yönü, kale yönünde 25 derece içinde yüzde 30 yardım. Aşağı plase, yukarı güçlü, yana ayak dışı. Hücum kanadında ARA PAS yerine ORTA: dokun normal, aşağı sert, yukarı yüksek. Top sıkışması için çift taraflı yakınlık denetimi. Sound ile üretilen 32 saniyelik tribün ortamı, şut ve gol tepkileri çevrimdışı paketlenir.
 ## 0.12.5

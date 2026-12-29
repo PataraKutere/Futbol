@@ -275,6 +275,22 @@ static func train(base:Dictionary,key:String) -> bool:
 	next.message="Antrenman tamamlandı. Özelliğin sahada +1 arttı."
 	return persist(next)
 
+static func reward_form(state:Dictionary,e:Dictionary) -> void:
+	var key:="pass"
+	var label:="Pas"
+	if int(e.get("saves",0))>=2 or int(e.get("recoveries",0))>=4:
+		key="defense"
+		label="Savunma"
+	elif int(e.get("goals",0))>0 or int(e.get("on_target",0))>=2:
+		key="shot"
+		label="Şut"
+	elif int(e.get("pass_completed",0))<5:
+		return
+	var old:int=state.training.get(key,0)
+	if old>=64 or int(Profile.current.get(key,35))+old>=99: return
+	state.training[key]=old+1
+	state.message+=" • "+label+" +1"
+
 static func apply_result(state:Dictionary,kind:String,e:Dictionary,role:String,score:Array) -> Dictionary:
 	var next:=state.duplicate(true)
 	if kind in ["club_cup","national"]:
@@ -373,6 +389,8 @@ static func apply_result(state:Dictionary,kind:String,e:Dictionary,role:String,s
 				if int(final_form.get("matches",0))>=10 and season_average(next)>=7.8:
 					trophy(next,"performance","Sezon performans ödülü",next.club)
 				next.message="Lig sezonu tamamlandı. Puan tablosunu incele."
+			if next.league.round>season.round and int(next.league.round)%3==0 and meaningful and grade>=6.5:
+				reward_form(next,e)
 	return next
 
 static func finish(e:Dictionary,role:String,score:Array) -> bool:

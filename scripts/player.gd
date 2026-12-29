@@ -25,6 +25,7 @@ var glove_side:=0.0
 var save_time := 0.0
 var save_side := 0.0
 var gait := 0.0
+var technique:=""
 var kick_time := 0.0
 var kick_duration := 0.36
 var kick_power := 0.0
@@ -49,6 +50,25 @@ var turn_lean:=0.0
 var save_height:=1.0
 var dribble_weight:=0.0
 var pelvis_bob:=0.0
+
+static var kits:Dictionary={}
+func kit(tint:Color) -> ShaderMaterial:
+	if not kits.has(tint):
+		var fabric:=ShaderMaterial.new()
+		fabric.shader=Shader.new()
+		fabric.shader.code="""shader_type spatial;
+		uniform vec4 team_color:source_color;
+		varying vec3 local;
+		void vertex(){local=VERTEX;}
+		void fragment(){
+			float band=smoothstep(0.42,0.52,abs(fract((local.x+local.y*0.18)*9.0)-0.5));
+			float trim=1.0-smoothstep(0.005,0.014,abs(local.y-1.02));
+			ALBEDO=mix(team_color.rgb*(0.88+0.20*band),vec3(0.88),trim*0.65);
+			ROUGHNESS=0.78;
+		}"""
+		fabric.set_shader_parameter("team_color",tint)
+		kits[tint]=fabric
+	return kits[tint]
 
 func mat(color: Color) -> StandardMaterial3D:
 	if not material_cache.has(color):
@@ -131,7 +151,8 @@ func setup(side: int, start: Vector3, keeper: bool, number: int = 9, custom: Dic
 		var material_name:String=athlete_mesh.mesh.surface_get_material(j).resource_name
 		match material_name:
 			"skin": athlete_mesh.set_surface_override_material(j,mat(skin))
-			"shirt","socks": athlete_mesh.set_surface_override_material(j,mat(shirt))
+			"shirt": athlete_mesh.set_surface_override_material(j,kit(shirt))
+			"socks": athlete_mesh.set_surface_override_material(j,mat(shirt))
 			"shorts": athlete_mesh.set_surface_override_material(j,mat(shorts))
 			"boots": athlete_mesh.set_surface_override_material(j,mat(Color("#19242d")))
 	var head_attachment:=BoneAttachment3D.new()
@@ -211,6 +232,7 @@ func clear_tackle() -> void:
 	rig.rotation.x=0
 
 func begin_kick(power: float, contact_distance:float=0.70) -> void:
+	technique=""
 	kick_duration=lerpf(0.22,0.36,power)
 	kick_time=kick_duration
 	kick_power=power
@@ -312,6 +334,19 @@ func animate(delta: float, pace: float) -> void:
 		knees[kick_leg].rotation.x=lerpf(knees[kick_leg].rotation.x,-0.18-0.48*sin(t*PI),blend)
 		ankles[kick_leg].rotation.x=lerpf(ankles[kick_leg].rotation.x,-0.24-0.32*sin(PI*minf(t*3.0,1.0)),blend)
 		arms[1-kick_leg].rotation.x=lerpf(arms[1-kick_leg].rotation.x,-follow*0.62,blend)
+		var turn:float=(1 if kick_leg==1 else -1)*blend
+		if technique in ["PLASE","DIŞ"]:
+			var angle:=turn*(0.72 if technique=="PLASE" else -0.56)
+			ankles[kick_leg].rotation.y=angle
+			legs[kick_leg].rotation.z+=angle*0.28
+			arms[1-kick_leg].rotation.z=-turn*0.85
+		elif technique=="VOLE":
+			legs[kick_leg].rotation.x=lerpf(legs[kick_leg].rotation.x,1.6,blend)
+			knees[kick_leg].rotation.x=-0.12
+			arms[1-kick_leg].rotation.z=-turn*1.05
+		elif technique in ["GÜÇ","SERT"]:
+			rig.rotation.x-=0.022*blend
+			legs[kick_leg].rotation.x+=0.31*blend
 		if t<0.30:
 			pose_leg(1-kick_leg,0.04,0)
 	elif charge_pose>0.02 and not is_keeper and pace<3.5:

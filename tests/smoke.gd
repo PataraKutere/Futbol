@@ -87,7 +87,11 @@ func run() -> void:
 	events.key_passes=1
 	events.on_target=1
 	check(Career.rating(events,"ST",0)>base_grade,"key pass and accurate shot rating")
+	var earned:={"training":{},"message":""}
+	Career.reward_form(earned,{"pass_completed":7})
+	check(earned.training.get("pass",0)==1,"performance growth")
 	var hud = match_scene.controls
+	check(hud.swipe(Vector2(60,-65),false)=="AŞIRT","chip diagonal")
 	check(hud.swipe(Vector2.DOWN*60,false)=="PLASE" and hud.swipe(Vector2.UP*60,false)=="GÜÇ" and hud.swipe(Vector2.LEFT*60,false)=="DIŞ","three shot gestures")
 	check(hud.swipe(Vector2.DOWN*60,true)=="SERT" and hud.swipe(Vector2.UP*60,true)=="YÜKSEK","cross gestures")
 	check(match_scene.shot_direction(Vector3.RIGHT).is_equal_approx(Vector3.RIGHT),"outside cone no assist")
@@ -288,12 +292,23 @@ func run() -> void:
 	var creator=load("res://creator.tscn").instantiate()
 	root.add_child(creator)
 	await process_frame
-	check(creator.fields.size()==20,"creator fields")
+	check(creator.fields.size()==13 and not creator.fields.has("speed"),"creator fields")
 	check(creator.preview.own_world_3d and is_instance_valid(creator.avatar),"live preview world")
 	creator.data=profile.duplicate()
 	creator.rebuild()
 	check(creator.avatar.jersey_number==11 and creator.avatar.kick_leg==0,"preview picks number and foot")
 	check(is_equal_approx(creator.avatar.rig.scale.y,192.0/178),"preview stature")
+	creator.fresh=true
+	creator.data.first="Deniz"
+	creator.data.last="Test"
+	creator.start_match()
+	check(creator.playing and creator.ball.visible,"new player enters juggling")
+	for attempt in 10:
+		for frame in 150:
+			if creator.attempts!=attempt: break
+			creator._process(1.0/60)
+			if creator.playing and creator.ready_touch() and attempt<6: creator.start_match()
+	check(not creator.playing and creator.hits==6 and creator.data.dribble==54 and creator.data.pass==52,"six successful timed touches set skills")
 	creator.queue_free()
 	await process_frame
 	Profile.current=profile
