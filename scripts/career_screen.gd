@@ -173,6 +173,11 @@ func render() -> void:
 		label(right,"Top kazanma %d • Kayıp %d" % [e.recoveries,e.losses],17)
 		label(right,"Güven %+d" % d.last.trust_change,18)
 		label(right,"+%d XP • +%d gelişim puanı" % [d.last.get("xp",0),d.last.get("earned_points",0)],16,Color("#72eac3"))
+		label(right,"xG %.2f • Kilit pas %d" % [e.get("xg",0.0),e.get("key_passes",0)],16)
+		if int(e.get("pressured_passes",0))>0:
+			label(right,"Baskı altında pas %d/%d" % [e.get("pressured_completed",0),e.get("pressured_passes",0)],16)
+		if not str(d.get("coach_feedback","")).is_empty():
+			label(right,"Teknik direktör: "+str(d.coach_feedback),16,Color("#adc5cd"))
 		var penalties:Array=d.last.get("penalties",[])
 		if not penalties.is_empty():
 			label(right,"Penaltılar (simüle): %d-%d" % [penalties[0],penalties[1]],16)
@@ -253,9 +258,17 @@ func render() -> void:
 				if d.club in [game.home,game.away]:
 					continue
 				label(league_panel,"%s  %d - %d  %s" % [League.opponent(game.home).get("name",""),game.hs,game.as,League.opponent(game.away).get("name","")],16)
+	var journey:=panel(content)
+	label(journey,"KARİYER YOLCULUĞU",24)
+	if d.milestones.is_empty():
+		label(journey,"İlk hedef: akademi seçmelerini başarıyla tamamla.",17,Color("#adc5cd"))
+	else:
+		for milestone in d.milestones:
+			label(journey,"✓ "+str(milestone.title),17,Color("#72eac3"))
 	var training_panel:=panel(content)
 	label(training_panel,"FUTBOLCU GELİŞİMİ   •   %d puan" % d.skill_points,24)
-	label(training_panel,"Maç performansından kazandığın puanları özelliklerine dağıt. Artışlar sonraki kariyer maçlarında geçerli.",17,Color("#adc5cd"))
+	label(training_panel,"Maç performansından kazandığın puanları özelliklerine dağıt. Üç anlamlı maçtaki istikrarlı performans da özellik gelişimi sağlar.",17,Color("#adc5cd"))
+	label(training_panel,"Gelişim değerlendirmesi: %d / %d maç" % [d.growth_window.size(),Career.GROWTH_MATCHES],17,Color("#72eac3"))
 	var grid:=GridContainer.new()
 	grid.columns=2
 	grid.add_theme_constant_override("h_separation",12)

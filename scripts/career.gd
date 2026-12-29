@@ -1,6 +1,8 @@
 extends RefCounted
 
 const FILE:="user://career_v1.json"
+const SAVE_VERSION:=2
+const GROWTH_MATCHES:=3
 const League=preload("res://scripts/league.gd")
 const Profile=preload("res://scripts/profile.gd")
 const Competitions=preload("res://scripts/competitions.gd")
@@ -20,7 +22,7 @@ static var session:Dictionary={}
 static var save_path:=FILE
 
 static func fresh() -> Dictionary:
-	return {"stage":"academy","club":"","trial_count":0,"trial_sum":0.0,"trial_engaged":0,"academy_matches":0,
+	return {"save_version":SAVE_VERSION,"growth_window":[],"milestones":[],"coach_feedback":"","stage":"academy","club":"","trial_count":0,"trial_sum":0.0,"trial_engaged":0,"academy_matches":0,
 		"trust":45,"matches":0,"starts":0,"sub_apps":0,"goals":0,"assists":0,"rating_sum":0.0,
 		"contract":{},"last":{},"level":1,"xp":0,"skill_points":0,"training":{},"league":{},"previous_season":{},"wallet":0,"earnings":0,"season_form":{},"negotiations":{},"transfers":[],"club_cup":{},"national":{},"national_caps":0,"national_goals":0,"national_assists":0,"trophies":[],"message":"Bir akademi seç ve sahada kendini göster."}
 
@@ -40,7 +42,9 @@ static func save(state:Dictionary,path:String=FILE) -> bool:
 	var f:=FileAccess.open(path+".tmp",FileAccess.WRITE)
 	if not f:
 		return false
-	f.store_string(JSON.stringify({"schema":1,"career":state}))
+	var snapshot:=state.duplicate(true)
+	snapshot.save_version=SAVE_VERSION
+	f.store_string(JSON.stringify({"schema":1,"career":snapshot}))
 	f.close()
 	return DirAccess.rename_absolute(ProjectSettings.globalize_path(path+".tmp"),ProjectSettings.globalize_path(path))==OK
 
@@ -66,6 +70,13 @@ static func load_saved(path:String=FILE) -> Dictionary:
 		return fresh()
 	if d.stage!="academy" and d.club=="":
 		return fresh()
+	d.save_version=SAVE_VERSION
+	d.growth_window=clean_growth(d.growth_window)
+	var valid_milestones:Array=[]
+	for entry in d.milestones:
+		if entry is Dictionary and entry.get("id","") is String and entry.get("title","") is String:
+			valid_milestones.append(entry)
+	d.milestones=valid_milestones
 	d.trust=clampi(d.trust,0,100)
 	d.trial_count=clampi(d.trial_count,0,2)
 	d.trial_engaged=clampi(d.trial_engaged,0,d.trial_count)
@@ -85,6 +96,7 @@ static func load_saved(path:String=FILE) -> Dictionary:
 		var c:=club(d.club)
 		d.contract={"salary":clampi(int(d.contract.get("salary",c.salary)),1000,1000000),"seasons":clampi(int(d.contract.get("seasons",1)),1,4),"club":d.club}
 		normalize_competitions(d)
+	update_milestones(d)
 	return d
 
 static func save_resume() -> bool:
@@ -213,7 +225,7 @@ static func trophy(state:Dictionary,kind:String,title:String,subject:String) -> 
 
 static func events() -> Dictionary:
 	return {"seconds":0.0,"goals":0,"assists":0,"shots":0,"pass_attempts":0,"pass_completed":0,"recoveries":0,
-		"key_passes":0,"on_target":0,"offsides":0,"losses":0,"saves":0,"fouls":0,"distance":0.0}
+		"key_passes":0,"xg":0.0,"pressured_passes":0,"pressured_completed":0,"stamina_sum":0.0,"stamina_samples":0,"on_target":0,"offsides":0,"losses":0,"saves":0,"fouls":0,"distance":0.0}
 
 static func involved(e:Dictionary) -> int:
 	return int(e.get("pass_completed",0))+int(e.get("recoveries",0))+int(e.get("shots",0))+int(e.get("saves",0))
@@ -316,6 +328,124 @@ static func reward_form(state:Dictionary,e:Dictionary) -> void:
 	state.training[key]=old+1
 	state.message+=" • "+label+" +1"
 
+static func clean_growth(raw:Array) -> Array:
+	var cleaned:Array=[]
+	for sample in raw:
+		if not sample is Dictionary:
+			continue
+		var scores:Dictionary={}
+		for key in ["shot","pass","defense","stamina"]:
+			var value=sample.get(key,0.0)
+			scores[key]=clampf(float(value),0.0,1.0) if value is int or value is float else 0.0
+		cleaned.append(scores)
+	return cleaned.slice(-GROWTH_MATCHES)
+
+static func stamina_ratio(e:Dictionary) -> float:
+	var samples:=int(e.get("stamina_samples",0))
+	if samples>0:
+		return clampf(float(e.get("stamina_sum",0.0))/samples,0.0,1.0)
+	if e.has("fatigue"):
+		return 1.0-clampf(float(e.fatigue),0.0,1.0)
+	return -1.0
+
+static func development_sample(e:Dictionary,role:String) -> Dictionary:
+	var attempts:=maxi(0,int(e.get("pass_attempts",0)))
+	var passes:=clampi(int(e.get("pass_completed",0)),0,attempts)
+	var pressure:=clampi(int(e.get("pressured_passes",0)),0,attempts)
+	var pressure_ok:=clampi(int(e.get("pressured_completed",0)),0,mini(pressure,passes))
+	var accuracy:=float(passes)/maxi(1,attempts)
+	var key_passes:=maxi(0,int(e.get("key_passes",0)))
+	var xg:=maxf(0.0,float(e.get("xg",0.0)))
+	var shots:=maxi(0,int(e.get("shots",0)))
+	var on_target:=clampi(int(e.get("on_target",0)),0,shots)
+	var stamina:=stamina_ratio(e)
+	var pass_score:=clampf((accuracy*0.45+minf(1.0,passes/6.0)*0.25+minf(1.0,key_passes/2.0)*0.15+float(pressure_ok)/maxi(1,pressure)*0.15)*minf(1.0,attempts/4.0),0.0,1.0)
+	var shot_score:=clampf(minf(1.0,xg/0.75)*0.5+float(on_target)/maxi(1,shots)*0.3+minf(1.0,shots/3.0)*0.2,0.0,1.0)
+	var defense_score:=clampf((int(e.get("recoveries",0))*0.18+int(e.get("saves",0))*0.25)-int(e.get("fouls",0))*0.12,0.0,1.0)
+	var stamina_score:=clampf(stamina,0.0,1.0)*minf(1.0,float(e.get("seconds",0.0))/120.0)*minf(1.0,involved(e)/4.0)
+	# Position-aware defensive development; physical workload matters but standing idle cannot train stamina.
+	if role in ["GK","CB","LB","RB","DM"]:
+		defense_score=clampf(defense_score*1.2,0.0,1.0)
+	return {"shot":shot_score,"pass":pass_score,"defense":defense_score,"stamina":stamina_score}
+
+static func evaluate_growth(state:Dictionary,e:Dictionary,role:String) -> void:
+	var window:=clean_growth(state.get("growth_window",[]))
+	window.append(development_sample(e,role))
+	state.growth_window=window
+	if window.size()<GROWTH_MATCHES:
+		return
+	state.growth_window=[]
+	var best:=""
+	var best_score:=0.65
+	for key in ["shot","pass","defense","stamina"]:
+		var total:=0.0
+		var consistent:=0
+		for sample in window:
+			total+=float(sample[key])
+			if float(sample[key])>=0.55:
+				consistent+=1
+		var score:=total/float(GROWTH_MATCHES)
+		if consistent>=2 and score>=best_score:
+			best=key
+			best_score=score
+	if best.is_empty():
+		return
+	var old:=int(state.training.get(best,0))
+	if old>=64 or int(Profile.current.get(best,35))+old>=99:
+		return
+	state.training[best]=old+1
+	var labels:Dictionary={"shot":"Şut","pass":"Pas","defense":"Savunma","stamina":"Dayanıklılık"}
+	state.message+=" • İstikrarlı performans: "+labels[best]+" +1"
+
+static func coach_note(e:Dictionary,role:String,grade:float,meaningful:bool) -> String:
+	if not meaningful:
+		return "Oyuna daha çok katıl: doğru konum al, pas iste ve mücadeleye gir."
+	var pressure:=int(e.get("pressured_passes",0))
+	if pressure>=3 and int(e.get("pressured_completed",0))*2<pressure:
+		return "Baskı altında acele etme; pas öncesi boş alanı kontrol et."
+	var stamina:=stamina_ratio(e)
+	if stamina>=0.0 and stamina<0.35:
+		return "Enerjini koru: sürekli sprint yerine doğru zamanda hızlan."
+	if float(e.get("xg",0.0))>=0.8 and int(e.get("goals",0))==0:
+		return "Kaliteli şanslar buldun. Şut yönü ve zamanlamaya odaklan."
+	if int(e.get("key_passes",0))>=2:
+		return "Tehlikeli pozisyonlar hazırladın; oyunu yönlendirmeye devam et."
+	if role in ["GK","CB","LB","RB","DM"] and int(e.get("recoveries",0))+int(e.get("saves",0))>=3:
+		return "Savunmada güven verdin. Zamanlamanı koru."
+	if grade>=7.2:
+		return "Güçlü performans. Bu seviyeyi arka arkaya maçlarda sürdür."
+	return "Top kayıplarını azalt ve takım arkadaşlarınla bağlantını koru."
+
+static func career_milestone(state:Dictionary,id:String,title:String) -> void:
+	var entries:Array=state.get("milestones",[])
+	for entry in entries:
+		if entry is Dictionary and entry.get("id","")==id:
+			return
+	entries.append({"id":id,"title":title})
+	state.milestones=entries
+
+static func update_milestones(state:Dictionary) -> void:
+	if state.stage in ["offer","professional"]:
+		career_milestone(state,"academy_selection","Akademi seçmelerini geçtin")
+	if state.stage=="professional":
+		career_milestone(state,"contract","İlk profesyonel sözleşme")
+	if int(state.matches)>=1:
+		career_milestone(state,"debut","Profesyonel ligde ilk maç")
+	if int(state.goals)>=1:
+		career_milestone(state,"first_goal","Profesyonel kariyerde ilk gol")
+	if int(state.assists)>=1:
+		career_milestone(state,"first_assist","Profesyonel kariyerde ilk asist")
+	if int(state.matches)>=10:
+		career_milestone(state,"regular","On lig maçı")
+	if int(state.starts)>=10:
+		career_milestone(state,"starter","İlk on birde on maç")
+	if int(state.national_caps)>=1:
+		career_milestone(state,"national","İlk milli maç")
+	if int(state.level)>=5:
+		career_milestone(state,"level_5","Gelişimde 5. seviye")
+	if not state.trophies.is_empty():
+		career_milestone(state,"first_trophy","İlk kariyer kupası")
+
 static func apply_result(state:Dictionary,kind:String,e:Dictionary,role:String,score:Array) -> Dictionary:
 	var next:=state.duplicate(true)
 	if kind in ["club_cup","national"]:
@@ -414,8 +544,10 @@ static func apply_result(state:Dictionary,kind:String,e:Dictionary,role:String,s
 				if int(final_form.get("matches",0))>=10 and season_average(next)>=7.8:
 					trophy(next,"performance","Sezon performans ödülü",next.club)
 				next.message="Lig sezonu tamamlandı. Puan tablosunu incele."
-			if next.league.round>season.round and int(next.league.round)%3==0 and meaningful and grade>=6.5:
-				reward_form(next,e)
+			if next.league.round>season.round and meaningful:
+				evaluate_growth(next,e,role)
+	next.coach_feedback=coach_note(e,role,grade,meaningful)
+	update_milestones(next)
 	return next
 
 static func finish(e:Dictionary,role:String,score:Array) -> bool:
@@ -440,6 +572,7 @@ static func sign_offer() -> bool:
 	normalize_competitions(next)
 	next.trust=clampi(next.trust,48,72)
 	next.message="İlk profesyonel sözleşmeni imzaladın. Forma rekabeti başladı."
+	update_milestones(next)
 	return persist(next)
 
 static func market_value(base:Dictionary,state:Dictionary) -> int:

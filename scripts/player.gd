@@ -3,6 +3,7 @@ extends CharacterBody3D
 const THIGH := 0.43
 const SHIN := 0.405
 const ATHLETE_SCENE = preload("res://assets/athlete.glb")
+const AnimBridge=preload("res://scripts/player_anim_bridge.gd")
 const HIP_Y := 0.89
 static var material_cache: Dictionary = {}
 static var mesh_cache: Dictionary = {}
@@ -50,6 +51,7 @@ var turn_lean:=0.0
 var save_height:=1.0
 var dribble_weight:=0.0
 var pelvis_bob:=0.0
+var anim_bridge:=AnimBridge.new()
 
 static var kits:Dictionary={}
 static var digit_sheet:ImageTexture
@@ -236,6 +238,7 @@ func begin_tackle(direction: Vector3, sliding: bool) -> bool:
 		d=facing
 	tackle_cooldown = 1.35 if sliding else 0.65
 	tackle_time = 0.25
+	anim_bridge.trigger(AnimBridge.Action.TACKLE,0.46 if sliding else 0.25,0.8 if sliding else 0.5)
 	if sliding:
 		slide_time=0.46
 		slide_recovery=0.40
@@ -254,11 +257,25 @@ func clear_tackle() -> void:
 	slide_resolved=false
 	rig.position.y=0
 	rig.rotation.x=0
+	anim_bridge.clear()
 
-func begin_kick(power: float, contact_distance:float=0.70) -> void:
-	technique=""
-	kick_duration=lerpf(0.22,0.36,power)
+func begin_save(lateral:float) -> void:
+	anim_bridge.trigger(AnimBridge.Action.SAVE,0.38,0.8,lateral)
+
+func begin_receive(incoming:Vector3,softness:float) -> void:
+	var speed:=Vector3(incoming.x,0,incoming.z).length()
+	var side:=clampf(incoming.normalized().dot(facing.cross(Vector3.UP)),-1,1)
+	anim_bridge.trigger(AnimBridge.Action.RECEIVE,0.26,clampf(speed/23.0,0.2,1.0)*(1.0-softness*0.3),side)
+
+func begin_feint(direction:Vector3) -> void:
+	var side:=direction.dot(facing.cross(Vector3.UP))
+	anim_bridge.trigger(AnimBridge.Action.FEINT,0.24,0.8,side)
+
+func begin_kick(power: float, contact_distance:float=0.70,kind:String="shot",style:String="") -> void:
+	technique=style
+	kick_duration=lerpf(0.20,0.28,power) if kind=="pass" else lerpf(0.27,0.42,power)
 	kick_time=kick_duration
+	anim_bridge.trigger(AnimBridge.Action.PASS if kind=="pass" else AnimBridge.Action.SHOOT,kick_duration,power,0.0,style)
 	kick_power=power
 	kick_contact_distance=clampf(contact_distance,0.35,1.40)
 	# Same frame as the impulse: support leg planted, striking boot reaches
@@ -288,6 +305,7 @@ func dribble_offset(heading:Vector3, pace:float) -> Vector3:
 	return heading*(lead+0.09*run*(1.0-stamina)+0.065*run*sin(2.0*cycle))+side*(0.12*run*cos(cycle))
 
 func animate(delta: float, pace: float) -> void:
+	anim_bridge.update(delta,pace,dribble_weight)
 	gait=move_toward(gait,clampf(pace/3.0,0,1),delta*5.0)
 	var run_blend:=clampf(pace/7.4,0,1)
 	var cycles:=lerpf(0.90,2.65,run_blend)
@@ -351,9 +369,13 @@ func animate(delta: float, pace: float) -> void:
 		knees[kick_leg].rotation.x=-0.28*reach
 	if kick_time>0:
 		var t:=1.0-kick_time/kick_duration
+		var is_pass:=anim_bridge.active==AnimBridge.Action.PASS
 		rig.rotation.x+=0.035*kick_power*sin(TAU*t)
-		var follow:float=lerpf(0.57,1.25,smoothstep(0.0,0.30,t))
+		var follow:float=lerpf(0.45,0.83 if is_pass else 1.25,smoothstep(0.0,0.30,t))
 		var blend:=1.0-smoothstep(0.36,1.0,t)
+		if is_pass:
+			ankles[kick_leg].rotation.y=(1-2*kick_leg)*0.50*blend
+			arms[kick_leg].rotation.z=(2*kick_leg-1)*0.25*blend
 		legs[kick_leg].rotation.x=lerpf(legs[kick_leg].rotation.x,follow*(0.72+0.28*kick_power),blend)
 		knees[kick_leg].rotation.x=lerpf(knees[kick_leg].rotation.x,-0.18-0.48*sin(t*PI),blend)
 		ankles[kick_leg].rotation.x=lerpf(ankles[kick_leg].rotation.x,-0.24-0.32*sin(PI*minf(t*3.0,1.0)),blend)
@@ -373,6 +395,18 @@ func animate(delta: float, pace: float) -> void:
 			legs[kick_leg].rotation.x+=0.31*blend
 		if t<0.30:
 			pose_leg(1-kick_leg,0.04,0)
+	elif anim_bridge.active==AnimBridge.Action.RECEIVE:
+		var w:=sin(anim_bridge.progress()*PI)*anim_bridge.blend
+		var receive_leg:int=0 if anim_bridge.side< -0.12 else kick_leg
+		pose_leg(receive_leg,0.22+0.18*anim_bridge.power*w,0.06*w)
+		ankles[receive_leg].rotation.y=(1-2*receive_leg)*0.42*w
+		arms[1-receive_leg].rotation.z=(2*(1-receive_leg)-1)*0.32*w
+		rig.rotation.x-=0.06*w
+	elif anim_bridge.active==AnimBridge.Action.FEINT:
+		var w:=sin(anim_bridge.progress()*PI)
+		rig.rotation.z+=anim_bridge.side*0.19*w
+		legs[kick_leg].rotation.z+=anim_bridge.side*0.25*w
+		arms[1-kick_leg].rotation.z-=anim_bridge.side*0.45*w
 	elif charge_pose>0.02 and not is_keeper and pace<3.5:
 		legs[kick_leg].rotation.x=lerpf(legs[kick_leg].rotation.x,-0.52,charge_pose*0.8)
 		knees[kick_leg].rotation.x=lerpf(knees[kick_leg].rotation.x,-0.55,charge_pose)

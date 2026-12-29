@@ -73,29 +73,35 @@ jobs:
           ! grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/import.log
           godot --headless --script res://tests/smoke.gd
           godot --headless --fixed-fps 60 --script res://tests/live_match.gd
+          godot --headless --script res://tests/career_quality.gd
+          godot --headless --script res://tests/visual_quality.gd
+          godot --headless --script res://tests/animation_bridge.gd
           timeout 120 godot --headless --fixed-fps 60 --script res://tests/match_flow.gd
+          for seed in 101 202 303; do
+            FUTBOL_MATCH_SEED=$seed timeout 120 godot --headless --fixed-fps 60 --script res://tests/match_flow.gd
+          done
       - name: Export signed ARM64 APK
         run: |
           set -euo pipefail
-          godot --headless --export-debug Android build/FUTBOL-0.12.11.apk
-          test -s build/FUTBOL-0.12.11.apk
+          godot --headless --export-debug Android build/FUTBOL-0.12.12.apk
+          test -s build/FUTBOL-0.12.12.apk
           signer="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
           curl -fsSL --retry 3 https://github.com/PataraKutere/Futbol/releases/download/v0.6.0/FUTBOL-0.6.0.apk -o /tmp/previous.apk
-          for apk in /tmp/previous.apk build/FUTBOL-0.12.11.apk; do
+          for apk in /tmp/previous.apk build/FUTBOL-0.12.12.apk; do
             "$signer" verify --print-certs "$apk" | grep 'certificate SHA-256 digest:' > "$apk.fingerprint"
             test -s "$apk.fingerprint"
           done
-          diff /tmp/previous.apk.fingerprint build/FUTBOL-0.12.11.apk.fingerprint
+          diff /tmp/previous.apk.fingerprint build/FUTBOL-0.12.12.apk.fingerprint
           echo "Signing certificate matches 0.6.0"
-          "$signer" verify --verbose build/FUTBOL-0.12.11.apk
-          unzip -l build/FUTBOL-0.12.11.apk | grep 'lib/arm64-v8a/libgodot_android.so'
+          "$signer" verify --verbose build/FUTBOL-0.12.12.apk
+          unzip -l build/FUTBOL-0.12.12.apk | grep 'lib/arm64-v8a/libgodot_android.so'
       - uses: actions/upload-artifact@v4
         with:
-          name: FUTBOL-0.12.11-ARM64
-          path: build/FUTBOL-0.12.11.apk
+          name: FUTBOL-0.12.12-ARM64
+          path: build/FUTBOL-0.12.12.apk
       - name: Publish test APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v0.12.11 >/dev/null 2>&1 || gh release create v0.12.11 --target "$GITHUB_SHA" --title "FUTBOL 0.12.11 Test" --notes "Kariyer yuvaları, yedek hızlandırma ve duran top düzeni; test imzalı APK." --prerelease
-          gh release upload v0.12.11 build/FUTBOL-0.12.11.apk --clobber
+          gh release view v0.12.12 >/dev/null 2>&1 || gh release create v0.12.12 --target "$GITHUB_SHA" --title "FUTBOL 0.12.12 Test" --notes "Fiziksel pas ve yerleşim, oyuncu animasyon köprüsü, kariyer gelişimi, HUD ve AI LOD; test imzalı APK." --prerelease
+          gh release upload v0.12.12 build/FUTBOL-0.12.12.apk --clobber

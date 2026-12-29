@@ -1,0 +1,46 @@
+extends SceneTree
+
+const Bridge=preload("res://scripts/player_anim_bridge.gd")
+const Player=preload("res://scripts/player.gd")
+var failures:=0
+
+func check(condition:bool, label:String) -> void:
+	if condition:
+		print("PASS ANIM ",label)
+	else:
+		failures+=1
+		push_error("FAIL ANIM "+label)
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func run() -> void:
+	var p=Player.new()
+	root.add_child(p)
+	p.setup(0,Vector3.ZERO,false)
+	p.begin_receive(Vector3(12,0,0),0.8)
+	check(p.anim_bridge.active==Bridge.Action.RECEIVE,"physical reception enters receive pose")
+	p.begin_kick(0.7,0.7,"pass")
+	check(p.anim_bridge.active==Bridge.Action.PASS,"pass priority overrides receive")
+	var pass_duration:float=p.kick_duration
+	p.animate(0.08,0.0)
+	var pass_ankle:float=p.ankles[p.kick_leg].rotation.y
+	p.clear_tackle()
+	p.begin_kick(0.7,0.7,"shot","PLASE")
+	check(p.anim_bridge.active==Bridge.Action.SHOOT and p.kick_duration>pass_duration,"shot has different timing")
+	p.animate(0.08,0.0)
+	check(absf(pass_ankle-p.ankles[p.kick_leg].rotation.y)>0.05,"pass and finesse shot drive different bone rotations")
+	p.begin_receive(Vector3(1,0,0),0.8)
+	check(p.anim_bridge.active==Bridge.Action.SHOOT,"receive cannot override shot")
+	p.anim_bridge.update(1.0,6.5,1.0)
+	check(p.anim_bridge.active==Bridge.Action.LOCOMOTION and p.anim_bridge.sprint>0.5,"returns to locomotion")
+	p.clear_tackle()
+	p.begin_feint(Vector3.RIGHT)
+	check(p.anim_bridge.active==Bridge.Action.FEINT,"feint enters lateral pose")
+	p.begin_tackle(Vector3.FORWARD,true)
+	check(p.anim_bridge.active==Bridge.Action.TACKLE,"tackle overrides feint")
+	p.begin_save(1.0)
+	check(p.anim_bridge.active==Bridge.Action.SAVE,"keeper reaction enters save pose")
+	p.queue_free()
+	await process_frame
+	quit(0 if failures==0 else 1)

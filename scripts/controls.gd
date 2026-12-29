@@ -51,6 +51,11 @@ func _ready() -> void:
 	layout()
 
 func _process(dt: float) -> void:
+	if telemetry_enabled:
+		var now := Time.get_ticks_usec()
+		if telemetry_last_tick>0:
+			record_frame((now-telemetry_last_tick)/1000000.0)
+		telemetry_last_tick=now
 	if shot_finger != -1:
 		shot_hold = minf(1.0,shot_hold+dt/0.8)
 	redraw_time+=dt
@@ -76,6 +81,7 @@ func _input(event: InputEvent) -> void:
 			KEY_L:
 				if not defensive(): actions.append("LOB")
 			KEY_C: mode=(mode+1)%3
+			KEY_F3: toggle_telemetry()
 			KEY_E: actions.append("MÜDAHALE" if defensive() else "PAS")
 			KEY_Q: actions.append("KAY" if defensive() else "ARA PAS")
 			KEY_F: actions.append("MÜDAHALE")
@@ -97,7 +103,10 @@ func touch(id: int, pos: Vector2, pressed: bool) -> void:
 		fingers.erase(id)
 		sprint = fingers.values().has("DEPAR")
 		return
-	if Rect2(size.x-inset-144,73,144,38).has_point(pos):
+	if telemetry_button().has_point(pos):
+		toggle_telemetry()
+		return
+	if career_button().has_point(pos):
 		if game:
 			game.suspend_match()
 		else:
@@ -147,17 +156,88 @@ var modes := ["Takip","Yayın","Omuz"]
 var game: Node3D
 var redraw_time := 0.0
 var inset := 30.0
+var safe_top := 0.0
+var safe_bottom := 0.0
+var telemetry_enabled := false
+const FRAME_WINDOW := 180
+var frame_ms := PackedFloat32Array()
+var frame_cursor := 0
+var telemetry_elapsed := 0.0
+var telemetry_last_tick := 0
+var telemetry_p95 := 0.0
+var panel_styles: Dictionary = {}
 
 func camera_button() -> Rect2:
-	return Rect2(size.x-inset-144,16,144,50)
+	return Rect2(size.x-inset-144,16+safe_top,144,50)
+
+func career_button() -> Rect2:
+	return Rect2(size.x-inset-144,73+safe_top,144,38)
+
+func telemetry_button() -> Rect2:
+	return Rect2(size.x-inset-144,118+safe_top,144,38)
+
+func toggle_telemetry() -> void:
+	telemetry_enabled = not telemetry_enabled
+	frame_ms.clear()
+	frame_cursor = 0
+	telemetry_elapsed = 0.0
+	telemetry_p95 = 0.0
+	telemetry_last_tick = 0
+	queue_redraw()
+
+func record_frame(dt: float) -> void:
+	if frame_ms.size()<FRAME_WINDOW:
+		frame_ms.append(dt*1000.0)
+	else:
+		frame_ms[frame_cursor]=dt*1000.0
+		frame_cursor=(frame_cursor+1)%FRAME_WINDOW
+	telemetry_elapsed+=dt
+	if telemetry_elapsed>=0.5 and frame_ms.size()>0:
+		var ordered := frame_ms.duplicate()
+		ordered.sort()
+		telemetry_p95=ordered[clampi(ceili(ordered.size()*0.95)-1,0,ordered.size()-1)]
+		telemetry_elapsed=0.0
+
+func telemetry_lines() -> PackedStringArray:
+	var ai_count := 0
+	var ball_count := 0
+	var audio_count := 0
+	var shot := "—"
+	if is_instance_valid(game):
+		ball_count=1 if is_instance_valid(game.ball) and not game.ball.freeze else 0
+		for p in game.players:
+			if is_instance_valid(p) and p!=game.user and game.is_physics_processing():
+				ai_count+=1
+		if is_instance_valid(game.sounds):
+			for player in game.sounds.voices.values():
+				if is_instance_valid(player) and player.playing:
+					audio_count+=1
+		var deviation: Variant = game.get("last_shot_deviation_deg") if "last_shot_deviation_deg" in game else null
+		if deviation is float and deviation>=0.0:
+			shot="%.1f°" % deviation
+	return PackedStringArray([
+		"%d FPS   •   p95 %s ms" % [Engine.get_frames_per_second(),"%.1f" % telemetry_p95 if telemetry_p95>0 else "—"],
+		"Top %d   •   AI %d   •   Ses %d" % [ball_count,ai_count,audio_count],
+		"Son şut sapması: "+shot])
+
+func draw_telemetry() -> void:
+	var rect := Rect2(size.x-inset-280,164+safe_top,280,84)
+	panel(rect,Color("081727ef"))
+	var lines := telemetry_lines()
+	for j in range(lines.size()):
+		label_at(lines[j],rect.position+Vector2(rect.size.x*0.5,16+j*25),16,Color("#c9f7f3"))
 
 func layout() -> void:
 	if OS.get_name()=="Android":
 		var safe:=DisplayServer.get_display_safe_area()
 		var screen:=DisplayServer.screen_get_size()
-		if screen.x>0 and safe.size.x>0:
+		if screen.x>0 and screen.y>0 and safe.size.x>0 and safe.size.y>0:
 			inset=maxf(30,maxi(safe.position.x,screen.x-safe.end.x)*size.x/screen.x+12)
-	var anchor:=Vector2(size.x-inset-62,size.y-78)
+			safe_top=maxf(0,safe.position.y)*size.y/screen.y
+			safe_bottom=maxf(0,screen.y-safe.end.y)*size.y/screen.y
+	if size.x<=0 or size.y<=0:
+		return
+	var anchor:=Vector2(size.x-inset-62,size.y-safe_bottom-78)
 	for k in btns:
 		var offsets={"LOB":Vector2(-290,-84),"PAS":Vector2(-171,-22),"ARA PAS":Vector2(-178,-139),"ŞUT":Vector2(-52,-133),"DEPAR":Vector2.ZERO}
 		btns[k]=(anchor+Vector2(offsets[k]))/size
@@ -178,10 +258,12 @@ func _notification(what:int) -> void:
 		clear_input()
 
 func panel(rect:Rect2,c:Color) -> void:
-	var style:=StyleBoxFlat.new()
-	style.bg_color=c
-	style.set_corner_radius_all(12)
-	draw_style_box(style,rect)
+	if not panel_styles.has(c):
+		var box_style:=StyleBoxFlat.new()
+		box_style.bg_color=c
+		box_style.set_corner_radius_all(12)
+		panel_styles[c]=box_style
+	draw_style_box(panel_styles[c],rect)
 
 func label_at(t:String,center:Vector2,px:int,c:=Color.WHITE) -> void:
 	var font:=ThemeDB.fallback_font
@@ -191,10 +273,10 @@ func radar_point(pos:Vector3) -> Vector2:
 	var uv:=Vector2(pos.x/68,pos.z/105)
 	if mode==1:
 		uv=Vector2(-uv.y,uv.x)
-	return Vector2(size.x/2,size.y-74)+uv.clamp(Vector2(-0.5,-0.5),Vector2(0.5,0.5))*Vector2(178,108)
+	return Vector2(size.x/2,size.y-safe_bottom-74)+uv.clamp(Vector2(-0.5,-0.5),Vector2(0.5,0.5))*Vector2(178,108)
 
 func radar() -> void:
-	var mid:=Vector2(size.x/2,size.y-74)
+	var mid:=Vector2(size.x/2,size.y-safe_bottom-74)
 	var ink:=Color(1,1,1,0.42)
 	panel(Rect2(mid-Vector2(98,62),Vector2(196,124)),Color("081e2ac2"))
 	draw_rect(Rect2(mid-Vector2(89,54),Vector2(178,108)),ink,false,1)
@@ -214,7 +296,7 @@ func ball_indicator() -> void:
 	var point:Vector3=game.ball.global_position
 	var screen:Vector2=game.camera.unproject_position(point)
 	var behind:bool=game.camera.is_position_behind(point)
-	var safe:=Rect2(Vector2(30,125),size-Vector2(60,260))
+	var safe:=Rect2(Vector2(inset,125+safe_top),size-Vector2(inset*2,260+safe_top+safe_bottom))
 	if not behind and safe.has_point(screen):
 		return
 	var delta:=screen-size*0.5
@@ -234,7 +316,7 @@ func _draw() -> void:
 	var mint:=Color("#6df1ca")
 	var navy:=Color("081727df")
 	if not game or not game.career_match or game.on_field:
-		var origin:=stick_origin if stick_id!=-1 else Vector2(inset+122,size.y-126)
+		var origin:=stick_origin if stick_id!=-1 else Vector2(inset+122,size.y-safe_bottom-126)
 		draw_circle(origin,78,Color("06182765"))
 		draw_arc(origin,78,0,TAU,52,Color("ffffff85"),2,true)
 		draw_circle(origin+axis*49,30,Color("e1fffaca"))
@@ -244,7 +326,7 @@ func _draw() -> void:
 			var context_action := action_for(k)
 			var active:=fingers.values().has(context_action)
 			var strong:bool=k=="ŞUT"
-			draw_circle(center,51 if strong else 47,Color("117e70dc") if active else Color("08172794"))
+			draw_circle(center,51 if strong else 47,Color("117e70dc") if active else Color("081727c4"))
 			draw_arc(center,51 if strong else 47,0,TAU,48,mint if strong else Color("ffffffaa"),2,true)
 			if strong and shot_finger!=-1:
 				label_at(style if style!="" else ("HAVADAN" if shot_hold>=0.4 else "YERDEN"),center+Vector2(0,-72),16,mint)
@@ -252,25 +334,29 @@ func _draw() -> void:
 			var caption:String="İSTE" if k=="PAS" and possession=="Takımında" else context_action
 			if k=="ARA PAS" and possession=="Takımında": caption="KOŞU İSTE"
 			if active and style!="" and context_action in ["ŞUT","ORTA"]: caption=style
-			label_at(caption,center+Vector2(0,14),14)
+			label_at(caption,center+Vector2(0,14),16)
 			action_mark(context_action,center-Vector2(0,11),Color.WHITE if active else mint)
-	var mid:=Vector2(size.x/2,40)
+	var mid:=Vector2(size.x/2,40+safe_top)
 	panel(Rect2(mid-Vector2(194,23),Vector2(388,46)),navy)
 	label_at(hud,mid-Vector2(0,8) if game and game.career_match else mid,18)
 	draw_circle(mid-Vector2(131,0),6,Color("#54deff"))
 	draw_circle(mid+Vector2(131,0),6,Color("#ff7474"))
 	panel(camera_button(),navy)
 	label_at(modes[mode]+"   ⇄",camera_button().get_center(),18,mint)
-	panel(Rect2(size.x-inset-144,73,144,38),navy)
-	label_at("Kariyerim" if game and game.career_match else "Futbolcum",Vector2(size.x-inset-72,92),16)
-	panel(Rect2(inset,16,189,60),navy)
-	label_at(str(game.user.jersey_number if game else 9)+"   •   "+possession,Vector2(inset+94,37),17)
-	draw_rect(Rect2(inset+14,58,161,6),Color("#3d5160"))
-	draw_rect(Rect2(inset+14,58,161*stamina,6),mint if stamina>0.25 else Color.ORANGE)
+	panel(career_button(),navy)
+	label_at("Kariyerim" if game and game.career_match else "Futbolcum",career_button().get_center(),16)
+	panel(telemetry_button(),navy)
+	label_at("Performans ✓" if telemetry_enabled else "Performans",telemetry_button().get_center(),15,mint)
+	if telemetry_enabled:
+		draw_telemetry()
+	panel(Rect2(inset,16+safe_top,189,60),navy)
+	label_at(str(game.user.jersey_number if game else 9)+"   •   "+possession,Vector2(inset+94,37+safe_top),17)
+	draw_rect(Rect2(inset+14,58+safe_top,161,6),Color("#3d5160"))
+	draw_rect(Rect2(inset+14,58+safe_top,161*stamina,6),mint if stamina>0.25 else Color.ORANGE)
 	if game and not game.user.identity.is_empty():
 		var identity:Dictionary=game.user.identity
-		panel(Rect2(inset,82,189,32),navy)
-		label_at(str(identity.last).left(13)+" • "+str(identity.role),Vector2(inset+94,98),16)
+		panel(Rect2(inset,82+safe_top,189,32),navy)
+		label_at(str(identity.last).left(13)+" • "+str(identity.role),Vector2(inset+94,98+safe_top),16)
 	if game and game.career_match:
 		var minutes:=roundi(float(game.career_stats.seconds)*90/240)
 		var grade:=0.0
@@ -281,9 +367,9 @@ func _draw() -> void:
 			summary+=" • Baraj %.2f" % float(Career.club(Career.session.club).get("threshold",6.25))
 		if game.on_field:
 			var e:Dictionary=game.career_stats
-			panel(Rect2(inset,120,189,58),navy)
-			label_at("Pas %d/%d • Kilit %d" % [e.pass_completed,e.pass_attempts,e.key_passes],Vector2(inset+94,137),14)
-			label_at("İsabet %d • Kayıp %d • Ofs %d" % [e.on_target,e.losses,e.offsides],Vector2(inset+94,160),13)
+			panel(Rect2(inset,120+safe_top,189,58),navy)
+			label_at("Pas %d/%d • Kilit %d" % [e.pass_completed,e.pass_attempts,e.key_passes],Vector2(inset+94,137+safe_top),14)
+			label_at("İsabet %d • Kayıp %d • Ofs %d" % [e.on_target,e.losses,e.offsides],Vector2(inset+94,160+safe_top),13)
 		label_at(summary if game.on_field else "YEDEK • Oyuna giriş %d. dk" % roundi(game.sub_at*90/240),mid+Vector2(0,11),14,mint)
 	if status!="" and not status.begins_with("Test maçı") and (not game or game.restart=="" or game.wait_time>0):
 		panel(Rect2(mid+Vector2(-186,33),Vector2(372,38)),navy)
