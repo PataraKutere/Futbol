@@ -64,6 +64,7 @@ func rectangle(x: float,z: float,w: float,h: float) -> void:
 	line(d,a)
 
 func pitch() -> void:
+	var seat_batches: Dictionary={}
 	box(Vector3(0,-0.15,0),Vector3(80,0.3,120),Color("#265f39"),true)
 	for i in range(14):
 		box(Vector3(0,0.002,-48.75+i*7.5),Vector3(68,0.008,7.5),Color("#3e884a") if i%2==0 else Color("#377c44"))
@@ -97,7 +98,51 @@ func pitch() -> void:
 		for i in range(8):
 			box(Vector3(0,i*0.34,z+2*d),Vector3(7.32,0.018,0.018),Color.WHITE)
 		for i in range(5):
-			box(Vector3(d*(39+i*2),i*0.6,0),Vector3(2,1+i,108),Color("#35475b"))
+			var row_x: float=d*(39+i*1.8)
+			var row_y: float=i*0.66
+			box(Vector3(row_x,row_y,0),Vector3(1.8,0.64,108),Color("#606a70"))
+			for block_index in range(9):
+				for seat_index in range(14):
+					var seat_z: float=-51.0+block_index*12.0+seat_index*0.72
+					var tint: Color=Color("#263f57") if (block_index+i)%3==0 else Color("#34728d")
+					if (seat_index+i*3+block_index)%19==0:
+						tint=Color("#d7dde0")
+					if not seat_batches.has(tint):
+						seat_batches[tint]=[]
+					seat_batches[tint].append(Transform3D(Basis.from_scale(Vector3(0.52,0.18,0.53)),Vector3(row_x,row_y+0.43,seat_z)))
+					seat_batches[tint].append(Transform3D(Basis.from_scale(Vector3(0.12,0.38,0.53)),Vector3(row_x+d*0.24,row_y+0.63,seat_z)))
+		# Grandstand roof, discrete access aisles, and floodlight columns (visual only).
+		box(Vector3(d*44.0,6.65,0),Vector3(10.0,0.22,112.0),Color("#43515c"))
+		for z_support in [-48,-24,0,24,48]:
+			box(Vector3(d*48.4,3.4,z_support),Vector3(0.33,6.8,0.33),Color("#838e98"))
+		for z_light in [-43,43]:
+			box(Vector3(d*48.8,8.5,z_light),Vector3(0.35,17,0.35),Color("#818b96"))
+			box(Vector3(d*48.8,16.4,z_light),Vector3(0.4,1.2,4.4),Color("#273949"))
+			for j in range(5):
+				box(Vector3(d*48.56,16.4,z_light-1.6+j*0.8),Vector3(0.13,0.8,0.63),Color("#e6e8cd"))
+		# Extend the net to the side and roof, rather than a flat rectangle behind goal.
+		for x in [-3.66,3.66]:
+			for i in range(1,7):
+				box(Vector3(x,1.21,z+d*i/3.0),Vector3(0.018,2.43,0.018),Color.WHITE)
+			for i in range(1,8):
+				box(Vector3(x,i*0.30,z+d),Vector3(0.018,0.018,2.0),Color.WHITE)
+		for i in range(1,21):
+			box(Vector3(-3.66+i*0.366,2.43,z+d),Vector3(0.018,0.018,2.0),Color.WHITE)
+
+	for tint in seat_batches:
+		var transforms: Array=seat_batches[tint]
+		var batch:=MultiMeshInstance3D.new()
+		batch.name="StandSeats"
+		var instances:=MultiMesh.new()
+		instances.transform_format=MultiMesh.TRANSFORM_3D
+		instances.mesh=BoxMesh.new()
+		instances.instance_count=transforms.size()
+		for idx in transforms.size():
+			instances.set_instance_transform(idx,transforms[idx])
+		batch.multimesh=instances
+		batch.material_override=material(tint)
+		batch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(batch)
 
 func _ready() -> void:
 	var world := WorldEnvironment.new()
@@ -225,7 +270,8 @@ func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, cur
 	cooldown = 0.30
 	return true
 
-func pass_target(p: CharacterBody3D, through: bool = false) -> Vector3:
+func pass_target(p: CharacterBody3D, through: bool = false, intent: Vector3 = Vector3.ZERO) -> Vector3:
+	var aim_direction: Vector3 = intent.normalized() if intent.length_squared()>0.05 else p.facing
 	var best: CharacterBody3D
 	var score_best := -INF
 	for other in players:
@@ -233,7 +279,9 @@ func pass_target(p: CharacterBody3D, through: bool = false) -> Vector3:
 			continue
 		var offset := flat(other.position-p.position)
 		var direction := offset.normalized()
-		var s: float = p.facing.dot(direction)*11.0-offset.length()*0.18
+		var s: float = aim_direction.dot(direction)*15.0-offset.length()*0.18
+		if through:
+			s += direction.z*(-1.0 if p.team==0 else 1.0)*3.5+minf(3.0,flat(other.velocity).length())
 		for defender in players:
 			if defender.team == p.team:
 				continue
@@ -253,8 +301,8 @@ func pass_target(p: CharacterBody3D, through: bool = false) -> Vector3:
 	var aim: Vector3 = best.position+lead
 	return Vector3(clampf(aim.x,-33,33),0,clampf(aim.z,-51,51))
 
-func play_pass(p: CharacterBody3D, through: bool) -> bool:
-	var aim := pass_target(p,through)
+func play_pass(p: CharacterBody3D, through: bool, intent: Vector3 = Vector3.ZERO) -> bool:
+	var aim := pass_target(p,through,intent)
 	var distance := flat(aim-ball.position).length()
 	return kick(p,aim,clampf((6.5+distance*0.58+(3.0 if through else 0.0))*p.skill("pass"),8,22),0.35 if not through else 0.85)
 
@@ -265,7 +313,7 @@ func update_carrier(delta: float) -> void:
 			carrier = null
 		else:
 			for p in players:
-				if p.team != carrier.team and flat(p.position-ball.position).length()<0.48*p.skill("defense") and (flat(carrier.position-ball.position).length()>0.60 or held_time>0.65):
+				if p!=user and p.team != carrier.team and flat(p.position-ball.position).length()<0.48*p.skill("defense") and (flat(carrier.position-ball.position).length()>0.60 or held_time>0.65):
 					carrier = p
 					break
 	if not is_instance_valid(carrier) and touch_delay<=0 and ball.position.y<0.37:
@@ -273,7 +321,7 @@ func update_carrier(delta: float) -> void:
 		for p in players:
 			var distance := flat(p.position-ball.position).length()
 			var incoming := flat(ball.linear_velocity-p.velocity).length()
-			if distance<closest and incoming<18.0*p.skill("dribble") and (p!=user or distance<0.85):
+			if p.slide_time<=0 and distance<closest and incoming<18.0*p.skill("dribble") and (p!=user or distance<0.85):
 				closest = distance
 				carrier = p
 	if is_instance_valid(carrier):
@@ -282,6 +330,69 @@ func update_carrier(delta: float) -> void:
 		var target: Vector3 = carrier.position+carrier.facing*lead
 		ball.guide(target,flat(carrier.velocity),delta)
 		last_touch = carrier.team
+
+# A defending player must actively tackle instead of automatically stealing a held ball.
+func defense_active() -> bool:
+	return on_field and restart=="" and not finished and is_instance_valid(carrier) and carrier.team!=user.team
+
+func press_direction(manual: Vector3) -> Vector3:
+	if not defense_active() or not controls.pressing() or user.slide_time>0:
+		return manual
+	var toward:=flat(ball.position+flat(ball.linear_velocity)*0.12-user.position)
+	# Stop at a marking distance; do not steal or sprint into the opponent.
+	var assist:=toward.normalized()*clampf((toward.length()-0.82)*1.7,0,1)
+	if manual.length()>0.15:
+		return (manual*0.72+assist*0.28).limit_length()
+	return assist
+
+func begin_user_tackle(sliding: bool, manual: Vector3) -> bool:
+	if not defense_active() or user.is_keeper:
+		return false
+	var toward:=flat(ball.position-user.position)
+	var direction:=manual.normalized() if manual.length()>0.25 else toward.normalized()
+	if not user.begin_tackle(direction,sliding):
+		return false
+	if not sliding:
+		resolve_user_tackle(false,direction)
+	return true
+
+func resolve_user_tackle(sliding: bool, direction: Vector3) -> bool:
+	if not defense_active() or (sliding and user.slide_resolved):
+		return false
+	var victim:=carrier
+	var offset:=flat(ball.position-user.position)
+	var distance:=offset.length()
+	var alignment:=direction.normalized().dot(offset.normalized()) if distance>0.03 else 1.0
+	var body_distance:=flat(victim.position-user.position).length()
+	var from_behind:=flat(user.position-victim.position).normalized().dot(victim.facing)<-0.45
+	var reach:float=(1.12 if sliding else 0.90)*user.skill("defense")
+	var ball_first:bool=distance<=reach and ball.position.y<0.36 and alignment>0.30
+	if ball_first and (not from_behind or distance+0.28<body_distance):
+		if sliding:
+			user.slide_resolved=true
+			carrier=null
+			ball.strike(direction.normalized(),6.2,0.15)
+			touch_delay=0.25
+			last_touch=user.team
+			# Count the successful defensive intervention, not an invented pass.
+			if career_match:
+				close_touch()
+				career_stats.recoveries+=1
+		else:
+			carrier=user
+			record_control(victim)
+			ball.guide(user.position+user.facing*0.60,flat(user.velocity),1.0/60.0)
+			last_touch=user.team
+		notice="Topu kazandın!" if not sliding else "Temiz müdahale"
+		notice_time=1.2
+		return true
+	if body_distance<0.80 and (sliding or from_behind):
+		user.slide_resolved=true
+		if career_match:
+			career_stats.fouls+=1
+		foul(victim)
+		return true
+	return false
 
 var held_by: CharacterBody3D
 var held_time := 0.0
@@ -323,7 +434,7 @@ func distribute(p: CharacterBody3D, sign_z: float) -> void:
 		var candidate := q.position+flat(q.velocity)*(0.48 if ahead else 0.21)
 		if ahead:
 			candidate.z += sign_z*2.2
-		candidate.x = clampf(candidate.x,-18,18)
+		candidate.x = clampf(candidate.x,-32,32)
 		candidate.z = clampf(candidate.z,-51,51)
 		if not safe_lane(p,candidate):
 			continue
@@ -378,6 +489,16 @@ func team_step(dt: float) -> void:
 		held_time=0
 	held_time+=dt
 	var pressers := [nearest(0),nearest(1)]
+	var support: Array[CharacterBody3D]=[null,null]
+	if is_instance_valid(carrier):
+		var defending: int=1-carrier.team
+		var best_gap:=INF
+		for candidate in players:
+			if candidate.team==defending and candidate!=pressers[defending] and candidate!=user and not candidate.is_keeper:
+				var gap:=flat(candidate.position-ball.position).length()
+				if gap<best_gap:
+					best_gap=gap
+					support[defending]=candidate
 	for p in players:
 		if p==user:
 			continue
@@ -409,6 +530,9 @@ func team_step(dt: float) -> void:
 				target=alternate
 		elif press:
 			target=b+flat(ball.linear_velocity)*0.19+Vector3(0.32*sin(clock*3.0),0,0)
+		elif p==support[p.team]:
+			# Second defender screens the forward lane rather than piling onto the ball.
+			target=b+Vector3(clampf(p.home.x-b.x,-4.5,4.5),0,-side*5.0)
 		else:
 			target=Vector3(p.home.x*0.74+b.x*0.32,0,b.z*0.65-side*(absf(p.home.z)*0.54))
 			var mark: CharacterBody3D
@@ -488,6 +612,8 @@ func stop_play(kind:String, team:int, location:Vector3) -> void:
 		taker.position.x=spot.x-signf(spot.x)*0.45
 	for p in players:
 		p.velocity=Vector3.ZERO
+		p.clear_tackle()
+	controls.clear_input()
 	controls.status=kind+" • "+("Mavi" if team==0 else "Kırmızı")
 	notice=controls.status
 	notice_time=1.5
@@ -719,13 +845,18 @@ func _physics_process(delta: float) -> void:
 	if controls.mode==1:
 		axis=Vector2(axis.y,-axis.x)
 	if on_field:
-		user.drive(Vector3(axis.x,0,axis.y),controls.sprint or Input.is_physical_key_pressed(KEY_SHIFT),delta)
+		var manual := Vector3(axis.x,0,axis.y)
+		user.drive(press_direction(manual),controls.sprint or Input.is_physical_key_pressed(KEY_SHIFT),delta)
+		if user.slide_time>0 and not user.slide_resolved:
+			resolve_user_tackle(true,user.slide_direction)
+			if restart!="":
+				return
 	else:
 		controls.actions.clear()
 	shot_charge = controls.shot_power
 	if carrier!=null:
 		for q in players:
-			if q.team!=carrier.team and flat(q.position-carrier.position).length()<0.64 and flat(q.velocity).length()>5.6 and flat(q.position-ball.position).length()>0.8 and flat(q.velocity).normalized().dot(carrier.facing)>0.65:
+			if q.team!=carrier.team and q.slide_time<=0 and flat(q.position-carrier.position).length()<0.64 and flat(q.velocity).length()>5.6 and flat(q.position-ball.position).length()>0.8 and flat(q.velocity).normalized().dot(carrier.facing)>0.65:
 				if career_match and q==user:
 					career_stats.fouls+=1
 				foul(carrier)
@@ -754,16 +885,23 @@ func _physics_process(delta: float) -> void:
 						close_touch()
 						career_stats.saves+=1
 					continue
+				if defense_active():
+					continue
 				var aim_x := clampf(user.position.x*0.10+axis.x*2.3,-2.65,2.65)
 				kick(user,Vector3(aim_x,0,-52.5),lerpf(14,28,shot_charge)*user.skill("shot"),lerpf(1.0,4.0,shot_charge),axis.x*4.0,"shot")
+			"MÜDAHALE","KAY":
+				begin_user_tackle(action=="KAY",Vector3(axis.x,0,axis.y))
+				if restart!="":
+					controls.actions.clear()
+					return
 			"PAS","ARA PAS":
 				if carrier!=null and carrier!=user and carrier.team==0:
 					request=1.25
 					through_request=action=="ARA PAS"
 					notice="Pas istedin"
 					notice_time=1
-				else:
-					play_pass(user,action=="ARA PAS")
+				elif not defense_active():
+					play_pass(user,action=="ARA PAS",Vector3(axis.x,0,axis.y))
 			"RESET":
 				if not career_match:
 					reset_ball(user.position+user.facing*1.2+Vector3.UP*0.12)

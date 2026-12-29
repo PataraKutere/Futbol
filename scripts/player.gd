@@ -26,6 +26,12 @@ var kick_power := 0.0
 var identity: Dictionary = {}
 var jersey_number := 9
 var kick_leg := 1
+var slide_time := 0.0
+var slide_recovery := 0.0
+var slide_direction := Vector3.ZERO
+var slide_resolved := false
+var tackle_time := 0.0
+var tackle_cooldown := 0.0
 var shirt: Color
 var shorts: Color
 
@@ -55,8 +61,16 @@ func profile_mesh(key: String, rings: Array) -> Mesh:
 			var r := Vector3(cos(a)*high.y,high.x,sin(a)*high.z)
 			var s := Vector3(cos(b)*high.y,high.x,sin(b)*high.z)
 			for v in [p,q,r,q,s,r]:
+				var section:Vector3=low if is_equal_approx(v.y,low.x) else high
+				var ry:=maxf(section.y,0.001)
+				var rz:=maxf(section.z,0.001)
+				var dy:=maxf(high.x-low.x,0.001)
+				var nx: float=v.x/(ry*ry)
+				var nz: float=v.z/(rz*rz)
+				var slope:float=-(nx*v.x*(high.y-low.y)/ry+nz*v.z*(high.z-low.z)/rz)/dy
+				st.set_normal(Vector3(nx,slope,nz).normalized())
+				st.set_uv(Vector2(fposmod(atan2(v.z/rz,v.x/ry),TAU)/TAU,v.y))
 				st.add_vertex(v)
-	st.generate_normals()
 	var mesh := st.commit()
 	mesh_cache[key] = mesh
 	return mesh
@@ -192,6 +206,33 @@ func setup(side: int, start: Vector3, keeper: bool, number: int = 9, custom: Dic
 		model(elbow,Vector3.ZERO,forearm,skin)
 		oval(elbow,Vector3(0,-0.28,0),Vector3(0.085,0.125,0.06),Color("#d6d7c9") if keeper else skin)
 
+func begin_tackle(direction: Vector3, sliding: bool) -> bool:
+	if tackle_cooldown>0 or slide_time>0 or stamina<0.12:
+		return false
+	var d := Vector3(direction.x,0,direction.z).normalized()
+	if d==Vector3.ZERO:
+		d=facing
+	tackle_cooldown = 1.35 if sliding else 0.65
+	tackle_time = 0.25
+	if sliding:
+		slide_time=0.46
+		slide_recovery=0.40
+		slide_direction=d
+		slide_resolved=false
+		stamina=maxf(0.0,stamina-0.13)
+	else:
+		stamina=maxf(0.0,stamina-0.045)
+	return true
+
+func clear_tackle() -> void:
+	slide_time=0
+	slide_recovery=0
+	tackle_time=0
+	tackle_cooldown=0
+	slide_resolved=false
+	rig.position.y=0
+	rig.rotation.x=0
+
 func begin_kick(power: float) -> void:
 	kick_duration = lerpf(0.29,0.45,power)
 	kick_time = kick_duration
@@ -230,6 +271,23 @@ func animate(delta: float, pace: float) -> void:
 		for j in range(2):
 			arms[j].rotation.z=(2*j-1)*(0.38+reach*1.45)
 			arms[j].rotation.x=0.45
+	if not is_keeper:
+		for j in range(2):
+			arms[j].rotation.z=lerpf(arms[j].rotation.z,(2*j-1)*0.11,minf(1,delta*12))
+	if slide_time>0:
+		var envelope:=minf(1.0,minf((0.46-slide_time)*16,slide_time*12))
+		rig.rotation.x=lerpf(rig.rotation.x,-1.05*envelope,minf(1,delta*18))
+		rig.position.y=-0.50*envelope
+		legs[0].rotation.x=0.95*envelope
+		legs[1].rotation.x=0.55*envelope
+		knees[0].rotation.x=-0.12
+		knees[1].rotation.x=-0.65*envelope
+		arms[0].rotation.z=-0.85*envelope
+		arms[1].rotation.z=0.85*envelope
+	elif tackle_time>0:
+		var reach:=sin(PI*clampf(tackle_time/0.25,0,1))
+		legs[kick_leg].rotation.x=0.62*reach
+		knees[kick_leg].rotation.x=-0.28*reach
 	if kick_time > 0:
 		var t := 1.0-kick_time/kick_duration
 		var swing := lerpf(-0.65,1.05,t/0.52) if t<0.52 else lerpf(1.05,0,(t-0.52)/0.48)
@@ -239,12 +297,23 @@ func animate(delta: float, pace: float) -> void:
 		arms[1-kick_leg].rotation.x = -swing*0.45
 
 func drive(direction: Vector3, sprint: bool, delta: float) -> void:
+	tackle_cooldown=maxf(0,tackle_cooldown-delta)
+	tackle_time=maxf(0,tackle_time-delta)
+	slide_time=maxf(0,slide_time-delta)
 	var d := direction.limit_length(1.0)
 	var speed := 5.0*skill("speed")
-	if sprint and stamina > 0.08 and d.length()>0.15:
+	if slide_time>0:
+		d=slide_direction
+		speed=lerpf(2.5,7.8,slide_time/0.46)*skill("physical")
+		sprint=false
+	elif slide_recovery>0:
+		slide_recovery=maxf(0,slide_recovery-delta)
+		speed*=0.45
+		sprint=false
+	if sprint and stamina > 0.08 and d.length()>0.15 and slide_time<=0 and slide_recovery<=0:
 		speed = 7.4*skill("speed")
 		stamina = maxf(0.0, stamina-delta*0.065/skill("stamina"))
-	else:
+	elif slide_time<=0 and slide_recovery<=0:
 		stamina = minf(1.0, stamina+delta*0.035*skill("stamina"))
 	var target := d*speed
 	var horizontal := Vector3(velocity.x,0,velocity.z)

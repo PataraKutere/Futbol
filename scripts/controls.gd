@@ -15,6 +15,22 @@ var shot_hold := 0.0
 var shot_power := 0.5
 var shot_finger := -1
 var possession := ""
+# Buttons keep their touch positions while their labels/actions follow team possession.
+func defensive() -> bool:
+	return is_instance_valid(game) and game.defense_active()
+
+func action_for(button: String) -> String:
+	if not defensive():
+		return button
+	match button:
+		"PAS": return "BASKI"
+		"ARA PAS": return "KAY"
+		"ŞUT": return "ŞUT" if game.user.is_keeper else "MÜDAHALE"
+	return button
+
+func pressing() -> bool:
+	return defensive() and (fingers.values().has("BASKI") or Input.is_physical_key_pressed(KEY_V))
+
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -43,8 +59,10 @@ func _input(event: InputEvent) -> void:
 				shot_power = 0.55
 				actions.append("ŞUT")
 			KEY_C: mode=(mode+1)%3
-			KEY_E: actions.append("PAS")
-			KEY_Q: actions.append("ARA PAS")
+			KEY_E: actions.append("MÜDAHALE" if defensive() else "PAS")
+			KEY_Q: actions.append("KAY" if defensive() else "ARA PAS")
+			KEY_F: actions.append("MÜDAHALE")
+			KEY_X: actions.append("KAY")
 			KEY_R: actions.append("RESET")
 
 func touch(id: int, pos: Vector2, pressed: bool) -> void:
@@ -78,15 +96,16 @@ func touch(id: int, pos: Vector2, pressed: bool) -> void:
 	for name in btns:
 		var center: Vector2 = btns[name]*size
 		if pos.distance_to(center) < 57.0:
-			fingers[id] = name
-			if name == "DEPAR":
+			var action := action_for(name)
+			fingers[id] = action
+			if action == "DEPAR":
 				sprint = true
-			elif name == "ŞUT":
+			elif action == "ŞUT":
 				if shot_finger == -1:
 					shot_finger = id
 					shot_hold = 0.0
-			else:
-				actions.append(name)
+			elif action != "BASKI":
+				actions.append(action)
 			return
 
 func movement() -> Vector2:
@@ -170,14 +189,15 @@ func _draw() -> void:
 		draw_circle(origin+axis*49,30,Color("e1fffaca"))
 		for k in btns:
 			var center:Vector2=btns[k]*size
-			var active:=fingers.values().has(k)
+			var context_action := action_for(k)
+			var active:=fingers.values().has(context_action)
 			var strong:bool=k=="ŞUT"
 			draw_circle(center,51 if strong else 47,Color("117e70dc") if active else Color("081727b8"))
 			draw_arc(center,51 if strong else 47,0,TAU,48,mint if strong else Color("ffffffaa"),2,true)
 			if strong and shot_finger!=-1:
 				draw_arc(center,56,-PI/2,-PI/2+TAU*shot_hold,42,Color("#ffcc62"),6,true)
-			var caption:String="İSTE" if k=="PAS" and possession=="Takımında" else k
-			label_at(caption,center,18 if caption.length()>4 else 22)
+			var caption:String="İSTE" if k=="PAS" and possession=="Takımında" else context_action
+			label_at(caption,center,15 if caption.length()>6 else (18 if caption.length()>4 else 22))
 	var mid:=Vector2(size.x/2,40)
 	panel(Rect2(mid-Vector2(154,25),Vector2(308,50)),navy)
 	label_at(hud,mid,23)

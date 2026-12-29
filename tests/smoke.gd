@@ -89,6 +89,47 @@ func run() -> void:
 	check(m.request>0,"delayed pass request")
 	m.reset_ball(Vector3(0,0.12,0))
 	check(m.request==0,"cancel on restart")
+	# Defense controls must explicitly win the ball; holding pressure does not kick.
+	var defender=m.players[11]
+	m.user.position=Vector3(0,0,8)
+	m.user.facing=Vector3.FORWARD
+	m.user.clear_tackle()
+	defender.position=Vector3(0,0,6.7)
+	defender.facing=Vector3.BACK
+	m.ball.position=Vector3(0,0.12,7.3)
+	m.carrier=defender
+	m.held_time=0.1
+	check(hud.action_for("PAS")=="BASKI" and hud.action_for("ŞUT")=="MÜDAHALE" and hud.action_for("ARA PAS")=="KAY","defensive touch labels")
+	hud.touch(15,hud.btns["PAS"]*hud.size,true)
+	check(hud.pressing() and hud.actions.is_empty(),"hold pressure without accidental pass")
+	check(m.press_direction(Vector3.ZERO).length()<=1.0,"pressure assistance bounded")
+	hud.touch(15,Vector2.ZERO,false)
+	check(not hud.pressing(),"release pressure")
+	m.update_carrier(0.016)
+	check(m.carrier==defender,"no automatic user tackle")
+	check(m.begin_user_tackle(false,Vector3.FORWARD) and m.carrier==m.user,"standing ball-first tackle")
+	check(hud.action_for("PAS")=="PAS" and hud.action_for("ŞUT")=="ŞUT","attack controls restored")
+	check(not m.begin_user_tackle(false,Vector3.FORWARD),"no tackle while possessing ball")
+	m.user.clear_tackle()
+	m.user.position=Vector3(0,0,8)
+	m.ball.position=Vector3(0,0.12,6.7)
+	m.carrier=defender
+	defender.position=Vector3(0,0,6.1)
+	check(m.begin_user_tackle(true,Vector3.FORWARD) and m.user.slide_time>0,"slide starts")
+	m.user.position.z=7.5
+	check(m.resolve_user_tackle(true,Vector3.FORWARD) and m.carrier==null and m.user.slide_resolved,"slide ball-first intervention")
+	check(not m.resolve_user_tackle(true,Vector3.FORWARD),"slide contact resolves once")
+	m.user.clear_tackle()
+	m.user.position=Vector3(0,0,8)
+	defender.position=Vector3(0,0,7.32)
+	defender.facing=Vector3.FORWARD
+	m.ball.position=Vector3(0,0.12,6.7)
+	m.carrier=defender
+	check(m.begin_user_tackle(true,Vector3.FORWARD),"rear slide starts")
+	m.resolve_user_tackle(true,Vector3.FORWARD)
+	check(m.restart=="Serbest vuruş" and m.taker.team==1,"rear contact without ball is foul")
+	m.resume_play(7)
+	m.reset_ball(Vector3(0,0.12,0))
 	check(m.referee!=null and not m.players.has(m.referee),"neutral referee")
 	m.players[1].position=Vector3(0,0,-48)
 	m.snapshot(m.user)
