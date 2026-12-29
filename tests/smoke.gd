@@ -1,5 +1,6 @@
 extends SceneTree
 
+const Profile=preload("res://scripts/profile.gd")
 var failures := 0
 
 func check(ok: bool, label: String) -> void:
@@ -131,6 +132,57 @@ func run() -> void:
 		check(hud.radar_point(Vector3.ZERO)==Vector2(640,502),"radar center "+str(mode))
 	check(m.find_children("*","MultiMeshInstance3D",false,false).size()>=4,"pitch batches")
 	match_scene.queue_free()
+	await process_frame
+	var profile:=Profile.defaults()
+	check(Profile.clean({"height":500,"weight":-3,"role":"bad"}).height==200,"profile range validation")
+	check(not Profile.save(profile,"user://profile_test_06.json"),"reject empty name")
+	profile.merge({"first":"Ada","last":"Örnek","country":"Türkiye","age":17,"height":192,"weight":86,"role":"CB","number":7,"foot":"Sol","hair":2,"skin":3,"face":1,"speed":75,"defense":74},true)
+	var path:="user://profile_test_06.json"
+	check(Profile.save(profile,path),"save local profile")
+	var stored:=Profile.load_saved(path)
+	check(stored==profile,"unicode profile round trip")
+	profile["number"]=11
+	check(Profile.save(profile,path) and Profile.load_saved(path).number==11,"replace local profile")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	check(Profile.load_saved(path).is_empty(),"missing profile recovery")
+	check(Profile.rating(profile)>=35 and Profile.rating(profile)<=75,"position rating bounds")
+	var creator=load("res://creator.tscn").instantiate()
+	root.add_child(creator)
+	await process_frame
+	check(creator.fields.size()==20,"creator fields")
+	check(creator.preview.own_world_3d and is_instance_valid(creator.avatar),"live preview world")
+	creator.data=profile.duplicate()
+	creator.rebuild()
+	check(creator.avatar.jersey_number==11 and creator.avatar.kick_leg==0,"preview picks number and foot")
+	check(is_equal_approx(creator.avatar.rig.scale.y,192.0/178),"preview stature")
+	creator.queue_free()
+	await process_frame
+	Profile.current=profile
+	var custom=load("res://main.tscn").instantiate()
+	root.add_child(custom)
+	await physics_frame
+	custom.set_physics_process(false)
+	check(custom.players.size()==22 and custom.user==custom.players[7],"chosen role in 11v11")
+	check(custom.user.identity.first=="Ada" and custom.user.jersey_number==11,"saved profile in match")
+	check(custom.user.kick_leg==0 and custom.user.skill("speed")>1.1,"foot and skill")
+	check(custom.user.get_child(0).shape.height>1.9 and custom.user.rig.scale.y>1.07,"match body and collider")
+	var numbers:=[]
+	for i in range(11):
+		numbers.append(custom.players[i].jersey_number)
+	check(numbers.count(11)==1,"unique jersey numbers")
+	custom.user.begin_kick(0.8)
+	custom.user.animate(0.05,0)
+	check(custom.user.knees[0].rotation.x<0,"left foot kick animation")
+	custom.queue_free()
+	await process_frame
+	profile.role="GK"
+	Profile.current=profile
+	var keeper_match=load("res://main.tscn").instantiate()
+	root.add_child(keeper_match)
+	await physics_frame
+	check(keeper_match.user==keeper_match.players[10] and keeper_match.user.is_keeper,"goalkeeper role")
+	keeper_match.queue_free()
+	Profile.current={}
 	await process_frame
 	print("Failures: ",failures)
 	quit(1 if failures else 0)

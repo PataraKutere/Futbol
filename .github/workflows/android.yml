@@ -48,7 +48,7 @@ jobs:
           if [ -n "$TEST_KEYSTORE_B64" ]; then
             printf '%s' "$TEST_KEYSTORE_B64" | base64 -d > "$key"
           elif [ ! -s "$key" ]; then
-            if gh release view v0.4.0 >/dev/null 2>&1; then
+            if gh release view v0.5.0 >/dev/null 2>&1; then
               echo "::error::Existing test key unavailable. Restore the owner-held key; refusing to rotate the signing identity."
               exit 1
             fi
@@ -74,25 +74,25 @@ jobs:
       - name: Export signed ARM64 APK
         run: |
           set -euo pipefail
-          godot --headless --export-debug Android build/FUTBOL-0.5.0.apk
-          test -s build/FUTBOL-0.5.0.apk
+          godot --headless --export-debug Android build/FUTBOL-0.6.0.apk
+          test -s build/FUTBOL-0.6.0.apk
           signer="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
-          curl -fsSL --retry 3 https://github.com/PataraKutere/Futbol/releases/download/v0.4.0/FUTBOL-0.4.0.apk -o /tmp/previous.apk
-          for apk in /tmp/previous.apk build/FUTBOL-0.5.0.apk; do
+          curl -fsSL --retry 3 https://github.com/PataraKutere/Futbol/releases/download/v0.5.0/FUTBOL-0.5.0.apk -o /tmp/previous.apk
+          for apk in /tmp/previous.apk build/FUTBOL-0.6.0.apk; do
             "$signer" verify --print-certs "$apk" | grep 'certificate SHA-256 digest:' > "$apk.fingerprint"
             test -s "$apk.fingerprint"
           done
-          diff /tmp/previous.apk.fingerprint build/FUTBOL-0.5.0.apk.fingerprint
-          echo "Signing certificate matches 0.4.0"
-          "$signer" verify --verbose build/FUTBOL-0.5.0.apk
-          unzip -l build/FUTBOL-0.5.0.apk | grep 'lib/arm64-v8a/libgodot_android.so'
+          diff /tmp/previous.apk.fingerprint build/FUTBOL-0.6.0.apk.fingerprint
+          echo "Signing certificate matches 0.5.0"
+          "$signer" verify --verbose build/FUTBOL-0.6.0.apk
+          unzip -l build/FUTBOL-0.6.0.apk | grep 'lib/arm64-v8a/libgodot_android.so'
       - uses: actions/upload-artifact@v4
         with:
-          name: FUTBOL-0.5.0-ARM64
-          path: build/FUTBOL-0.5.0.apk
+          name: FUTBOL-0.6.0-ARM64
+          path: build/FUTBOL-0.6.0.apk
       - name: Publish test APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v0.5.0 >/dev/null 2>&1 || gh release create v0.5.0 --target "$GITHUB_SHA" --title "FUTBOL 0.5.0 Test" --notes "11e11 futbol motoru; mobil HUD, radar ve üç kamera; test imzalı APK." --prerelease
-          gh release upload v0.5.0 build/FUTBOL-0.5.0.apk --clobber
+          gh release view v0.6.0 >/dev/null 2>&1 || gh release create v0.6.0 --target "$GITHUB_SHA" --title "FUTBOL 0.6.0 Test" --notes "11e11 futbol motoru; çevrimdışı futbolcu profili, 3D önizleme ve stat entegrasyonu; test imzalı APK." --prerelease
+          gh release upload v0.6.0 build/FUTBOL-0.6.0.apk --clobber

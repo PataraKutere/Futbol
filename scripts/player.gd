@@ -23,6 +23,9 @@ var gait := 0.0
 var kick_time := 0.0
 var kick_duration := 0.36
 var kick_power := 0.0
+var identity: Dictionary = {}
+var jersey_number := 9
+var kick_leg := 1
 var shirt: Color
 var shorts: Color
 
@@ -86,7 +89,10 @@ func joint(parent: Node3D, p: Vector3) -> Node3D:
 	parent.add_child(node)
 	return node
 
-func setup(side: int, start: Vector3, keeper: bool, number: int = 9) -> void:
+func setup(side: int, start: Vector3, keeper: bool, number: int = 9, custom: Dictionary = {}) -> void:
+	identity=custom.duplicate()
+	jersey_number=number
+	kick_leg=0 if custom.get("foot","Sağ")=="Sol" else 1
 	team = side
 	home = start
 	position = start
@@ -99,34 +105,48 @@ func setup(side: int, start: Vector3, keeper: bool, number: int = 9) -> void:
 	var skins := [Color("#bd845d"),Color("#936143"),Color("#e0ae89"),Color("#734b36")]
 	var skin: Color = skins[(number+side)%skins.size()]
 	var hair := Color("#29201b") if number%3 != 0 else Color("#70503b")
+	if not custom.is_empty():
+		skin=skins[int(custom.get("skin",0))]
+		var colors: Array[Color]=[Color("#29201b"),Color("#70503b"),Color("#b59458")]
+		hair=colors[int(custom.get("hair_color",0))]
+	var stature:float=float(custom.get("height",178))/178.0
+	var bulk:float=clampf(sqrt(float(custom.get("weight",70))/70.0)/stature,0.81,1.19)
 	var trim := shirt.lightened(0.30)
 	var hit := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
-	capsule.radius = 0.25
-	capsule.height = 1.78
+	capsule.radius = 0.25*bulk
+	capsule.height = 1.78*stature
 	hit.shape = capsule
-	hit.position.y = 0.89
+	hit.position.y = 0.89*stature
 	add_child(hit)
 	collision_layer = 2
 	collision_mask = 3
 	rig = joint(self,Vector3.ZERO)
 	rig.rotation.y = 0.0 if side==0 else PI
+	rig.scale=Vector3(bulk,stature,bulk)
 	var torso := profile_mesh("jersey",[
 		Vector3(0.91,0.14,0.105),Vector3(0.94,0.17,0.12),Vector3(1.10,0.167,0.116),
 		Vector3(1.27,0.215,0.126),Vector3(1.39,0.224,0.105),Vector3(1.45,0.105,0.082)])
 	model(rig,Vector3.ZERO,torso,shirt)
 	oval(rig,Vector3(0,0.93,0),Vector3(0.34,0.22,0.24),shorts)
 	oval(rig,Vector3(0,1.46,0),Vector3(0.12,0.18,0.12),skin)
-	oval(rig,Vector3(0,1.62,0),Vector3(0.221,0.28,0.23),skin)
-	oval(rig,Vector3(0,1.71,0.025),Vector3(0.226,0.13,0.225),hair)
+	var face: int=int(custom.get("face",0))
+	var face_scale:Vector3=[Vector3(0.221,0.28,0.23),Vector3(0.246,0.258,0.23),Vector3(0.204,0.302,0.22)][face]
+	oval(rig,Vector3(0,1.62,0),face_scale,skin)
+	var hairstyle:int=int(custom.get("hair",1 if number%2==0 else 0))
+	if hairstyle!=3:
+		oval(rig,Vector3(0,1.71,0.025),Vector3(0.23,0.095 if hairstyle==0 else 0.13,0.225),hair)
+	if hairstyle==1:
+		oval(rig,Vector3(0,1.755,-0.03),Vector3(0.18,0.12,0.17),hair)
+	if hairstyle==2:
+		for n in range(5):
+			oval(rig,Vector3(-0.078+n*0.039,1.735+0.026*sin(n*1.57),0),Vector3(0.08,0.12,0.16),hair)
 	oval(rig,Vector3(0,1.61,-0.112),Vector3(0.055,0.075,0.065),skin)
 	for sign in [-1,1]:
 		oval(rig,Vector3(sign*0.111,1.62,0),Vector3(0.038,0.08,0.042),skin)
 		oval(rig,Vector3(sign*0.044,1.655,-0.105),Vector3(0.028,0.012,0.012),Color("#30221e"))
 	oval(rig,Vector3(0,1.433,0),Vector3(0.228,0.052,0.177),trim)
 	oval(rig,Vector3(-0.105,1.315,-0.107),Vector3(0.055,0.066,0.018),trim)
-	if number%2==0:
-		oval(rig,Vector3(0,1.735,-0.032),Vector3(0.213,0.12,0.173),hair)
 	oval(rig,Vector3(0,1.423,0),Vector3(0.23,0.03,0.202),shorts)
 	var label := Label3D.new()
 	label.visibility_range_end=28
@@ -177,7 +197,7 @@ func begin_kick(power: float) -> void:
 
 # Two-link sagittal leg IK. Feet alternate planted and swing phases.
 func pose_leg(index: int, forward: float, lift: float) -> void:
-	var down := HIP_Y-0.055-lift+rig.position.y
+	var down := HIP_Y-0.055-lift+rig.position.y/maxf(0.1,rig.scale.y)
 	var distance := clampf(Vector2(forward,down).length(),0.15,THIGH+SHIN-0.002)
 	var bend := acos(clampf((distance*distance-THIGH*THIGH-SHIN*SHIN)/(2*THIGH*SHIN),-1,1))
 	var hip := atan2(forward,down)+acos(clampf((THIGH*THIGH+distance*distance-SHIN*SHIN)/(2*THIGH*distance),-1,1))
@@ -211,22 +231,22 @@ func animate(delta: float, pace: float) -> void:
 	if kick_time > 0:
 		var t := 1.0-kick_time/kick_duration
 		var swing := lerpf(-0.65,1.05,t/0.52) if t<0.52 else lerpf(1.05,0,(t-0.52)/0.48)
-		legs[1].rotation.x = swing*(0.65+0.35*kick_power)
-		knees[1].rotation.x = -sin(t*PI)*0.72
-		ankles[1].rotation.x = -0.16
-		arms[0].rotation.x = -swing*0.45
+		legs[kick_leg].rotation.x = swing*(0.65+0.35*kick_power)
+		knees[kick_leg].rotation.x = -sin(t*PI)*0.72
+		ankles[kick_leg].rotation.x = -0.16
+		arms[1-kick_leg].rotation.x = -swing*0.45
 
 func drive(direction: Vector3, sprint: bool, delta: float) -> void:
 	var d := direction.limit_length(1.0)
-	var speed := 5.0
+	var speed := 5.0*skill("speed")
 	if sprint and stamina > 0.08 and d.length()>0.15:
-		speed = 7.4
-		stamina = maxf(0.0, stamina-delta*0.065)
+		speed = 7.4*skill("speed")
+		stamina = maxf(0.0, stamina-delta*0.065/skill("stamina"))
 	else:
-		stamina = minf(1.0, stamina+delta*0.035)
+		stamina = minf(1.0, stamina+delta*0.035*skill("stamina"))
 	var target := d*speed
 	var horizontal := Vector3(velocity.x,0,velocity.z)
-	var accel := 14.0 if d.length()>0.12 else 20.0
+	var accel := (14.0 if d.length()>0.12 else 20.0)*skill("physical")
 	if horizontal.length()>1.0 and d.dot(horizontal.normalized()) < 0.15:
 		accel = 19.0
 	horizontal = horizontal.move_toward(target,delta*accel)
@@ -246,3 +266,6 @@ func official() -> void:
 			node.material_override=mat(Color("#f4cf32"))
 	for label in rig.find_children("*","Label3D",true,false):
 		label.hide()
+
+func skill(key: String) -> float:
+	return 1.0+(float(identity.get(key,60))-60.0)*0.009

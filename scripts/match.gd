@@ -1,6 +1,7 @@
 extends Node3D
 
 const Player = preload("res://scripts/player.gd")
+const Profile = preload("res://scripts/profile.gd")
 const Controls = preload("res://scripts/controls.gd")
 const Football = preload("res://scripts/football.gd")
 const HALF_X := 34.0
@@ -124,6 +125,14 @@ func _ready() -> void:
 	referee.collision_mask=1
 	referee.official()
 	add_child(referee)
+	var profile:Dictionary=Profile.current
+	var user_slot:=Profile.slot(profile.get("role","ST"))
+	var numbers:=[9,7,11,8,10,6,3,4,5,2,1]
+	var desired:int=profile.get("number",numbers[user_slot])
+	var conflict:int=numbers.find(desired)
+	if conflict>=0:
+		numbers[conflict]=numbers[user_slot]
+	numbers[user_slot]=desired
 	for side in range(2):
 		var positions := [Vector2(0,1),Vector2(-21,5),Vector2(21,5),Vector2(-11,16),Vector2(11,16),Vector2(0,23),Vector2(-25,30),Vector2(-8,34),Vector2(8,34),Vector2(25,30),Vector2(0,50)]
 		if side==1:
@@ -135,10 +144,10 @@ func _ready() -> void:
 			positions[5]=Vector2(23,16)
 		for i in range(11):
 			var p := Player.new()
-			p.setup(side,Vector3(positions[i].x,0.02,positions[i].y*(1 if side==0 else -1)),i==10,[9,7,11,8,10,6,3,4,5,2,1][i])
+			p.setup(side,Vector3(positions[i].x,0.02,positions[i].y*(1 if side==0 else -1)),i==10,numbers[i] if side==0 else [9,7,11,8,10,6,3,4,5,2,1][i],profile if side==0 and i==user_slot else {})
 			add_child(p)
 			players.append(p)
-			if side==0 and i==0:
+			if side==0 and i==user_slot:
 				user = p
 	var marker := MeshInstance3D.new()
 	var ring := TorusMesh.new()
@@ -237,7 +246,7 @@ func pass_target(p: CharacterBody3D, through: bool = false) -> Vector3:
 func play_pass(p: CharacterBody3D, through: bool) -> bool:
 	var aim := pass_target(p,through)
 	var distance := flat(aim-ball.position).length()
-	return kick(p,aim,clampf(6.5+distance*0.58+(3.0 if through else 0.0),8,20),0.35 if not through else 0.85)
+	return kick(p,aim,clampf((6.5+distance*0.58+(3.0 if through else 0.0))*p.skill("pass"),8,22),0.35 if not through else 0.85)
 
 func update_carrier(delta: float) -> void:
 	touch_delay = maxf(0,touch_delay-delta)
@@ -246,7 +255,7 @@ func update_carrier(delta: float) -> void:
 			carrier = null
 		else:
 			for p in players:
-				if p.team != carrier.team and flat(p.position-ball.position).length()<0.48 and (flat(carrier.position-ball.position).length()>0.60 or held_time>0.65):
+				if p.team != carrier.team and flat(p.position-ball.position).length()<0.48*p.skill("defense") and (flat(carrier.position-ball.position).length()>0.60 or held_time>0.65):
 					carrier = p
 					break
 	if not is_instance_valid(carrier) and touch_delay<=0 and ball.position.y<0.37:
@@ -254,12 +263,12 @@ func update_carrier(delta: float) -> void:
 		for p in players:
 			var distance := flat(p.position-ball.position).length()
 			var incoming := flat(ball.linear_velocity-p.velocity).length()
-			if distance<closest and incoming<18.0 and (p!=user or distance<0.85):
+			if distance<closest and incoming<18.0*p.skill("dribble") and (p!=user or distance<0.85):
 				closest = distance
 				carrier = p
 	if is_instance_valid(carrier):
 		var pace := flat(carrier.velocity).length()
-		var lead := lerpf(0.49,1.10,clampf(pace/7.4,0,1))
+		var lead: float = lerpf(0.49,1.10,clampf(pace/7.4,0,1))/carrier.skill("dribble")
 		var target: Vector3 = carrier.position+carrier.facing*lead
 		ball.guide(target,flat(carrier.velocity),delta)
 		last_touch = carrier.team
@@ -445,7 +454,7 @@ func stop_play(kind:String, team:int, location:Vector3) -> void:
 			if d<best:
 				best=d
 				taker=p
-	if kind=="Penaltı" and team==0:
+	if kind=="Penaltı" and team==0 and not user.is_keeper:
 		taker=user
 	var sign_z := -1 if team==0 else 1
 	for p in players:
@@ -564,8 +573,18 @@ func _physics_process(delta: float) -> void:
 	for action in controls.actions:
 		match action:
 			"ŞUT":
+				if user.is_keeper and ball.position.y<2.3 and flat(ball.position-user.position).length()<1.6*user.skill("defense") and ball.linear_velocity.z>2.0:
+					ball.strike(Vector3(axis.x*0.4,0,-1),12,2.5)
+					user.save_time=0.38
+					user.save_side=signf(ball.position.x-user.position.x)
+					last_touch=0
+					carrier=null
+					cooldown=0.34
+					touch_delay=0.45
+					saves+=1
+					continue
 				var aim_x := clampf(user.position.x*0.10+axis.x*2.3,-2.65,2.65)
-				kick(user,Vector3(aim_x,0,-52.5),lerpf(14,28,shot_charge),lerpf(1.0,4.0,shot_charge),axis.x*4.0)
+				kick(user,Vector3(aim_x,0,-52.5),lerpf(14,28,shot_charge)*user.skill("shot"),lerpf(1.0,4.0,shot_charge),axis.x*4.0)
 			"PAS","ARA PAS":
 				if carrier!=null and carrier!=user and carrier.team==0:
 					request=1.25
@@ -648,3 +667,7 @@ func batch_pitch() -> void:
 			batch.material_override=material(color)
 		batch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(batch)
+
+func _unhandled_key_input(event:InputEvent) -> void:
+	if event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE:
+		get_tree().change_scene_to_file("res://creator.tscn")

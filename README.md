@@ -1,5 +1,7 @@
 # FUTBOL — Sıfırdan Efsaneye
 Android için çevrimdışı 3D futbolcu kariyer simülasyonu.
+## 0.6.0
+Futbolcu oluşturma açılış ekranı: ad, soyad, 11 milliyet seçeneği (Diğer dahil), 16–19 yaş, boy, kilo, baskın ayak, 9 mevki, forma numarası, 3 yüz, 4 saç, 4 ten ve 3 saç rengi; 7 adet düzenlenebilir 35–75 başlangıç özelliği. Önizleme maçta kullanılan aynı eklemli modeli gösterir. Profil user://footballer_v1.json dosyasına atomik geçici dosya kullanılarak kaydedilir; Futbolcum butonuyla düzenlenir. Mevki ilk 11 konumuna, boy/kilo modele ve çarpışmaya, hız/dayanıklılık/fizik harekete, pas/şut vuruşa, top sürme/savunma sahipliğe etki eder. Kaleci için ŞUT düğmesi yakın şut kurtarışı da yapar. Kariyer ve lig sistemleri henüz yok.
 ## 0.5.0
 Sağ üstten veya C ile Takip, Yayın ve Omuz arasında geçiş. Radar 22 oyuncuyu ve topu gösterir. Omuz kamerası hücum yönüne sabittir. Saha MultiMesh grupları ve uzak model ayrıntı sınırları kullanılır. 20:9 hedefi, 60 FPS cihaz ölçümü bekleniyor.
 ## 0.4.0

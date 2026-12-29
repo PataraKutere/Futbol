@@ -58,6 +58,9 @@ func touch(id: int, pos: Vector2, pressed: bool) -> void:
 		fingers.erase(id)
 		sprint = fingers.values().has("DEPAR")
 		return
+	if Rect2(size.x-inset-144,73,144,38).has_point(pos):
+		get_tree().call_deferred("change_scene_to_file","res://creator.tscn")
+		return
 	if camera_button().has_point(pos):
 		mode=(mode+1)%3
 		return
@@ -175,10 +178,16 @@ func _draw() -> void:
 	draw_circle(mid+Vector2(131,0),6,Color("#ff7474"))
 	panel(camera_button(),navy)
 	label_at(modes[mode]+"   ⇄",camera_button().get_center(),18,mint)
+	panel(Rect2(size.x-inset-144,73,144,38),navy)
+	label_at("Futbolcum",Vector2(size.x-inset-72,92),16)
 	panel(Rect2(inset,16,189,60),navy)
-	label_at("9   •   "+possession,Vector2(inset+94,37),17)
+	label_at(str(game.user.jersey_number if game else 9)+"   •   "+possession,Vector2(inset+94,37),17)
 	draw_rect(Rect2(inset+14,58,161,6),Color("#3d5160"))
 	draw_rect(Rect2(inset+14,58,161*stamina,6),mint if stamina>0.25 else Color.ORANGE)
+	if game and not game.user.identity.is_empty():
+		var identity:Dictionary=game.user.identity
+		panel(Rect2(inset,82,189,32),navy)
+		label_at(str(identity.last).left(13)+" • "+str(identity.role),Vector2(inset+94,98),16)
 	if status!="":
 		panel(Rect2(mid+Vector2(-186,33),Vector2(372,38)),navy)
 		label_at(status,mid+Vector2(0,52),17)

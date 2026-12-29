@@ -1,0 +1,264 @@
+extends Control
+const Profile=preload("res://scripts/profile.gd")
+const Player=preload("res://scripts/player.gd")
+const MATCH="res://main.tscn"
+var data:Dictionary
+var preview:SubViewport
+var stage:Node3D
+var avatar:CharacterBody3D
+var stats:Label
+var info:Label
+var fields:Dictionary={}
+var form:GridContainer
+var rotation_angle:=PI
+var touch_id:=-1
+
+func theme_setup() -> void:
+	var t:=Theme.new()
+	t.default_font_size=18
+	t.set_color("font_color","Label",Color("#e8f4f0"))
+	t.set_color("font_color","Button",Color("#e8f4f0"))
+	for kind in ["Button","OptionButton","LineEdit","SpinBox"]:
+		t.set_color("font_color",kind,Color("#e8f4f0"))
+		for state in ["normal","hover","pressed","focus"]:
+			var s:=StyleBoxFlat.new()
+			s.bg_color=Color("#162d39") if state=="normal" else Color("#254750")
+			s.set_corner_radius_all(8)
+			s.content_margin_left=12
+			s.content_margin_right=12
+			s.content_margin_top=7
+			s.content_margin_bottom=7
+			t.set_stylebox(state,kind,s)
+	theme=t
+
+func _ready() -> void:
+	data=Profile.load_saved()
+	if data.is_empty():
+		data=Profile.defaults()
+	theme_setup()
+	var bg:=ColorRect.new()
+	bg.color=Color("#0b1923")
+	add_child(bg)
+	bg.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	var margin:=MarginContainer.new()
+	add_child(margin)
+	margin.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	var padding:=32
+	if OS.get_name()=="Android":
+		var safe:=DisplayServer.get_display_safe_area()
+		var screen:=DisplayServer.screen_get_size()
+		if screen.x>0 and safe.size.x>0:
+			padding=maxi(32,ceili(maxi(safe.position.x,screen.x-safe.end.x)*size.x/screen.x)+12)
+	for side in ["left","right"]:
+		margin.add_theme_constant_override("margin_"+side,padding)
+	margin.add_theme_constant_override("margin_top",20)
+	margin.add_theme_constant_override("margin_bottom",20)
+	var root:=VBoxContainer.new()
+	root.add_theme_constant_override("separation",12)
+	margin.add_child(root)
+	var top:=HBoxContainer.new()
+	root.add_child(top)
+	var title:=Label.new()
+	title.text="FUTBOL  /  Futbolcunu oluştur"
+	title.add_theme_font_size_override("font_size",28)
+	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	top.add_child(title)
+	var body:=HBoxContainer.new()
+	body.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation",24)
+	root.add_child(body)
+	var left:=VBoxContainer.new()
+	left.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	left.size_flags_stretch_ratio=0.72
+	body.add_child(left)
+	var pv:=SubViewportContainer.new()
+	pv.stretch=true
+	pv.custom_minimum_size=Vector2(300,230)
+	pv.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	pv.mouse_filter=Control.MOUSE_FILTER_STOP
+	pv.gui_input.connect(rotate_preview)
+	left.add_child(pv)
+	preview=SubViewport.new()
+	preview.own_world_3d=true
+	preview.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+	preview.size=Vector2i(400,400)
+	pv.add_child(preview)
+	stage=Node3D.new()
+	preview.add_child(stage)
+	var world:=WorldEnvironment.new()
+	var env:=Environment.new()
+	env.background_mode=Environment.BG_COLOR
+	env.background_color=Color("#142a36")
+	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color=Color("#d1f1ee")
+	env.ambient_light_energy=0.85
+	world.environment=env
+	stage.add_child(world)
+	var light:=DirectionalLight3D.new()
+	light.rotation_degrees=Vector3(-32,145,0)
+	light.light_energy=1.45
+	stage.add_child(light)
+	var floor_mesh:=MeshInstance3D.new()
+	var disc:=CylinderMesh.new()
+	disc.top_radius=0.85
+	disc.bottom_radius=0.93
+	disc.height=0.09
+	floor_mesh.mesh=disc
+	floor_mesh.position.y=-0.045
+	var floor_mat:=StandardMaterial3D.new()
+	floor_mat.albedo_color=Color("#264c4a")
+	floor_mesh.material_override=floor_mat
+	stage.add_child(floor_mesh)
+	var camera:=Camera3D.new()
+	camera.position=Vector3(0,1.08,3.4)
+	camera.fov=43
+	stage.add_child(camera)
+	camera.look_at(Vector3(0,0.95,0))
+	camera.current=true
+	var rotation_controls:=HBoxContainer.new()
+	left.add_child(rotation_controls)
+	for direction in [-1,1]:
+		var b:=Button.new()
+		b.text="‹" if direction==-1 else "›"
+		b.custom_minimum_size=Vector2(65,42)
+		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		b.pressed.connect(func(): rotation_angle+=direction*0.45; avatar.rotation.y=rotation_angle)
+		rotation_controls.add_child(b)
+	stats=Label.new()
+	stats.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	stats.add_theme_font_size_override("font_size",20)
+	stats.modulate=Color("#72eac3")
+	left.add_child(stats)
+	var scroll:=ScrollContainer.new()
+	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	scroll.size_flags_stretch_ratio=1.28
+	body.add_child(scroll)
+	form=GridContainer.new()
+	form.columns=2
+	form.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	form.add_theme_constant_override("h_separation",14)
+	form.add_theme_constant_override("v_separation",10)
+	scroll.add_child(form)
+	line_field("first","Ad")
+	line_field("last","Soyad")
+	choice("country","Milliyet",Profile.COUNTRIES)
+	numeric("age","Yaş",16,19)
+	numeric("height","Boy (cm)",155,200)
+	numeric("weight","Kilo (kg)",48,100)
+	choice("foot","Baskın ayak",["Sağ","Sol"])
+	choice("role","Mevki",Profile.ROLES,["Santrafor","Sol kanat","Sağ kanat","Orta saha","Ön libero","Sol bek","Stoper","Sağ bek","Kaleci"])
+	numeric("number","Forma numarası",1,99)
+	choice_idx("face","Yüz",["Dengeli","Geniş","Uzun"])
+	choice_idx("hair","Saç",["Kısa","Üstü hacimli","Dalgalı","Tıraşlı"])
+	choice_idx("skin","Ten rengi",["Buğday","Orta koyu","Açık","Koyu"])
+	choice_idx("hair_color","Saç rengi",["Siyah","Kahverengi","Kumral"])
+	var labels:=["Hız","Şut","Pas","Top sürme","Savunma","Dayanıklılık","Fizik"]
+	for i in Profile.STATS.size():
+		numeric(Profile.STATS[i],labels[i],35,75)
+	var bottom:=HBoxContainer.new()
+	root.add_child(bottom)
+	info=Label.new()
+	info.text="Profil cihazında saklanır."
+	info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	info.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	bottom.add_child(info)
+	var start:=Button.new()
+	start.text="Kaydet ve maça çık"
+	start.custom_minimum_size=Vector2(242,52)
+	start.pressed.connect(start_match)
+	bottom.add_child(start)
+	rebuild()
+
+func cell(title:String) -> VBoxContainer:
+	var v:=VBoxContainer.new()
+	v.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var text:=Label.new()
+	text.text=title
+	text.modulate=Color("#adc5cd")
+	v.add_child(text)
+	form.add_child(v)
+	return v
+
+func line_field(key:String,title:String) -> void:
+	var e:=LineEdit.new()
+	e.text=data[key]
+	e.placeholder_text=title+" gir"
+	e.max_length=24
+	e.custom_minimum_size.y=43
+	e.text_changed.connect(func(value): data[key]=value)
+	cell(title).add_child(e)
+	fields[key]=e
+
+func numeric(key:String,title:String,lo:int,hi:int) -> void:
+	var field:=SpinBox.new()
+	field.min_value=lo
+	field.max_value=hi
+	field.step=1
+	field.value=data[key]
+	field.custom_minimum_size.y=43
+	field.value_changed.connect(func(value): data[key]=int(value); changed(key))
+	cell(title).add_child(field)
+	fields[key]=field
+
+func choice(key:String,title:String,values:Array,labels:Array=[]) -> void:
+	var field:=OptionButton.new()
+	for i in values.size():
+		field.add_item(str(values[i] if labels.is_empty() else labels[i]))
+	field.select(values.find(data[key]))
+	field.custom_minimum_size.y=43
+	field.item_selected.connect(func(index): data[key]=values[index]; changed(key))
+	cell(title).add_child(field)
+	fields[key]=field
+
+func choice_idx(key:String,title:String,values:Array) -> void:
+	var field:=OptionButton.new()
+	for value in values:
+		field.add_item(value)
+	field.select(data[key])
+	field.custom_minimum_size.y=43
+	field.item_selected.connect(func(index): data[key]=index; changed(key))
+	cell(title).add_child(field)
+	fields[key]=field
+
+func changed(key:String) -> void:
+	if key in ["height","weight","number","face","hair","skin","hair_color","role"]:
+		rebuild()
+	else:
+		refresh_rating()
+
+func refresh_rating() -> void:
+	stats.text="%s   •   %d GEN" % [data.role,Profile.rating(data)]
+
+func rebuild() -> void:
+	if is_instance_valid(avatar):
+		stage.remove_child(avatar)
+		avatar.queue_free()
+	avatar=Player.new()
+	avatar.setup(0,Vector3.ZERO,data.role=="GK",int(data.number),Profile.clean(data))
+	stage.add_child(avatar)
+	avatar.collision_layer=0
+	avatar.collision_mask=0
+	avatar.rotation.y=rotation_angle
+	refresh_rating()
+
+func rotate_preview(event:InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		touch_id=event.index if event.pressed else -1
+	elif event is InputEventScreenDrag and event.index==touch_id:
+		rotation_angle+=event.relative.x*0.016
+	elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		rotation_angle+=event.relative.x*0.016
+	if is_instance_valid(avatar):
+		avatar.rotation.y=rotation_angle
+
+func start_match() -> void:
+	var p:=Profile.clean(data)
+	if p.first.is_empty() or p.last.is_empty():
+		info.text="Ad ve soyad gerekli."
+		return
+	if not Profile.save(p):
+		info.text="Profil kaydedilemedi. Tekrar dene."
+		return
+	Profile.current=p
+	get_tree().change_scene_to_file(MATCH)

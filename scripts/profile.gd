@@ -1,0 +1,67 @@
+extends RefCounted
+
+const FILE := "user://footballer_v1.json"
+const ROLES := ["ST","LW","RW","CM","DM","LB","CB","RB","GK"]
+const COUNTRIES := ["Türkiye","Almanya","Fransa","İngiltere","İspanya","İtalya","Portekiz","Hollanda","Brezilya","Arjantin","Diğer"]
+const STATS := ["speed","shot","pass","dribble","defense","stamina","physical"]
+static var current: Dictionary = {}
+
+static func defaults() -> Dictionary:
+	return {"first":"", "last":"", "country":"Türkiye", "age":16, "height":178, "weight":70,
+		"foot":"Sağ", "role":"ST", "number":9, "face":0,"hair":0,"skin":0,"hair_color":0,
+		"speed":64,"shot":62,"pass":55,"dribble":61,"defense":42,"stamina":62,"physical":58}
+
+static func clean(raw: Dictionary) -> Dictionary:
+	var result := defaults()
+	for key in ["first","last"]:
+		result[key]=str(raw.get(key,"")).strip_edges().left(24)
+	for key in ["country","role","foot"]:
+		var options := COUNTRIES if key=="country" else (ROLES if key=="role" else ["Sağ","Sol"])
+		if raw.get(key) in options:
+			result[key]=raw[key]
+	var ranges := {"age":[16,19],"height":[155,200],"weight":[48,100],"number":[1,99],"face":[0,2],"hair":[0,3],"skin":[0,3],"hair_color":[0,2]}
+	for key in STATS:
+		ranges[key]=[35,75]
+	for key in ranges:
+		var value=raw.get(key,result[key])
+		if value is float or value is int:
+			result[key]=clampi(int(value),ranges[key][0],ranges[key][1])
+	return result
+
+static func save(raw: Dictionary, path: String=FILE) -> bool:
+	var value := clean(raw)
+	if value.first.is_empty() or value.last.is_empty():
+		return false
+	var temp := path+".tmp"
+	var f := FileAccess.open(temp,FileAccess.WRITE)
+	if not f:
+		return false
+	f.store_string(JSON.stringify({"schema":1,"profile":value}))
+	f.close()
+	return DirAccess.rename_absolute(ProjectSettings.globalize_path(temp),ProjectSettings.globalize_path(path))==OK
+
+static func load_saved(path: String=FILE) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var f:=FileAccess.open(path,FileAccess.READ)
+	if not f:
+		return {}
+	var data=JSON.parse_string(f.get_as_text())
+	if not data is Dictionary or data.get("schema")!=1 or not data.get("profile") is Dictionary:
+		return {}
+	var p:=clean(data.profile)
+	return p if not p.first.is_empty() and not p.last.is_empty() else {}
+
+static func slot(role: String) -> int:
+	return {"ST":0,"LW":1,"RW":2,"CM":3,"DM":5,"LB":6,"CB":7,"RB":9,"GK":10}.get(role,0)
+
+static func rating(p:Dictionary) -> int:
+	var weights: Array = {
+		"ST":[2,4,1,2,0,1,2],"LW":[4,2,1,3,0,1,1],"RW":[4,2,1,3,0,1,1],
+		"CM":[1,1,4,2,1,2,1],"DM":[1,0,3,1,4,2,1],"CB":[1,0,1,0,5,2,3],
+		"LB":[3,0,2,1,3,2,1],"RB":[3,0,2,1,3,2,1],"GK":[0,0,1,0,6,2,3]
+	}.get(p.get("role","ST"),[2,2,2,2,2,1,1])
+	var sum:=0.0
+	for i in STATS.size():
+		sum+=float(p.get(STATS[i],60))*weights[i]
+	return roundi(sum/12.0)
