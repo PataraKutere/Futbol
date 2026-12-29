@@ -1,6 +1,30 @@
 extends Control
 const Career=preload("res://scripts/career.gd")
 const League=preload("res://scripts/league.gd")
+const ICONS={
+	"ŞUT":preload("res://assets/hud/shot.svg"),
+	"PAS":preload("res://assets/hud/pass.svg"),
+	"ARA PAS":preload("res://assets/hud/through.svg"),
+	"DEPAR":preload("res://assets/hud/sprint.svg"),
+	"LOB":preload("res://assets/hud/lob.svg"),
+	"ORTA":preload("res://assets/hud/cross.svg"),
+	"BASKI":preload("res://assets/hud/press.svg"),
+	"KAY":preload("res://assets/hud/slide.svg"),
+	"MÜDAHALE":preload("res://assets/hud/tackle.svg"),
+	"KURTAR":preload("res://assets/hud/save.svg"),
+	"KAFA":preload("res://assets/hud/header.svg"),
+	"İSTE":preload("res://assets/hud/request.svg"),
+}
+const SET_PIECE_STYLES:Array[String]=["YERDEN","PLASE","GÜÇLÜ","ORTA"]
+var set_piece_style:="PLASE"
+var set_piece_contact:=Vector2.ZERO
+var set_piece_power:=0.2
+var piece_fire_id:=-1
+var piece_aim_id:=-1
+var piece_contact_id:=-1
+var piece_active_last:=false
+var action_boxes:Dictionary={}
+
 
 var axis := Vector2.ZERO
 var sprint := false
@@ -68,6 +92,21 @@ func _ready() -> void:
 	banner.tween_property(self,"banner_offset",0.0,0.32)
 
 func _process(dt: float) -> void:
+	var is_piece:=piece_active()
+	if is_piece!=piece_active_last:
+		clear_input()
+		piece_active_last=is_piece
+		if is_piece:
+			set_piece_style="PLASE"
+			set_piece_contact=Vector2.ZERO
+			set_piece_power=0.2
+	if is_piece:
+		if "piece_style" in game: set_piece_style=game.piece_style
+		if "piece_contact" in game: set_piece_contact=game.piece_contact
+		if "piece_power" in game: set_piece_power=game.piece_power
+	if is_piece and piece_fire_id!=-1:
+		set_piece_power=minf(1.0,set_piece_power+dt*0.8)
+		game.set_piece_power(set_piece_power)
 	if telemetry_enabled:
 		var now := Time.get_ticks_usec()
 		if telemetry_last_tick>0:
@@ -105,6 +144,9 @@ func _input(event: InputEvent) -> void:
 		else:
 			touch(event.index,event.position,event.pressed)
 	elif event is InputEventScreenDrag:
+		if piece_active():
+			piece_drag(event.index,event.position,event.relative)
+			return
 		if event.index==shot_finger or event.index==cross_id:
 			var displacement:Vector2=event.position-gesture_origin
 			gesture_cancelled=displacement.length()>swipe_cancel_radius
@@ -116,6 +158,10 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_SPACE:
+				if piece_active():
+					game.set_piece_power(0.55)
+					game.set_piece_fire()
+					return
 				shot_power = 0.55
 				actions.append("ŞUT")
 			KEY_L:
@@ -130,6 +176,7 @@ func _input(event: InputEvent) -> void:
 
 func touch(id: int, pos: Vector2, pressed: bool) -> void:
 	if not pressed:
+		if piece_release(id): return
 		if id==cross_id:
 			cross_id=-1
 			if not gesture_cancelled:
@@ -159,6 +206,9 @@ func touch(id: int, pos: Vector2, pressed: bool) -> void:
 		return
 	if camera_button().has_point(pos):
 		mode=(mode+1)%3
+		return
+	if piece_active():
+		piece_press(id,pos)
 		return
 	if game and game.career_match and not game.on_field:
 		return
@@ -197,6 +247,12 @@ func touch(id: int, pos: Vector2, pressed: bool) -> void:
 		actions.append(action)
 
 func cancel_finger(id:int) -> void:
+	if id==piece_fire_id:
+		piece_fire_id=-1
+	if id==piece_aim_id:
+		piece_aim_id=-1
+	if id==piece_contact_id:
+		piece_contact_id=-1
 	if id==shot_finger:
 		shot_finger=-1
 	if id==cross_id:
@@ -309,6 +365,9 @@ func layout() -> void:
 		btns[k]=(anchor+Vector2(offsets[k]))/size
 
 func clear_input() -> void:
+	piece_fire_id=-1
+	piece_aim_id=-1
+	piece_contact_id=-1
 	style=""
 	cross_id=-1
 	fingers.clear()
@@ -383,7 +442,9 @@ func _draw() -> void:
 	ball_indicator()
 	var mint:=Color("#6df1ca")
 	var navy:=Color("081727df")
-	if not game or not game.career_match or game.on_field:
+	if piece_active():
+		draw_set_piece()
+	elif not game or not game.career_match or game.on_field:
 		var origin:=stick_origin if stick_id!=-1 else Vector2(inset+122,size.y-safe_bottom-126)
 		draw_circle(origin,78,Color("06182765"))
 		draw_arc(origin,78,0,TAU,52,Color("ffffff85"),2,true)
@@ -394,23 +455,27 @@ func _draw() -> void:
 			var context_action := action_for(k)
 			var active:=fingers.values().has(context_action)
 			var strong:bool=k=="ŞUT"
-			var button_radius:float=(51.0 if strong else 47.0)*(0.94 if active else 1.0)
-			draw_circle(center,button_radius,Color("117e70f2") if active else Color("08172794"))
-			draw_arc(center,button_radius,0,TAU,48,mint if strong else Color("ffffffaa"),2,true)
+			var scale_factor:=0.94 if active else 1.0
+			var button_size:=Vector2(104,96)*scale_factor if strong else Vector2(94,90)*scale_factor
+			draw_glass(Rect2(center-button_size*0.5,button_size),active,strong)
 			if (strong and shot_finger!=-1) or (k=="ARA PAS" and cross_id!=-1):
 				var cross:bool=k=="ARA PAS"
 				var power:=cross_hold if cross else shot_hold
 				var caption_power:=style if style!="" else ("ORTA" if cross else ("HAVADAN" if shot_hold>=0.4 else "YERDEN"))
 				var color:=power_color(power,gesture_cancelled) if gesture_cancelled or style=="" else technique_color(style,power)
-				label_at("%s • %d%%"%[caption_power,roundi(power*100)],center+Vector2(0,-72),16,color)
-				draw_arc(center,56,-PI/2,-PI/2+TAU*maxf(power,0.01),42,color,6,true)
+				label_at("%s • %d%%"%[caption_power,roundi(power*100)],center+Vector2(0,-68),16,color)
+				power_strip(Rect2(center+Vector2(-44,-52),Vector2(88,5)),power,color)
+				if style=="PLASE" or style=="DIŞ":
+					var curl_color:=technique_color(style,power)
+					power_strip(Rect2(center+Vector2(-44,48),Vector2(88,4)),power,curl_color)
 			var caption:String="İSTE" if k=="PAS" and possession=="Takımında" else context_action
 			if k=="ARA PAS" and possession=="Takımında": caption="KOŞU İSTE"
 			if strong and is_instance_valid(game) and game.has_method("can_request_header") and game.can_request_header(game.user):
 				caption="KAFA"
 			if active and style!="" and context_action in ["ŞUT","ORTA"] and caption!="KAFA": caption=style
-			label_at(caption,center+Vector2(0,14),16)
-			action_mark(context_action,center-Vector2(0,11),Color.WHITE if active else mint)
+			label_at(caption,center+Vector2(0,23),15 if caption.length()>8 else 17)
+			var icon_name:=caption if ICONS.has(caption) else context_action
+			action_mark(icon_name,center-Vector2(0,10),Color.WHITE if active else mint,scale_factor)
 	var mid:=Vector2(size.x/2,40+safe_top)
 	draw_broadcast(mid+Vector2(0,banner_offset))
 	panel(camera_button(),navy)
@@ -448,7 +513,7 @@ func _draw() -> void:
 		panel(Rect2(at-Vector2(186,19),Vector2(372,38)),navy)
 		draw_rect(Rect2(at-Vector2(186,19),Vector2(4,38)),mint)
 		label_at(toast_text.left(44),at,17)
-	if game:
+	if game and not piece_active():
 		radar()
 
 func power_color(power:float,cancelled:bool=false) -> Color:
@@ -488,29 +553,119 @@ func draw_broadcast(mid:Vector2) -> void:
 	var score_ink:=Color("#ffdb7a") if score_flash>0 else Color.WHITE
 	label_at("%d  :  %d"%[game.score[0],game.score[1]],mid+Vector2(0,9),25,score_ink)
 
-func action_mark(action:String,c:Vector2,tint:Color) -> void:
-	match action:
-		"ŞUT":
-			for r in [6,14]: draw_arc(c,r,0,TAU,32,tint,2,true)
-			for d in [Vector2.UP,Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT]: draw_line(c+d*10,c+d*18,tint,2,true)
-		"DEPAR":
-			draw_colored_polygon(PackedVector2Array([c+Vector2(2,-17),c+Vector2(-11,3),c+Vector2(-2,3),c+Vector2(-5,17),c+Vector2(12,-4),c+Vector2(3,-4),c+Vector2(8,-17)]),tint)
-		"PAS":
-			draw_circle(c+Vector2(10,0),7,tint)
-			for i in [-1,0,1]: draw_line(c+Vector2(-19+abs(i)*4,i*5),c+Vector2(-1,i*5),tint,2,true)
-		"LOB","ORTA":
-			draw_arc(c+Vector2(0,7),15,PI,TAU,24,tint,2.5,true)
-			draw_circle(c+Vector2(15,7),4,tint)
-			if action=="ORTA": draw_line(c+Vector2(-15,10),c+Vector2(19,10),tint,2)
-		"ARA PAS":
-			for i in [-1,1]: draw_circle(c+Vector2(0,i*11),5,tint,false,2,true)
-			draw_dashed_line(c-Vector2(18,0),c+Vector2(18,0),tint,3,5)
-		"KAY":
-			draw_circle(c+Vector2(-10,-10),4,tint)
-			draw_polyline(PackedVector2Array([c+Vector2(-10,-4),c+Vector2(-3,7),c+Vector2(17,7)]),tint,4,true)
-			draw_line(c-Vector2(18,-13),c+Vector2(12,13),tint,2)
-		"BASKI":
-			draw_circle(c,5,tint)
-			for i in [-1,1]: draw_arc(c,14,i*PI/2-1,i*PI/2+1,16,tint,3,true)
-		_:
-			draw_polyline(PackedVector2Array([c+Vector2(-13,-11),c+Vector2(0,-15),c+Vector2(13,-11),c+Vector2(10,6),c+Vector2(0,15),c+Vector2(-10,6),c+Vector2(-13,-11)]),tint,2.5,true)
+func draw_glass(rect:Rect2,active:bool,strong:bool=false) -> void:
+	var key:="%s:%s"%[active,strong]
+	if not action_boxes.has(key):
+		var outer:=StyleBoxFlat.new()
+		outer.bg_color=Color("#126d65ed") if active else Color("#0b202de8")
+		outer.border_color=Color("#7bf5df") if strong or active else Color("#9db9cb")
+		outer.set_border_width_all(2)
+		outer.set_corner_radius_all(23)
+		outer.shadow_color=Color(0,0,0,0.38)
+		outer.shadow_size=3
+		outer.shadow_offset=Vector2(0,3)
+		var inner:=StyleBoxFlat.new()
+		inner.bg_color=Color(0,0,0,0)
+		inner.border_color=Color(1,1,1,0.22)
+		inner.set_border_width_all(1)
+		inner.set_corner_radius_all(18)
+		action_boxes[key]=[outer,inner]
+	draw_style_box(action_boxes[key][0],rect)
+	draw_style_box(action_boxes[key][1],rect.grow(-5))
+
+func power_strip(rect:Rect2,power:float,tint:Color) -> void:
+	draw_rect(rect,Color("#07141f"))
+	draw_rect(Rect2(rect.position,Vector2(rect.size.x*clampf(power,0.0,1.0),rect.size.y)),tint)
+
+func action_mark(action:String,c:Vector2,tint:Color,scale_factor:float=1.0) -> void:
+	var texture:Texture2D=ICONS.get(action,ICONS["ŞUT"])
+	var icon_size:=Vector2.ONE*40.0*scale_factor
+	draw_texture_rect(texture,Rect2(c-icon_size/2.0,icon_size),false,tint)
+
+func piece_active() -> bool:
+	return is_instance_valid(game) and game.has_method("set_piece_active") and game.set_piece_active()
+
+func piece_contact_center() -> Vector2:
+	return Vector2(inset+112,size.y-safe_bottom-124)
+
+func piece_fire_rect() -> Rect2:
+	return Rect2(size.x-inset-134,size.y-safe_bottom-156,124,110)
+
+func piece_style_rect(index:int) -> Rect2:
+	var width:=minf(112.0,(size.x-inset*2-330.0)/4.0-8.0)
+	var mid:=size.x*0.5
+	return Rect2(mid-(width+8)*2+index*(width+8)+4,size.y-safe_bottom-100,width,54)
+
+func piece_press(id:int,pos:Vector2) -> void:
+	for i in range(SET_PIECE_STYLES.size()):
+		if piece_style_rect(i).has_point(pos):
+			set_piece_style=SET_PIECE_STYLES[i]
+			game.set_piece_style(set_piece_style)
+			return
+	if pos.distance_to(piece_contact_center())<=66.0 and piece_contact_id==-1:
+		piece_contact_id=id
+		piece_update_contact(pos)
+		return
+	if piece_fire_rect().has_point(pos):
+		if piece_fire_id==-1:
+			piece_fire_id=id
+			set_piece_power=0.2
+			game.set_piece_power(set_piece_power)
+		return
+	if piece_aim_id==-1 and Rect2(Vector2(inset,114+safe_top),size-Vector2(inset*2,232+safe_top+safe_bottom)).has_point(pos):
+		piece_aim_id=id
+		game.set_piece_aim(Vector2.ZERO)
+
+func piece_update_contact(pos:Vector2) -> void:
+	set_piece_contact=((pos-piece_contact_center())/60.0).limit_length()
+	game.set_piece_contact(set_piece_contact)
+
+func piece_drag(id:int,pos:Vector2,relative:Vector2) -> void:
+	if id==piece_contact_id:
+		piece_update_contact(pos)
+	elif id==piece_aim_id:
+		game.set_piece_aim(relative)
+
+func piece_release(id:int) -> bool:
+	if id==piece_fire_id:
+		piece_fire_id=-1
+		if piece_active():
+			game.set_piece_power(set_piece_power)
+			game.set_piece_fire()
+		return true
+	if id==piece_contact_id:
+		piece_contact_id=-1
+		return true
+	if id==piece_aim_id:
+		piece_aim_id=-1
+		return true
+	return false
+
+func draw_set_piece() -> void:
+	var mint:=Color("#6df1ca")
+	var contact:=piece_contact_center()
+	panel(Rect2(contact-Vector2(94,102),Vector2(188,194)),Color("#081727df"))
+	label_at("TEMAS NOKTASI",contact+Vector2(0,-81),14,mint)
+	draw_circle(contact,60,Color("#cad7dc"))
+	draw_arc(contact,60,0,TAU,64,Color("#eff9ff"),2,true)
+	draw_arc(contact,43,0,TAU,40,Color("#82939f"),1,true)
+	draw_line(contact-Vector2(60,0),contact+Vector2(60,0),Color("#71848f"),1,true)
+	draw_line(contact-Vector2(0,60),contact+Vector2(0,60),Color("#71848f"),1,true)
+	var dot:=contact+set_piece_contact*60.0
+	draw_circle(dot,9,Color("#153242"))
+	draw_circle(dot,5,mint)
+	label_at("Sürükle: falso / yükseklik",contact+Vector2(0,78),13,Color.WHITE)
+	for i in range(SET_PIECE_STYLES.size()):
+		var rect:=piece_style_rect(i)
+		var selected:=set_piece_style==SET_PIECE_STYLES[i]
+		draw_glass(rect,selected,selected)
+		label_at(SET_PIECE_STYLES[i],rect.get_center(),16,mint if selected else Color.WHITE)
+	var fire:=piece_fire_rect()
+	if piece_fire_id!=-1:
+		fire=Rect2(fire.get_center()-fire.size*0.47,fire.size*0.94)
+	draw_glass(fire,piece_fire_id!=-1,true)
+	action_mark("ŞUT",fire.get_center()-Vector2(0,18),mint)
+	label_at("VUR",fire.get_center()+Vector2(0,16),20)
+	power_strip(Rect2(fire.position+Vector2(15,fire.size.y-16),Vector2(fire.size.x-30,6)),set_piece_power,power_color(set_piece_power))
+	label_at("GÜÇ %d%%"%roundi(set_piece_power*100),fire.get_center()-Vector2(0,68),16,mint)
+	label_at("DURAN TOP • Nişan almak için sahayı sürükle",Vector2(size.x*0.5,size.y-safe_bottom-126),16,mint)

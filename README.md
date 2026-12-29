@@ -1,5 +1,10 @@
 # FUTBOL — Sıfırdan Efsaneye
 Android için çevrimdışı 3D futbolcu kariyer simülasyonu.
+## 0.12.14 — Saha sesi, duran top, vektör HUD ve forma numarası
+- Sekiz özgün, kısa çim ayak sesi; sadece kontrol edilen futbolcunun yerde katettiği mesafede, tek kanalda değişken örnek/perde/sesle çalar. Durma, havalanma, saha dışı ve duran top sırasında adım sesi durur. Tribün ambiyansı korunur, yorgun nefes aralığı değişken ve duruşta sessizdir.
+- Takımının korner/frikik/ofsayt vuruşunda sahayı tek parmakla sürükleyip kamerayı ve hedef yönünü çevir; YERDEN, PLASE, GÜÇLÜ veya ORTA tipini seç. Top kesitinde alt/üst temas yükselişi, sağ/sol temas gerçek fiziksel falsoyu belirler. VUR'a basılı tut ve bırak. Nişan başlayınca açıkça vurmadan top otomatik kullanılmaz. Tek çizimlik noktalı yörünge önizlemesi aynı başlangıç hızı, yerçekimi, sürüklenme ve spin hesabını kullanır.
+- Sağ aksiyonlar özgün 128×128 tek renk SVG ikonlu cam çerçeve; güç ve kavis barı, basılı durum, güvenli ekran alanı ve çoklu dokunmatik korunur. Forma numaraları 320×48 blok dokudan 2048×512 antialias vektör dokusuna geçer, ortak R8 mipmap atlas aynı iskeletli forma shader'ını kullanır.
+- Önceki eşikler ve kariyer schema1/save_version3 korunur; duran top nişan verileri aktif maç kaydına isteğe bağlı eklenir. 1080p Vulkan yazılımsal ekran görüntüsü ayrı görsel kontrol, fiziksel POCO X6 Pro FPS/akustik doğrulaması değildir.
 ## 0.12.13 — Karar anları, hava topu ve yayın HUD
 - Seçme ve profesyonel lig maçlarındaki gerçek performans, taktik hedefleri ve yorgunluk üzerinden yeni karar anları açar. Dinlenme seçmeleri erteler veya lig maçını oyuncusuz simüle eder; kişisel maç/XP yazmaz. Hafif sakatlıkla oynamak geçici fizik, hız ve dayanıklılık kaybı getirir. Schema 1 kayıt biçimi korunur; save_version 3 varsayılanlarıyla eski kariyerler açılır.
 - Hava topunun inişi, gerçek top sürüklenmesi, yerçekimi ve falsoyla öngörülür. Sarı zemin halkası süre azaldıkça küçülür; duran top hedefi mavi gösterilir. Yakın hava topunda ŞUT/MÜDAHALE düğmesi KAFA olarak görünür. Zıplamanın fiziksel yayı ile topun başa temas mesafesi ve yüksekliği uyuşmadan vuruş gerçekleşmez.

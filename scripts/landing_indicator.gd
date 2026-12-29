@@ -13,6 +13,7 @@ static func predict(origin:Vector3,velocity:Vector3,spin:float) -> Dictionary:
 	var p:=origin
 	var v:=velocity
 	var dt:=1.0/60.0
+	var damping:float=float(ProjectSettings.get_setting("physics/3d/default_linear_damp",0.1))
 	var t:=0.0
 	if p.y<=Football.RADIUS+0.055 and v.y<=0.8:
 		return {"point":Vector3(p.x,0,p.z),"seconds":0.0}
@@ -22,6 +23,7 @@ static func predict(origin:Vector3,velocity:Vector3,spin:float) -> Dictionary:
 		planar+=Vector3.UP.cross(planar)*spin*(0.052 if absf(spin)>3.0 else 0.028)*dt
 		spin=move_toward(spin,0,dt*1.8)
 		v=Vector3(planar.x,v.y-9.8*dt,planar.z).limit_length(Football.MAX_SPEED)
+		v*=maxf(0.0,1.0-damping*dt)
 		var before:=p
 		p+=v*dt
 		t+=dt

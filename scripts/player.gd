@@ -63,18 +63,42 @@ var anim_bridge:=AnimBridge.new()
 static var kits:Dictionary={}
 static var digit_sheet:ImageTexture
 static var shirt_shader:Shader
-static func make_digits() -> ImageTexture:
-	# Five-column athletic numerals, padded cells prevent mip bleed.
-	var rows:=[[14,27,27,27,27,27,14],[6,14,6,6,6,6,15],[30,3,3,14,24,24,31],[30,3,3,14,3,3,30],[3,7,15,27,31,3,3],[31,24,24,30,3,3,30],[14,24,24,30,27,27,14],[31,3,6,6,12,12,12],[14,27,27,14,27,27,14],[14,27,27,15,3,3,14]]
-	var img:=Image.create(320,48,false,Image.FORMAT_R8)
-	img.fill(Color.BLACK)
-	for n in 10:
-		for y in 7:
-			for x in 5:
-				if int(rows[n][y]) & (16>>x):
-					img.fill_rect(Rect2i(n*32+6+x*4,3+y*6,4,6),Color.WHITE)
+# Original continuous vector outlines, rasterized once to a high resolution
+# single-channel atlas. All athletes share this one texture and shader.
+const DIGIT_ATLAS_WIDTH:=2048
+const DIGIT_ATLAS_HEIGHT:=512
+const DIGIT_CELL_WIDTH:=192
+const DIGIT_PATHS:PackedStringArray=[
+	"M32 21 Q18 21 18 35 L18 125 Q18 139 32 139 L68 139 Q82 139 82 125 L82 35 Q82 21 68 21 Z",
+	"M29 43 L51 22 L51 139 M28 139 L75 139",
+	"M18 45 L18 34 Q18 21 31 21 L69 21 Q82 21 82 35 L82 64 Q82 71 75 78 L24 119 Q18 124 18 132 L18 139 L82 139",
+	"M19 21 L67 21 Q82 21 82 36 L82 64 Q82 80 66 80 L43 80 M66 80 Q82 80 82 95 L82 124 Q82 139 67 139 L19 139",
+	"M68 139 L68 21 M68 21 L17 96 L84 96",
+	"M81 21 L21 21 L21 78 L65 78 Q82 78 82 95 L82 123 Q82 139 65 139 L19 139",
+	"M80 21 L35 21 Q18 21 18 38 L18 122 Q18 139 35 139 L65 139 Q82 139 82 122 L82 97 Q82 81 65 81 L18 81",
+	"M18 21 L82 21 L39 139",
+	"M33 21 L67 21 Q82 21 82 36 L82 63 Q82 80 67 80 L33 80 Q18 80 18 63 L18 36 Q18 21 33 21 Z M33 80 L67 80 Q82 80 82 96 L82 124 Q82 139 67 139 L33 139 Q18 139 18 124 L18 96 Q18 80 33 80 Z",
+	"M82 79 L35 79 Q18 79 18 63 L18 38 Q18 21 35 21 L65 21 Q82 21 82 38 L82 122 Q82 139 65 139 L21 139"
+]
+
+static func make_digit_image() -> Image:
+	var svg:="<svg xmlns='http://www.w3.org/2000/svg' width='%d' height='%d' viewBox='0 0 %d %d'>"%[DIGIT_ATLAS_WIDTH,DIGIT_ATLAS_HEIGHT,DIGIT_ATLAS_WIDTH,DIGIT_ATLAS_HEIGHT]
+	svg+="<rect width='100%' height='100%' fill='black'/>"
+	# Padding on every cell keeps each digit isolated at distant mip levels.
+	for n in DIGIT_PATHS.size():
+		svg+="<g transform='translate(%d 0) scale(1.92 3.2)'><path d='%s' fill='none' stroke='white' stroke-width='16' stroke-linecap='square' stroke-linejoin='round'/></g>"%[n*DIGIT_CELL_WIDTH,DIGIT_PATHS[n]]
+	svg+="</svg>"
+	var img:=Image.new()
+	var err:=img.load_svg_from_string(svg)
+	if err!=OK:
+		push_error("Number atlas SVG rasterization failed: %s"%err)
+		return img
+	img.convert(Image.FORMAT_R8)
 	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
+	return img
+
+static func make_digits() -> ImageTexture:
+	return ImageTexture.create_from_image(make_digit_image())
 
 func kit(tint:Color) -> ShaderMaterial:
 	var key:=[tint,jersey_number]
@@ -95,10 +119,14 @@ func kit(tint:Color) -> ShaderMaterial:
 			float trim=1.0-smoothstep(0.005,0.014,abs(local.y-1.02));
 			ALBEDO=mix(team_color.rgb*(0.88+0.20*band),vec3(0.88),trim*0.65);
 			float count=shirt_no>=10 ? 2.0 : 1.0;
-			vec2 q=vec2(local.x/0.116+count*0.5,(1.365-local.y)/0.208);
+			vec2 q=vec2(local.x/0.128+count*0.5,(1.395-local.y)/0.255);
 			float digit=float(q.x<1.0 && count>1.0 ? shirt_no/10 : shirt_no%10);
-			vec2 uv=vec2((digit+0.125+fract(q.x)*0.75)*0.1,q.y);
-			float mark=texture(digits,uv).r;
+			// Keep the sampled footprint continuous across a two-digit seam.
+			// The 2048×512 R8 atlas contains ten padded 192×512 cells.
+			vec2 uv=vec2((digit+fract(q.x))*192.0/2048.0,q.y);
+			vec2 grad_x=dFdx(q)*vec2(192.0/2048.0,1.0);
+			vec2 grad_y=dFdy(q)*vec2(192.0/2048.0,1.0);
+			float mark=textureGrad(digits,uv,grad_x,grad_y).r;
 			if(local.z>0.01 && q.x>=0.0 && q.x<count && q.y>0.0 && q.y<1.0){
 				ALBEDO=mix(ALBEDO,ink.rgb,mark);
 			}

@@ -7,6 +7,7 @@ const League = preload("res://scripts/league.gd")
 const Controls = preload("res://scripts/controls.gd")
 const Football = preload("res://scripts/football.gd")
 const Landing=preload("res://scripts/landing_indicator.gd")
+const SetPieceTarget=preload("res://scripts/set_piece_target.gd")
 const SceneLoading=preload("res://scripts/scene_loading.gd")
 const HALF_X := 34.0
 const HALF_Z := 52.5
@@ -14,6 +15,7 @@ var players: Array[CharacterBody3D] = []
 var user: CharacterBody3D
 var ball: RigidBody3D
 var landing_indicator:Node3D
+var set_piece_guide:Node3D
 var player_marker:Label3D
 var marker_tween:Tween
 var camera: Camera3D
@@ -225,6 +227,8 @@ func _ready() -> void:
 	add_child(ball)
 	landing_indicator=Landing.new()
 	add_child(landing_indicator)
+	set_piece_guide=SetPieceTarget.new()
+	add_child(set_piece_guide)
 	add_child(sounds)
 	ball.max_contacts_reported=4
 	ball.contact_monitor=true
@@ -1124,6 +1128,14 @@ func team_step(dt: float) -> void:
 var referee: CharacterBody3D
 var flagged := []
 var restart := ""
+var piece_style:="PLASE"
+var piece_contact:=Vector2.ZERO
+var piece_power:=0.62
+var piece_yaw:=0.0
+var piece_pitch:=0.0
+var piece_engaged:=false
+var piece_fire:=false
+var piece_idle:=0.0
 var wait_time := 0.0
 var taker: CharacterBody3D
 var spot := Vector3.ZERO
@@ -1166,6 +1178,9 @@ func stop_play(kind:String, team:int, location:Vector3) -> void:
 	if kind=="Penaltı" and team==0 and not user.is_keeper and on_field:
 		taker=user
 	arrange_restart(kind,team)
+	reset_set_piece()
+	if set_piece_active():
+		wait_time=maxf(wait_time,2.35 if taker!=user else 1.35)
 	for p in players:
 		p.velocity=Vector3.ZERO
 		p.clear_tackle()
@@ -1174,22 +1189,122 @@ func stop_play(kind:String, team:int, location:Vector3) -> void:
 	notice=controls.status
 	notice_time=1.5
 
+func set_piece_active() -> bool:
+	return restart in ["Korner","Serbest vuruş","Ofsayt"] and is_instance_valid(taker) and is_instance_valid(user) and taker.team==user.team and on_field
+
+func reset_set_piece() -> void:
+	piece_style="ORTA" if restart=="Korner" else "PLASE"
+	piece_contact=Vector2.ZERO
+	piece_power=0.62
+	piece_yaw=0.0
+	piece_pitch=0.0
+	piece_engaged=false
+	piece_fire=false
+	piece_idle=0.0
+	if is_instance_valid(set_piece_guide): set_piece_guide.clear_path()
+
+func engage_piece() -> bool:
+	if not set_piece_active() or piece_fire:
+		return false
+	piece_engaged=true
+	piece_idle=18.0
+	return true
+
+func set_piece_style(style:String) -> void:
+	if style in ["YERDEN","PLASE","GÜÇLÜ","ORTA"] and engage_piece():
+		piece_style=style
+
+func set_piece_contact(contact:Vector2) -> void:
+	if engage_piece():
+		piece_contact=contact.limit_length(1.0)
+
+func set_piece_aim(delta:Vector2) -> void:
+	if engage_piece():
+		piece_yaw=clampf(piece_yaw-delta.x*0.005,-1.40,1.40)
+		piece_pitch=clampf(piece_pitch-delta.y*0.004,-0.40,0.55)
+
+func set_piece_power(power:float) -> void:
+	if engage_piece():
+		piece_power=clampf(power,0.20,1.0)
+
+func set_piece_fire() -> void:
+	if engage_piece():
+		piece_fire=true
+		wait_time=minf(wait_time,0.12)
+
+func manual_piece_plan() -> Dictionary:
+	return SetPieceTarget.plan(spot,restart_dir,piece_yaw,piece_power,piece_contact,piece_style,taker.team,restart,taker.kick_leg)
+
+func piece_preview(dt:float) -> void:
+	if not is_instance_valid(taker):
+		return
+	if set_piece_active():
+		var plan:=manual_piece_plan()
+		set_piece_guide.update_path(spot,plan.velocity,plan.spin)
+		var end:Vector3=set_piece_guide.endpoint
+		if absf(end.x)<=34.0 and absf(end.z)<=52.5:
+			landing_indicator.show_restart(end)
+		else:
+			landing_indicator.hide()
+	else:
+		var plan:=restart_plan(taker==user and not controls.actions.is_empty())
+		var projected:=flat(plan.aim-spot).normalized()*float(plan.power)+Vector3.UP*float(plan.lift)
+		landing_indicator.show_restart_target(spot,projected)
+
 func resume_play(dt:float) -> void:
 	wait_time-=dt
 	previous_mode=-1
-	camera.position=taker.position-restart_dir*6.4+Vector3.UP*(4.6 if restart in ["Korner","Taç","Aut"] else 2.9)
-	camera.fov=57
-	camera.look_at(spot+restart_dir*6+Vector3.UP*0.65)
+	var active:=set_piece_active()
+	var direction:=restart_dir.rotated(Vector3.UP,piece_yaw) if active else restart_dir
+	if active:
+		var height:=4.3+piece_pitch*3.3
+		var cam_pos:=spot-direction*7.3+Vector3.UP*height
+		camera.position=cam_pos
+		camera.fov=63.0
+		camera.look_at(spot+direction*7.0+Vector3.UP*(0.65+piece_pitch*1.9))
+	else:
+		camera.position=taker.position-restart_dir*6.4+Vector3.UP*(4.6 if restart in ["Korner","Taç","Aut"] else 2.9)
+		camera.fov=57
+		camera.look_at(spot+restart_dir*6+Vector3.UP*0.65)
 	var manual:bool=taker==user and not controls.actions.is_empty()
-	if wait_time>0 or (taker==user and not manual and wait_time> -4):
+	if active and piece_engaged:
+		piece_idle=maxf(0.0,piece_idle-dt)
+		if not piece_fire:
+			return
+		if wait_time>0.0:
+			return
+	elif wait_time>0 or (taker==user and not manual and wait_time> -4):
 		return
 	ball.freeze=false
 	if is_instance_valid(landing_indicator): landing_indicator.hide()
+	if is_instance_valid(set_piece_guide): set_piece_guide.clear_path()
 	cooldown=0
-	var plan:=restart_plan(manual)
-	kick(taker,plan.aim,plan.power,plan.lift,0,plan.kind)
+	var plan:=manual_piece_plan() if active and piece_engaged else restart_plan(manual)
+	var target:CharacterBody3D=null
+	if active and piece_engaged:
+		taker.position=flat(spot)-Vector3(plan.direction)*0.82
+		taker.facing=plan.direction
+		taker.rig.rotation.y=atan2(-taker.facing.x,-taker.facing.z)
+		# Intended receiver selected at predicted landing rather than straight-line aim.
+		if plan.kind=="pass":
+			var estimate:=SetPieceTarget.forecast(spot,plan.velocity,plan.spin)
+			var best:=INF
+			for teammate in players:
+				if teammate==taker or teammate.team!=taker.team or teammate.is_keeper: continue
+				var gap:=flat(teammate.position-estimate.endpoint).length_squared()
+				if gap<best:
+					best=gap
+					target=teammate
+	var accepted:=kick(taker,plan.aim,plan.power,plan.lift,float(plan.get("spin",0.0)),plan.kind,target)
+	if not accepted:
+		ball.freeze=true
+		return
+	if active and piece_engaged:
+		taker.technique="GÜÇ" if piece_style=="GÜÇLÜ" else piece_style
+		taker.anim_bridge.technique=taker.technique
 	restart=""
 	controls.actions.clear()
+	reset_set_piece()
 
 func restart_plan(manual:bool=false) -> Dictionary:
 	var dz := -1 if taker.team==0 else 1
@@ -1414,7 +1529,7 @@ func suspend_match() -> void:
 	var athletes:Array=[]
 	for p in players:
 		athletes.append({"position":p.position,"velocity":p.velocity,"stamina":p.stamina,"facing":p.facing})
-	Career.session["resume"]={"clock":clock,"score":score.duplicate(),"half":half,"on_field":on_field,"sub_at":sub_at,"stats":career_stats.duplicate(true),"athletes":athletes,"ball":ball.position,"velocity":ball.linear_velocity,"spin":ball.spin,"carrier":players.find(carrier),"restart":restart,"spot":spot,"taker":players.find(taker),"wait":wait_time,"width":attack_width.duplicate(),"tempo":attack_tempo.duplicate(),"rng":match_rng.state,"tactics":tactic_profiles.duplicate(),"intended":players.find(intended_receiver),"release":players.find(release_player),"receive_window":receive_window,"touch_delay":touch_delay,"cooldown":cooldown,"claim_lock":claim_lock,"pass_pending":pass_pending,"pressured_pending":pressured_pending,"last_kicker":players.find(last_kicker),"assisted":players.find(assisted_player),"user_shot_pending":user_shot_pending,"last_pass_distance":last_pass_distance,"pass_awaited":pass_awaited,"last_pass_side":last_pass_side,"flagged":flagged.map(func(p):return players.find(p))}
+	Career.session["resume"]={"clock":clock,"score":score.duplicate(),"half":half,"on_field":on_field,"sub_at":sub_at,"stats":career_stats.duplicate(true),"athletes":athletes,"ball":ball.position,"velocity":ball.linear_velocity,"spin":ball.spin,"carrier":players.find(carrier),"restart":restart,"spot":spot,"taker":players.find(taker),"wait":wait_time,"restart_dir":restart_dir,"set_piece":{"style":piece_style,"contact":Vector2(piece_contact),"power":piece_power,"yaw":piece_yaw,"pitch":piece_pitch,"engaged":piece_engaged,"idle":piece_idle},"width":attack_width.duplicate(),"tempo":attack_tempo.duplicate(),"rng":match_rng.state,"tactics":tactic_profiles.duplicate(),"intended":players.find(intended_receiver),"release":players.find(release_player),"receive_window":receive_window,"touch_delay":touch_delay,"cooldown":cooldown,"claim_lock":claim_lock,"pass_pending":pass_pending,"pressured_pending":pressured_pending,"last_kicker":players.find(last_kicker),"assisted":players.find(assisted_player),"user_shot_pending":user_shot_pending,"last_pass_distance":last_pass_distance,"pass_awaited":pass_awaited,"last_pass_side":last_pass_side,"flagged":flagged.map(func(p):return players.find(p))}
 	if not Career.save_resume():
 		controls.status="Maç kaydedilemedi • Tekrar dene"
 		return
@@ -1450,6 +1565,18 @@ func restore_match() -> void:
 	spot=d.spot
 	taker=players[d.taker] if d.taker>=0 else null
 	wait_time=d.wait
+	restart_dir=d.get("restart_dir",flat(spot-taker.position).normalized() if is_instance_valid(taker) else Vector3.FORWARD)
+	if restart_dir.is_zero_approx(): restart_dir=Vector3.FORWARD
+	reset_set_piece()
+	var saved_piece:Dictionary=d.get("set_piece",{})
+	if set_piece_active() and not saved_piece.is_empty():
+		piece_style=str(saved_piece.get("style",piece_style))
+		piece_contact=saved_piece.get("contact",Vector2.ZERO)
+		piece_power=clampf(float(saved_piece.get("power",0.62)),0.20,1.0)
+		piece_yaw=clampf(float(saved_piece.get("yaw",0.0)),-1.40,1.40)
+		piece_pitch=clampf(float(saved_piece.get("pitch",0.0)),-0.40,0.55)
+		piece_engaged=bool(saved_piece.get("engaged",false))
+		piece_idle=clampf(float(saved_piece.get("idle",18.0)),0.0,18.0)
 	attack_width.assign(d.width)
 	attack_tempo.assign(d.tempo)
 	match_rng.state=d.rng
@@ -1495,6 +1622,7 @@ func leave_match() -> void:
 
 func _physics_process(delta: float) -> void:
 	if finished:
+		sounds.stop_footsteps()
 		if career_match:
 			if controls.actions.has("PAS") or controls.actions.has("RESET"):
 				leave_match()
@@ -1509,10 +1637,8 @@ func _physics_process(delta: float) -> void:
 		controls.actions.clear()
 		return
 	if restart!="":
-		if is_instance_valid(landing_indicator) and is_instance_valid(taker):
-			var plan:=restart_plan(taker==user and not controls.actions.is_empty())
-			var projected:=flat(plan.aim-spot).normalized()*float(plan.power)+Vector3.UP*float(plan.lift)
-			landing_indicator.show_restart_target(spot,projected)
+		sounds.stop_footsteps()
+		piece_preview(delta)
 		resume_play(delta)
 		return
 	clock += delta
@@ -1556,6 +1682,7 @@ func _physics_process(delta: float) -> void:
 				user.begin_feint(feint_direction)
 		previous_manual=manual
 		user.drive(press_direction(manual),sprinting,delta)
+		sounds.footsteps(user.position,user.is_on_floor() and user.jump_height<=0.035 and user.slide_time<=0 and user.dive_time<=0,delta)
 		resolve_header(user)
 		sounds.fatigue(user.stamina,flat(user.velocity).length(),delta)
 		if user.slide_time>0 and not user.slide_resolved:
@@ -1563,6 +1690,7 @@ func _physics_process(delta: float) -> void:
 			if restart!="":
 				return
 	else:
+		sounds.stop_footsteps()
 		controls.actions.clear()
 	shot_charge = controls.shot_power
 	if carrier!=null:
