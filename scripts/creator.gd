@@ -49,7 +49,7 @@ func theme_setup() -> void:
 	theme=t
 
 func _ready() -> void:
-	data=Profile.load_saved()
+	data=Profile.load_saved(Profile.save_path)
 	if data.is_empty():
 		fresh=true
 		data=Profile.defaults()
@@ -354,7 +354,7 @@ func start_match() -> void:
 		info.text="Top ayağa inerken yeşil düğmeye dokun."
 		next_drop()
 		return
-	if not Profile.save(p):
+	if not Profile.save(p,Profile.save_path):
 		info.text="Profil kaydedilemedi. Tekrar dene."
 		return
 	Profile.current=p
@@ -431,3 +431,7 @@ func step_drill(dt:float) -> void:
 	stats.text="Pas %d/5   •   Şut %d/5   •   %d GEN" % [accuracy[0],accuracy[1],Profile.rating(data)]
 	info.text="Top sürme %d   •   Pas %d   •   Şut %d" % [data.dribble,data.pass,data.shot]
 	start.text="Kaydet ve kariyere geç"
+
+func _notification(what:int)->void:
+	if what==NOTIFICATION_WM_GO_BACK_REQUEST:
+		get_tree().call_deferred("change_scene_to_file","res://entry.tscn" if Profile.current.is_empty() else "res://career.tscn")

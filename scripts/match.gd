@@ -913,22 +913,7 @@ func stop_play(kind:String, team:int, location:Vector3) -> void:
 				taker=p
 	if kind=="Penaltı" and team==0 and not user.is_keeper and on_field:
 		taker=user
-	var sign_z := -1 if team==0 else 1
-	for p in players:
-		if p==taker:
-			continue
-		if kind=="Penaltı" and p.is_keeper and p.team!=team:
-			p.position=Vector3(0,0,sign_z*52.2)
-		elif kind=="Penaltı" and p.position.z*sign_z>32:
-			p.position.z=sign_z*31
-		elif p.team!=team and flat(p.position-spot).length()<9.15:
-			var away:=flat(p.position-spot).normalized()
-			if away==Vector3.ZERO:
-				away=Vector3.RIGHT
-			p.position=Vector3(clampf(spot.x+away.x*9.2,-33,33),0,clampf(spot.z+away.z*9.2,-51,51))
-	taker.position=Vector3(spot.x,0,spot.z-sign_z*0.65)
-	if kind=="Korner" or kind=="Taç":
-		taker.position.x=spot.x-signf(spot.x)*0.45
+	arrange_restart(kind,team)
 	for p in players:
 		p.velocity=Vector3.ZERO
 		p.clear_tackle()
@@ -940,8 +925,9 @@ func stop_play(kind:String, team:int, location:Vector3) -> void:
 func resume_play(dt:float) -> void:
 	wait_time-=dt
 	previous_mode=-1
-	camera.position=taker.position+Vector3(0,10,14)
-	camera.look_at(taker.position)
+	camera.position=taker.position-restart_dir*6.4+Vector3.UP*(4.6 if restart in ["Korner","Taç","Aut"] else 2.9)
+	camera.fov=57
+	camera.look_at(spot+restart_dir*6+Vector3.UP*0.65)
 	var manual:bool=taker==user and not controls.actions.is_empty()
 	if wait_time>0 or (taker==user and not manual and wait_time> -4):
 		return
@@ -1013,6 +999,14 @@ var match_kind:=""
 
 func bench_start() -> void:
 	on_field=false
+	speed_button=Button.new()
+	speed_button.position=Vector2(48,102)
+	speed_button.custom_minimum_size=Vector2(216,60)
+	speed_button.add_theme_font_size_override("font_size",21)
+	controls.add_child(speed_button)
+	base_ticks=Engine.physics_ticks_per_second
+	bench_speed(1)
+	speed_button.pressed.connect(func():bench_speed(1 if rate==4 else rate*2))
 	sub_at=175.0 if Career.current.trust<45 else 155.0
 	var n:=99
 	for p in players:
@@ -1034,6 +1028,8 @@ func bench_start() -> void:
 func enter_from_bench() -> void:
 	if on_field or not is_instance_valid(substitute):
 		return
+	bench_speed(1)
+	speed_button.hide()
 	var old_pos:=substitute.position
 	if carrier==substitute:
 		carrier=null
@@ -1338,6 +1334,123 @@ func batch_pitch() -> void:
 		batch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(batch)
 
-func _unhandled_key_input(event:InputEvent) -> void:
-	if event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE:
+var speed_button:Button
+var base_ticks:int
+var rate:=1
+var exit_dialog:ConfirmationDialog
+var restart_dir:=Vector3.FORWARD
+
+func bench_speed(n:int)->void:
+	if on_field or not is_instance_valid(speed_button): return
+	rate=n
+	Engine.physics_ticks_per_second=base_ticks*n
+	Engine.time_scale=float(n)
+	speed_button.text="Yedek   •   %d×   ▸▸"%n
+
+func _exit_tree()->void:
+	if rate!=1:
+		Engine.time_scale=1
+		Engine.physics_ticks_per_second=base_ticks
+
+func _notification(what:int)->void:
+	if what==NOTIFICATION_WM_GO_BACK_REQUEST and is_inside_tree():
+		back_request()
+
+func _unhandled_key_input(event:InputEvent)->void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_ESCAPE:
+		back_request()
+
+func back_request()->void:
+	if finished:
 		leave_match()
+		return
+	if is_instance_valid(exit_dialog):
+		exit_dialog.hide()
+		return
+	controls.clear_input()
+	exit_dialog=ConfirmationDialog.new()
+	exit_dialog.process_mode=Node.PROCESS_MODE_ALWAYS
+	add_child(exit_dialog)
+	exit_dialog.title="Maç duraklatıldı"
+	exit_dialog.dialog_text="Maçtan ayrılmak istiyor musun?" + (" Kariyerin etkilenecek." if career_match else "")
+	exit_dialog.ok_button_text="Ayrıl"
+	exit_dialog.cancel_button_text="Devam et"
+	exit_dialog.visibility_changed.connect(func():
+		if not exit_dialog.visible:
+			get_tree().paused=false
+			exit_dialog.queue_free()
+	)
+	exit_dialog.confirmed.connect(leave_match)
+	get_tree().paused=true
+	exit_dialog.popup_centered()
+
+func arrange_restart(kind:String,team:int)->void:
+	var z:= -1.0 if team==0 else 1.0
+	var origin:=flat(spot)
+	var goal:=Vector3(0,0,52.5*z)
+	var target:=goal
+	if kind=="Korner": target.z=45*z
+	if kind=="Taç": target=Vector3(0,0,clampf(origin.z+z*10,-48,48))
+	restart_dir=(target-origin).normalized()
+	if restart_dir.is_zero_approx(): restart_dir=Vector3(0,0,z)
+	var side:=Vector3(-restart_dir.z,0,restart_dir.x)
+	var wall:=0
+	if kind=="Serbest vuruş" and origin.distance_to(goal)<33:
+		wall=4 if absf(origin.x)<17 else 2
+	var counts:=[0,0]
+	var occupied:Array[Vector3]=[origin-restart_dir*0.82]
+	for p in players:
+		var attack:bool=p.team==team
+		var pos:Vector3=p.home
+		if p==taker:
+			pos=origin-restart_dir*0.82
+		elif p.is_keeper:
+			pos=Vector3(0,0,(-48 if attack else 50)*z)
+			if not attack:
+				pos.x=clampf(origin.x*0.075,-1.6,1.6)
+				if kind=="Penaltı": pos=goal*0.996
+		elif kind=="Santra":
+			if not attack and pos.length()<9.2: pos=pos.normalized()*9.3
+		else:
+			var i:int=counts[p.team]
+			counts[p.team]+=1
+			var lane:float=[0,-1,1,-2,2,-3,3,-4,4,-5][i]
+			if kind=="Penaltı":
+				pos=Vector3(lane*2.3,0,(29 if attack else 31)*z)
+			elif not attack and i<wall:
+				pos=origin+restart_dir*9.4+side*(i-(wall-1)*0.5)*0.85
+			elif kind=="Korner" or wall>0:
+				var j:=i if attack else i-wall
+				if j<5:
+					pos=Vector3(lane*2.8,0,z*((43 if attack else 45)-j%2*3))
+				else:
+					pos=Vector3(lane*4,0,z*(32 if not attack else 22)-z*(j-5)*5)
+			elif kind=="Taç" and i<3:
+				pos=origin+Vector3(-signf(origin.x)*(7 if attack else 10),0,lane*8)
+			else:
+				pos.z=pos.z*0.62+origin.z*0.44+z*(5 if attack else 10)
+				pos.x=pos.x*0.85+origin.x*0.2
+			pos.x=clampf(pos.x,-32,32)
+			pos.z=clampf(pos.z,-49,49)
+			var minimum:=3.0 if attack or kind=="Taç" else 9.2
+			if origin.distance_to(pos)<minimum:
+				var away:Vector3=(pos-origin).normalized()
+				if away.is_zero_approx(): away=restart_dir
+				pos=origin+away*(minimum+0.1)
+				if absf(pos.x)>33 or absf(pos.z)>51:
+					pos=origin+(-origin).normalized()*(minimum+0.2)
+		if p!=taker:
+			var initial:=pos
+			for k in range(32):
+				var valid:=true
+				for other in occupied:
+					if other.distance_to(pos)<0.79:
+						valid=false
+						break
+				if valid and (attack or kind in ["Taç","Penaltı"] or origin.distance_to(pos)>=9.15): break
+				var candidate:=initial+Vector3(cos(k*2.4),0,sin(k*2.4))*(1.1+0.32*k)
+				pos=Vector3(clampf(candidate.x,-33,33),0,clampf(candidate.z,-51,51))
+			occupied.append(pos)
+		p.position=pos
+		p.facing=restart_dir if p==taker else (origin-pos).normalized()
+		p.rig.rotation.y=atan2(-p.facing.x,-p.facing.z)

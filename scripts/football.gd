@@ -52,7 +52,7 @@ func _ready() -> void:
 func _process(_dt:float) -> void:
 	var cam:=get_viewport().get_camera_3d()
 	if cam:
-		var size_factor:=clampf(cam.global_position.distance_to(global_position)*0.062,1.0,1.85)
+		var size_factor:=clampf(cam.global_position.distance_to(global_position)*0.050,1.0,1.35)
 		shell.scale=Vector3.ONE*size_factor
 
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:

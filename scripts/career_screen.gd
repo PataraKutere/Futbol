@@ -9,7 +9,7 @@ var info:Label
 
 func _ready() -> void:
 	if Profile.current.is_empty():
-		Profile.current=Profile.load_saved()
+		Profile.current=Profile.load_saved(Profile.save_path)
 	if Profile.current.is_empty():
 		get_tree().call_deferred("change_scene_to_file","res://creator.tscn")
 		return
@@ -32,12 +32,18 @@ func _ready() -> void:
 	margin.add_theme_constant_override("margin_top",18)
 	margin.add_theme_constant_override("margin_bottom",18)
 	var scroll:=ScrollContainer.new()
+	scroll.scroll_deadzone=10
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	margin.add_child(scroll)
 	content=VBoxContainer.new()
 	content.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	content.add_theme_constant_override("separation",12)
 	scroll.add_child(content)
+	var up:=button(self,"↑  Başa",func():scroll.scroll_vertical=0)
+	up.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT)
+	up.position-=Vector2(inset+14,22)
+	up.hide()
+	scroll.get_v_scroll_bar().value_changed.connect(func(value):up.visible=value>120)
 	render()
 
 func label(parent:Control,value:String,px:int=19,color:=Color("#e8f4f0")) -> Label:
@@ -92,6 +98,7 @@ func render() -> void:
 	content.add_child(top)
 	var title:=label(top,"KARİYERİM",29)
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	button(top,"Kariyer seç",select_slot).size_flags_horizontal=Control.SIZE_SHRINK_END
 	var edit:=button(top,"Futbolcum",func():get_tree().change_scene_to_file("res://creator.tscn"))
 	edit.size_flags_horizontal=Control.SIZE_SHRINK_END
 	var row:=HBoxContainer.new()
@@ -310,3 +317,17 @@ func launch() -> void:
 		get_tree().change_scene_to_file("res://main.tscn")
 	else:
 		info.text="Maç başlatılamadı."
+
+func select_slot()->void:
+	get_tree().call_deferred("change_scene_to_file","res://entry.tscn")
+
+func _notification(what:int)->void:
+	if what==NOTIFICATION_WM_GO_BACK_REQUEST:
+		select_slot()
+
+func _enter_tree()->void:
+	get_tree().node_added.connect(allow_scroll)
+
+func allow_scroll(node:Node)->void:
+	if is_instance_valid(content) and node is Control and content.is_ancestor_of(node) and node.mouse_filter==Control.MOUSE_FILTER_STOP:
+		node.mouse_filter=Control.MOUSE_FILTER_PASS

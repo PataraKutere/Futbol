@@ -5,6 +5,7 @@ const ROLES := ["ST","LW","RW","CM","DM","LB","CB","RB","GK"]
 const COUNTRIES := ["Türkiye","Almanya","Fransa","İngiltere","İspanya","İtalya","Portekiz","Hollanda","Brezilya","Arjantin","Diğer"]
 const STATS := ["speed","shot","pass","dribble","defense","stamina","physical"]
 static var current: Dictionary = {}
+static var save_path:=FILE
 
 static func defaults() -> Dictionary:
 	return {"first":"", "last":"", "country":"Türkiye", "age":16, "height":178, "weight":70,

@@ -281,6 +281,35 @@ func run() -> void:
 		check(m.camera.is_position_in_frustum(m.user.position+Vector3.UP),"camera framing "+str(mode))
 		check(hud.radar_point(Vector3.ZERO)==Vector2(640,502),"radar center "+str(mode))
 	check(m.find_children("*","MultiMeshInstance3D",false,false).size()>=4,"pitch batches")
+	var menu=load("res://scripts/entry.gd")
+	check(menu.slot_path(Profile.FILE,1)==Profile.FILE and menu.slot_path(Career.FILE,1)==Career.FILE,"original save paths retained")
+	check(menu.slot_path(Profile.FILE,2)!=menu.slot_path(Profile.FILE,3),"separate profiles")
+	var temp_profile:="user://smoke_slot9_profile.json"
+	var temp_state:="user://smoke_slot9_state.json"
+	var scratch:=Profile.defaults()
+	scratch.first="Test"
+	scratch.last="Slot"
+	check(Profile.save(scratch,temp_profile) and Career.save({},temp_state),"temporary slot created")
+	check(menu.erase_slot(temp_profile,temp_state) and not FileAccess.file_exists(temp_profile) and not FileAccess.file_exists(temp_state),"slot reset removes both files")
+	m.back_request()
+	check(paused and m.exit_dialog.visible,"back pauses match")
+	m.back_request()
+	check(not paused,"cancel back resumes play")
+	for team in [0,1]:
+		var z:= -1 if team==0 else 1
+		for kind in ["Serbest vuruş","Korner","Taç","Penaltı","Aut"]:
+			var place:Vector3={"Serbest vuruş":Vector3(4,0,30*z),"Korner":Vector3(33.9,0,52.4*z),"Taç":Vector3(-34,0,12*z),"Penaltı":Vector3(0,0,41.5*z),"Aut":Vector3(0,0,-47*z)}[kind]
+			m.stop_play(kind,team,place)
+			m.resume_play(0.01)
+			check((m.camera.position-m.taker.position).dot(m.restart_dir)<-6 and m.camera.is_position_in_frustum(m.spot),"behind taker "+kind+str(team))
+			var wall:=0
+			var spaced:=true
+			for player in m.players:
+				for teammate9 in m.players:
+					if teammate9!=player and teammate9.position.distance_to(player.position)<0.78: spaced=false
+				if player.team!=team and absf(player.position.distance_to(place)-9.4)<0.16: wall+=1
+			check(spaced,"restart spacing "+kind+str(team))
+			if kind=="Serbest vuruş": check(wall>=4,"defensive wall")
 	match_scene.queue_free()
 	await process_frame
 	var profile:=Profile.defaults()
@@ -422,7 +451,12 @@ func run() -> void:
 	check(not bench.on_field and bench.players.size()==22 and not bench.players.has(bench.user),"bench preserves 11v11")
 	check(bench.user.identity.speed==old_value+1,"trained attributes applied in actual career scene")
 	var sub=bench.substitute
+	var ticks:=Engine.physics_ticks_per_second
+	bench.speed_button.pressed.emit()
+	bench.speed_button.pressed.emit()
+	check(Engine.time_scale==4 and Engine.physics_ticks_per_second==ticks*4,"bench speed preserves physics step")
 	bench.enter_from_bench()
+	check(Engine.time_scale==1 and Engine.physics_ticks_per_second==ticks and not bench.speed_button.visible,"normal speed at substitution")
 	check(bench.on_field and bench.players.size()==22 and bench.players.has(bench.user) and not bench.players.has(sub),"real player substitution")
 	bench.record_kick(bench.user,"pass")
 	bench.carrier=bench.players[1]
@@ -459,6 +493,12 @@ func run() -> void:
 	root.add_child(hub)
 	await process_frame
 	check(is_instance_valid(hub.content) and hub.content.get_child_count()>=3,"career hub renders")
+	var scroller:ScrollContainer=hub.content.get_parent()
+	check(hub.content.get_child(1).get_child(0).mouse_filter==Control.MOUSE_FILTER_PASS,"panel forwards drags to scroll view")
+	scroller.scroll_vertical=250
+	var up_button:Button=hub.get_child(2)
+	up_button.pressed.emit()
+	check(scroller.scroll_vertical==0,"jump to top")
 	hub.queue_free()
 	await process_frame
 	check(Career.begin(),"next career fixture")

@@ -1,5 +1,7 @@
 # FUTBOL — Sıfırdan Efsaneye
 Android için çevrimdışı 3D futbolcu kariyer simülasyonu.
+## 0.12.9
+Üç kariyer yuvası, onaylı sıfırlama ve maçta geri tuşuyla duraklatma. Yedekken 1×, 2× ve 4× seçilebilir. Oyuna girince normal hıza dönülür. Duran toplarda yeni diziliş ve vuruş arkası kamera. Uzak planda daha küçük top ve kariyer ekranında başa dönüş.
 ## 0.12.8
 Forma numarası artık ayrı Label3D yerine sırt yüzeyinde gölgelendiriciyle basılır. Yeni profilde top sektirmeden sonra beş hareketli pas ve beş şut hedefi gelir. Sarı işaretle zamanlama yap. Son pas puanı 42 + yuvarlanmış sektirme başarısı / 2 + isabet başına 4, şut 42 + isabet başına 4. Eski profiller yeniden sınanmaz.
 ## 0.12.7
