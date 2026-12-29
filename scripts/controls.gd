@@ -99,7 +99,7 @@ func touch(id: int, pos: Vector2, pressed: bool) -> void:
 		return
 	if Rect2(size.x-inset-144,73,144,38).has_point(pos):
 		if game:
-			game.leave_match()
+			game.suspend_match()
 		else:
 			get_tree().call_deferred("change_scene_to_file","res://creator.tscn")
 		return
