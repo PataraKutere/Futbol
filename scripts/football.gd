@@ -1,10 +1,11 @@
 extends RigidBody3D
+const Tuning=preload("res://scripts/match_tuning.gd")
 
-const RADIUS := 0.11
-const MASS := 0.43
-const GROUND_DRAG := 1.35
-const AIR_DRAG := 0.012
-const MAX_SPEED := 31.0
+const RADIUS := Tuning.BALL_RADIUS
+const MASS := Tuning.BALL_MASS
+const GROUND_DRAG := Tuning.BALL_GROUND_DRAG
+const AIR_DRAG := Tuning.BALL_AIR_DRAG
+const MAX_SPEED := Tuning.BALL_MAX_SPEED
 var shell:=Node3D.new()
 var spin := 0.0
 
@@ -16,8 +17,8 @@ func _ready() -> void:
 	collision_layer = 4
 	collision_mask = 1
 	var pm := PhysicsMaterial.new()
-	pm.friction = 0.48
-	pm.bounce = 0.45
+	pm.friction = Tuning.BALL_FRICTION
+	pm.bounce = Tuning.BALL_BOUNCE
 	physics_material_override = pm
 	var col := CollisionShape3D.new()
 	var sphere := SphereShape3D.new()
@@ -74,7 +75,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 func strike(direction: Vector3, speed: float, loft: float, curl: float = 0.0) -> void:
 	var desired := direction.normalized()*speed+Vector3.UP*loft
 	apply_central_impulse((desired-linear_velocity)*mass)
-	spin = clampf(curl,-9,9)
+	spin = clampf(curl,-Tuning.BALL_SPIN_MAX,Tuning.BALL_SPIN_MAX)
 	angular_velocity = Vector3.UP*spin+Vector3.UP.cross(direction)*speed/RADIUS*0.45
 
 func guide(target: Vector3, carrier_velocity: Vector3, delta: float) -> void:

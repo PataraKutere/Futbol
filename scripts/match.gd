@@ -6,6 +6,7 @@ const Career = preload("res://scripts/career.gd")
 const League = preload("res://scripts/league.gd")
 const Controls = preload("res://scripts/controls.gd")
 const Football = preload("res://scripts/football.gd")
+const Tuning=preload("res://scripts/match_tuning.gd")
 const Landing=preload("res://scripts/landing_indicator.gd")
 const SetPieceTarget=preload("res://scripts/set_piece_target.gd")
 const SceneLoading=preload("res://scripts/scene_loading.gd")
@@ -434,8 +435,8 @@ func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, cur
 		last_pass_distance=flat(target-ball.position).length()
 	elif kind=="shot":
 		match_shots[p.team]+=1
-	ball.strike(d,clampf(strength,3,29),loft,curl)
-	p.begin_kick(clampf(strength/29.0,0,1),flat(p.position-ball.position).length(),kind,queued_style if p==user else "")
+	ball.strike(d,clampf(strength,Tuning.KICK_MIN_SPEED,Tuning.KICK_MAX_SPEED),loft,curl)
+	p.begin_kick(clampf(strength/Tuning.KICK_MAX_SPEED,0,1),flat(p.position-ball.position).length(),kind,queued_style if p==user else "")
 	sounds.play("shot" if kind=="shot" else "pass")
 	if p==user: impact=1.0 if kind=="shot" else 0.42
 	last_touch = p.team
@@ -490,8 +491,7 @@ func pass_target(p: CharacterBody3D, through: bool = false, intent: Vector3 = Ve
 
 func pass_speed(distance:float, quality:float=1.0) -> float:
 	# Preserve a receiving speed at the target, accounting for rolling resistance.
-	var arriving:=lerpf(5.5,11.0,smoothstep(12.0,42.0,distance))
-	return clampf(sqrt(4.6*maxf(0.0,distance)+arriving*arriving)*clampf(quality,0.90,1.15),7.0,23.0)
+	return Tuning.pass_speed(distance,quality)
 
 func play_pass(p: CharacterBody3D, through: bool, intent: Vector3 = Vector3.ZERO, lob:bool=false) -> bool:
 	var receiver:=select_pass_receiver(p,through,intent)
@@ -502,16 +502,16 @@ func play_pass(p: CharacterBody3D, through: bool, intent: Vector3 = Vector3.ZERO
 		var duration:=clampf(0.65+dist*0.038,0.65,2.35)
 		var launch:float=(exp(Football.AIR_DRAG*dist)-1.0)/(Football.AIR_DRAG*duration)
 		return kick(p,aim,clampf(launch,3.0,28.0),4.95*duration,0,"pass",receiver)
-	return kick(p,aim,speed+(1.0 if through else 0.0),0.12 if not through else 0.30,0.0,"pass",receiver)
+	return kick(p,aim,speed+(Tuning.PASS_THROUGH_BONUS if through else 0.0),Tuning.PASS_GROUND_LOFT if not through else Tuning.PASS_THROUGH_LOFT,0.0,"pass",receiver)
 
 var queued_style:=""
 func shot_direction(input:Vector3) -> Vector3:
 	var manual:=flat(input if input.length()>0.12 else user.facing).normalized()
 	var goal:=flat(Vector3(0,0,-52.5)-ball.position)
-	if manual.z>=-0.01 or manual.dot(goal.normalized())<cos(deg_to_rad(25.0)): return manual
+	if manual.z>=-0.01 or manual.dot(goal.normalized())<cos(deg_to_rad(Tuning.SHOT_ASSIST_ANGLE_DEG)): return manual
 	var x:=ball.position.x+manual.x*goal.z/manual.z
 	var assisted:=Vector3(clampf(x,-3.25,3.25)-ball.position.x,0,goal.z).normalized()
-	return manual.lerp(assisted,0.30).normalized()
+	return manual.lerp(assisted,Tuning.SHOT_ASSIST_BLEND).normalized()
 
 func queue_user_kick(action:String, direction:Vector3, power:float) -> void:
 	queued_style=controls.style
@@ -540,13 +540,13 @@ func try_queued_kick(dt:float) -> void:
 			dir=dir.rotated(Vector3.UP,sin(clock*11.0)*clampf(1.20-user.skill("shot"),0,0.5)*0.025)
 		var aim_deviation:=rad_to_deg(acos(clampf(manual_aim.dot(dir),-1,1))) if manual_aim.length()>0.5 else 0.0
 		var target:=ball.position+dir*clampf(flat(Vector3(0,0,-52.5)-ball.position).length(),1,45)
-		var speed:=clampf(lerpf(17.0,28.5,queued_power)*user.skill("shot"),12,29)
-		var lift:=0.45
-		if queued_power>=0.4:
+		var speed:=Tuning.shot_speed(queued_power,user.skill("shot"))
+		var lift:=Tuning.SHOT_LOW_LOFT
+		if queued_power>=Tuning.SHOT_AIR_THRESHOLD:
 			var distance:=flat(target-ball.position).length()
 			var t:=clampf((exp(Football.AIR_DRAG*distance)-1.0)/(Football.AIR_DRAG*speed),0.24,1.6)
 			var height:=lerpf(0.72,1.93,(queued_power-0.4)/0.6)
-			lift=clampf((height-ball.position.y)/t+4.98*t,3.1,8.7)
+			lift=clampf((height-ball.position.y)/t+4.98*t,Tuning.SHOT_LOFT_MIN,Tuning.SHOT_LOFT_MAX)
 		var foot:=1.0 if user.kick_leg==1 else -1.0
 		var spin:=0.0
 		if carrier==null and ball.position.y>0.55 and ball.linear_velocity.y<0: queued_style="VOLE"
@@ -944,8 +944,7 @@ func distribute(p: CharacterBody3D, sign_z: float) -> void:
 			notice_time=1.1
 
 func keeper_depth(b:Vector3, side:float) -> float:
-	var approach:=1.0-smoothstep(5.0,21.0,52.5+b.z*side)
-	return 50.5-approach*1.65*(1.0-smoothstep(5.0,16.0,absf(b.x)))
+	return Tuning.keeper_depth(b,side)
 
 func forecast_crossing(b:Vector3, v:Vector3, plane:float) -> Vector3:
 	var t:=clampf((plane-b.z)/v.z,0,1.5) if absf(v.z)>0.01 else 0.0
@@ -956,7 +955,7 @@ func forecast_crossing(b:Vector3, v:Vector3, plane:float) -> Vector3:
 	return Vector3(b.x+v.x*(plane-b.z)/v.z+bend.x if absf(v.z)>0.01 else b.x,maxf(0.11,b.y+v.y*t-4.9*t*t),plane)
 
 func glove_contact(p:CharacterBody3D,b:Vector3,v:Vector3,dt:float) -> bool:
-	var extension:=smoothstep(0.0,0.18,p.dive_time)
+	var extension:=smoothstep(0.0,Tuning.KEEPER_DIVE_EXTENSION,p.dive_time)
 	var hand:=p.position+Vector3(p.glove_side*extension*1.32,lerpf(1.12,clampf(p.save_height,0.35,1.95),extension)+p.jump_height,0)
 	var closest:=Geometry3D.get_closest_point_to_segment(hand,b-v*dt,b)
 	return closest.distance_to(hand)<=p.reach_radius+Football.RADIUS
@@ -970,36 +969,36 @@ func keeper_step(p: CharacterBody3D, side: float, dt: float) -> void:
 	var target := Vector3(clampf(b.x*0.38,-2.45,2.45),0,-side*depth)
 	var goal:=forecast_crossing(b,v,-side*52.5)
 	var intercept:=forecast_crossing(b,v,p.position.z)
-	if incoming and t>=-0.05 and t<0.30 and absf(goal.x)<4.1 and p.save_time<=0:
+	if incoming and t>=Tuning.KEEPER_REACT_EARLY and t<Tuning.KEEPER_REACT_TIME and absf(goal.x)<Tuning.KEEPER_GOAL_REACH_X and p.save_time<=0:
 		if p.dive_time==0:
 			p.glove_side=clampf((intercept.x-p.position.x)/1.32,-1,1)
 			p.save_height=intercept.y
-		p.dive_time=minf(0.28,p.dive_time+dt)
+		p.dive_time=minf(Tuning.KEEPER_DIVE_DURATION,p.dive_time+dt)
 	else:
 		p.dive_time=0
-	p.jump_height=move_toward(p.jump_height,clampf(p.save_height-1.95,0,0.48)*smoothstep(0.0,0.18,p.dive_time),dt*3.5)
+	p.jump_height=move_toward(p.jump_height,clampf(p.save_height-1.95,0,0.48)*smoothstep(0.0,Tuning.KEEPER_DIVE_EXTENSION,p.dive_time),dt*3.5)
 	if t>0 and t<0.85:
 		target.x=clampf(intercept.x,-2.8,2.8)
 	elif absf(b.z+side*52.5)<5 and absf(b.x)<4:
 		target=b
-	p.drive((flat(target-p.position)*2.5).limit_length(),incoming,dt)
+	p.drive((flat(target-p.position)*Tuning.KEEPER_MOVE_SPEED_FACTOR).limit_length(),incoming,dt)
 	p.rig.rotation.y=0 if side<0 else PI
 	p.facing=Vector3(0,0,side)
 	var offset:=flat(b-p.position)
-	if incoming and p.save_time<=0 and ((offset.length()<0.83 and b.y<1.76) or glove_contact(p,b,v,dt)) and absf(b.z)<52.5 and touch_delay<0.32:
-		ball.strike(Vector3(0.65 if b.x>=0 else -0.65,0,side),10,2)
+	if incoming and p.save_time<=0 and ((offset.length()<Tuning.KEEPER_DIRECT_REACH and b.y<Tuning.KEEPER_DIRECT_HEIGHT) or glove_contact(p,b,v,dt)) and absf(b.z)<52.5 and touch_delay<0.32:
+		ball.strike(Vector3(0.65 if b.x>=0 else -0.65,0,side),Tuning.KEEPER_CLEAR_SPEED,Tuning.KEEPER_CLEAR_LOFT)
 		last_touch=p.team
 		if career_match:
 			if user_shot_pending and absf(goal.x)<3.55 and goal.y<2.33:
 				career_stats.on_target+=1
 			close_touch()
 		p.save_height=b.y
-		p.save_time=0.38
+		p.save_time=Tuning.KEEPER_SAVE_TIME
 		p.save_side=signf(offset.x)
 		p.begin_save(p.save_side)
 		carrier=null
-		cooldown=0.34
-		touch_delay=0.45
+		cooldown=Tuning.KEEPER_SAVE_COOLDOWN
+		touch_delay=Tuning.KEEPER_TOUCH_DELAY
 		saves+=1
 	elif carrier==p and held_time>0.35 and cooldown<=0:
 		distribute(p,side)
@@ -1083,7 +1082,7 @@ func team_step(dt: float) -> void:
 					pass
 				elif (in_box or open_edge_shot) and (clearance(p.position,p.team)>0.95 or p.position.z*side>40):
 					var keeper=players[21 if p.team==0 else 10]
-					if kick(p,Vector3(-2.2 if keeper.position.x>=0 else 2.2,0,side*52.5),24,1.5,0,"shot") and not in_box:
+					if kick(p,Vector3(-2.2 if keeper.position.x>=0 else 2.2,0,side*52.5),Tuning.SHOT_AI_POWER,Tuning.SHOT_AI_LOFT,0,"shot") and not in_box:
 						last_long_shot[p.team]=clock
 				elif (danger and held_time>1.30 and open_lane<2.2) or (flat(p.velocity).length()<0.85 and held_time>1.0) or (held_time>3.7*attack_tempo[p.team]*float(policy.tempo) and p.position.z*side<26) or (request>0 and p.team==0):
 					distribute(p,side)
