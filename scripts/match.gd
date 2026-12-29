@@ -587,6 +587,8 @@ func update_carrier(delta: float) -> void:
 		var pace:=flat(carrier.velocity).length()
 		var heading:Vector3=flat(carrier.velocity).normalized() if pace>1.2 else carrier.facing
 		var offset:Vector3=carrier.dribble_offset(heading,pace)
+		if carrier==user and feint_time>0:
+			offset=offset.lerp(feint_direction*0.62,clampf(feint_time/0.24,0.0,1.0))
 		# Let the rigid body coast between foot contacts at running speed.
 		var contact:float=pow(absf(cos(carrier.phase*TAU)),4.0)
 		var control:float=lerpf(1.0,0.72+contact*1.18,smoothstep(1.5,5.0,pace))
@@ -1001,6 +1003,10 @@ var substitute:CharacterBody3D
 var user_slot_index:=0
 var sub_at:=0.0
 var match_rng:=RandomNumberGenerator.new()
+var feint_cooldown:=0.0
+var feint_time:=0.0
+var feint_direction:=Vector3.ZERO
+var previous_manual:=Vector3.ZERO
 var attack_width: Array[float]=[1.0,1.0]
 var attack_tempo: Array[float]=[1.0,1.0]
 var career_stats:=Career.events()
@@ -1235,7 +1241,22 @@ func _physics_process(delta: float) -> void:
 	if on_field:
 		var manual := Vector3(axis.x,0,axis.y)
 		user.charge_pose=(maxf(0.85,controls.shot_hold) if controls.style=="GÜÇ" else controls.shot_hold) if controls.shot_finger!=-1 and carrier==user else 0.0
-		user.drive(press_direction(manual),controls.sprint or Input.is_physical_key_pressed(KEY_SHIFT),delta)
+		var sprinting:bool=controls.sprint or Input.is_physical_key_pressed(KEY_SHIFT)
+		feint_cooldown=maxf(0.0,feint_cooldown-delta)
+		feint_time=maxf(0.0,feint_time-delta)
+		if carrier==user and sprinting and feint_cooldown<=0 and flat(user.velocity).length()>3.5 and manual.length()>0.65 and previous_manual.length()>0.65 and manual.normalized().dot(previous_manual.normalized())<0.60:
+			var pressure_speed:=0.0
+			for opponent in players:
+				if opponent.team!=user.team and flat(opponent.position-user.position).length()<3.0:
+					pressure_speed=maxf(pressure_speed,flat(opponent.velocity-user.velocity).length())
+			var timing:=absf(cos(user.phase*TAU))
+			var chance:=clampf(0.40+0.30*timing+0.20*user.skill("dribble")-0.035*pressure_speed,0.20,0.90)
+			feint_cooldown=1.1
+			if match_rng.randf()<chance:
+				feint_time=0.24
+				feint_direction=manual.normalized()
+		previous_manual=manual
+		user.drive(press_direction(manual),sprinting,delta)
 		if user.slide_time>0 and not user.slide_resolved:
 			resolve_user_tackle(true,user.slide_direction)
 			if restart!="":
