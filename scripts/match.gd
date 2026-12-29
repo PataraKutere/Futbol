@@ -767,7 +767,7 @@ func offside_line(team:int) -> float:
 func dribble_lane(p:CharacterBody3D,side:float) -> Vector3:
 	# Select a reachable local lane through open grass. A fixed distant goal
 	# cannot steer around the first defender and makes carriers collide.
-	var goal:=Vector3(p.position.x*0.64,0,side*50.0)
+	var goal:=Vector3(p.position.x*0.82,0,side*50.0) # carry along available flank before cutting inside
 	var forward:=flat(goal-p.position).normalized()
 	var best:=goal
 	var best_score:float=-INF
@@ -948,7 +948,8 @@ func team_step(dt: float) -> void:
 				if gap<best_gap:
 					best_gap=gap
 					support[defending]=candidate
-	for p in players:
+	for slot in range(players.size()):
+		var p:CharacterBody3D=players[slot]
 		if p==user:
 			continue
 		ai_active_count+=1
@@ -962,7 +963,7 @@ func team_step(dt: float) -> void:
 		var wing := signf(p.home.x)
 		var deep := absf(p.home.z)>=30
 		var press: bool = p==pressers[p.team] and not (carrier==null and is_instance_valid(intended_receiver) and receive_window>0 and intended_receiver.team==p.team and intended_receiver!=p)
-		var cache_id:=p.get_instance_id()
+		var cache_id:int=slot
 		var far:bool=p!=carrier and p!=intended_receiver and not press and p!=support[p.team] and flat(p.position-b).length_squared()>32.0*32.0 and flat(p.position-user.position).length_squared()>30.0*30.0
 		if far and ai_targets.has(cache_id) and ai_tick%3!=cache_id%3:
 			target=ai_targets[cache_id]
@@ -975,9 +976,9 @@ func team_step(dt: float) -> void:
 			var danger := clearance(p.position,p.team)<2.9
 			var open_lane:float=clearance(target,p.team)
 			if cooldown<=0 and held_time>0.18:
-				var in_box:=p.position.z*side>34.3 and absf(p.position.x)<15
+				var in_box:=p.position.z*side>35.5 and absf(p.position.x)<15
 				var goal_direction:=flat(Vector3(0,0,side*52.5)-p.position).normalized()
-				var open_edge_shot:bool=p.position.z*side>27.0 and absf(p.position.x)<12 and held_time>0.85 and p.facing.dot(goal_direction)>0.65 and (danger or open_lane<2.3)
+				var open_edge_shot:bool=p.position.z*side>28.5 and absf(p.position.x)<11 and held_time>1.1 and p.facing.dot(goal_direction)>0.72 and danger and open_lane<2.3
 				if (in_box or open_edge_shot) and (clearance(p.position,p.team)>0.95 or p.position.z*side>40):
 					var keeper=players[21 if p.team==0 else 10]
 					kick(p,Vector3(-2.2 if keeper.position.x>=0 else 2.2,0,side*52.5),24,1.5,0,"shot")
@@ -988,8 +989,8 @@ func team_step(dt: float) -> void:
 		elif carrier!=null and carrier.team==p.team:
 			# Retain width and staggered supporting lines instead of collapsing all players onto the ball.
 			var role_depth:=absf(p.home.z)
-			var advance:=15.0 if role_depth<10.0 else (6.0 if role_depth<27.0 else -14.0)
-			var progress:float=clampf(b.z*side+advance,-43.0,44.0)
+			var advance:=17.0 if role_depth<10.0 else (9.0 if role_depth<27.0 else -12.0)
+			var progress:float=clampf(b.z*side+advance,-43.0,46.0)
 			if role_depth<27:
 				progress=minf(progress,maxf(b.z*side,offside_line(p.team))-0.6)
 			target=Vector3(p.home.x*0.92*attack_width[p.team]*float(policy.width)+b.x*0.16,0,side*progress)
