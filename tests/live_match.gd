@@ -62,6 +62,28 @@ func run() -> void:
 	check(m.user.stamina<0.99,"sprint consumes stamina")
 	check(m.clock>time_before+0.8,"live match clock advances")
 	check(m.players.size()==22 and m.camera.position.is_finite() and m.ball.position.is_finite(),"live world remains valid")
+	# Real shot from the edge of the area with the goalkeeper wrong-footed.
+	for i in range(m.players.size()):
+		var p=m.players[i]
+		p.position=Vector3(22 if i%2==0 else -22,0.02,10+float(i%5)*4)
+		p.velocity=Vector3.ZERO
+	var defending_keeper=m.players[21]
+	defending_keeper.position=Vector3(-3.1,0.02,-50.5)
+	m.user.position=Vector3(0,0.02,-40)
+	m.user.velocity=Vector3.ZERO
+	m.user.facing=Vector3.FORWARD
+	m.ball.position=Vector3(0,0.12,-40.8)
+	m.ball.linear_velocity=Vector3.ZERO
+	m.carrier=m.user
+	m.cooldown=0
+	m.touch_delay=0
+	var before_goal:int=m.score[0]
+	var before_shots:int=m.match_shots[0]
+	# Buffered control uses the same path as the phone's shot button.
+	m.queue_user_kick("ŞUT",Vector3.RIGHT,0.92)
+	await ticks(100)
+	check(m.match_shots[0]==before_shots+1,"shot button launches physical shot")
+	check(m.score[0]==before_goal+1,"physical aimed shot can score against goalkeeper")
 	m.queue_free()
 	await process_frame
 	print("Live match failures: ",failures)

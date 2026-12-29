@@ -25,7 +25,7 @@ func action_for(button: String) -> String:
 	match button:
 		"PAS": return "BASKI"
 		"ARA PAS": return "KAY"
-		"ŞUT": return "ŞUT" if game.user.is_keeper else "MÜDAHALE"
+		"ŞUT": return "KURTAR" if game.user.is_keeper else "MÜDAHALE"
 	return button
 
 func pressing() -> bool:
@@ -179,7 +179,30 @@ func radar() -> void:
 		draw_circle(point,3.3,Color("#54deff") if p.team==0 else Color("#ff7474"))
 	draw_circle(radar_point(game.ball.position),3.1,Color("#ffe169"))
 
+func ball_indicator() -> void:
+	if not is_instance_valid(game) or not game.camera or not game.ball:
+		return
+	var point:Vector3=game.ball.global_position
+	var screen:Vector2=game.camera.unproject_position(point)
+	var behind:bool=game.camera.is_position_behind(point)
+	var safe:=Rect2(Vector2(30,125),size-Vector2(60,260))
+	if not behind and safe.has_point(screen):
+		draw_arc(screen,11,0,TAU,20,Color("#fff3a0"),1.6,true)
+		return
+	var delta:=screen-size*0.5
+	if behind:
+		delta=-delta
+	if delta.length_squared()<0.01:
+		delta=Vector2.UP
+	var direction:=delta.normalized()
+	var horizontal:float=(safe.size.x*0.5)/maxf(absf(direction.x),0.001)
+	var vertical:float=(safe.size.y*0.5)/maxf(absf(direction.y),0.001)
+	var at:=safe.get_center()+direction*minf(horizontal,vertical)
+	var cross:=direction.orthogonal()
+	draw_colored_polygon(PackedVector2Array([at+direction*10,at-direction*9+cross*6,at-direction*9-cross*6]),Color("#ffdd75"))
+
 func _draw() -> void:
+	ball_indicator()
 	var mint:=Color("#6df1ca")
 	var navy:=Color("081727df")
 	if not game or not game.career_match or game.on_field:

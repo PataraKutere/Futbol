@@ -2,7 +2,7 @@ extends RigidBody3D
 
 const RADIUS := 0.11
 const MASS := 0.43
-const GROUND_DRAG := 1.25
+const GROUND_DRAG := 1.65
 const AIR_DRAG := 0.035
 const MAX_SPEED := 31.0
 var spin := 0.0
@@ -85,7 +85,8 @@ func strike(direction: Vector3, speed: float, loft: float, curl: float = 0.0) ->
 func guide(target: Vector3, carrier_velocity: Vector3, delta: float) -> void:
 	var offset := target-global_position
 	offset.y = 0
-	var desired := (offset*7.0+carrier_velocity*0.72).limit_length(8.2)
+	# Match the carrier's velocity rather than constantly lagging behind the player.
+	var desired := (offset*9.5+carrier_velocity).limit_length(10.5)
 	var planar := Vector3(linear_velocity.x,0,linear_velocity.z)
-	var correction := (desired-planar).limit_length(22.0*delta)
+	var correction := (desired-planar).limit_length(42.0*delta)
 	apply_central_impulse(correction*mass)

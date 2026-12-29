@@ -55,6 +55,17 @@ func run() -> void:
 	check(not match_scene.kick(match_scene.user,Vector3(0,0,-31),19,2.6),"kick cooldown")
 	check(match_scene.user.kick_time>0.0,"kick animation")
 	check(match_scene.carrier==null,"release possession on shot")
+	match_scene.user.position=Vector3(0,0,5)
+	match_scene.ball.position=Vector3(0,0.12,3.65)
+	match_scene.carrier=match_scene.user
+	match_scene.cooldown=0.05
+	match_scene.queue_user_kick("ŞUT",Vector3.FORWARD,0.6)
+	check(match_scene.queued_action=="ŞUT","shot buffers during short cooldown")
+	match_scene.cooldown=0
+	match_scene.try_queued_kick(0.08)
+	check(match_scene.queued_action=="" and match_scene.match_shots[0]==1,"dribbling carrier can release delayed shot")
+	match_scene.user.position=Vector3(0,0,1)
+	match_scene.reset_ball(Vector3(0,0.12,0.3))
 	match_scene.cooldown=0
 	match_scene.ball.position = match_scene.user.position+Vector3(0,1.5,-0.5)
 	check(not match_scene.kick(match_scene.user,Vector3(0,0,-31),19,2.6),"reject unreachable high ball")
@@ -91,6 +102,19 @@ func run() -> void:
 	check(m.request>0,"delayed pass request")
 	m.reset_ball(Vector3(0,0.12,0))
 	check(m.request==0,"cancel on restart")
+	m.user.position=Vector3(0,0,0.7)
+	m.ball.position=Vector3(0,0.12,0)
+	var receive_player=m.players[2]
+	receive_player.position=Vector3(0,0,-9)
+	receive_player.velocity=Vector3.ZERO
+	m.carrier=m.user
+	m.cooldown=0
+	check(m.kick(m.user,receive_player.position,12,0.12,0,"pass") and m.intended_receiver==receive_player,"pass retains explicit intended recipient")
+	m.ball.position=receive_player.position+Vector3(0,0.12,1.12)
+	m.ball.linear_velocity=Vector3(0,0,-17)
+	m.update_carrier(0.16)
+	check(m.carrier==receive_player and m.match_pass_completed[0]>=1,"receiver cushions realistic incoming pass")
+	m.reset_ball(Vector3(0,0.12,0))
 	# Defense controls must explicitly win the ball; holding pressure does not kick.
 	var defender=m.players[11]
 	m.user.position=Vector3(0,0,8)
