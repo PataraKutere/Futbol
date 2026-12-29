@@ -286,6 +286,8 @@ func _ready() -> void:
 	reset_ball(Vector3(0,0.12,0.3))
 	if career_match and match_kind=="bench":
 		bench_start()
+	if career_match:
+		restore_match()
 	camera.position = user.position+Vector3(0,9.5,12.8)
 	camera.look_at(user.position+Vector3(0,0,-3.5))
 
@@ -1128,6 +1130,50 @@ func complete_career() -> void:
 	close_touch()
 	result_saved=Career.finish(career_stats,user.identity.get("role","ST"),score)
 	controls.status="Sonuç kaydedildi • Kariyerim" if result_saved else "Kayıt başarısız • Tekrar dene"
+
+func suspend_match() -> void:
+	if not career_match or finished:
+		leave_match()
+		return
+	var athletes:Array=[]
+	for p in players:
+		athletes.append({"position":p.position,"velocity":p.velocity,"stamina":p.stamina,"facing":p.facing})
+	Career.session["resume"]={"clock":clock,"score":score.duplicate(),"half":half,"on_field":on_field,"sub_at":sub_at,"stats":career_stats.duplicate(true),"athletes":athletes,"ball":ball.position,"velocity":ball.linear_velocity,"spin":ball.spin,"carrier":players.find(carrier),"restart":restart,"spot":spot,"taker":players.find(taker),"wait":wait_time,"width":attack_width.duplicate(),"tempo":attack_tempo.duplicate(),"rng":match_rng.state}
+	if not on_field:
+		bench_speed(1)
+	controls.clear_input()
+	get_tree().call_deferred("change_scene_to_file","res://career.tscn")
+
+func restore_match() -> void:
+	var d:Dictionary=Career.session.get("resume",{})
+	if d.is_empty():
+		return
+	if d.on_field and not on_field:
+		enter_from_bench()
+	clock=d.clock
+	score.assign(d.score)
+	half=d.half
+	sub_at=d.sub_at
+	career_stats=d.stats.duplicate(true)
+	for i in range(players.size()):
+		var p=players[i]
+		var a:Dictionary=d.athletes[i]
+		p.position=a.position
+		p.velocity=a.velocity
+		p.stamina=a.stamina
+		p.facing=a.facing
+	reset_ball(d.ball)
+	ball.linear_velocity=d.velocity
+	ball.spin=d.spin
+	carrier=players[d.carrier] if d.carrier>=0 else null
+	restart=d.restart
+	spot=d.spot
+	taker=players[d.taker] if d.taker>=0 else null
+	wait_time=d.wait
+	attack_width.assign(d.width)
+	attack_tempo.assign(d.tempo)
+	match_rng.state=d.rng
+	Career.session.erase("resume")
 
 func leave_match() -> void:
 	if career_match:
