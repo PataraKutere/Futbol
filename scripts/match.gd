@@ -602,15 +602,31 @@ func resolve_header(p:CharacterBody3D) -> bool:
 	return true
 
 func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, curl: float = 0.0, kind:String="pass", receiver:CharacterBody3D=null,cross:bool=false) -> bool:
+	var hands:bool=p.is_keeper and carrier==p and p.keeper_hands and kind=="pass"
 	var reach:=1.40 if carrier==p else 1.10
 	var volley:=kind=="shot" and p==user and carrier==null and ball.linear_velocity.y<0 and flat(p.position-ball.position).length()<0.94
-	if cooldown > 0 or flat(p.position-ball.position).length() > reach or ball.position.y > (1.15 if volley else 0.72):
+	if cooldown > 0 or flat(p.position-ball.position).length() > reach or ball.position.y > (1.15 if volley or hands else 0.72):
 		return false
 	if is_instance_valid(carrier) and carrier != p and flat(p.position-ball.position).length()>0.60:
 		return false
 	var d := flat(target-ball.position).normalized()
 	if d.length_squared() < 0.1:
 		d = p.facing
+	var distribution:=""
+	if hands:
+		var distance:=flat(target-ball.position).length()
+		if distance<13:
+			distribution="roll_short"
+			strength=clampf(strength,8,14)
+			loft=-1.8
+		elif distance<27:
+			distribution="throw_out"
+			strength=clampf(strength,14,20)
+			loft=clampf(4.9*distance/strength-0.6,2.3,6.5)
+		else:
+			distribution="drop_kick"
+			strength=clampf(18+distance*0.16,22,28)
+			loft=clampf(distance*0.20,6,10)
 	var redirect:bool=p==user and queued_action in ["PAS","ARA PAS"] and redirect_ready and carrier==user
 	if redirect:
 		var reverse:=smoothstep(0.7071,1.0,-d.dot(p.facing))
@@ -655,7 +671,9 @@ func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, cur
 		# engine speed/spin caps; no guessing from a power-slider percentage.
 		capture_shot(p,d*clampf(strength,Tuning.KICK_MIN_SPEED,Tuning.KICK_MAX_SPEED)+Vector3.UP*loft,curl,shot_style_for(p))
 	var pose_style:String=queued_style if p==user and not queued_action.is_empty() else ""
-	if redirect:
+	if hands:
+		pose_style=distribution
+	elif redirect:
 		pose_style="one_touch_redirect"
 	elif kind=="shot" and pose_style in ["","NORMAL"]:
 		var lateral:float=d.dot(p.facing.cross(Vector3.UP))*(1 if p.kick_leg==1 else -1)
@@ -902,6 +920,15 @@ func try_aerial_cushion()->bool:
 func update_carrier(delta: float) -> void:
 	redirect_ready=false
 	claim_lock=maxf(0,claim_lock-delta)
+	if is_instance_valid(carrier) and carrier.is_keeper and carrier.keeper_hands:
+		if flat(carrier.position-ball.position).length()<1.35 and ball.position.y<1.15:
+			var grip:Vector3=carrier.position+carrier.facing*0.48+Vector3.UP*0.77
+			var desired:=flat(carrier.velocity)+((grip-ball.position)*12.0).limit_length(5)
+			ball.apply_central_impulse((desired-ball.linear_velocity)*ball.mass)
+			touch_delay=maxf(0,touch_delay-delta)
+			return
+		carrier.keeper_hands=false
+		carrier=null
 	if check_jam(delta): return
 	touch_delay=maxf(0,touch_delay-delta)
 	var old_receive_window:=receive_window
@@ -1568,6 +1595,8 @@ func distribute(p: CharacterBody3D, sign_z: float) -> void:
 			# Keep the controlled teammate involved when a real passing lane is open.
 			if length<15.0 and open>1.8 and (candidate.z-p.position.z)*sign_z> -1.0:
 				value+=2.1
+		if p.is_keeper and p.keeper_hands and ahead and open>3 and risk<0.45:
+			value+=6.0
 		if asked:
 			value += 12.0*(1.0-risk)
 		value+=match_rng.randf_range(-0.35,0.35)
@@ -1608,6 +1637,14 @@ func glove_distance(p:CharacterBody3D,b:Vector3,v:Vector3,dt:float) -> float:
 func glove_contact(p:CharacterBody3D,b:Vector3,v:Vector3,dt:float) -> bool:
 	return glove_distance(p,b,v,dt)<=p.reach_radius+Football.RADIUS
 
+func safe_parry(b:Vector3,v:Vector3,goal:Vector3,side:float,team:int)->Vector3:
+	var original:=KeeperBalance.parry_velocity(b,v,goal,side)
+	# The original near-post path already clears the goal line outside the post.
+	if original.z*side<0: return original
+	var candidate:=safer_rebound(original,Vector3(0,0,side),team)
+	if absf(b.x)>0.2 and candidate.x*b.x<0: return original
+	return candidate
+
 func keeper_step(p: CharacterBody3D, side: float, dt: float) -> void:
 	var v := ball.linear_velocity
 	var b := ball.position
@@ -1642,7 +1679,7 @@ func keeper_step(p: CharacterBody3D, side: float, dt: float) -> void:
 	var direct:bool=body_gap<Balance.KEEPER_BODY_REACH and swept_contact.y<Tuning.KEEPER_DIRECT_HEIGHT
 	var glove_gap:=glove_distance(p,b,v,dt) if incoming else INF
 	var glove_reach:float=p.reach_radius+Football.RADIUS
-	if incoming and not keeper_contact_latched[p.team] and p.save_time<=0 and (direct or glove_gap<=glove_reach) and absf(b.z)<52.5 and touch_delay<0.32:
+	if incoming and not (pass_awaited and last_pass_side==p.team and last_touch==p.team) and not keeper_contact_latched[p.team] and p.save_time<=0 and (direct or glove_gap<=glove_reach) and absf(b.z)<52.5 and touch_delay<0.32:
 		keeper_contact_latched[p.team]=true
 		keeper_contact_index[p.team]+=1
 		diag_inc("keeper_attempts",p.team)
@@ -1659,7 +1696,7 @@ func keeper_step(p: CharacterBody3D, side: float, dt: float) -> void:
 			p.save_height=b.y
 			p.save_side=signf(offset.x)
 			p.save_time=Tuning.KEEPER_SAVE_TIME
-			p.begin_save(p.save_side)
+			p.begin_save(p.save_side,v.length(),goal.x,false,false)
 			return
 		# An aligned low ball can be controlled rather than needlessly pushed
 		# loose. Only a real close body/boot contact is eligible; hard corner
@@ -1672,7 +1709,7 @@ func keeper_step(p: CharacterBody3D, side: float, dt: float) -> void:
 			if diagnostics_enabled:
 				trace_log().event(clock,"keeper_collection",ball.position,v,p.team,{"player":p.jersey_number})
 		else:
-			var outgoing:=KeeperBalance.parry_velocity(b,v,goal,side)
+			var outgoing:=safe_parry(b,v,goal,side,p.team)
 			ball.strike(flat(outgoing),flat(outgoing).length(),outgoing.y)
 			diag_inc("keeper_parries",p.team)
 			if diagnostics_enabled:
@@ -1688,7 +1725,7 @@ func keeper_step(p: CharacterBody3D, side: float, dt: float) -> void:
 		p.save_height=b.y
 		p.save_time=Tuning.KEEPER_SAVE_TIME
 		p.save_side=signf(offset.x)
-		p.begin_save(p.save_side)
+		p.begin_save(p.save_side,v.length(),goal.x,secured)
 		carrier=p if secured else null
 		if secured:
 			intended_receiver=null
@@ -1698,7 +1735,7 @@ func keeper_step(p: CharacterBody3D, side: float, dt: float) -> void:
 		cooldown=Tuning.KEEPER_SAVE_COOLDOWN
 		touch_delay=Tuning.KEEPER_TOUCH_DELAY
 		saves+=1
-	elif carrier==p and held_time>0.35 and cooldown<=0:
+	elif carrier==p and held_time>0.35 and cooldown<=0 and p.save_time<=0:
 		distribute(p,side)
 		if carrier==p:
 			kick(p,Vector3(8,0,0),18,4)
@@ -2417,6 +2454,8 @@ func match_resume_snapshot() -> Dictionary:
 	var snapshot:Dictionary={"clock":clock,"score":score.duplicate(),"half":half,"on_field":on_field,"sub_at":sub_at,"stats":career_stats.duplicate(true),"athletes":athletes,"ball":ball.position,"velocity":ball.linear_velocity,"spin":ball.spin,"carrier":players.find(carrier),"restart":restart,"spot":spot,"taker":players.find(taker),"wait":wait_time,"restart_dir":restart_dir,"set_piece":{"style":piece_style,"contact":Vector2(piece_contact),"power":piece_power,"yaw":piece_yaw,"pitch":piece_pitch,"engaged":piece_engaged,"idle":piece_idle},"piece_runs":set_piece_runs.save_state(players) if is_instance_valid(set_piece_runs) else {},"width":attack_width.duplicate(),"tempo":attack_tempo.duplicate(),"rng":match_rng.state,"keeper_balance":{"seed":match_rng.seed,"latched":keeper_contact_latched.duplicate(),"index":keeper_contact_index.duplicate()},"tactics":tactic_profiles.duplicate(),"intended":players.find(intended_receiver),"release":players.find(release_player),"receive_window":receive_window,"touch_delay":touch_delay,"cooldown":cooldown,"claim_lock":claim_lock,"pass_pending":pass_pending,"pressured_pending":pressured_pending,"last_kicker":players.find(last_kicker),"assisted":players.find(assisted_player),"user_shot_pending":user_shot_pending,"last_pass_distance":last_pass_distance,"pass_awaited":pass_awaited,"last_pass_side":last_pass_side,"flagged":flagged.map(func(p):return players.find(p))}
 	if match_duration_seconds!=MatchDuration.DEFAULT_SECONDS:
 		snapshot["match_duration_seconds"]=match_duration_seconds
+	if is_instance_valid(carrier) and carrier.is_keeper and carrier.keeper_hands:
+		snapshot["keeper_hands"]=true
 	# Optional presentation-only sample; older saves need neither key.
 	if is_instance_valid(controls):
 		snapshot["hud_possession_seconds"]=controls.hud_possession_seconds.duplicate()
@@ -2468,6 +2507,8 @@ func restore_match() -> void:
 	ball.linear_velocity=d.velocity
 	ball.spin=d.spin
 	carrier=players[d.carrier] if d.carrier>=0 else null
+	if is_instance_valid(carrier) and carrier.is_keeper:
+		carrier.keeper_hands=bool(d.get("keeper_hands",false)) and d.restart==""
 	restart=d.restart
 	spot=d.spot
 	taker=players[d.taker] if d.taker>=0 else null
@@ -2704,16 +2745,21 @@ func _physics_process(delta: float) -> void:
 					var heading:=flat(Vector3(0,0,-52.5)-user.position).normalized()
 					user.begin_header(heading,ball.position,ball.linear_velocity)
 					continue
-				if user.is_keeper and ball.position.y<2.3 and flat(ball.position-user.position).length()<1.6*user.skill("defense") and ball.linear_velocity.z>2.0:
+				if user.is_keeper and user.save_time<=0 and not (pass_awaited and last_pass_side==user.team and last_touch==user.team) and ball.position.y<2.3 and flat(ball.position-user.position).length()<1.6*user.skill("defense") and ball.linear_velocity.z>2.0:
+					var incoming:=ball.linear_velocity
+					var goal:=forecast_crossing(ball.position,incoming,52.5)
+					var outgoing:=safe_parry(ball.position,incoming,goal,-1.0,user.team)
+					if absf(axis.x)>0.25 and absf(ball.position.x)<0.5:
+						outgoing.x=absf(outgoing.x)*signf(axis.x)
 					if diagnostics_enabled:
-						trace_log().event(clock,"controlled_keeper_parry",ball.position,ball.linear_velocity,user.team,{"player":user.jersey_number,"requested_v":BoundaryTrace.v3(Vector3(axis.x*0.4,0,-1).normalized()*12.0+Vector3.UP*2.5)})
-					ball.strike(Vector3(axis.x*0.4,0,-1),12,2.5)
+						trace_log().event(clock,"controlled_keeper_parry",ball.position,incoming,user.team,{"player":user.jersey_number,"requested_v":BoundaryTrace.v3(outgoing)})
+					ball.strike(flat(outgoing),flat(outgoing).length(),outgoing.y)
 					if not active_shot.is_empty() and int(active_shot.team)!=user.team:
 						publish_shot_result("save")
 					user.save_height=ball.position.y
 					user.save_time=0.38
 					user.save_side=signf(ball.position.x-user.position.x)
-					user.begin_save(user.save_side)
+					user.begin_save(user.save_side,incoming.length(),goal.x)
 					last_touch=0
 					carrier=null
 					cooldown=0.34

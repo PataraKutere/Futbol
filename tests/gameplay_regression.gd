@@ -215,6 +215,34 @@ func run() -> void:
 	check(m.redirect_ready and m.match_pass_completed[user.team]==prior+1,"queued first-time pass counts one reception")
 	m.try_queued_kick(1.0/60)
 	check(m.carrier==null and user.anim_bridge.technique=="one_touch_redirect" and not m.redirect_ready,"one touch releases without second cushion")
+	for sample in [[9,"roll_short"],[19,"throw_out"],[38,"drop_kick"]]:
+		isolate(m)
+		keeper.position=Vector3(0,0.02,-50)
+		keeper.facing=Vector3.BACK
+		m.reset_ball(Vector3(0,0.16,-49.6))
+		m.carrier=keeper
+		keeper.save_height=0.16
+		keeper.begin_save(0,12,0,true)
+		for frame in range(26):
+			await physics_frame
+			keeper.animate(1.0/60,0)
+			m.update_carrier(1.0/60)
+		check(m.carrier==keeper and m.ball.position.y>0.55,"secure grip before "+sample[1])
+		if sample[0]==9:
+			Career.session["resume"]=m.match_resume_snapshot()
+			m.carrier=null
+			m.restore_match()
+			check(m.carrier==keeper and keeper.keeper_hands,"resume preserves secured ball")
+		m.cooldown=0
+		var count:int=keeper.anim_bridge.contacts
+		check(m.kick(keeper,keeper.position+Vector3.BACK*sample[0],15,0.12) and keeper.anim_bridge.technique==sample[1] and not keeper.keeper_hands and keeper.anim_bridge.contacts==count+1,sample[1])
+		await ticks(2)
+		check(m.ball.linear_velocity.z>6 and (m.ball.linear_velocity.y<0 if sample[0]<13 else m.ball.linear_velocity.y>1),"release trajectory "+sample[1])
+	m.carrier=keeper
+	Career.session["resume"]=m.match_resume_snapshot()
+	Career.session["resume"].erase("keeper_hands")
+	m.restore_match()
+	check(m.carrier==keeper and not keeper.keeper_hands,"older save keeps ordinary foot possession")
 	m.queue_free()
 	await process_frame
 	print("GAMEPLAY_REGRESSION ",checks-failures,"/",checks," passed")

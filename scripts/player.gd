@@ -395,6 +395,7 @@ func rest_pose()->void:
 	sync_skin()
 
 func lost_control()->void:
+	keeper_hands=false
 	protect_from(null)
 	charge_pose=0.0
 	anim_bridge.possession_lost()
@@ -405,6 +406,8 @@ func blocked_kick()->void:
 		anim_bridge.clear()
 
 func clear_tackle() -> void:
+	keeper_hands=false
+	save_time=0.0
 	wall_time=0
 	block_time=0
 	rig.position.z=0
@@ -466,18 +469,59 @@ func header_ready() -> bool:
 func fatigue_acceleration() -> float:
 	return lerpf(0.66,1.0,smoothstep(0.08,0.46,stamina))
 
-func begin_save(lateral:float) -> void:
-	if anim_bridge.trigger(AnimBridge.Action.SAVE,0.38,0.8,lateral) and is_keeper:
-		anim_bridge.contact()
-		# Physical glove/body contact drives a same-frame reaching arm pose.
-		var local_side:=lateral if team==0 else -lateral
-		var leading:=0 if local_side<0 else 1
-		var high:=smoothstep(0.30,1.7,save_height)
-		arms[leading].rotation.x=lerpf(0.35,1.20,high)
-		arms[leading].rotation.z=(2*leading-1)*1.20
-		elbows[leading].rotation.x=0.25
-		arms[1-leading].rotation.z=(1-2*leading)*0.70
+var keeper_hands:=false
+var save_form:="dive_low"
+
+func begin_save(lateral:float,speed:float=0.0,corner:float=0.0,secured:bool=false,hit:bool=true)->void:
+	if not is_keeper:
+		anim_bridge.trigger(AnimBridge.Action.SAVE,0.38,0.8,lateral)
+		return
+	save_side=lateral
+	save_time=0.38
+	keeper_hands=secured and hit
+	save_form="dive_low" if save_height<1.05 else "dive_high"
+	if keeper_hands: save_form="smother_1v1"
+	elif save_height>1.76 and absf(corner)>1.85: save_form="high_one_hand_tip"
+	elif save_height>1.10 and speed>21 and absf(corner)<1.75: save_form="punch"
+	if anim_bridge.trigger(AnimBridge.Action.SAVE,0.38,0.8,lateral,save_form):
+		if hit: anim_bridge.contact()
+		save_pose(1.0)
 		sync_skin()
+
+func save_pose(weight:float)->void:
+	var local_side:=save_side if team==0 else -save_side
+	var leading:=0 if local_side<0 else 1
+	var low:=save_form=="dive_low"
+	var two:=save_form in ["smother_1v1","punch"]
+	var tip:=save_form=="high_one_hand_tip"
+	var tuck:=save_form=="smother_1v1"
+	rig.rotation.z=0.0 if two else -local_side*weight*(0.83 if low else 0.51)
+	rig.position.x=0.0 if two else save_side*weight*0.24
+	rig.position.y=pelvis_bob+jump_height-weight*(0.42 if tuck else (0.30 if low else 0.0))
+	upper_balance.x=(-0.58 if tuck else -0.12)*weight
+	for j in range(2):
+		var lead:=j==leading
+		var lift:=0.54 if low else 1.28
+		var spread:=1.38 if lead else 0.72
+		if two:
+			lift=0.82 if tuck else 1.94
+			spread=0.16
+		elif tip:
+			lift=2.44 if lead else 0.56
+			spread=0.78 if lead else 0.55
+		arms[j].rotation.x=lerpf(0.45,lift,weight)
+		arms[j].rotation.z=(2*j-1)*lerpf(0.38,spread,weight)
+		elbows[j].rotation.x=lerpf(0.55,0.48 if tuck else 0.09,weight)
+		if tuck:
+			knees[j].rotation.x=-1.05*weight
+			legs[j].rotation.x=0.64*weight
+
+func release_pose(style:String,w:float)->void:
+	var roll:=style=="roll_short"
+	arms[kick_leg].rotation.x=lerpf(0.45,0.87 if roll else 2.12,w)
+	arms[1-kick_leg].rotation.z=(1-2*kick_leg)*0.86*w
+	upper_balance=Vector3(-0.52 if roll else -0.12,(2*kick_leg-1)*0.32,0)*w
+	if roll: knees[1-kick_leg].rotation.x=-0.62*w
 
 func begin_receive(incoming:Vector3,softness:float,technique_name:String="instep_cushion") -> void:
 	var speed:=Vector3(incoming.x,0,incoming.z).length()
@@ -519,6 +563,10 @@ func begin_kick(power: float, contact_distance:float=0.70,kind:String="shot",sty
 	kick_time=length
 	kick_power=power
 	kick_contact_distance=clampf(contact_distance,0.35,1.40)
+	if is_keeper and style in ["roll_short","throw_out"]:
+		release_pose(style,1)
+		sync_skin()
+		return
 	# Same frame as the impulse: support leg planted, striking boot reaches
 	# the low ball, followed by distinct swing-through and recovery.
 	pose_leg(1-kick_leg,0.05,0.0)
@@ -625,18 +673,15 @@ func animate(delta: float, pace: float) -> void:
 		elbows[j].rotation.x=lerpf(0.12,1.03+0.26*foot.x,motion)
 	if is_keeper:
 		save_time=maxf(0,save_time-delta)
-		var reach:=sin(PI*save_time/0.38)
-		var low:=1.0-smoothstep(0.25,1.65,save_height)
 		rig.position.y+=jump_height
+		rig.position.x=0
+		rig.rotation.z=0
 		var extension:=clampf(dive_time/0.18,0,1)
-		var local_side:=save_side if team==0 else -save_side
-		rig.rotation.z=-local_side*reach*(0.44+low*0.32)
-		rig.position.x=save_side*reach*0.24
-		rig.position.y-=low*reach*0.30
 		for j in range(2):
-			arms[j].rotation.z=(2*j-1)*(0.38+reach*1.45)
-			arms[j].rotation.x=0.45+reach*(0.55-low*0.40)+extension*(0.85+jump_height)
-			elbows[j].rotation.x=lerpf(0.55,0.10,reach)
+			arms[j].rotation.z=(2*j-1)*0.38
+			arms[j].rotation.x=0.45+extension*(0.85+jump_height)
+			elbows[j].rotation.x=0.55
+		if save_time>0: save_pose(smoothstep(0,0.29,save_time))
 	if not is_keeper:
 		for j in range(2):
 			var spread:=0.11+0.24*brake+0.12*absf(gait_turn)
@@ -667,7 +712,9 @@ func animate(delta: float, pace: float) -> void:
 		block_time=maxf(0,block_time-delta)
 		if stage==SlidePhase.NONE and anim_bridge.active==AnimBridge.Action.LOCOMOTION:
 			pose_block(smoothstep(0,0.20,block_time))
-	if kick_time>0 and anim_bridge.active in [AnimBridge.Action.PASS,AnimBridge.Action.SHOOT]:
+	if is_keeper and kick_time>0 and technique in ["throw_out","roll_short"]:
+		release_pose(technique,anim_bridge.blend)
+	elif kick_time>0 and anim_bridge.active in [AnimBridge.Action.PASS,AnimBridge.Action.SHOOT]:
 		var t:=anim_bridge.progress()
 		var is_pass:=anim_bridge.active==AnimBridge.Action.PASS
 		rig.rotation.x=0.035*kick_power*sin(TAU*t)
@@ -691,6 +738,9 @@ func animate(delta: float, pace: float) -> void:
 			ankles[kick_leg].rotation.y=angle
 			legs[kick_leg].rotation.z+=angle*0.28
 			arms[1-kick_leg].rotation.z=-turn*0.85
+		elif technique=="drop_kick":
+			legs[kick_leg].rotation.x+=0.66*blend
+			arms[1-kick_leg].rotation.z=-turn*1.17
 		elif technique=="AŞIRT":
 			ankles[kick_leg].rotation.x=lerpf(ankles[kick_leg].rotation.x,0.48,blend)
 			knees[kick_leg].rotation.x=-0.68*blend

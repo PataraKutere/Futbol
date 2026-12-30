@@ -123,6 +123,19 @@ func run() -> void:
 	check(p.block_leg==1 and p.legs[1].rotation.z>0.4,"block uses near foot")
 	p.clear_tackle()
 	check(p.block_time==0 and p.slide_phase()==p.SlidePhase.NONE,"whistle clears defensive poses")
+	var goalie=Player.new()
+	root.add_child(goalie)
+	goalie.setup(1,Vector3.ZERO,true)
+	for sample in [["dive_low",0.4,16,2.2],["dive_high",1.46,17,1.9],["punch",1.6,26,0.5],["high_one_hand_tip",2.1,25,2.7],["smother_1v1",0.2,12,0.2]]:
+		goalie.save_height=sample[1]
+		var count:int=goalie.anim_bridge.contacts
+		goalie.begin_save(1,sample[2],sample[3],sample[0]=="smother_1v1")
+		goalie.animate(0.06,0)
+		check(goalie.anim_bridge.technique==sample[0] and goalie.anim_bridge.contacts==count+1 and goalie.rig.transform.is_finite(),sample[0])
+	var before_miss:int=goalie.anim_bridge.contacts
+	goalie.begin_save(-1,25,2.4,false,false)
+	check(goalie.anim_bridge.contacts==before_miss and not goalie.keeper_hands,"miss never registers glove contact")
+	goalie.queue_free()
 	rival.queue_free()
 	p.queue_free()
 	await process_frame
