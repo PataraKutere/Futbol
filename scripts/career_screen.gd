@@ -308,17 +308,22 @@ func render() -> void:
 			label(journey,str(entry.source)+" • "+str(entry.context),15,Color("#adc5cd"))
 			label(journey,str(entry.text),16)
 	var drill_panel:=panel(content)
-	label(drill_panel,"HAFTALIK SAHA ANTRENMANI • İsabetli pas",24)
-	label(drill_panel,"Altı farklı hedefe yön ve güç ayarlayarak gerçek pas çalışması yap. Her başarılı hedef 5 XP; haftada yalnızca tamamlanan ilk çalışma." ,17,Color("#adc5cd"))
+	label(drill_panel,"HAFTALIK SAHA ANTRENMANLARI",24)
+	label(drill_panel,"Pas hedefi, şut bölgesi veya depar/denge parkuru seç. En çok 60 saniye, altı hedef. Haftanın ilk tamamlanan çalışmasında isabet başına 5 XP (toplam en çok 30 XP); sonraki tekrarlar ödülsüz." ,17,Color("#adc5cd"))
 	var drill_last:Dictionary=d.get("weekly_training_last",{})
+	var can_reward:=Career.weekly_drill_available(d)
+	var can_practice:=Career.weekly_drill_access(d)
 	if drill_last.get("week_key","")==Career.weekly_drill_week_key(d) and not drill_last.is_empty():
-		label(drill_panel,"Bu hafta tamamlandı: %d / %d isabet • +%d XP" % [drill_last.hits,drill_last.attempts,drill_last.xp],18,Color("#72eac3"))
-	else:
-		var drill_button:=button(drill_panel,"Sahaya çık • Pas antrenmanı",launch_weekly_drill,true)
-		drill_button.name="WeeklyDrillButton"
-		drill_button.disabled=not Career.weekly_drill_available(d)
-		if drill_button.disabled:
-			label(drill_panel,"Kulüp seçimi, sakatlık, bekleyen kariyer kararı veya aktif maç antrenmanı engelleyebilir.",17,Color("#adc5cd"))
+		label(drill_panel,"Bu hafta tamamlandı: %d / %d hedef • +%d XP" % [drill_last.hits,drill_last.attempts,drill_last.xp],18,Color("#72eac3"))
+	var drill_names:Dictionary={"pass":"Pas hedefi","shot":"Şut bölgesi","sprint":"Depar ve denge"}
+	var ids:Dictionary={"pass":"WeeklyDrillButton","shot":"WeeklyShotButton","sprint":"WeeklySprintButton"}
+	for mode in Career.WEEKLY_DRILL_MODES:
+		var caption: String=drill_names[mode]+(" • XP kazan" if can_reward else " • Serbest çalışma")
+		var drill_button:=button(drill_panel,caption,launch_weekly_drill.bind(mode,not can_reward),can_reward)
+		drill_button.name=ids[mode] if can_reward else ids[mode]+"Practice"
+		drill_button.disabled=not can_practice
+	if not can_practice:
+		label(drill_panel,"Kulüp seçimi, sakatlık, bekleyen kariyer kararı veya aktif maç antrenmanı engelleyebilir.",17,Color("#adc5cd"))
 	var training_panel:=panel(content)
 	label(training_panel,"FUTBOLCU GELİŞİMİ   •   %d puan" % d.skill_points,24)
 	label(training_panel,"Maç performansından kazandığın puanları özelliklerine dağıt. Üç anlamlı maçtaki istikrarlı performans da özellik gelişimi sağlar.",17,Color("#adc5cd"))
@@ -425,13 +430,13 @@ func allow_scroll(node:Node)->void:
 		node.mouse_filter=Control.MOUSE_FILTER_PASS
 
 
-func launch_weekly_drill() -> void:
+func launch_weekly_drill(mode:String="pass",practice:bool=false) -> void:
 	# A failed loading overlay can return here without instantiating training.
 	# Discard only an unconsumed ticket while still on this career scene.
 	if get_tree().get_first_node_in_group("scene_loading_overlay")!=null:
 		return
 	Career.cancel_weekly_drill(Career.weekly_drill_ticket.duplicate(true))
-	var ticket:=Career.begin_weekly_drill()
+	var ticket:=Career.begin_weekly_drill(mode,practice)
 	if ticket.is_empty():
 		return
 	if SceneLoading.open(get_tree(),"res://training.tscn")!=OK:

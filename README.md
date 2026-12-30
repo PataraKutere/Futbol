@@ -1,5 +1,10 @@
 # FUTBOL — Sıfırdan Efsaneye
 Android için çevrimdışı 3D futbolcu kariyer simülasyonu.
+## 0.12.24 — Üç oynanabilir antrenman modu
+- Haftalık kariyer çalışmasında gerçek pas hedefi, gerçek top fiziği ile şut hedefleri, gerçek oyuncu hız/yön/duruş kontrollü depar ve denge parkuru. Her çalışma en çok 60 aktif saniye, daha erken tamamlanabilir.
+- Tüm çalışmaların haftalık toplam XP tavanı 30; tamamlanmayan çalışma, zaman aşımı ve ödülsüz pratik tekrarları ek XP oluşturmaz. 0.12.23 kazanılmış hakları ve eski kariyer slotları korunur.
+- 35/35 yeni çoklu antrenman testi, önceki 34/34 pas çalışması ve kariyer regresyonları. 10 maçlık gerçek sınır izi analizi `docs/boundary_trace10_01221.json`; kanat adayında toplam olay/kaleci dengesi iyileşmediği için ana oyun değiştirilmedi (`docs/wing_trace_01224_rejected.json`).
+- Kayıt biçimi, maç fiziği/AI, mobil 60 FPS hedefi ve önceki imza korunur; fiziksel POCO X6 Pro henüz ölçülmedi.
 ## 0.12.23 — Kariyerde oynanabilir haftalık pas antrenmanı
 - Kariyer menüsünden açılan ayrı fiziksel saha çalışmasında mevcut iskeletli oyuncu ve gerçek Football RigidBody3D ile altı yön/güç kontrollü pas hedefi. Ekranda isabet/deneme ve gerçek sonuç.
 - Ödül yalnızca tamamlanan çalışmanın gerçek isabetine göre, haftada en fazla 30 XP; iptal/yarım veya aynı hafta tekrar ödül üretmez. Eski kayıt alanları ve kariyer slotu korunur.

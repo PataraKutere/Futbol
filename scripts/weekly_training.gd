@@ -1,5 +1,5 @@
 extends Node3D
-## Physical, finite weekly passing drill. No full-match tuning is modified.
+## Physical, bounded weekly drills. No full-match tuning is modified.
 const Career=preload("res://scripts/career.gd")
 const Profile=preload("res://scripts/profile.gd")
 const Football=preload("res://scripts/football.gd")
@@ -8,6 +8,16 @@ const Tuning=preload("res://scripts/match_tuning.gd")
 const SceneLoading=preload("res://scripts/scene_loading.gd")
 const TARGETS:=[Vector2(-2,-8),Vector2(3,-10),Vector2(0,-13),Vector2(-4,-11),Vector2(4,-14),Vector2(-1.5,-15)]
 const HALF_GATE:=0.75
+const SHOT_TARGETS:=[Vector2(-2.55,0.47),Vector2(2.55,0.47),Vector2(0,1.7),Vector2(-2.55,1.7),Vector2(2.55,1.7),Vector2(0,0.47)]
+const SHOT_PLANE:=-14.0
+const SHOT_HALF_WIDTH:=0.68
+const SHOT_HALF_HEIGHT:=0.43
+const COURSE:=[Vector2(-2,-4),Vector2(3,-7),Vector2(-3,-9),Vector2(3,-12),Vector2(-2,-15),Vector2(0,-17)]
+const COURSE_RADIUS:=1.10
+const COURSE_LEG_SECONDS:=9.0
+const SPRINT_MIN_SPEED:=5.6
+const BALANCE_MAX_SPEED:=0.85
+const BALANCE_HOLD:=0.40
 const BALL_HOME:=Vector3(0,Football.RADIUS+0.02,0)
 var ticket:Dictionary={}
 var player:CharacterBody3D
@@ -30,6 +40,18 @@ var returning:=false
 var age:=0.0
 var ready_delay:=0.0
 var previous:=BALL_HOME
+var mode:="pass"
+var practice:=false
+var timed_out:=false
+var elapsed:=0.0
+var timer_label:Label
+var loft:HSlider
+var sprint_button:Button
+var sprinting:=false
+var move_buttons:Dictionary={}
+var course_age:=0.0
+var balance_hold:=0.0
+var started:=false
 
 func _ready() -> void:
 	ticket=Career.weekly_drill_ticket.duplicate(true)
@@ -37,6 +59,8 @@ func _ready() -> void:
 		SceneLoading.open.call_deferred(get_tree(),"res://career.tscn")
 		set_physics_process(false)
 		return
+	mode=str(ticket.get("mode","pass"))
+	practice=bool(ticket.get("practice",false))
 	var world:=WorldEnvironment.new()
 	var env:=Environment.new()
 	env.background_mode=Environment.BG_COLOR
@@ -67,7 +91,7 @@ func _ready() -> void:
 		box(self,Vector3(x,0.008,-7.5),Vector3(0.05,0.008,20),Color("#dbe9d2"))
 	var cam:=Camera3D.new()
 	add_child(cam)
-	cam.position=Vector3(0,12,9)
+	cam.position=Vector3(0,14,10)
 	cam.look_at(Vector3(0,0,-7.5))
 	cam.fov=49
 	cam.current=true
@@ -75,11 +99,16 @@ func _ready() -> void:
 	var identity:=Career.effective_profile(Profile.current)
 	player.setup(0,Vector3(0,0,0.7),false,int(identity.get("number",9)),identity,Color(Career.club(Career.current.club).get("color","#277bad")))
 	add_child(player)
-	ball=Football.new()
-	add_child(ball)
 	gate=Node3D.new()
 	add_child(gate)
-	aim_line=box(self,Vector3.ZERO,Vector3(0.025,0.012,4),Color("#f8df83"))
+	if mode!="sprint":
+		ball=Football.new()
+		add_child(ball)
+		aim_line=box(self,Vector3.ZERO,Vector3(0.025,0.012,4),Color("#f8df83"))
+	if mode=="shot":
+		for x in [-3.66,3.66]:
+			box(self,Vector3(x,1.22,SHOT_PLANE),Vector3(0.12,2.44,0.12),Color.WHITE)
+		box(self,Vector3(0,2.44,SHOT_PLANE),Vector3(7.44,0.12,0.12),Color.WHITE)
 	build_ui()
 	reset_attempt()
 
@@ -118,20 +147,51 @@ func build_ui() -> void:
 	style.set_content_margin_all(16)
 	panel.add_theme_stylebox_override("panel",style)
 	var v:=VBoxContainer.new()
-	v.add_theme_constant_override("separation",13)
+	v.add_theme_constant_override("separation",7)
 	panel.add_child(v)
-	title(v,"PAS ANTRENMANI",25)
-	score=title(v,"",22)
-	target_label=title(v,"",16)
-	feedback=title(v,"Yönü ve gücü ayarla; pası hedef kapısından geçir.",17)
-	title(v,"Pas yönü  − sol / sağ +",17)
-	aim=slider(v,"Aim",-35,35,0,0.5)
-	title(v,"Pas gücü",17)
-	power=slider(v,"Power",0.15,1.0,0.65,0.05)
+	title(v,{"pass":"PAS HEDEFİ","shot":"ŞUT BÖLGESİ","sprint":"DEPAR / DENGE"}.get(mode,"ANTRENMAN"),23)
+	timer_label=title(v,"60 sn • "+("Serbest çalışma" if practice else "Haftalık XP"),19)
+	score=title(v,"",19)
+	target_label=title(v,"",15)
+	feedback=title(v,"Hedefi tamamla." if mode=="sprint" else "Yönü ve gücü ayarla; topu hedef bölgesinden geçir.",16)
+	if mode=="sprint":
+		var controls:=GridContainer.new()
+		controls.columns=3
+		controls.add_theme_constant_override("h_separation",5)
+		controls.add_theme_constant_override("v_separation",5)
+		v.add_child(controls)
+		var dirs:=[Vector2(-1,-1),Vector2(0,-1),Vector2(1,-1),Vector2(-1,0),Vector2.ZERO,Vector2(1,0),Vector2(-1,1),Vector2(0,1),Vector2(1,1)]
+		var arrows:=["↖","↑","↗","←","·","→","↙","↓","↘"]
+		for i in range(dirs.size()):
+			var d:Vector2=dirs[i]
+			var b:=Button.new()
+			b.name="Move%d" % i
+			b.text=arrows[i]
+			b.custom_minimum_size=Vector2(72,38)
+			b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			b.add_theme_font_size_override("font_size",22)
+			b.disabled=d==Vector2.ZERO
+			controls.add_child(b)
+			if not b.disabled:
+				b.button_down.connect(func():move_buttons[d]=true)
+				b.button_up.connect(func():move_buttons.erase(d))
+		sprint_button=button(v,"Depar: KAPALI","SprintToggle",toggle_sprint)
+		pass_button=button(v,"Parkura başla","PassButton",start_course)
+	else:
+		var aim_value:=title(v,"Yön: 0° (− sol / + sağ)",15)
+		aim=slider(v,"Aim",-35,35,0,0.25)
+		aim.value_changed.connect(func(value:float):aim_value.text="Yön: %.1f° (− sol / + sağ)" % value)
+		var power_value:=title(v,"Güç: %65",15)
+		power=slider(v,"Power",0.15,1.0,0.65,0.05)
+		power.value_changed.connect(func(value:float):power_value.text="Güç: %d%%" % roundi(value*100))
+		if mode=="shot":
+			var loft_value:=title(v,"Yükseklik: %25 (yerden / havadan)",15)
+			loft=slider(v,"Loft",0.45,8.7,2.5,0.05)
+			loft.value_changed.connect(func(value:float):loft_value.text="Yükseklik: %d%% (yerden / havadan)" % roundi(inverse_lerp(0.45,8.7,value)*100))
+		pass_button=button(v,"ŞUT" if mode=="shot" else "PAS","PassButton",shoot)
 	var spacer:=Control.new()
 	spacer.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	v.add_child(spacer)
-	pass_button=button(v,"PAS","PassButton",shoot)
 	quit_button=button(v,"Vazgeç / Çık","QuitButton",leave)
 
 func title(parent:Control,content:String,font:int) -> Label:
@@ -149,7 +209,7 @@ func slider(parent:Control,id:String,minimum:float,maximum:float,value:float,ste
 	s.max_value=maximum
 	s.step=step
 	s.value=value
-	s.custom_minimum_size.y=40
+	s.custom_minimum_size.y=36
 	s.value_changed.connect(func(_v):preview_aim())
 	parent.add_child(s)
 	return s
@@ -159,7 +219,7 @@ func button(parent:Control,content:String,id:String,callback:Callable) -> Button
 	b.name=id
 	b.text=content
 	b.add_theme_font_size_override("font_size",20)
-	b.custom_minimum_size.y=54
+	b.custom_minimum_size.y=44
 	b.pressed.connect(callback)
 	parent.add_child(b)
 	return b
@@ -169,7 +229,7 @@ func direction() -> Vector3:
 	return Vector3(sin(theta),0,-cos(theta))
 
 func preview_aim() -> void:
-	if flying or finished or aim==null or player==null:
+	if mode=="sprint" or flying or finished or aim==null or player==null:
 		return
 	var d:=direction()
 	aim_line.position=d*2.0+Vector3(0,0.02,0)
@@ -179,58 +239,171 @@ func preview_aim() -> void:
 	# Stand behind the ball at normal foot-contact distance.
 	player.position=-d*0.70
 
+func clear_gate() -> void:
+	for node in gate.get_children():
+		gate.remove_child(node)
+		node.queue_free()
+
 func reset_attempt() -> void:
+	clear_gate()
+	age=0
+	flying=false
+	if mode=="sprint":
+		reset_course_gate()
+		return
 	ball.freeze=true
 	ball.position=BALL_HOME
 	ball.linear_velocity=Vector3.ZERO
 	ball.angular_velocity=Vector3.ZERO
 	ball.spin=0
 	previous=BALL_HOME
-	age=0
-	flying=false
-	for node in gate.get_children():
-		gate.remove_child(node)
-		node.queue_free()
-	var target:Vector2=TARGETS[attempts]
-	gate.position=Vector3(target.x,0,target.y)
-	for x in [-HALF_GATE,HALF_GATE]:
-		box(gate,Vector3(x,0.4,0),Vector3(0.13,0.8,0.13),Color("#fbbf24"))
-	box(gate,Vector3(0,0.014,0),Vector3(HALF_GATE*2,0.028,0.13),Color("#8fefb4"))
+	if mode=="shot":
+		var target:Vector2=SHOT_TARGETS[attempts]
+		gate.position=Vector3(target.x,target.y,SHOT_PLANE)
+		for x in [-SHOT_HALF_WIDTH,SHOT_HALF_WIDTH]:
+			box(gate,Vector3(x,0,0),Vector3(0.055,SHOT_HALF_HEIGHT*2,0.06),Color("#fbbf24"))
+		for y in [-SHOT_HALF_HEIGHT,SHOT_HALF_HEIGHT]:
+			box(gate,Vector3(0,y,0),Vector3(SHOT_HALF_WIDTH*2,0.055,0.06),Color("#fbbf24"))
+		target_label.text="Hedef %d / 6 • %s" % [attempts+1,"Üst bölge" if target.y>1.0 else "Alt bölge"]
+	else:
+		var target:Vector2=TARGETS[attempts]
+		gate.position=Vector3(target.x,0,target.y)
+		for x in [-HALF_GATE,HALF_GATE]:
+			box(gate,Vector3(x,0.4,0),Vector3(0.13,0.8,0.13),Color("#fbbf24"))
+		box(gate,Vector3(0,0.014,0),Vector3(HALF_GATE*2,0.028,0.13),Color("#8fefb4"))
+		target_label.text="Hedef %d / %d • %.0f m" % [attempts+1,Career.WEEKLY_DRILL_ATTEMPTS,target.length()]
 	pass_button.disabled=false
 	aim.editable=true
 	power.editable=true
+	if loft!=null:
+		loft.editable=true
 	aim_line.show()
-	score.text="%d / %d isabet  •  %d hak kaldı" % [hits,attempts,Career.WEEKLY_DRILL_ATTEMPTS-attempts]
-	target_label.text="Hedef %d / %d • %.0f m" % [attempts+1,Career.WEEKLY_DRILL_ATTEMPTS,target.length()]
+	update_score()
 	preview_aim()
+
+func update_score() -> void:
+	score.text="%d / 6 hedef • %d hak kaldı" % [hits,Career.WEEKLY_DRILL_ATTEMPTS-attempts]
+
+func reset_course_gate() -> void:
+	var target:Vector2=COURSE[attempts]
+	gate.position=Vector3(target.x,0,target.y)
+	var cylinder:=CylinderMesh.new()
+	cylinder.top_radius=COURSE_RADIUS
+	cylinder.bottom_radius=COURSE_RADIUS
+	cylinder.height=0.022
+	cylinder.radial_segments=28
+	var marker:=MeshInstance3D.new()
+	marker.mesh=cylinder
+	var material:=StandardMaterial3D.new()
+	material.albedo_color=Color("#fbbf24") if attempts%2==0 else Color("#8fefb4")
+	marker.material_override=material
+	gate.add_child(marker)
+	marker.position.y=0.014
+	course_age=0.0
+	balance_hold=0.0
+	update_score()
+	update_course_label()
+
+func update_course_label() -> void:
+	var task:="Deparla halkaya gir" if attempts%2==0 else "Halkada dur ve dengeni koru"
+	target_label.text="Hedef %d / 6 • %s • %.0f sn" % [attempts+1,task,maxf(0,COURSE_LEG_SECONDS-course_age)]
+
+func start_course() -> void:
+	if finished:
+		if not timed_out and not saved:
+			persist_result()
+		return
+	started=true
+	pass_button.disabled=true
+	pass_button.text="Parkur başladı"
+	feedback.text="Sarı: depar • Yeşil: dur ve dengelen"
+
+func toggle_sprint() -> void:
+	if finished:
+		return
+	sprinting=not sprinting
+	sprint_button.text="Depar: AÇIK" if sprinting else "Depar: KAPALI"
+
+func course_direction() -> Vector3:
+	var resultant:=Vector2.ZERO
+	for key in move_buttons:
+		resultant+=key
+	if Input.is_physical_key_pressed(KEY_LEFT) or Input.is_physical_key_pressed(KEY_A):
+		resultant.x-=1
+	if Input.is_physical_key_pressed(KEY_RIGHT) or Input.is_physical_key_pressed(KEY_D):
+		resultant.x+=1
+	if Input.is_physical_key_pressed(KEY_UP) or Input.is_physical_key_pressed(KEY_W):
+		resultant.y-=1
+	if Input.is_physical_key_pressed(KEY_DOWN) or Input.is_physical_key_pressed(KEY_S):
+		resultant.y+=1
+	return Vector3(resultant.x,0,resultant.y).limit_length(1.0)
+
+func process_course(delta:float) -> void:
+	if not started:
+		return
+	course_age+=delta
+	var sprint_requested:=sprinting or Input.is_physical_key_pressed(KEY_SHIFT)
+	player.drive(course_direction(),sprint_requested,delta)
+	var speed:=Vector2(player.velocity.x,player.velocity.z).length()
+	var distance:=Vector2(player.position.x-gate.position.x,player.position.z-gate.position.z).length()
+	if player.position.y< -0.5 or absf(player.position.x)>10.0 or player.position.z< -18.3 or player.position.z>3.2:
+		finish_timeout("Parkur dışına çıktın. XP kazanılmadı.")
+		return
+	if attempts%2==0:
+		if distance<=COURSE_RADIUS and sprint_requested and speed>=SPRINT_MIN_SPEED*player.skill("speed"):
+			record_attempt(true)
+			return
+	else:
+		balance_hold=balance_hold+delta if distance<=COURSE_RADIUS and speed<=BALANCE_MAX_SPEED else 0.0
+		if balance_hold>=BALANCE_HOLD:
+			record_attempt(true)
+			return
+	if course_age>=COURSE_LEG_SECONDS:
+		record_attempt(false)
+		return
+	update_course_label()
 
 func shoot() -> void:
 	if finished:
-		if not saved:
+		if not saved and not timed_out:
 			persist_result()
 		return
 	if flying or ready_delay>0.0 or returning:
 		return
 	var d:=direction()
 	var speed:float=lerpf(3.0,19.0,power.value)*clampf(player.skill("pass"),0.75,1.15)
+	var lift:=Tuning.PASS_GROUND_LOFT
+	if mode=="shot":
+		speed=Tuning.shot_speed(power.value,player.skill("shot"))
+		lift=loft.value
 	ball.freeze=false
 	ball.sleeping=false
-	ball.strike(d,speed,Tuning.PASS_GROUND_LOFT)
-	player.begin_kick(power.value,0.70,"pass")
+	ball.strike(d,speed,lift)
+	player.begin_kick(power.value,0.70,"shot" if mode=="shot" else "pass")
 	flying=true
 	age=0.0
 	pass_button.disabled=true
 	aim.editable=false
 	power.editable=false
+	if loft!=null:
+		loft.editable=false
 	aim_line.hide()
 	feedback.text="Top hareket halinde…"
 
 func _physics_process(delta:float) -> void:
 	if player==null or returning:
 		return
-	player.animate(delta,0.0)
-	if finished:
+	if finished or get_tree().get_first_node_in_group("scene_loading_overlay")!=null:
 		return
+	elapsed=minf(Career.WEEKLY_DRILL_MAX_SECONDS,elapsed+delta)
+	timer_label.text="%d sn • %s" % [ceili(Career.WEEKLY_DRILL_MAX_SECONDS-elapsed),"Serbest çalışma" if practice else "Haftalık XP"]
+	if elapsed>=Career.WEEKLY_DRILL_MAX_SECONDS:
+		finish_timeout("Süre doldu. Tamamlanmayan çalışma XP kazandırmaz.")
+		return
+	if mode=="sprint":
+		process_course(delta)
+		return
+	player.animate(delta,0.0)
 	if ready_delay>0.0:
 		ready_delay=maxf(0,ready_delay-delta)
 		if ready_delay==0:
@@ -243,6 +416,8 @@ func _physics_process(delta:float) -> void:
 	if previous.z>gate.position.z and now.z<=gate.position.z:
 		var crossing:=previous.lerp(now,(previous.z-gate.position.z)/(previous.z-now.z))
 		var valid:=absf(crossing.x-gate.position.x)<=HALF_GATE-Football.RADIUS and crossing.y<=0.5
+		if mode=="shot":
+			valid=absf(crossing.x-gate.position.x)<=SHOT_HALF_WIDTH-Football.RADIUS and absf(crossing.y-gate.position.y)<=SHOT_HALF_HEIGHT-Football.RADIUS
 		record_attempt(valid)
 	elif age>=5.0 or absf(now.x)>10 or now.z< -18 or now.y< -1 or (age>0.35 and ball.linear_velocity.length()<0.15):
 		record_attempt(false)
@@ -252,20 +427,45 @@ func record_attempt(success:bool) -> void:
 	flying=false
 	attempts+=1
 	hits+=1 if success else 0
-	feedback.text="İSABET! Hedef geçildi." if success else "Kaçtı! Yönü veya gücü düzelt."
-	score.text="%d / %d isabet  •  %d hak kaldı" % [hits,attempts,Career.WEEKLY_DRILL_ATTEMPTS-attempts]
+	feedback.text="HEDEF BAŞARILI!" if success else "Hedef tamamlanamadı."
+	update_score()
 	if attempts>=Career.WEEKLY_DRILL_ATTEMPTS:
 		finished=true
+		move_buttons.clear()
 		persist_result()
+	elif mode=="sprint":
+		clear_gate()
+		reset_course_gate()
 	else:
 		ready_delay=0.75
+
+func finish_timeout(reason:String) -> void:
+	timed_out=true
+	finished=true
+	flying=false
+	move_buttons.clear()
+	if ball!=null:
+		ball.freeze=true
+	if aim_line!=null:
+		aim_line.hide()
+	if aim!=null:
+		aim.editable=false
+		power.editable=false
+	if loft!=null:
+		loft.editable=false
+	if sprint_button!=null:
+		sprint_button.disabled=true
+	pass_button.disabled=true
+	Career.cancel_weekly_drill(ticket)
+	feedback.text=reason
+	quit_button.text="Kariyere dön"
 
 func persist_result() -> void:
 	if saved:
 		return
 	saved=Career.complete_weekly_drill(ticket,hits,attempts)
 	if saved:
-		feedback.text="Antrenman tamamlandı • +%d XP" % Career.current.weekly_training_last.xp
+		feedback.text="Serbest çalışma tamamlandı • +0 XP" if practice else "Antrenman tamamlandı • +%d XP" % Career.current.weekly_training_last.xp
 		pass_button.text="Tamamlandı"
 		pass_button.disabled=true
 		quit_button.text="Kariyere dön"
@@ -287,5 +487,7 @@ func _exit_tree() -> void:
 		Career.cancel_weekly_drill(ticket)
 
 func _notification(what:int) -> void:
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT:
+		move_buttons.clear()
 	if what==NOTIFICATION_WM_GO_BACK_REQUEST:
 		leave()

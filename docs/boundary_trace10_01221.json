@@ -1,0 +1,2135 @@
+{
+  "source_commit": "2e745bbc52e2ab053817a05accbbb2f9c60bcc29",
+  "mode": "4 actual active minutes, 90 in-game minutes; same seeded actual Godot simulation, 1 controlled athlete and21AI",
+  "matches": [
+    {
+      "seed": 1415,
+      "clock": 240.000000000083,
+      "score": [
+        0,
+        4
+      ],
+      "exits": {
+        "Aut": 0,
+        "GOL": 4,
+        "Korner": 0,
+        "Taç": 1
+      },
+      "attempt_counts": {
+        "controlled_back_in": 2,
+        "controlled_before_wide": 8,
+        "crossing": 1,
+        "goal": 0,
+        "intercepted": 4,
+        "shot": 1,
+        "stopped_or_slowed": 0,
+        "unresolved": 3
+      },
+      "dropped_attempts": 0,
+      "dropped_exits": 0,
+      "offside_flagged": 0,
+      "offside_calls": 0
+    },
+    {
+      "seed": 1425,
+      "clock": 240.000000000083,
+      "score": [
+        0,
+        3
+      ],
+      "exits": {
+        "Aut": 0,
+        "GOL": 3,
+        "Korner": 0,
+        "Taç": 0
+      },
+      "attempt_counts": {
+        "controlled_back_in": 2,
+        "controlled_before_wide": 10,
+        "crossing": 0,
+        "goal": 0,
+        "intercepted": 7,
+        "shot": 0,
+        "stopped_or_slowed": 0,
+        "unresolved": 3
+      },
+      "dropped_attempts": 0,
+      "dropped_exits": 0,
+      "offside_flagged": 0,
+      "offside_calls": 0
+    },
+    {
+      "seed": 1435,
+      "clock": 240.000000000083,
+      "score": [
+        1,
+        2
+      ],
+      "exits": {
+        "Aut": 0,
+        "GOL": 3,
+        "Korner": 1,
+        "Taç": 0
+      },
+      "attempt_counts": {
+        "controlled_back_in": 4,
+        "controlled_before_wide": 6,
+        "crossing": 1,
+        "goal": 0,
+        "intercepted": 4,
+        "shot": 0,
+        "stopped_or_slowed": 0,
+        "unresolved": 1
+      },
+      "dropped_attempts": 0,
+      "dropped_exits": 0,
+      "offside_flagged": 0,
+      "offside_calls": 0
+    },
+    {
+      "seed": 1445,
+      "clock": 240.000000000083,
+      "score": [
+        0,
+        2
+      ],
+      "exits": {
+        "Aut": 1,
+        "GOL": 2,
+        "Korner": 1,
+        "Taç": 1
+      },
+      "attempt_counts": {
+        "controlled_back_in": 3,
+        "controlled_before_wide": 10,
+        "crossing": 1,
+        "goal": 0,
+        "intercepted": 5,
+        "shot": 1,
+        "stopped_or_slowed": 0,
+        "unresolved": 3
+      },
+      "dropped_attempts": 0,
+      "dropped_exits": 0,
+      "offside_flagged": 0,
+      "offside_calls": 0
+    },
+    {
+      "seed": 1455,
+      "clock": 240.000000000083,
+      "score": [
+        0,
+        1
+      ],
+      "exits": {
+        "Aut": 0,
+        "GOL": 1,
+        "Korner": 2,
+        "Taç": 0
+      },
+      "attempt_counts": {
+        "controlled_back_in": 5,
+        "controlled_before_wide": 11,
+        "crossing": 1,
+        "goal": 0,
+        "intercepted": 4,
+        "shot": 2,
+        "stopped_or_slowed": 0,
+        "unresolved": 2
+      },
+      "dropped_attempts": 1,
+      "dropped_exits": 0,
+      "offside_flagged": 0,
+      "offside_calls": 0
+    },
+    {
+      "seed": 1515,
+      "clock": 240.000000000083,
+      "score": [
+        0,
+        3
+      ],
+      "exits": {
+        "Aut": 1,
+        "GOL": 3,
+        "Korner": 0,
+        "Taç": 1
+      },
+      "attempt_counts": {
+        "controlled_back_in": 1,
+        "controlled_before_wide": 8,
+        "crossing": 1,
+        "goal": 0,
+        "intercepted": 4,
+        "shot": 0,
+        "stopped_or_slowed": 0,
+        "unresolved": 1
+      },
+      "dropped_attempts": 0,
+      "dropped_exits": 0,
+      "offside_flagged": 0,
+      "offside_calls": 0
+    },
+    {
+      "seed": 1525,
+      "clock": 240.000000000083,
+      "score": [
+        0,
+        0
+      ],
+      "exits": {
+        "Aut": 0,
+        "GOL": 0,
+        "Korner": 0,
+        "Taç": 1
+      },
+      "attempt_counts": {
+        "controlled_back_in": 9,
+        "controlled_before_wide": 8,
+        "crossing": 1,
+        "goal": 0,
+        "intercepted": 4,
+        "shot": 0,
+        "stopped_or_slowed": 0,
+        "unresolved": 3
+      },
+      "dropped_attempts": 1,
+      "dropped_exits": 0,
+      "offside_flagged": 0,
+      "offside_calls": 0
+    },
+    {
+      "seed": 1535,
+      "clock": 240.000000000083,
+      "score": [
+        0,
+        0
+      ],
+      "exits": {
+        "Aut": 1,
+        "GOL": 0,
+        "Korner": 0,
+        "Taç": 1
+      },
+      "attempt_counts": {
+        "controlled_back_in": 2,
+        "controlled_before_wide": 14,
+        "crossing": 2,
+        "goal": 0,
+        "intercepted": 4,
+        "shot": 1,
+        "stopped_or_slowed": 0,
+        "unresolved": 6
+      },
+      "dropped_attempts": 5,
+      "dropped_exits": 0,
+      "offside_flagged": 1,
+      "offside_calls": 0
+    },
+    {
+      "seed": 1545,
+      "clock": 240.000000000083,
+      "score": [
+        0,
+        1
+      ],
+      "exits": {
+        "Aut": 1,
+        "GOL": 1,
+        "Korner": 2,
+        "Taç": 1
+      },
+      "attempt_counts": {
+        "controlled_back_in": 1,
+        "controlled_before_wide": 10,
+        "crossing": 3,
+        "goal": 0,
+        "intercepted": 12,
+        "shot": 1,
+        "stopped_or_slowed": 0,
+        "unresolved": 1
+      },
+      "dropped_attempts": 4,
+      "dropped_exits": 0,
+      "offside_flagged": 0,
+      "offside_calls": 0
+    },
+    {
+      "seed": 1555,
+      "clock": 240.000000000083,
+      "score": [
+        0,
+        1
+      ],
+      "exits": {
+        "Aut": 2,
+        "GOL": 1,
+        "Korner": 0,
+        "Taç": 3
+      },
+      "attempt_counts": {
+        "controlled_back_in": 3,
+        "controlled_before_wide": 10,
+        "crossing": 3,
+        "goal": 0,
+        "intercepted": 6,
+        "shot": 5,
+        "stopped_or_slowed": 0,
+        "unresolved": 2
+      },
+      "dropped_attempts": 5,
+      "dropped_exits": 0,
+      "offside_flagged": 2,
+      "offside_calls": 1
+    }
+  ],
+  "wide_attempts_total": 231,
+  "attempt_counts": {
+    "controlled_back_in": 32,
+    "controlled_before_wide": 95,
+    "crossing": 14,
+    "goal": 0,
+    "intercepted": 54,
+    "shot": 11,
+    "stopped_or_slowed": 0,
+    "unresolved": 25
+  },
+  "exit_counts": {
+    "Aut": 6,
+    "GOL": 18,
+    "Korner": 6,
+    "Taç": 9
+  },
+  "offside_flagged_kicks": 3,
+  "offside_calls": 1,
+  "raw_log_sha256_by_seed": {
+    "1415": "1ac3c4fabbda8de5d81c42f20f8b12de43188d8cc59448ecc9c06607dc4642ca",
+    "1425": "005b062a644651a70b0256bad0aa43cefd1cca24f85aea16a5a1c12fbb2e5edf",
+    "1435": "d930a0f640b6abe741c7fad069c51a3db7b3bf858a01953a5ec1f19e489e00f9",
+    "1445": "5e69adc782b5e7ad47d19b57d6063bfe99f5fcf30d73bf9de6fb7fc825168520",
+    "1455": "998346ee006e81e79f0a121a066fd2941c7d9e3e56816feb9b7142f15684e482",
+    "1515": "766a994a3e95f05f8556058f552fc5496462097ce3c968388498727382f0c40b",
+    "1525": "31bade28cf31102a853479d37cf02bf47172c1df31917375bfb02487a937bdfb",
+    "1535": "a6206c60f06c5a4a8a5de50547352cdb47406e707749874d456030186e98c9d2",
+    "1545": "e2f1a1c9b558824219a5aac1f63b3ea69fcc08c39e9ccc3dc5126af8a0d17316",
+    "1555": "151d117e03340253971786493e8a3da574888b1cd2cb9a846e23d2de25bcb44b"
+  },
+  "retained_detail": {
+    "unresolved": {
+      "retained_count": 20,
+      "mean_min_touchline_gap_m": 3.18,
+      "basis": {
+        "accepted_pass_to_wide_target": 15,
+        "accepted_pass_from_wide_zone": 3,
+        "measured_outward_ball_in_wide_zone": 2
+      },
+      "example": {
+        "basis": "accepted_pass_to_wide_target",
+        "detail": "8 s observation limit; no classified ending",
+        "duration_s": 8.0,
+        "end": [
+          -1.59,
+          0.2,
+          -34.09
+        ],
+        "end_planar_mps": 6.04,
+        "ended": 12.7,
+        "entered_wide": true,
+        "id": 1,
+        "max_planar_mps": 22.39,
+        "min_gap_m": 3.63,
+        "reason": "unresolved",
+        "start": [
+          18.38,
+          0.11,
+          -15.43
+        ],
+        "started": 4.7,
+        "tags": [
+          "wide_crosses"
+        ],
+        "team": 0,
+        "trail": [
+          {
+            "carrier": 0,
+            "e": "sample",
+            "p": [
+              29.21,
+              0.11,
+              -36.03
+            ],
+            "t": 9.933,
+            "team": 0,
+            "v": [
+              1.06,
+              0.0,
+              -7.9
+            ]
+          },
+          {
+            "carrier": 0,
+            "e": "sample",
+            "p": [
+              29.7,
+              0.11,
+              -37.83
+            ],
+            "t": 10.183,
+            "team": 0,
+            "v": [
+              1.09,
+              0.0,
+              -7.25
+            ]
+          },
+          {
+            "carrier": 0,
+            "e": "sample",
+            "p": [
+              30.02,
+              0.11,
+              -39.63
+            ],
+            "t": 10.433,
+            "team": 0,
+            "v": [
+              2.4,
+              0.0,
+              -6.54
+            ]
+          },
+          {
+            "carrier": 0,
+            "e": "sample",
+            "p": [
+              30.35,
+              0.11,
+              -41.46
+            ],
+            "t": 10.683,
+            "team": 0,
+            "v": [
+              0.98,
+              0.0,
+              -7.87
+            ]
+          },
+          {
+            "e": "accepted_pass",
+            "p": [
+              30.37,
+              0.11,
+              -41.59
+            ],
+            "player": 2,
+            "receiver": 8,
+            "requested_v": [
+              -22.25,
+              9.9,
+              5.06
+            ],
+            "source": "foot",
+            "t": 10.7,
+            "target": [
+              -5.12,
+              0.0,
+              -33.52
+            ],
+            "team": 0,
+            "v": [
+              1.24,
+              0.0,
+              -7.9
+            ]
+          },
+          {
+            "e": "wide_crosses",
+            "p": [
+              30.37,
+              0.11,
+              -41.59
+            ],
+            "t": 10.7,
+            "team": 0,
+            "v": [
+              1.24,
+              0.0,
+              -7.9
+            ]
+          },
+          {
+            "carrier": -1,
+            "e": "sample",
+            "p": [
+              25.46,
+              2.1,
+              -40.44
+            ],
+            "t": 10.933,
+            "team": 0,
+            "v": [
+              -20.17,
+              7.41,
+              4.73
+            ]
+          },
+          {
+            "carrier": -1,
+            "e": "sample",
+            "p": [
+              20.62,
+              3.61,
+              -39.3
+            ],
+            "t": 11.183,
+            "team": 0,
+            "v": [
+              -18.53,
+              4.8,
+              4.35
+            ]
+          },
+          {
+            "carrier": -1,
+            "e": "sample",
+            "p": [
+              16.17,
+              4.47,
+              -38.26
+            ],
+            "t": 11.433,
+            "team": 0,
+            "v": [
+              -17.1,
+              2.26,
+              4.01
+            ]
+          },
+          {
+            "carrier": -1,
+            "e": "sample",
+            "p": [
+              12.05,
+              4.7,
+              -37.29
+            ],
+            "t": 11.683,
+            "team": 0,
+            "v": [
+              -15.85,
+              -0.21,
+              3.72
+            ]
+          },
+          {
+            "carrier": -1,
+            "e": "sample",
+            "p": [
+              8.22,
+              4.33,
+              -36.39
+            ],
+            "t": 11.933,
+            "team": 0,
+            "v": [
+              -14.75,
+              -2.63,
+              3.46
+            ]
+          },
+          {
+            "carrier": -1,
+            "e": "sample",
+            "p": [
+              4.66,
+              3.35,
+              -35.56
+            ],
+            "t": 12.183,
+            "team": 0,
+            "v": [
+              -13.76,
+              -4.99,
+              3.23
+            ]
+          },
+          {
+            "carrier": -1,
+            "e": "sample",
+            "p": [
+              1.33,
+              1.8,
+              -34.77
+            ],
+            "t": 12.433,
+            "team": 0,
+            "v": [
+              -12.88,
+              -7.28,
+              3.02
+            ]
+          },
+          {
+            "carrier": -1,
+            "e": "sample",
+            "p": [
+              -1.49,
+              0.17,
+              -34.11
+            ],
+            "t": 12.683,
+            "team": 0,
+            "v": [
+              -5.9,
+              2.1,
+              1.38
+            ]
+          },
+          {
+            "detail": "8 s observation limit; no classified ending",
+            "e": "attempt_end",
+            "id": 1,
+            "p": [
+              -1.59,
+              0.2,
+              -34.09
+            ],
+            "reason": "unresolved",
+            "t": 12.7,
+            "team": 0,
+            "v": [
+              -5.89,
+              1.93,
+              1.37
+            ]
+          }
+        ]
+      }
+    },
+    "controlled_before_wide": {
+      "retained_count": 91,
+      "mean_min_touchline_gap_m": 15.21,
+      "basis": {
+        "accepted_pass_to_wide_target": 89,
+        "wide_outlets": 2
+      },
+      "example": {
+        "basis": "accepted_pass_to_wide_target",
+        "detail": "observed control inside before entering wide zone",
+        "duration_s": 1.566,
+        "end": [
+          -17.76,
+          0.11,
+          -22.99
+        ],
+        "end_planar_mps": 6.62,
+        "ended": 15.883,
+        "entered_wide": false,
+        "id": 2,
+        "max_planar_mps": 12.69,
+        "min_gap_m": 16.24,
+        "reason": "controlled_before_wide",
+        "start": [
+          -4.26,
+          0.11,
+          -26.48
+        ],
+        "started": 14.317,
+        "tags": [
+          "wide_outlets"
+        ],
+        "team": 1,
+        "trail": [
+          {
+            "carrier": -1,
+            "e": "sample",
+            "p": [
+              -2.94,
+              0.36,
+              -33.78
+            ],
+            "t": 12.933,
+            "team": 0,
+            "v": [
+              -5.66,
+              -0.37,
+              1.32
+            ]
+          },
+          {
+            "e": "receiver_intercepted",
+            "p": [
+              -4.05,
+              0.07,
+              -33.52
+            ],
+            "pass_team": 0,
+            "player": 8,
+            "t": 13.133,
+            "team": 1,
+            "v": [
+              -5.47,
+              -2.31,
+              1.28
+            ]
+          },
+          {
+            "e": "control",
+            "p": [
+              -4.05,
+              0.07,
+              -33.52
+            ],
+            "player": 8,
+            "t": 13.133,
+            "team": 1,
+            "v": [
+              -5.47,
+              -2.31,
+              1.28
+            ]
+          },
+          {
+            "carrier": 1,
+            "e": "sample",
+            "p": [
+              -4.03,
+              0.14,
+              -33.58
+            ],
+            "t": 13.183,
+            "team": 1,
+            "v": [
+              -0.41,
+              0.71,
+              -1.25
+            ]
+          },
+          {
+            "carrier": 1,
+            "e": "sample",
+            "p": [
+              -4.12,
+              0.11,
+              -32.75
+            ],
+            "t": 13.433,
+            "team": 1,
+            "v": [
+              -0.3,
+              -0.24,
+              4.78
+            ]
+          },
+          {
+            "carrier": 1,
+            "e": "sample",
+            "p": [
+              -4.17,
+              0.11,
+              -31.26
+            ],
+            "t": 13.683,
+            "team": 1,
+            "v": [
+              -0.96,
+              0.0,
+              6.85
+            ]
+          },
+          {
+            "carrier": 1,
+            "e": "sample",
+            "p": [
+              -4.28,
+              0.11,
+              -29.34
+            ],
+            "t": 13.933,
+            "team": 1,
+            "v": [
+              0.96,
+              0.0,
+              7.19
+            ]
+          },
+          {
+            "carrier": 1,
+            "e": "sample",
+            "p": [
+              -4.34,
+              0.11,
+              -27.45
+            ],
+            "t": 14.183,
+            "team": 1,
+            "v": [
+              -0.44,
+              0.0,
+              8.02
+            ]
+          },
+          {
+            "e": "accepted_pass",
+            "p": [
+              -4.26,
+              0.11,
+              -26.48
+            ],
+            "player": 8,
+            "receiver": 11,
+            "requested_v": [
+              -12.31,
+              0.12,
+              2.83
+            ],
+            "source": "foot",
+            "t": 14.317,
+            "target": [
+              -26.94,
+              0.0,
+              -21.27
+            ],
+            "team": 1,
+            "v": [
+              1.07,
+              0.0,
+              7.11
+            ]
+          },
+          {
+            "basis": "accepted_pass_to_wide_target",
+            "e": "attempt_start",
+            "id": 2,
+            "p": [
+              -4.26,
+              0.11,
+              -26.48
+            ],
+            "t": 14.317,
+            "team": 1,
+            "v": [
+              1.07,
+              0.0,
+              7.11
+            ]
+          },
+          {
+            "e": "wide_outlets",
+            "p": [
+              -4.26,
+              0.11,
+              -26.48
+            ],
+            "t": 14.317,
+            "team": 1,
+            "v": [
+              1.07,
+              0.0,
+              7.11
+            ]
+          },
+          {
+            "carrier": -1,
+            "e": "sample",
+            "p": [
+              -5.65,
+              0.11,
+              -26.12
+            ],
+            "t": 14.433,
+            "team": 1,
+            "v": [
+              -11.55,
+              0.0,
+              3.02
+            ]
+          },
+          {
+            "carrier": -1,
+            "e": "sample",
+            "p": [
+              -8.31,
+              0.11,
+              -25.42
+            ],
+            "t": 14.683,
+            "team": 1,
+            "v": [
+              -9.83,
+              0.0,
+              2.54
+            ]
+          },
+          {
+            "carrier": -1,
+            "e": "sample",
+            "p": [
+              -10.6,
+              0.11,
+              -24.83
+            ],
+            "t": 14.933,
+            "team": 1,
+            "v": [
+              -8.73,
+              0.0,
+              2.25
+            ]
+          },
+          {
+            "carrier": -1,
+            "e": "sample",
+            "p": [
+              -12.7,
+              0.11,
+              -24.29
+            ],
+            "t": 15.183,
+            "team": 1,
+            "v": [
+              -8.08,
+              0.0,
+              2.08
+            ]
+          },
+          {
+            "carrier": -1,
+            "e": "sample",
+            "p": [
+              -14.64,
+              0.11,
+              -23.79
+            ],
+            "t": 15.433,
+            "team": 1,
+            "v": [
+              -7.46,
+              0.0,
+              1.92
+            ]
+          },
+          {
+            "carrier": -1,
+            "e": "sample",
+            "p": [
+              -16.43,
+              0.11,
+              -23.33
+            ],
+            "t": 15.683,
+            "team": 1,
+            "v": [
+              -6.86,
+              0.0,
+              1.77
+            ]
+          },
+          {
+            "e": "control",
+            "p": [
+              -17.76,
+              0.11,
+              -22.99
+            ],
+            "player": 11,
+            "t": 15.883,
+            "team": 1,
+            "v": [
+              -6.41,
+              0.0,
+              1.65
+            ]
+          },
+          {
+            "detail": "observed control inside before entering wide zone",
+            "e": "attempt_end",
+            "id": 2,
+            "p": [
+              -17.76,
+              0.11,
+              -22.99
+            ],
+            "reason": "controlled_before_wide",
+            "t": 15.883,
+            "team": 1,
+            "v": [
+              -6.41,
+              0.0,
+              1.65
+            ]
+          }
+        ]
+      }
+    },
+    "intercepted": {
+      "retained_count": 51,
+      "mean_min_touchline_gap_m": 9.88,
+      "basis": {
+        "accepted_pass_to_wide_target": 30,
+        "measured_outward_ball_in_wide_zone": 8,
+        "accepted_pass_from_wide_zone": 12,
+        "wide_outlets": 1
+      },
+      "example": {
+        "basis": "accepted_pass_to_wide_target",
+        "detail": "authoritative opposing receiver control",
+        "duration_s": 5.984,
+        "end": [
+          -4.68,
+          0.4,
+          34.02
+        ],
+        "end_planar_mps": 12.35,
+        "ended": 30.517,
+        "entered_wide": true,
+        "id": 3,
+        "max_planar_mps": 20.33,
+        "min_gap_m": 3.3,
+        "reason": "intercepted",
+        "start": [
+          -19.82,
+          0.11,
+          25.19
+        ],
+        "started": 24.533,
+        "tags": [
+          "wide_crosses"
+        ],
+        "team": 1,
+        "trail": [
+          {
+            "carrier": 1,
+            "e": "sample",
+            "p": [
+              -29.09,
+              0.11,
+              34.86
+            ],
+            "t": 27.667,
+            "team": 1,
+            "v": [
+              -2.0,
+              0.0,
+              6.84
+            ]
+          },
+          {
+            "carrier": 1,
+            "e": "sample",
+            "p": [
+              -29.49,
+              0.11,
+              36.76
+            ],
+            "t": 27.933,
+            "team": 1,
+            "v": [
+              -0.51,
+              0.0,
+              7.33
+            ]
+          },
+          {
+            "carrier": 1,
+            "e": "sample",
+            "p": [
+              -29.97,
+              0.11,
+              38.69
+            ],
+            "t": 28.2,
+            "team": 1,
+            "v": [
+              -1.49,
+              0.0,
+              7.52
+            ]
+          },
+          {
+            "carrier": 1,
+            "e": "sample",
+            "p": [
+              -30.29,
+              0.11,
+              40.59
+            ],
+            "t": 28.467,
+            "team": 1,
+            "v": [
+              -2.28,
+              0.0,
+              6.36
+            ]
+          },
+          {
+            "carrier": 1,
+            "e": "sample",
+            "p": [
+              -30.62,
+              0.11,
+              42.49
+            ],
+            "t": 28.733,
+            "team": 1,
+            "v": [
+              -0.96,
+              0.0,
+              7.66
+            ]
+          },
+          {
+            "e": "accepted_pass",
+            "p": [
+              -30.7,
+              0.11,
+              42.86
+            ],
+            "player": 3,
+            "receiver": 10,
+            "requested_v": [
+              19.63,
+              9.02,
+              -6.21
+            ],
+            "source": "foot",
+            "t": 28.783,
+            "target": [
+              -1.15,
+              0.0,
+              33.52
+            ],
+            "team": 1,
+            "v": [
+              -1.65,
+              0.0,
+              7.15
+            ]
+          },
+          {
+            "e": "wide_crosses",
+            "p": [
+              -30.7,
+              0.11,
+              42.86
+            ],
+            "t": 28.783,
+            "team": 1,
+            "v": [
+              -1.65,
+              0.0,
+              7.15
+            ]
+          },
+          {
+            "carrier": -1,
+            "e": "sample",
+            "p": [
+              -26.65,
+              1.79,
+              41.49
+            ],
+            "t": 29.0,
+            "team": 1,
+            "v": [
+              17.99,
+              6.73,
+              -6.12
+            ]
+          },
+          {
+            "carrier": -1,
+            "e": "sample",
+            "p": [
+              -22.05,
+              3.19,
+              39.92
+            ],
+            "t": 29.267,
+            "team": 1,
+            "v": [
+              16.52,
+              3.97,
+              -5.62
+            ]
+          },
+          {
+            "carrier": -1,
+            "e": "sample",
+            "p": [
+              -17.81,
+              3.87,
+              38.48
+            ],
+            "t": 29.533,
+            "team": 1,
+            "v": [
+              15.25,
+              1.28,
+              -5.18
+            ]
+          },
+          {
+            "carrier": -1,
+            "e": "sample",
+            "p": [
+              -13.89,
+              3.84,
+              37.15
+            ],
+            "t": 29.8,
+            "team": 1,
+            "v": [
+              14.13,
+              -1.33,
+              -4.8
+            ]
+          },
+          {
+            "carrier": -1,
+            "e": "sample",
+            "p": [
+              -10.26,
+              3.12,
+              35.91
+            ],
+            "t": 30.067,
+            "team": 1,
+            "v": [
+              13.13,
+              -3.88,
+              -4.46
+            ]
+          },
+          {
+            "carrier": -1,
+            "e": "sample",
+            "p": [
+              -6.88,
+              1.74,
+              34.76
+            ],
+            "t": 30.333,
+            "team": 1,
+            "v": [
+              12.25,
+              -6.36,
+              -4.16
+            ]
+          },
+          {
+            "e": "receiver_intercepted",
+            "p": [
+              -4.68,
+              0.4,
+              34.02
+            ],
+            "pass_team": 1,
+            "player": 6,
+            "t": 30.517,
+            "team": 0,
+            "v": [
+              11.7,
+              -8.02,
+              -3.98
+            ]
+          },
+          {
+            "detail": "authoritative opposing receiver control",
+            "e": "attempt_end",
+            "id": 3,
+            "p": [
+              -4.68,
+              0.4,
+              34.02
+            ],
+            "reason": "intercepted",
+            "t": 30.517,
+            "team": 0,
+            "v": [
+              11.7,
+              -8.02,
+              -3.98
+            ]
+          }
+        ]
+      }
+    },
+    "controlled_back_in": {
+      "retained_count": 31,
+      "mean_min_touchline_gap_m": 5.85,
+      "basis": {
+        "measured_outward_ball_in_wide_zone": 20,
+        "accepted_pass_from_wide_zone": 8,
+        "accepted_pass_to_wide_target": 3
+      },
+      "example": {
+        "basis": "measured_outward_ball_in_wide_zone",
+        "detail": "ball returned from measured wide zone to controlled interior",
+        "duration_s": 0.85,
+        "end": [
+          -9.46,
+          0.11,
+          40.92
+        ],
+        "end_planar_mps": 7.92,
+        "ended": 55.917,
+        "entered_wide": true,
+        "id": 6,
+        "max_planar_mps": 10.49,
+        "min_gap_m": 7.77,
+        "reason": "controlled_back_in",
+        "start": [
+          -10.96,
+          0.11,
+          43.07
+        ],
+        "started": 55.067,
+        "tags": [],
+        "team": 0,
+        "trail": [
+          {
+            "carrier": 1,
+            "e": "sample",
+            "p": [
+              -22.49,
+              0.11,
+              27.07
+            ],
+            "t": 53.067,
+            "team": 1,
+            "v": [
+              -2.75,
+              0.0,
+              5.48
+            ]
+          },
+          {
+            "carrier": 1,
+            "e": "sample",
+            "p": [
+              -23.06,
+              0.11,
+              28.62
+            ],
+            "t": 53.333,
+            "team": 1,
+            "v": [
+              0.47,
+              0.0,
+              6.01
+            ]
+          },
+          {
+            "carrier": 1,
+            "e": "sample",
+            "p": [
+              -22.83,
+              0.11,
+              30.3
+            ],
+            "t": 53.6,
+            "team": 1,
+            "v": [
+              0.42,
+              0.0,
+              6.51
+            ]
+          },
+          {
+            "carrier": 1,
+            "e": "sample",
+            "p": [
+              -22.63,
+              0.11,
+              31.94
+            ],
+            "t": 53.867,
+            "team": 1,
+            "v": [
+              0.09,
+              0.0,
+              6.38
+            ]
+          },
+          {
+            "carrier": 1,
+            "e": "sample",
+            "p": [
+              -22.75,
+              0.11,
+              33.53
+            ],
+            "t": 54.133,
+            "team": 1,
+            "v": [
+              0.35,
+              0.0,
+              5.63
+            ]
+          },
+          {
+            "e": "accepted_shot",
+            "p": [
+              -22.71,
+              0.11,
+              34.58
+            ],
+            "player": 11,
+            "receiver": -1,
+            "requested_v": [
+              19.48,
+              1.5,
+              14.01
+            ],
+            "source": "foot",
+            "t": 54.317,
+            "target": [
+              2.2,
+              0.0,
+              52.5
+            ],
+            "team": 1,
+            "v": [
+              -0.5,
+              0.0,
+              5.55
+            ]
+          },
+          {
+            "carrier": -1,
+            "e": "sample",
+            "p": [
+              -21.13,
+              0.19,
+              35.69
+            ],
+            "t": 54.4,
+            "team": 1,
+            "v": [
+              18.68,
+              0.67,
+              13.08
+            ]
+          },
+          {
+            "carrier": -1,
+            "e": "sample",
+            "p": [
+              -16.42,
+              0.12,
+              38.99
+            ],
+            "t": 54.667,
+            "team": 1,
+            "v": [
+              16.23,
+              0.32,
+              11.38
+            ]
+          },
+          {
+            "carrier": -1,
+            "e": "sample",
+            "p": [
+              -12.29,
+              0.11,
+              41.89
+            ],
+            "t": 54.933,
+            "team": 1,
+            "v": [
+              14.62,
+              0.0,
+              10.26
+            ]
+          },
+          {
+            "e": "control",
+            "p": [
+              -11.1,
+              0.11,
+              42.72
+            ],
+            "player": 4,
+            "t": 55.017,
+            "team": 0,
+            "v": [
+              14.08,
+              0.0,
+              9.89
+            ]
+          },
+          {
+            "basis": "measured_outward_ball_in_wide_zone",
+            "e": "attempt_start",
+            "id": 6,
+            "p": [
+              -10.96,
+              0.11,
+              43.07
+            ],
+            "t": 55.067,
+            "team": 0,
+            "v": [
+              4.07,
+              0.0,
+              7.43
+            ]
+          },
+          {
+            "carrier": 0,
+            "e": "sample",
+            "p": [
+              -10.15,
+              0.11,
+              44.14
+            ],
+            "t": 55.2,
+            "team": 0,
+            "v": [
+              6.0,
+              0.0,
+              7.17
+            ]
+          },
+          {
+            "carrier": 0,
+            "e": "sample",
+            "p": [
+              -9.12,
+              0.11,
+              44.55
+            ],
+            "t": 55.467,
+            "team": 0,
+            "v": [
+              1.91,
+              0.0,
+              -3.35
+            ]
+          },
+          {
+            "carrier": 0,
+            "e": "sample",
+            "p": [
+              -9.39,
+              0.11,
+              42.51
+            ],
+            "t": 55.733,
+            "team": 0,
+            "v": [
+              -1.94,
+              0.0,
+              -9.13
+            ]
+          },
+          {
+            "detail": "ball returned from measured wide zone to controlled interior",
+            "e": "attempt_end",
+            "id": 6,
+            "p": [
+              -9.46,
+              0.11,
+              40.92
+            ],
+            "reason": "controlled_back_in",
+            "t": 55.917,
+            "team": 0,
+            "v": [
+              0.75,
+              0.0,
+              -7.88
+            ]
+          }
+        ]
+      }
+    },
+    "crossing": {
+      "retained_count": 13,
+      "mean_min_touchline_gap_m": -0.19,
+      "basis": {
+        "accepted_pass_to_wide_target": 8,
+        "accepted_pass_from_wide_zone": 1,
+        "measured_outward_ball_in_wide_zone": 4
+      },
+      "example": {
+        "basis": "accepted_pass_to_wide_target",
+        "detail": "actual boundary award: Taç",
+        "duration_s": 7.75,
+        "end": [
+          -34.23,
+          0.12,
+          -45.37
+        ],
+        "end_planar_mps": 10.02,
+        "ended": 201.417,
+        "entered_wide": true,
+        "id": 17,
+        "max_planar_mps": 19.66,
+        "min_gap_m": -0.23,
+        "reason": "crossing",
+        "start": [
+          -18.18,
+          0.11,
+          -26.31
+        ],
+        "started": 193.667,
+        "tags": [
+          "wide_crosses"
+        ],
+        "team": 0,
+        "trail": [
+          {
+            "carrier": 0,
+            "e": "sample",
+            "p": [
+              -29.67,
+              0.1,
+              -36.51
+            ],
+            "t": 198.533,
+            "team": 0,
+            "v": [
+              -0.27,
+              0.0,
+              -5.55
+            ]
+          },
+          {
+            "carrier": 0,
+            "e": "sample",
+            "p": [
+              -29.95,
+              0.1,
+              -37.96
+            ],
+            "t": 198.783,
+            "team": 0,
+            "v": [
+              -1.84,
+              0.0,
+              -5.37
+            ]
+          },
+          {
+            "carrier": 0,
+            "e": "sample",
+            "p": [
+              -30.15,
+              0.1,
+              -39.25
+            ],
+            "t": 199.033,
+            "team": 0,
+            "v": [
+              -0.28,
+              0.0,
+              -4.8
+            ]
+          },
+          {
+            "carrier": 0,
+            "e": "sample",
+            "p": [
+              -30.44,
+              0.1,
+              -40.47
+            ],
+            "t": 199.283,
+            "team": 0,
+            "v": [
+              -1.52,
+              0.0,
+              -5.16
+            ]
+          },
+          {
+            "carrier": 0,
+            "e": "sample",
+            "p": [
+              -30.6,
+              0.1,
+              -41.73
+            ],
+            "t": 199.533,
+            "team": 0,
+            "v": [
+              -0.5,
+              0.0,
+              -5.19
+            ]
+          },
+          {
+            "carrier": 0,
+            "e": "sample",
+            "p": [
+              -30.93,
+              0.1,
+              -42.96
+            ],
+            "t": 199.783,
+            "team": 0,
+            "v": [
+              -1.6,
+              0.0,
+              -5.04
+            ]
+          },
+          {
+            "carrier": 0,
+            "e": "sample",
+            "p": [
+              -31.02,
+              0.1,
+              -44.23
+            ],
+            "t": 200.033,
+            "team": 0,
+            "v": [
+              -0.09,
+              0.0,
+              -5.37
+            ]
+          },
+          {
+            "carrier": 0,
+            "e": "sample",
+            "p": [
+              -31.13,
+              0.1,
+              -45.49
+            ],
+            "t": 200.283,
+            "team": 0,
+            "v": [
+              -0.02,
+              0.0,
+              -5.63
+            ]
+          },
+          {
+            "carrier": 0,
+            "e": "sample",
+            "p": [
+              -30.54,
+              0.1,
+              -46.66
+            ],
+            "t": 200.533,
+            "team": 0,
+            "v": [
+              3.98,
+              0.0,
+              -4.4
+            ]
+          },
+          {
+            "e": "accepted_pass",
+            "p": [
+              -29.69,
+              0.1,
+              -47.66
+            ],
+            "player": 3,
+            "receiver": 8,
+            "requested_v": [
+              15.16,
+              6.58,
+              12.31
+            ],
+            "source": "foot",
+            "t": 200.783,
+            "target": [
+              -12.15,
+              0.0,
+              -33.41
+            ],
+            "team": 0,
+            "v": [
+              3.71,
+              0.0,
+              -3.97
+            ]
+          },
+          {
+            "e": "wide_crosses",
+            "p": [
+              -29.69,
+              0.1,
+              -47.66
+            ],
+            "t": 200.783,
+            "team": 0,
+            "v": [
+              3.71,
+              0.0,
+              -3.97
+            ]
+          },
+          {
+            "carrier": -1,
+            "e": "sample",
+            "p": [
+              -29.69,
+              0.1,
+              -47.66
+            ],
+            "t": 200.783,
+            "team": 0,
+            "v": [
+              3.71,
+              0.0,
+              -3.97
+            ]
+          },
+          {
+            "e": "boundary_block",
+            "p": [
+              -28.93,
+              0.42,
+              -47.03
+            ],
+            "player": 3,
+            "requested_v": [
+              -8.91,
+              0.82,
+              2.8
+            ],
+            "t": 200.833,
+            "team": 1,
+            "v": [
+              14.99,
+              6.06,
+              12.38
+            ]
+          },
+          {
+            "carrier": -1,
+            "e": "sample",
+            "p": [
+              -30.68,
+              0.37,
+              -46.49
+            ],
+            "t": 201.033,
+            "team": 1,
+            "v": [
+              -8.55,
+              -1.14,
+              2.69
+            ]
+          },
+          {
+            "carrier": -1,
+            "e": "sample",
+            "p": [
+              -32.93,
+              0.17,
+              -45.78
+            ],
+            "t": 201.283,
+            "team": 1,
+            "v": [
+              -9.85,
+              0.34,
+              3.1
+            ]
+          },
+          {
+            "awarded_team": 0,
+            "e": "boundary_Taç",
+            "line": "touchline",
+            "p": [
+              -34.23,
+              0.12,
+              -45.37
+            ],
+            "t": 201.417,
+            "team": 1,
+            "v": [
+              -9.56,
+              -0.97,
+              3.01
+            ]
+          },
+          {
+            "detail": "actual boundary award: Taç",
+            "e": "attempt_end",
+            "id": 17,
+            "p": [
+              -34.23,
+              0.12,
+              -45.37
+            ],
+            "reason": "crossing",
+            "t": 201.417,
+            "team": 1,
+            "v": [
+              -9.56,
+              -0.97,
+              3.01
+            ]
+          }
+        ]
+      }
+    },
+    "shot": {
+      "retained_count": 9,
+      "mean_min_touchline_gap_m": 0.65,
+      "basis": {
+        "accepted_pass_from_wide_zone": 7,
+        "accepted_pass_to_wide_target": 1,
+        "measured_outward_ball_in_wide_zone": 1
+      },
+      "example": {
+        "basis": "accepted_pass_from_wide_zone",
+        "detail": "accepted physical shot ended this attempt",
+        "duration_s": 1.633,
+        "end": [
+          -23.24,
+          0.11,
+          -48.55
+        ],
+        "end_planar_mps": 5.92,
+        "ended": 203.05,
+        "entered_wide": true,
+        "id": 18,
+        "max_planar_mps": 12.94,
+        "min_gap_m": 0.0,
+        "reason": "shot",
+        "start": [
+          -34.0,
+          0.12,
+          -45.37
+        ],
+        "started": 201.417,
+        "tags": [],
+        "team": 0,
+        "trail": [
+          {
+            "e": "accepted_pass",
+            "p": [
+              -34.0,
+              0.12,
+              -45.37
+            ],
+            "player": 9,
+            "receiver": 7,
+            "requested_v": [
+              13.0,
+              3.0,
+              0.0
+            ],
+            "source": "foot",
+            "t": 201.417,
+            "target": [
+              -27.0,
+              0.0,
+              -45.37
+            ],
+            "team": 0,
+            "v": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          {
+            "basis": "accepted_pass_from_wide_zone",
+            "e": "attempt_start",
+            "id": 18,
+            "p": [
+              -34.0,
+              0.12,
+              -45.37
+            ],
+            "t": 201.417,
+            "team": 0,
+            "v": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          {
+            "carrier": -1,
+            "e": "sample",
+            "p": [
+              -33.78,
+              0.17,
+              -45.37
+            ],
+            "t": 201.433,
+            "team": 0,
+            "v": [
+              12.94,
+              2.83,
+              0.0
+            ]
+          },
+          {
+            "carrier": -1,
+            "e": "sample",
+            "p": [
+              -30.65,
+              0.54,
+              -45.37
+            ],
+            "t": 201.683,
+            "team": 0,
+            "v": [
+              12.16,
+              0.34,
+              0.0
+            ]
+          },
+          {
+            "e": "control",
+            "p": [
+              -28.85,
+              0.47,
+              -45.37
+            ],
+            "player": 7,
+            "t": 201.833,
+            "team": 0,
+            "v": [
+              11.72,
+              -1.13,
+              0.0
+            ]
+          },
+          {
+            "carrier": 0,
+            "e": "sample",
+            "p": [
+              -29.02,
+              0.3,
+              -45.42
+            ],
+            "t": 201.933,
+            "team": 0,
+            "v": [
+              1.1,
+              -2.09,
+              -1.21
+            ]
+          },
+          {
+            "carrier": 0,
+            "e": "sample",
+            "p": [
+              -27.43,
+              0.19,
+              -45.73
+            ],
+            "t": 202.183,
+            "team": 0,
+            "v": [
+              6.54,
+              -0.18,
+              -0.11
+            ]
+          },
+          {
+            "carrier": 0,
+            "e": "sample",
+            "p": [
+              -26.79,
+              0.1,
+              -46.64
+            ],
+            "t": 202.433,
+            "team": 0,
+            "v": [
+              0.98,
+              -0.55,
+              -6.22
+            ]
+          },
+          {
+            "carrier": 0,
+            "e": "sample",
+            "p": [
+              -25.74,
+              0.11,
+              -47.82
+            ],
+            "t": 202.683,
+            "team": 0,
+            "v": [
+              6.38,
+              0.0,
+              -3.62
+            ]
+          },
+          {
+            "carrier": 0,
+            "e": "sample",
+            "p": [
+              -23.98,
+              0.11,
+              -48.44
+            ],
+            "t": 202.933,
+            "team": 0,
+            "v": [
+              7.14,
+              0.0,
+              -1.02
+            ]
+          },
+          {
+            "e": "accepted_shot",
+            "p": [
+              -23.24,
+              0.11,
+              -48.55
+            ],
+            "player": 7,
+            "receiver": -1,
+            "requested_v": [
+              23.72,
+              1.5,
+              -3.68
+            ],
+            "source": "foot",
+            "t": 203.05,
+            "target": [
+              2.2,
+              0.0,
+              -52.5
+            ],
+            "team": 0,
+            "v": [
+              5.8,
+              0.0,
+              -1.21
+            ]
+          },
+          {
+            "detail": "accepted physical shot ended this attempt",
+            "e": "attempt_end",
+            "id": 18,
+            "p": [
+              -23.24,
+              0.11,
+              -48.55
+            ],
+            "reason": "shot",
+            "t": 203.05,
+            "team": 0,
+            "v": [
+              5.8,
+              0.0,
+              -1.21
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "caution": "Controlled before wide can be a successful interior outlet, not necessarily a mistake. Counts include all observed episodes, detail lists are bounded and dropped details are reported. No production physics changed or phone FPS measured."
+}
