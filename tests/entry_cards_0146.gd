@@ -86,7 +86,12 @@ func run()->void:
 		check(menu.find_child("CareerSlotReset%d"%slot,true,false)!=null and menu.find_child("CareerSlotPlay%d"%slot,true,false).text.begins_with("DEVAM ET"),"occupied slot has continue and reset")
 	var true_crest:=menu.find_child("SlotClubCrest1",true,false) as TextureRect
 	check(true_crest!=null and true_crest.texture==preload("res://scripts/club_identity.gd").texture_for("marmara"),"actual Altınordu crest on occupied slot")
-	check(menu.find_child("SlotClubCrest2",true,false)==null,"unverified İstanbulspor crest not invented")
+	var identity=preload("res://scripts/club_identity.gd")
+	if FileAccess.file_exists(identity.EMBEDDED_PACK):
+		var embedded_crest:=menu.find_child("SlotClubCrest2",true,false) as TextureRect
+		check(embedded_crest!=null and embedded_crest.texture==identity.texture_for("liman"),"actual embedded İstanbulspor crest")
+	else:
+		check(menu.find_child("SlotClubCrest2",true,false)==null,"unverified İstanbulspor crest not invented")
 	check(menu.find_child("CareerSlotPlay3",true,false).text.begins_with("YENİ KARİYER") and menu.find_child("CareerSlotReset3",true,false)==null and menu.find_child("SlotXP3",true,false)==null,"empty third slot has new-career control, no invented progress")
 	var backdrop:=menu.find_child("MenuStadiumBackdrop",true,false) as TextureRect
 	check(backdrop.texture!=null and menu.find_child("FutbolShield",true,false)!=null,"stadium backdrop or safe renderable fallback and original shield")

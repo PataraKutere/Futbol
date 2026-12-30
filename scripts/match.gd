@@ -28,6 +28,7 @@ const Landing=preload("res://scripts/landing_indicator.gd")
 const SetPieceTarget=preload("res://scripts/set_piece_target.gd")
 const SetPieceRuns=preload("res://scripts/set_piece_runs.gd")
 const AISetPiece=preload("res://scripts/ai_set_piece.gd")
+const ClubKits=preload("res://scripts/club_kits.gd")
 const SceneLoading=preload("res://scripts/scene_loading.gd")
 const HALF_X := 34.0
 const HALF_Z := 52.5
@@ -628,6 +629,8 @@ func _ready() -> void:
 	match_kind=str(Career.session.get("kind",""))
 	var club_color:=Color.TRANSPARENT
 	var enemy_color:=Color.TRANSPARENT
+	var own_kit:Dictionary={}
+	var enemy_kit:Dictionary={}
 	if career_match:
 		var opponent_key:=str(Career.session.get("opponent",""))
 		tactic_profiles[1]=TeamAI.identity_for(opponent_key)
@@ -637,8 +640,11 @@ func _ready() -> void:
 		var opponent:=League.opponent(str(Career.session.get("opponent","")))
 		if Career.session.has("enemy_color") or not opponent.is_empty():
 			enemy_color=Color(Career.session.get("enemy_color",opponent.get("color","#b43b49")))
-			if Vector3(club_color.r,club_color.g,club_color.b).distance_to(Vector3(enemy_color.r,enemy_color.g,enemy_color.b))<0.38:
-				enemy_color=Color("#e4e0d0")
+			var clash:=ClubKits.alternative_needed(club_color,enemy_color)
+			if clash:
+				enemy_color=Color("#e4e0d0") if club_color.get_luminance()<0.55 else Color("#263349")
+			enemy_kit=ClubKits.profile(opponent_key,enemy_color,clash)
+		own_kit=ClubKits.profile(identity_key,club_color)
 	var profile:Dictionary=Career.effective_profile(Profile.current) if career_match else Profile.current
 	var user_slot:=Profile.slot(profile.get("role","ST"))
 	user_slot_index=user_slot
@@ -659,7 +665,7 @@ func _ready() -> void:
 			positions[5]=Vector2(23,16)
 		for i in range(11):
 			var p := Player.new()
-			p.setup(side,Vector3(positions[i].x,0.02,positions[i].y*(1 if side==0 else -1)),i==10,numbers[i] if side==0 else [9,7,11,8,10,6,3,4,5,2,1][i],profile if side==0 and i==user_slot else {},club_color if side==0 else enemy_color)
+			p.setup(side,Vector3(positions[i].x,0.02,positions[i].y*(1 if side==0 else -1)),i==10,numbers[i] if side==0 else [9,7,11,8,10,6,3,4,5,2,1][i],profile if side==0 and i==user_slot else {},club_color if side==0 else enemy_color,own_kit if side==0 else enemy_kit)
 			p.stamina_clock_scale=MatchDuration.reference_rate(match_duration_seconds)
 			add_child(p)
 			players.append(p)

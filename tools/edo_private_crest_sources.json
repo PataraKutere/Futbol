@@ -1,0 +1,67 @@
+{
+  "bogaz": {
+    "name": "Gençlerbirliği",
+    "source": "https://genclerbirligi.org.tr/basin-kiti/genclerbirligi-arma-renkli.png",
+    "source_sha256": "2b4fedb794f5e9da896b5ab3947979b9b99d5dc2006948b0d70f703c47672455"
+  },
+  "liman": {
+    "name": "İstanbulspor",
+    "source": "https://fys.tff.org/TFFUploadFolder/KulupLogolari/000175_120x120.png",
+    "source_sha256": "7500d833e43aa665f4f384b2db43bcb054a46da585ac4f5f6a516cd6627d5d4d"
+  },
+  "anadolu": {
+    "name": "Kasımpaşa",
+    "source": "https://www.kasimpasa.com.tr/img/logo.png?v=4",
+    "source_sha256": "e20b2b50fa9f573ae0bde0b2496f4455b2c3d5d5ac2d48fdca6872323aa86c3f"
+  },
+  "yildirim": {
+    "name": "Fenerbahçe",
+    "source": "https://fys.tff.org/TFFUploadFolder/KulupLogolari/000150_120x120.png",
+    "source_sha256": "7ceeda09439536f947d169372bb253bd6e3fbddbebba8b982c06b2600a721cb2"
+  },
+  "marti": {
+    "name": "Göztepe",
+    "source": "https://goztepe.org.tr/uploads/images/clubs/20220731143506.png?height=128",
+    "source_sha256": "2f49464ac477d22bb1dab7eeab4fcf7675add0172471a1bca23cf4797c89985c"
+  },
+  "hisar": {
+    "name": "Trabzonspor",
+    "source": "https://fys.tff.org/TFFUploadFolder/KulupLogolari/000154_120x120.png",
+    "source_sha256": "7882566234ef3365f926aee56cf830ab654f79162f1a55549c66d467daf98a87"
+  },
+  "ova": {
+    "name": "Konyaspor",
+    "source": "https://fys.tff.org/TFFUploadFolder/KulupLogolari/000158_120x120.png",
+    "source_sha256": "1f1c98063f14416f6a6e98dd92e905c7d95dcd310dee8c5ccf5e67e38bd961cf"
+  },
+  "sahil": {
+    "name": "Samsunspor",
+    "source": "https://www.samsunspor.org.tr/assets/samsunspor-logo.png",
+    "source_sha256": "59bd4949ecea2646007d157b028614896895d393ed54a3f645b28636f5f31c99"
+  },
+  "tepe": {
+    "name": "Bursaspor",
+    "source": "https://fys.tff.org/TFFUploadFolder/KulupLogolari/000159_120x120.png",
+    "source_sha256": "26ffe68d69c88ab9c1eb15f9500e5d05a57e598d8692d64970a155d90310665c"
+  },
+  "demir": {
+    "name": "Adana Demirspor",
+    "source": "https://fys.tff.org/TFFUploadFolder/KulupLogolari/000161_120x120.png",
+    "source_sha256": "00996cadf3fcf849231e0a9f2cf4738209a3fc68aae7ff4ca54efc31ea0a4a83"
+  },
+  "Türkiye": {
+    "name": "Türkiye Futbol Federasyonu",
+    "source": "https://www.tff.org/Resources/TFF/Images/0000000015/TFF/TFF-Logolar/Orjinal/tff02.png",
+    "source_sha256": "e3267d6e64546350628558250227088866c5a67255169127d370322030e6c8ab"
+  },
+  "kayisdagi": {
+    "name": "Kayışdağıspor",
+    "source": "https://fys.tff.org/TFFUploadFolder/KulupLogolari/015542_120x120.jpg",
+    "source_sha256": "5b0d08355a6448ad094b05f369df23d170173a592dac24df5b730f4602364f22"
+  },
+  "giresun": {
+    "name": "Giresunspor",
+    "source": "https://fys.tff.org/TFFUploadFolder/KulupLogolari/000187_120x120.png",
+    "source_sha256": "cfd88316048c967450b2d3f2ce48f7615cca862811b39a9aaed7e3626c423846"
+  }
+}

@@ -151,6 +151,7 @@ jobs:
           godot --headless --fixed-fps 60 --script res://tests/mobile_readiness.gd
           godot --headless --fixed-fps 60 --script res://tests/career_microcards.gd
           godot --headless --fixed-fps 60 --script res://tests/club_identity_0147.gd
+          godot --headless --fixed-fps 60 --script res://tests/private_crests_0148.gd
           godot --headless --fixed-fps 60 --script res://tests/hud_profiles.gd
           godot --headless --fixed-fps 60 --script res://tests/kit_wear.gd
           godot --headless --fixed-fps 60 --script res://tests/match_presentation.gd
@@ -162,31 +163,55 @@ jobs:
           FUTBOL_MATCH_SEED=1415 timeout 180 godot --headless --fixed-fps 60 --script res://tests/full_match_report.gd
           FUTBOL_MATCH_SEED=1415 timeout 180 godot --headless --fixed-fps 60 --script res://tests/full_match_report.gd -- --experimental-first-touch
           FUTBOL_MATCH_SEED=1415 timeout 180 godot --headless --fixed-fps 60 --script res://tests/full_match_report.gd -- --match-minutes=6 --direction-test
+      - name: Prepare private embedded team artwork
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/edo-crest-venv"
+          "$RUNNER_TEMP/edo-crest-venv/bin/pip" install --quiet --disable-pip-version-check Pillow
+          "$RUNNER_TEMP/edo-crest-venv/bin/python" tools/prepare_private_crests.py
+          godot --headless --editor --import --quit 2>&1 | tee /tmp/private-import.log
+          ! grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/private-import.log
+          godot --headless --fixed-fps 60 --script res://tests/embedded_crests_0148.gd
+          godot --headless --fixed-fps 60 --script res://tests/career_dashboard_0146.gd
+          godot --headless --fixed-fps 60 --script res://tests/entry_cards_0146.gd
       - name: Export signed ARM64 APK
         run: |
           set -euo pipefail
-          godot --headless --export-debug Android build/EDO-0.14.7.apk
-          test -s build/EDO-0.14.7.apk
+          godot --headless --export-debug Android build/EDO-0.14.8.apk
+          test -s build/EDO-0.14.8.apk
           signer="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
           curl -fsSL --retry 3 https://github.com/PataraKutere/Futbol/releases/download/v0.6.0/FUTBOL-0.6.0.apk -o /tmp/previous.apk
-          for apk in /tmp/previous.apk build/EDO-0.14.7.apk; do
+          for apk in /tmp/previous.apk build/EDO-0.14.8.apk; do
             "$signer" verify --print-certs "$apk" | grep 'certificate SHA-256 digest:' > "$apk.fingerprint"
             test -s "$apk.fingerprint"
           done
-          diff /tmp/previous.apk.fingerprint build/EDO-0.14.7.apk.fingerprint
+          diff /tmp/previous.apk.fingerprint build/EDO-0.14.8.apk.fingerprint
           echo "Signing certificate matches 0.6.0"
-          "$signer" verify --verbose build/EDO-0.14.7.apk
-          unzip -l build/EDO-0.14.7.apk | grep 'lib/arm64-v8a/libgodot_android.so'
+          "$signer" verify --verbose build/EDO-0.14.8.apk
+          unzip -l build/EDO-0.14.8.apk | grep 'lib/arm64-v8a/libgodot_android.so'
+          unzip -p build/EDO-0.14.8.apk assets/assets/edo_private/crests.json > "$RUNNER_TEMP/edo-apk-embedded-crests.json"
+          cmp assets/edo_private/crests.json "$RUNNER_TEMP/edo-apk-embedded-crests.json"
+          echo "EDO_EMBEDDED_APK_CREsts: exact verified private pack embedded"
+          rm -f "$RUNNER_TEMP/edo-apk-embedded-crests.json"
+
           aapt2="$(find "$ANDROID_HOME/build-tools" -type f -name aapt2 | sort -V | tail -n 1)"
-          "$aapt2" dump badging build/EDO-0.14.7.apk | tee /tmp/edo-apk-badging.log
+          "$aapt2" dump badging build/EDO-0.14.8.apk | tee /tmp/edo-apk-badging.log
           grep -F "package: name='com.patarakutere.futbol'" /tmp/edo-apk-badging.log
           grep -F "application-label:'EDO'" /tmp/edo-apk-badging.log
           grep -F "application-icon-" /tmp/edo-apk-badging.log
 
+      - name: Encrypt personal APK for private delivery
+        run: |
+          set -euo pipefail
+          sha256sum build/EDO-0.14.8.apk > build/EDO-0.14.8.apk.sha256
+          openssl cms -encrypt -binary -aes-256-gcm -outform DER -in build/EDO-0.14.8.apk -out build/EDO-0.14.8.apk.cms tools/edo_private_recipient.pem
+          test -s build/EDO-0.14.8.apk.cms
       - uses: actions/upload-artifact@v4
         with:
-          name: EDO-0.14.7-ARM64
-          path: build/EDO-0.14.7.apk
+          name: EDO-0.14.8-PRIVATE-ARM64-ENCRYPTED
+          path: |
+            build/EDO-0.14.8.apk.cms
+            build/EDO-0.14.8.apk.sha256
       - name: Capture actual 1080p software Vulkan frames
         id: capture
         run: |
@@ -194,26 +219,26 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq xvfb mesa-vulkan-drivers
           export XDG_DATA_HOME="$RUNNER_TEMP/futbol-visual-data"
-          mkdir -p "$XDG_DATA_HOME" build/visual-0.14.7
+          mkdir -p "$XDG_DATA_HOME" build/visual-0.14.8
           export VK_ICD_FILENAMES="$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' | head -n 1)"
           test -s "$VK_ICD_FILENAMES"
           timeout 150 xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1920x1080 --script res://tests/visual_capture_017.gd 2>&1 | tee /tmp/futbol-vulkan-017.log
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error' /tmp/futbol-vulkan-017.log
-          cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_017/"*.png build/visual-0.14.7/
-          test "$(find build/visual-0.14.7 -name '*.png' | wc -l)" -eq 6
+          cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_017/"*.png build/visual-0.14.8/
+          test "$(find build/visual-0.14.8 -name '*.png' | wc -l)" -eq 6
           timeout 180 xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1920x1080 --script res://tests/visual_capture_atmospheres.gd 2>&1 | tee /tmp/futbol-vulkan-atmosphere.log
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error|ATMOSPHERE_CAPTURE (missing|failed)' /tmp/futbol-vulkan-atmosphere.log
-          cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_atmosphere/"*.png build/visual-0.14.7/
-          for mode in day sunset night; do test -s build/visual-0.14.7/$mode.png; done
-          test "$(find build/visual-0.14.7 -name '*.png' | wc -l)" -eq 9
+          cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_atmosphere/"*.png build/visual-0.14.8/
+          for mode in day sunset night; do test -s build/visual-0.14.8/$mode.png; done
+          test "$(find build/visual-0.14.8 -name '*.png' | wc -l)" -eq 9
           timeout 180 xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1920x1080 --script res://tests/visual_capture_027_hud.gd 2>&1 | tee /tmp/futbol-vulkan-hud.log
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error|VULKAN_HUD (missing|actual fixture pass rejected|screenshot save failed)' /tmp/futbol-vulkan-hud.log
-          cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_027_hud/"*.png build/visual-0.14.7/
-          test "$(find build/visual-0.14.7 -name '*.png' | wc -l)" -eq 16
+          cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_027_hud/"*.png build/visual-0.14.8/
+          test "$(find build/visual-0.14.8 -name '*.png' | wc -l)" -eq 16
           timeout 120 xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1920x1080 --script res://tests/visual_capture_037_athlete.gd 2>&1 | tee /tmp/futbol-vulkan-athlete.log
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error|VULKAN_ATHLETE (actual 1080p missing|write failed|renderer unavailable)' /tmp/futbol-vulkan-athlete.log
-          cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_037_athlete/"*.png build/visual-0.14.7/
-          test "$(find build/visual-0.14.7 -name '*.png' | wc -l)" -eq 20
+          cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_037_athlete/"*.png build/visual-0.14.8/
+          test "$(find build/visual-0.14.8 -name '*.png' | wc -l)" -eq 20
           timeout 100 xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1280x720 --script res://tests/match_replay_0142.gd -- --render-proof 2>&1 | tee /tmp/futbol-vulkan-replay.log
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error|FAIL MATCH_REPLAY' /tmp/futbol-vulkan-replay.log
           grep 'REPLAY_VULKAN' /tmp/futbol-vulkan-replay.log
@@ -223,17 +248,13 @@ jobs:
           for menu in entry career; do
             timeout 120 xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1920x1080 --script "res://tests/visual_capture_0146_${menu}.gd" 2>&1 | tee "/tmp/futbol-vulkan-menu-${menu}.log"
             ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error' "/tmp/futbol-vulkan-menu-${menu}.log"
-            cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_0146_${menu}/"*.png build/visual-0.14.7/
+            cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_0146_${menu}/"*.png build/visual-0.14.8/
           done
-          test "$(find build/visual-0.14.7 -name '*.png' | wc -l)" -eq 22
-      - uses: actions/upload-artifact@v4
-        if: steps.capture.outcome == 'success'
-        with:
-          name: EDO-0.14.7-actual-Vulkan-1080p
-          path: build/visual-0.14.7/
-      - name: Publish test APK
-        env:
-          GH_TOKEN: ${{ github.token }}
+          test "$(find build/visual-0.14.8 -name '*.png' | wc -l)" -eq 22
+      - name: Finish private-only export
         run: |
-          gh release view v0.14.7 >/dev/null 2>&1 || gh release create v0.14.7 --target "$GITHUB_SHA" --title "EDO 0.14.7 Test" --notes "Gerçek Türk kulüp adları, renkleri ve doğrulanmış armalar; EDO kimliği ve kariyer kayıtları korunur." --prerelease
-          gh release upload v0.14.7 build/EDO-0.14.7.apk --clobber
+          set -euo pipefail
+          test -s build/EDO-0.14.8.apk.cms
+          echo "EDO private export ready: encrypted artifact only; no public APK or screenshot assets."
+          rm -f build/EDO-0.14.8.apk
+          rm -rf build/visual-0.14.8 assets/edo_private

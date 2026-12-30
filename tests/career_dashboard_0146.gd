@@ -58,7 +58,11 @@ func inspect(size_requested:Vector2i)->void:
 	var authentic:Control=hub.badge(badge_test,Career.club("zirve"),34)
 	var missing:Control=hub.badge(badge_test,Career.club("anadolu"),34)
 	check(authentic is TextureRect and authentic.texture==preload("res://scripts/club_identity.gd").texture_for("zirve"),"real Galatasaray crest in dashboard")
-	check(missing is Label and missing.name=="ClubTextOnly","unverified Kasımpaşa shield never manufactured")
+	var identity=preload("res://scripts/club_identity.gd")
+	if FileAccess.file_exists(identity.EMBEDDED_PACK):
+		check(missing is TextureRect and missing.texture==identity.texture_for("anadolu"),"actual embedded Kasımpaşa shield displayed")
+	else:
+		check(missing is Label and missing.name=="ClubTextOnly","unverified Kasımpaşa shield never manufactured")
 	badge_test.queue_free()
 	if size_requested.x==1024:
 		viewport.size=Vector2i(760,576)

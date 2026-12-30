@@ -19,6 +19,20 @@ const PRO_CLUBS:=[
 	{"id":"birlik","name":"Beşiktaş","short":"BJK","level":"Üst lig","salary":68000,"color":"#25282f","min_gen":65,"min_trust":65},
 	{"id":"zirve","name":"Galatasaray","short":"GS","level":"Şampiyon adayı","salary":96000,"color":"#bf3036","min_gen":72,"min_trust":78}
 ]
+# Additional selectable clubs keep the original 3+3 progression arrays,
+# IDs and 7 fixed league opponents unchanged. New clubs form their own
+# eight-team career league when chosen.
+const ADDITIONAL_CLUBS:=[
+	{"id":"kayisdagi","name":"Kayışdağıspor","short":"KAY","level":"Yerel altyapı","threshold":6.18,"salary":9500,"color":"#24583c","min_gen":46,"min_trust":34},
+	{"id":"atasehir","name":"Ataşehir 1905 Spor","short":"ATA","level":"Yerel altyapı","threshold":6.20,"salary":10000,"color":"#b73537","min_gen":48,"min_trust":35},
+	{"id":"giresun","name":"Giresunspor","short":"GİR","level":"Kulüp akademisi","threshold":6.45,"salary":27000,"color":"#237a49","min_gen":54,"min_trust":44}
+]
+static func academy_clubs()->Array:
+	return CLUBS+ADDITIONAL_CLUBS
+
+static func all_clubs()->Array:
+	return CLUBS+PRO_CLUBS+ADDITIONAL_CLUBS
+
 static var current:Dictionary={}
 static var session:Dictionary={}
 static var save_path:=FILE
@@ -34,13 +48,13 @@ static func fresh() -> Dictionary:
 		"contract":{},"last":{},"level":1,"xp":0,"skill_points":0,"training":{},"weekly_training_last":{},"league":{},"previous_season":{},"wallet":0,"earnings":0,"season_form":{},"negotiations":{},"transfers":[],"club_cup":{},"national":{},"national_caps":0,"national_goals":0,"national_assists":0,"trophies":[],"message":"Bir akademi seç ve sahada kendini göster."}
 
 static func club(id:String) -> Dictionary:
-	for c in CLUBS+PRO_CLUBS:
+	for c in all_clubs():
 		if c.id==id:
 			return c
 	return {}
 
 static func academy(id:String) -> bool:
-	for c in CLUBS:
+	for c in academy_clubs():
 		if c.id==id:
 			return true
 	return false
@@ -937,7 +951,7 @@ static func offers(base:Dictionary,state:Dictionary) -> Array:
 	else:
 		var raise_factor:=1.1 if average>=6.5 and state.trust>=60 else 1.0
 		out.append({"id":"renew:%d" % season,"club":state.club,"kind":"renew","salary":roundi(salary*raise_factor),"years":2 if state.trust>=65 else 1,"bonus":0})
-	for c in CLUBS+PRO_CLUBS:
+	for c in all_clubs():
 		if c.id==state.club:
 			continue
 		var minimum_gen:int=int(c.get("min_gen",50))

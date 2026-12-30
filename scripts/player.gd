@@ -57,6 +57,9 @@ var tackle_time := 0.0
 var tackle_cooldown := 0.0
 var shirt: Color
 var shorts: Color
+var kit_secondary:=Color.TRANSPARENT
+var kit_pattern:=0
+var club_badge:Texture2D
 var athlete:Node3D
 var athlete_skeleton:Skeleton3D
 var athlete_mesh:MeshInstance3D
@@ -135,7 +138,9 @@ static func make_digits() -> ImageTexture:
 	return ImageTexture.create_from_image(make_digit_image())
 
 func kit(tint:Color) -> ShaderMaterial:
-	var key:=[tint,jersey_number]
+	var secondary:=tint if is_keeper or kit_secondary==Color.TRANSPARENT else kit_secondary
+	var pattern:=0 if is_keeper else kit_pattern
+	var key:=[tint,jersey_number,secondary,pattern,club_badge]
 	if not kits.has(key):
 		var fabric:=ShaderMaterial.new()
 		if not shirt_shader:
@@ -146,6 +151,10 @@ func kit(tint:Color) -> ShaderMaterial:
 		uniform int shirt_no;
 		uniform vec4 ink:source_color;
 		uniform vec4 team_color:source_color;
+		uniform vec4 second_color:source_color;
+		uniform int kit_pattern=0;
+		uniform sampler2D club_badge_tex:source_color,filter_linear_mipmap,repeat_disable;
+		uniform bool has_badge=false;
 		instance uniform float match_wear=0.0;
 		varying vec3 local;
 		void vertex(){local=VERTEX;}
@@ -156,8 +165,25 @@ func kit(tint:Color) -> ShaderMaterial:
 			float sleeve=smoothstep(0.17,0.21,abs(local.x))*(1.0-smoothstep(0.004,0.014,abs(local.y-1.277)));
 			float collar=(1.0-smoothstep(0.07,0.12,abs(local.x)))*smoothstep(1.47,1.505,local.y);
 			float bottom=1.0-smoothstep(0.004,0.010,abs(local.y-0.975));
-			ALBEDO=team_color.rgb*(0.93+0.08*band)*(1.0-0.14*sides);
-			vec3 edge_color=clamp(team_color.rgb*1.10+vec3(0.075),vec3(0.0),vec3(1.0));
+			float pattern_mask=0.0;
+			float aa=max(fwidth(local.x),0.002);
+			if(kit_pattern==1){
+				float stripe=cos(local.x*32.0);
+				pattern_mask=smoothstep(-aa*32.0,aa*32.0,stripe);
+			}else if(kit_pattern==2){
+				pattern_mask=smoothstep(-aa,aa,local.x);
+			}else if(kit_pattern==3){
+				float stripe=cos((local.y-1.18)*31.0);
+				pattern_mask=smoothstep(-aa*31.0,aa*31.0,stripe);
+			}else if(kit_pattern==4){
+				pattern_mask=sides*0.86;
+			}
+			// Back number panel stays primary for readable numbers on stripes.
+			float number_panel=step(0.01,local.z)*(1.0-smoothstep(.13,.18,abs(local.x)))*smoothstep(1.05,1.12,local.y)*(1.0-smoothstep(1.43,1.48,local.y));
+			pattern_mask*=1.0-number_panel;
+			vec3 fabric_color=mix(team_color.rgb,second_color.rgb,pattern_mask);
+			ALBEDO=fabric_color*(0.93+0.08*band)*(1.0-0.14*sides);
+			vec3 edge_color=kit_pattern>0 ? second_color.rgb : clamp(team_color.rgb*1.10+vec3(0.075),vec3(0.0),vec3(1.0));
 			ALBEDO=mix(ALBEDO,edge_color,max(max(sleeve,collar),bottom)*0.74);
 			float weave=sin(local.x*860.0)*sin(local.y*860.0);
 			float weave_visibility=1.0-smoothstep(0.0007,0.0030,max(fwidth(local.x),fwidth(local.y)));
@@ -181,6 +207,13 @@ func kit(tint:Color) -> ShaderMaterial:
 			if(local.z>0.01 && q.x>=0.0 && q.x<count && q.y>0.0 && q.y<1.0){
 				ALBEDO=mix(ALBEDO,ink.rgb,mark);
 			}
+			// Small chest mark is part of the existing shirt material, never
+			// a second mesh. Only actual imported/verified club art is used.
+			vec2 badge_uv=vec2((local.x+0.156)/0.108,(1.465-local.y)/0.120);
+			if(has_badge && local.z< -0.015 && badge_uv.x>=0.0 && badge_uv.x<=1.0 && badge_uv.y>=0.0 && badge_uv.y<=1.0){
+				vec4 logo=texture(club_badge_tex,badge_uv);
+				ALBEDO=mix(ALBEDO,logo.rgb,logo.a);
+			}
 			ROUGHNESS=mix(0.78,0.69,damp);
 		}"""
 		fabric.shader=shirt_shader
@@ -188,6 +221,10 @@ func kit(tint:Color) -> ShaderMaterial:
 		fabric.set_shader_parameter("shirt_no",jersey_number)
 		fabric.set_shader_parameter("ink",Color("#101d30") if tint.get_luminance()>0.62 else Color.WHITE)
 		fabric.set_shader_parameter("team_color",tint)
+		fabric.set_shader_parameter("second_color",secondary)
+		fabric.set_shader_parameter("kit_pattern",pattern)
+		fabric.set_shader_parameter("has_badge",club_badge!=null)
+		if club_badge!=null: fabric.set_shader_parameter("club_badge_tex",club_badge)
 		kits[key]=fabric
 	return kits[key]
 
@@ -246,7 +283,7 @@ func joint(parent: Node3D, p: Vector3) -> Node3D:
 	parent.add_child(node)
 	return node
 
-func setup(side: int, start: Vector3, keeper: bool, number: int = 9, custom: Dictionary = {},club_color:Color=Color.TRANSPARENT) -> void:
+func setup(side: int, start: Vector3, keeper: bool, number: int = 9, custom: Dictionary = {},club_color:Color=Color.TRANSPARENT,club_kit:Dictionary={}) -> void:
 	identity=custom.duplicate()
 	jersey_number=number
 	kick_leg=0 if custom.get("foot","Sağ")=="Sol" else 1
@@ -259,10 +296,14 @@ func setup(side: int, start: Vector3, keeper: bool, number: int = 9, custom: Dic
 	shirt = Color("#2982c9") if side == 0 else Color("#b43b49")
 	if club_color.a>0.0:
 		shirt=club_color
+	match_original_shirt=shirt
+	kit_secondary=club_kit.get("secondary",Color.TRANSPARENT)
+	kit_pattern=int(club_kit.get("pattern",0))
+	club_badge=club_kit.get("badge",null)
 	if keeper:
 		shirt = Color("#d7b932") if side == 0 else Color("#59ad73")
-	match_original_shirt=shirt
 	shorts = Color("#17283e") if side == 0 else Color("#e8e5dd")
+	if not keeper and club_kit.has("shorts"): shorts=club_kit.shorts
 	var skins := [Color("#bd845d"),Color("#936143"),Color("#e0ae89"),Color("#734b36")]
 	var skin: Color = skins[(number+side)%skins.size()]
 	var hair := [Color("#211b19"),Color("#4c3425"),Color("#806441"),Color("#342820")][posmod(number*3+side,4)] as Color

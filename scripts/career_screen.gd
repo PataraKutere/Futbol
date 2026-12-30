@@ -5,6 +5,7 @@ const ControlPreferences=preload("res://scripts/control_preferences.gd")
 const Career=preload("res://scripts/career.gd")
 const League=preload("res://scripts/league.gd")
 const Identity=preload("res://scripts/club_identity.gd")
+const ClubKits=preload("res://scripts/club_kits.gd")
 const Competitions=preload("res://scripts/competitions.gd")
 const Profile=preload("res://scripts/profile.gd")
 const Player=preload("res://scripts/player.gd")
@@ -233,7 +234,7 @@ func badge(parent:Control,club_data:Dictionary,extent:float=58)->Control:
 		var crest:=TextureRect.new()
 		crest.name="ClubCrest"
 		crest.texture=art
-		crest.tooltip_text=str(club_data.get("name",""))+(" • bayrak" if Identity.artwork_kind(id)=="national_flag" else " • kulüp arması")
+		crest.tooltip_text=str(club_data.get("name",""))+(" • bayrak" if Identity.artwork_kind(id)=="national_flag" else (" • EDO özgün arma" if Identity.artwork_kind(id)=="custom_crest" else " • kulüp arması"))
 		crest.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 		crest.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		crest.custom_minimum_size=Vector2.ONE*extent
@@ -290,7 +291,8 @@ func build_portrait(p:Dictionary,club_data:Dictionary)->void:
 		portrait_stage.remove_child(portrait_player)
 		portrait_player.queue_free()
 	portrait_player=Player.new()
-	portrait_player.setup(0,Vector3.ZERO,p.get("role","ST")=="GK",int(p.get("number",9)),Profile.clean(p),Color(str(club_data.get("color","#2982c9"))))
+	var kit_color:=Color(str(club_data.get("color","#2982c9")))
+	portrait_player.setup(0,Vector3.ZERO,p.get("role","ST")=="GK",int(p.get("number",9)),Profile.clean(p),kit_color,ClubKits.profile(str(club_data.get("id","")),kit_color))
 	portrait_stage.add_child(portrait_player)
 	portrait_player.collision_layer=0
 	portrait_player.collision_mask=0
@@ -467,7 +469,7 @@ func render() -> void:
 		divider(middle)
 	if d.stage=="academy":
 		section(middle,"SEÇMELER")
-		for club in Career.CLUBS:
+		for club in Career.academy_clubs():
 			var chosen:bool=d.club==club.id
 			button(middle,("✓ " if chosen else "")+club.name+" • "+str(club.threshold),func():if_choose(club.id),chosen)
 		if not c.is_empty():

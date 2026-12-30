@@ -20,8 +20,8 @@ func run()->void:
 	Career.current=Career.fresh()
 	var d:=Career.current
 	d.stage="professional"
-	d.club="anadolu"
-	d.contract={"salary":45000,"seasons":1,"club":d.club}
+	d.club="zirve"
+	d.contract={"salary":96000,"seasons":1,"club":d.club}
 	d.league=League.advance(League.fresh(d.club),d.club,[2,2])
 	d.trust=56
 	d.matches=1

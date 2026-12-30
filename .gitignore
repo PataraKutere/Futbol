@@ -27,3 +27,6 @@ mono_crash.*.json
 /build/
 *.apk
 *.keystore
+
+# Ephemeral personal artwork compiled only to an encrypted private APK.
+/assets/edo_private/
