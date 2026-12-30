@@ -1479,7 +1479,7 @@ func try_aerial_cushion()->bool:
 	if offset.length()>0.53 or offset.dot(p.facing)<-0.04 or relative.dot(offset)>0.0 or relative.length()>22.0: return false
 	var chest:=height>=1.06
 	var target:=flat(p.velocity)+relative*(0.13 if chest else 0.20)+Vector3.DOWN*(1.5 if chest else 1.0)
-	p.begin_receive(ball.linear_velocity,0.85,"chest_trap" if chest else "thigh_control")
+	p.begin_receive(ball.linear_velocity,0.85,"chest_trap" if chest else "thigh_control",ball.position)
 	ball.apply_central_impulse((target-ball.linear_velocity)*ball.mass)
 	last_touch=p.team
 	aerial_cushioned=true

@@ -598,6 +598,8 @@ func clear_tackle() -> void:
 	wall_time=0
 	block_time=0
 	rig.position.z=0
+	rig.position.x=0
+	rig.rotation.z=0
 	protect_from(null)
 	signal_time=0
 	charge_pose=0.0
@@ -659,6 +661,37 @@ func fatigue_acceleration() -> float:
 var keeper_hands:=false
 var save_form:="dive_low"
 
+# Render-only authored follow-through curves. Physics owns the save event,
+# reach, latch and rebound. A keeper in the opposite goal mirrors bones in local
+# space, while rig translation stays in world-aligned parent space.
+func keeper_ready_pose(extension:float)->void:
+	var e:=clampf(extension,0,1)
+	var side:=glove_side if team==0 else -glove_side
+	var lift:=clampf(save_height-0.6,0.0,1.5)
+	var stance:=0.65+0.35*e
+	rig.position.y-=0.095*stance
+	upper_balance.x=-0.18*stance
+	upper_balance.z=-side*0.16*e
+	for j in range(2):
+		pose_leg(j,0.035,0.0,(2*j-1)*0.11)
+		arms[j].rotation.x=0.42+e*(0.32+lift*0.45)
+		arms[j].rotation.z=(2*j-1)*(0.36+e*0.22)
+		elbows[j].rotation.x=0.84-0.4*e
+	if e>0:
+		var lead:=0 if side<0 else 1
+		arms[lead].rotation.z=(2*lead-1)*(0.45+0.85*e)
+		arms[lead].rotation.x+=lift*0.55*e
+		elbows[lead].rotation.x=0.85-0.73*e
+
+func keeper_hold_pose(weight:float)->void:
+	# Keep hands visibly around the carried ball during the physical hold.
+	upper_balance.x=lerpf(upper_balance.x,-0.12,weight)
+	for j in range(2):
+		arms[j].rotation.x=lerpf(arms[j].rotation.x,0.96,weight)
+		arms[j].rotation.z=lerpf(arms[j].rotation.z,(2*j-1)*0.18,weight)
+		elbows[j].rotation.x=lerpf(elbows[j].rotation.x,1.38,weight)
+
+
 func begin_save(lateral:float,speed:float=0.0,corner:float=0.0,secured:bool=false,hit:bool=true,response:String="")->void:
 	if not is_keeper:
 		anim_bridge.trigger(AnimBridge.Action.SAVE,0.38,0.8,lateral)
@@ -678,6 +711,11 @@ func begin_save(lateral:float,speed:float=0.0,corner:float=0.0,secured:bool=fals
 		sync_skin()
 
 func save_pose(weight:float)->void:
+	var t:=clampf(1.0-save_time/0.38,0,1)
+	# Contact pose -> landing/absorption -> rising; a catch keeps its hands
+	# together, while a parry folds the arm in after the ball has left.
+	var landing:=smoothstep(0.08,0.38,t)*(1.0-smoothstep(0.56,1.0,t))
+	var recovery:=smoothstep(0.35,0.92,t)
 	var local_side:=save_side if team==0 else -save_side
 	var leading:=0 if local_side<0 else 1
 	var low:=save_form=="dive_low"
@@ -687,7 +725,10 @@ func save_pose(weight:float)->void:
 	rig.rotation.z=0.0 if two else -local_side*weight*(0.83 if low else 0.51)
 	rig.position.x=0.0 if two else save_side*weight*0.24
 	rig.position.y=pelvis_bob+jump_height-weight*(0.42 if tuck else (0.30 if low else 0.0))
-	upper_balance.x=(-0.58 if tuck else -0.12)*weight
+	upper_balance.x=(-0.58 if tuck else -0.12)*weight-0.18*landing
+	if not two:
+		rig.rotation.z-=local_side*0.25*landing
+		rig.position.y-=0.13*landing
 	for j in range(2):
 		var lead:=j==leading
 		var lift:=0.54 if low else 1.28
@@ -700,7 +741,11 @@ func save_pose(weight:float)->void:
 			spread=0.78 if lead else 0.55
 		arms[j].rotation.x=lerpf(0.45,lift,weight)
 		arms[j].rotation.z=(2*j-1)*lerpf(0.38,spread,weight)
-		elbows[j].rotation.x=lerpf(0.55,0.48 if tuck else 0.09,weight)
+		elbows[j].rotation.x=lerpf(0.55,0.48 if tuck else 0.09,weight)+0.68*recovery*weight
+		if not tuck:
+			var trailing:=0.72 if lead else 1.0
+			legs[j].rotation.x=lerpf(legs[j].rotation.x,0.36*trailing,landing)
+			knees[j].rotation.x=lerpf(knees[j].rotation.x,-0.88*trailing,landing)
 		if tuck:
 			knees[j].rotation.x=-1.05*weight
 			legs[j].rotation.x=0.64*weight
@@ -734,7 +779,9 @@ func begin_feint(direction:Vector3) -> void:
 	var kind:="body_feint"
 	if direction.dot(facing)<-0.35: kind="chop_cut"
 	elif velocity.length()>5.2: kind="step_over"
-	anim_bridge.trigger(AnimBridge.Action.FEINT,0.24,0.8,1.0 if side>=0 else -1.0,kind)
+	elif velocity.length()<2.2 and absf(side)>0.68: kind="sole_roll"
+	if anim_bridge.trigger(AnimBridge.Action.FEINT,0.24,0.8,1.0 if side>=0 else -1.0,kind):
+		clear_foot_anchors()
 
 func piece_step(progress:float,contact:Vector2)->void:
 	var t:=clampf(progress,0,1)
@@ -846,14 +893,27 @@ func pose_receive_contact(weight:float)->void:
 	# need additional knee flex and arm counterbalance; blend from base gait.
 	var receive_leg:int=receive_leg_override if receive_leg_override>=0 else (0 if anim_bridge.side< -0.12 else (1 if anim_bridge.side>0.12 else kick_leg))
 	if anim_bridge.technique=="chest_trap":
-		upper_balance.x=lerpf(upper_balance.x,0.26,weight)
+		var settle:=sin(PI*anim_bridge.progress())
+		upper_balance.x=lerpf(upper_balance.x,0.26-0.42*settle,weight)
 		upper_balance.y=lerpf(upper_balance.y,anim_bridge.side*0.28,weight)
 		for j in 2:
-			arms[j].rotation.z=lerpf(arms[j].rotation.z,(2*j-1)*0.94,weight)
+			var hip_before:Vector3=legs[j].rotation
+			var knee_before:Vector3=knees[j].rotation
+			var ankle_before:Vector3=ankles[j].rotation
+			pose_leg(j,-0.03,0.0,(2*j-1)*0.06)
+			legs[j].rotation=hip_before.lerp(legs[j].rotation,weight)
+			knees[j].rotation=knee_before.lerp(knees[j].rotation,weight)
+			ankles[j].rotation=ankle_before.lerp(ankles[j].rotation,weight)
+			arms[j].rotation.z=lerpf(arms[j].rotation.z,(2*j-1)*(0.94-0.32*settle),weight)
+			arms[j].rotation.x=lerpf(arms[j].rotation.x,-0.22+0.30*settle,weight)
+			elbows[j].rotation.x=lerpf(elbows[j].rotation.x,0.64,weight)
 		return
 	if anim_bridge.technique=="thigh_control":
-		legs[receive_leg].rotation.x=lerpf(legs[receive_leg].rotation.x,1.35,weight)
-		knees[receive_leg].rotation.x=lerpf(knees[receive_leg].rotation.x,-1.26,weight)
+		var settle:=smoothstep(0.0,0.78,anim_bridge.progress())
+		legs[receive_leg].rotation.x=lerpf(legs[receive_leg].rotation.x,lerpf(1.35,0.45,settle),weight)
+		knees[receive_leg].rotation.x=lerpf(knees[receive_leg].rotation.x,lerpf(-1.26,-0.50,settle),weight)
+		upper_balance.x=lerpf(upper_balance.x,0.13-0.26*settle,weight)
+		arms[receive_leg].rotation.x=lerpf(arms[receive_leg].rotation.x,-0.52,weight)
 		arms[1-receive_leg].rotation.z=lerpf(arms[1-receive_leg].rotation.z,(1-2*receive_leg)*0.75,weight)
 		return
 	var old_hip:Vector3=legs[receive_leg].rotation
@@ -1064,11 +1124,12 @@ func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> vo
 		rig.position.x=0
 		rig.rotation.z=0
 		var extension:=clampf(dive_time/0.18,0,1)
-		for j in range(2):
-			arms[j].rotation.z=(2*j-1)*0.38
-			arms[j].rotation.x=0.45+extension*(0.85+jump_height)
-			elbows[j].rotation.x=0.55
-		if save_time>0: save_pose(smoothstep(0,0.29,save_time))
+		if visual_pace<2.8 or extension>0.0:
+			keeper_ready_pose(extension)
+		if save_time>0 and anim_bridge.active==AnimBridge.Action.SAVE:
+			save_pose(smoothstep(0,0.29,save_time))
+		elif keeper_hands and anim_bridge.active==AnimBridge.Action.LOCOMOTION:
+			keeper_hold_pose(1.0)
 	if not is_keeper:
 		for j in range(2):
 			var spread:=0.11+0.24*brake+0.12*absf(gait_turn)
@@ -1147,19 +1208,34 @@ func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> vo
 	elif anim_bridge.active==AnimBridge.Action.RECEIVE:
 		pose_receive_contact((1.0-smoothstep(0.0,1.0,anim_bridge.progress()))*anim_bridge.blend)
 	elif anim_bridge.active==AnimBridge.Action.FEINT:
-		var w:=sin(anim_bridge.progress()*PI)
+		# Original authored poses, not imported mocap. Load support foot,
+		# sell the fake, then return to gait; no gameplay velocity changes.
+		var t:=anim_bridge.progress()
+		var w:=sin(t*PI)
+		var load:=sin(PI*clampf(t*1.4,0,1))
+		var exit:=smoothstep(0.48,0.82,t)*(1.0-smoothstep(0.82,1.0,t))
 		var side:float=anim_bridge.side
 		var foot:=1 if side>0 else 0
 		match anim_bridge.technique:
 			"step_over":
-				pose_leg(foot,0.32*w,0.18*w,-side*0.26*sin(TAU*anim_bridge.progress()))
+				pose_leg(foot,0.34*w,0.20*w,-side*0.24*sin(TAU*t))
+				pose_leg(1-foot,-0.06*load,0.0,-side*0.07*load)
+				upper_balance.y=side*0.32*w
 			"chop_cut":
-				pose_leg(1-foot,0.21*w,0.09*w,side*0.24*w)
+				pose_leg(1-foot,0.26*w,0.12*w,side*0.26*w)
 				ankles[1-foot].rotation.y=side*0.88*w
+				upper_balance.y=-side*0.42*w+side*0.22*exit
+			"sole_roll":
+				pose_leg(foot,0.27*w,0.105*w,side*lerpf(-0.13,0.23,t)*w)
+				ankles[foot].rotation.x=0.28*w
+				upper_balance.z=-side*0.24*w
 			_:
-				upper_balance.z=side*0.36*w
+				upper_balance.z=side*0.40*load-side*0.22*exit
 				legs[foot].rotation.z+=side*0.25*w
+				pose_leg(1-foot,-0.05*load,0.0,-side*0.09*load)
 		arms[1-foot].rotation.z=-side*0.78*w
+		arms[foot].rotation.x=-0.52*load+0.32*exit
+		elbows[foot].rotation.x=0.80*w
 	elif header_time>0.0 and not is_keeper and anim_bridge.active==AnimBridge.Action.HEADER:
 		var t:=HEADER_DURATION-header_time
 		var arc:=sin(PI*clampf(t/HEADER_DURATION,0.0,1.0))
