@@ -21,6 +21,10 @@ func run() -> void:
 	while m.clock<90.0 and frames<7500:
 		await physics_frame
 		frames+=1
+		if m.restart=="Santra" and m.taker==m.user and "PAS" not in m.controls.actions:
+			m.controls.axis=Vector2(0,1)
+			m.controls.pass_power=0.5
+			m.controls.actions.append("PAS")
 		var c:CharacterBody3D=m.carrier
 		if c!=last and c!=null:
 			changes+=1

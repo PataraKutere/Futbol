@@ -51,6 +51,10 @@ func run()->void:
 	while not m.finished and frames<frame_limit:
 		await physics_frame
 		frames+=1
+		if m.restart=="Santra" and m.taker==m.user and "PAS" not in m.controls.actions:
+			m.controls.axis=Vector2(0,1)
+			m.controls.pass_power=0.5
+			m.controls.actions.append("PAS")
 		if m.restart!="" and m.restart!=last_restart and is_instance_valid(m.taker):
 			if not events.has(m.restart): events[m.restart]=[0,0]
 			events[m.restart][m.taker.team]+=1

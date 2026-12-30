@@ -45,3 +45,39 @@ static func parry_velocity(ball_at:Vector3,incoming:Vector3,goal:Vector3,side:fl
 	var retained:=clampf(speed*lerpf(0.38,0.56,driven),6.5,16.0)
 	var loft:=clampf(0.65+driven*0.85+absf(incoming.y)*0.12,0.65,2.6)
 	return dir*retained+Vector3.UP*loft
+
+# A contact response uses the keeper-relative hand/body offset as well as
+# the incoming velocity. It is evaluated once, at the actual contact.
+static func save_response(ball_at:Vector3,incoming:Vector3,goal:Vector3,side:float,keeper_at:Vector3,keeper_velocity:Vector3,edge:float,direct:bool)->Dictionary:
+	var relative:=incoming-keeper_velocity
+	var speed:=Vector2(relative.x,relative.z).length()
+	var lateral:=ball_at.x-keeper_at.x
+	var outward:=signf(lateral) if absf(lateral)>0.13 else signf(ball_at.x) if absf(ball_at.x)>0.15 else signf(incoming.x) if absf(incoming.x)>0.1 else signf(goal.x) if absf(goal.x)>0.1 else 1.0
+	# The normal of an aligned glove faces the striker, while an extended
+	# glove deflects laterally. The retained tangential component is real.
+	var normal:=Vector3(outward*lerpf(0.12,0.96,clampf(absf(lateral)*0.8+edge*0.35,0.0,1.0)),0,side).normalized()
+	var reflected:=relative-1.35*minf(0.0,relative.dot(normal))*normal
+	var planar:=Vector3(reflected.x,0,reflected.z)
+	var secured:=direct and absf(lateral)<0.85 and ball_at.y<0.48 and absf(goal.x)<2.45 and speed<21.5
+	if secured:
+		return {"kind":"hold" if speed>=12.0 else "catch","secured":true,"velocity":Vector3(keeper_velocity.x,0,keeper_velocity.z)*0.40+Vector3(0,0,side)*0.55}
+	if direct and edge<0.50 and ball_at.y>=0.48 and ball_at.y<0.98 and speed<13.0 and absf(lateral)<0.52:
+		return {"kind":"catch","secured":true,"velocity":Vector3(keeper_velocity.x,0,keeper_velocity.z)*0.35+Vector3(0,0,side)*0.45}
+	# Preserve the verified near-post corner path; ordinary saves do not
+	# use its minimum speed or its fixed longitudinal component.
+	var legacy:=parry_velocity(ball_at,incoming,goal,side)
+	if legacy.z*side<0.0:
+		return {"kind":"corner","secured":false,"velocity":legacy.limit_length(incoming.length()*0.72)}
+	var punch:=ball_at.y>1.10 and speed>21.0 and edge<0.78 and absf(goal.x)<1.75
+	var direction:=planar.normalized()
+	if direction.length_squared()<0.01: direction=Vector3(outward,0,side*0.18).normalized()
+	# Glove/arm angle directs the ball away from the goal mouth, not
+	# mechanically back along the shot vector.
+	direction=(direction*0.55+Vector3(outward*0.85,0,side*(0.40 if punch else 0.12))).normalized()
+	if direction.z*side<0.0: direction=Vector3(direction.x,0,side*0.08).normalized()
+	var retained:=clampf(speed*lerpf(0.30,0.48,smoothstep(14.0,29.0,speed)),1.0,13.0)
+	if punch: retained=minf(15.0,speed*0.54)
+	var loft:=clampf(0.25+absf(relative.y)*0.17+ball_at.y*0.32,0.25,2.3)
+	if punch: loft=clampf(2.4+ball_at.y*0.55,2.8,4.2)
+	var outgoing:Vector3=direction*retained+Vector3.UP*loft+keeper_velocity*0.18
+	return {"kind":"punch" if punch else "side","secured":false,"velocity":outgoing.limit_length(incoming.length()*0.72)}

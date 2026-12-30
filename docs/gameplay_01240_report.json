@@ -1,0 +1,582 @@
+{
+  "base_commit": "f1db905850b922dad47999831df401acd4bfb8ca",
+  "engine": "Godot 4.8 stable headless, 60Hz",
+  "scope": "controlled scenarios; not physical POCO X6 Pro or real match pass accuracy",
+  "checks": "276/276",
+  "pass_matrix": [
+    {
+      "action": "PAS",
+      "distance": 5.0,
+      "gap": 0.903300285339355,
+      "launch": 10.0476408004761,
+      "moving": false,
+      "received": true,
+      "time": 0.433333333333333
+    },
+    {
+      "action": "SERT PAS",
+      "distance": 5.0,
+      "gap": 0.928388595581055,
+      "launch": 10.7525501251221,
+      "moving": false,
+      "received": true,
+      "time": 0.4
+    },
+    {
+      "action": "ARA PAS",
+      "distance": 5.0,
+      "gap": 0.925484180450439,
+      "launch": 13.8607215881348,
+      "moving": false,
+      "received": true,
+      "time": 0.316666666666667
+    },
+    {
+      "action": "PAS",
+      "distance": 5.0,
+      "gap": 0.86502605676651,
+      "launch": 10.3336448669434,
+      "moving": true,
+      "received": true,
+      "time": 0.383333333333333
+    },
+    {
+      "action": "SERT PAS",
+      "distance": 5.0,
+      "gap": 0.871725797653198,
+      "launch": 11.0153484344482,
+      "moving": true,
+      "received": true,
+      "time": 0.366666666666667
+    },
+    {
+      "action": "ARA PAS",
+      "distance": 5.0,
+      "gap": 0.78645658493042,
+      "launch": 14.1628065109253,
+      "moving": true,
+      "received": true,
+      "time": 0.316666666666667
+    },
+    {
+      "action": "PAS",
+      "distance": 10.0,
+      "gap": 0.914414405822754,
+      "launch": 13.9287576675415,
+      "moving": false,
+      "received": true,
+      "time": 0.716666666666667
+    },
+    {
+      "action": "SERT PAS",
+      "distance": 10.0,
+      "gap": 0.881283760070801,
+      "launch": 14.9053449630737,
+      "moving": false,
+      "received": true,
+      "time": 0.666666666666667
+    },
+    {
+      "action": "ARA PAS",
+      "distance": 10.0,
+      "gap": 0.738925933837891,
+      "launch": 16.6302967071533,
+      "moving": false,
+      "received": true,
+      "time": 0.533333333333333
+    },
+    {
+      "action": "PAS",
+      "distance": 10.0,
+      "gap": 0.930994927883148,
+      "launch": 14.0935840606689,
+      "moving": true,
+      "received": true,
+      "time": 0.6
+    },
+    {
+      "action": "SERT PAS",
+      "distance": 10.0,
+      "gap": 0.756516575813293,
+      "launch": 15.0558767318726,
+      "moving": true,
+      "received": true,
+      "time": 0.583333333333333
+    },
+    {
+      "action": "ARA PAS",
+      "distance": 10.0,
+      "gap": 0.836131393909454,
+      "launch": 16.748176574707,
+      "moving": true,
+      "received": true,
+      "time": 0.533333333333333
+    },
+    {
+      "action": "PAS",
+      "distance": 15.0,
+      "gap": 0.918462753295898,
+      "launch": 16.2324523925781,
+      "moving": false,
+      "received": true,
+      "time": 0.983333333333333
+    },
+    {
+      "action": "SERT PAS",
+      "distance": 15.0,
+      "gap": 0.806070327758789,
+      "launch": 17.3702983856201,
+      "moving": false,
+      "received": true,
+      "time": 0.916666666666667
+    },
+    {
+      "action": "ARA PAS",
+      "distance": 15.0,
+      "gap": 0.952054023742676,
+      "launch": 18.4385585784912,
+      "moving": false,
+      "received": true,
+      "time": 0.7
+    },
+    {
+      "action": "PAS",
+      "distance": 15.0,
+      "gap": 0.71753853559494,
+      "launch": 16.3623275756836,
+      "moving": true,
+      "received": true,
+      "time": 0.833333333333333
+    },
+    {
+      "action": "SERT PAS",
+      "distance": 15.0,
+      "gap": 0.714249014854431,
+      "launch": 17.4879112243652,
+      "moving": true,
+      "received": true,
+      "time": 0.783333333333333
+    },
+    {
+      "action": "ARA PAS",
+      "distance": 15.0,
+      "gap": 0.905308425426483,
+      "launch": 18.5426864624023,
+      "moving": true,
+      "received": true,
+      "time": 0.733333333333333
+    },
+    {
+      "action": "PAS",
+      "distance": 20.0,
+      "gap": 0.867038726806641,
+      "launch": 17.8965644836426,
+      "moving": false,
+      "received": true,
+      "time": 1.25
+    },
+    {
+      "action": "SERT PAS",
+      "distance": 20.0,
+      "gap": 0.885215759277344,
+      "launch": 19.1508979797363,
+      "moving": false,
+      "received": true,
+      "time": 1.15
+    },
+    {
+      "action": "ARA PAS",
+      "distance": 20.0,
+      "gap": 0.762290954589844,
+      "launch": 19.8597774505615,
+      "moving": false,
+      "received": true,
+      "time": 0.9
+    },
+    {
+      "action": "PAS",
+      "distance": 20.0,
+      "gap": 0.820479393005371,
+      "launch": 18.013635635376,
+      "moving": true,
+      "received": true,
+      "time": 1.03333333333333
+    },
+    {
+      "action": "SERT PAS",
+      "distance": 20.0,
+      "gap": 0.911262989044189,
+      "launch": 19.2563991546631,
+      "moving": true,
+      "received": true,
+      "time": 0.966666666666667
+    },
+    {
+      "action": "ARA PAS",
+      "distance": 20.0,
+      "gap": 0.735281229019165,
+      "launch": 19.958984375,
+      "moving": true,
+      "received": true,
+      "time": 0.95
+    },
+    {
+      "action": "PAS",
+      "distance": 30.0,
+      "gap": 0.928808212280273,
+      "launch": 20.4069442749023,
+      "moving": false,
+      "received": true,
+      "time": 1.76666666666667
+    },
+    {
+      "action": "SERT PAS",
+      "distance": 30.0,
+      "gap": 0.873943328857422,
+      "launch": 21.7047786712646,
+      "moving": false,
+      "received": true,
+      "time": 1.63333333333333
+    },
+    {
+      "action": "ARA PAS",
+      "distance": 30.0,
+      "gap": 0.825017929077148,
+      "launch": 22.1531810760498,
+      "moving": false,
+      "received": true,
+      "time": 1.26666666666667
+    },
+    {
+      "action": "PAS",
+      "distance": 30.0,
+      "gap": 0.893959820270538,
+      "launch": 20.5070056915283,
+      "moving": true,
+      "received": true,
+      "time": 1.43333333333333
+    },
+    {
+      "action": "SERT PAS",
+      "distance": 30.0,
+      "gap": 0.755695700645447,
+      "launch": 21.8007144927979,
+      "moving": true,
+      "received": true,
+      "time": 1.36666666666667
+    },
+    {
+      "action": "ARA PAS",
+      "distance": 30.0,
+      "gap": 0.735201001167297,
+      "launch": 22.2378063201904,
+      "moving": true,
+      "received": true,
+      "time": 1.33333333333333
+    }
+  ],
+  "keeper_matrix": [
+    {
+      "height": 0.18,
+      "i": 0,
+      "response": "catch",
+      "saved": true,
+      "speed": 0.572803020477295,
+      "x": 0.0
+    },
+    {
+      "height": 0.18,
+      "i": 1,
+      "response": "hold",
+      "saved": true,
+      "speed": 0.580330550670624,
+      "x": 0.23
+    },
+    {
+      "height": 0.18,
+      "i": 2,
+      "response": "hold",
+      "saved": true,
+      "speed": 0.580329656600952,
+      "x": 0.62
+    },
+    {
+      "height": 0.18,
+      "i": 3,
+      "response": "side",
+      "saved": true,
+      "speed": 6.6112174987793,
+      "x": 1.0
+    },
+    {
+      "height": 0.18,
+      "i": 4,
+      "response": "side",
+      "saved": true,
+      "speed": 8.79164981842041,
+      "x": -0.65
+    },
+    {
+      "height": 0.72,
+      "i": 5,
+      "response": "catch",
+      "saved": true,
+      "speed": 0.477981239557266,
+      "x": 0.0
+    },
+    {
+      "height": 0.72,
+      "i": 6,
+      "response": "side",
+      "saved": true,
+      "speed": 3.94432950019836,
+      "x": 0.23
+    },
+    {
+      "height": 0.72,
+      "i": 7,
+      "response": "side",
+      "saved": true,
+      "speed": 4.97948312759399,
+      "x": 0.62
+    },
+    {
+      "height": 0.72,
+      "i": 8,
+      "response": "side",
+      "saved": true,
+      "speed": 6.61721658706665,
+      "x": 1.0
+    },
+    {
+      "height": 0.72,
+      "i": 9,
+      "response": "side",
+      "saved": true,
+      "speed": 8.79616165161133,
+      "x": -0.65
+    },
+    {
+      "height": 1.16,
+      "i": 10,
+      "response": "side",
+      "saved": true,
+      "speed": 3.02786612510681,
+      "x": 0.0
+    },
+    {
+      "height": 1.16,
+      "i": 11,
+      "response": "side",
+      "saved": true,
+      "speed": 3.95808100700378,
+      "x": 0.23
+    },
+    {
+      "height": 1.16,
+      "i": 12,
+      "response": "side",
+      "saved": true,
+      "speed": 4.99038314819336,
+      "x": 0.62
+    },
+    {
+      "height": 1.16,
+      "i": 13,
+      "response": "side",
+      "saved": true,
+      "speed": 6.62542247772217,
+      "x": 1.0
+    },
+    {
+      "height": 1.16,
+      "i": 14,
+      "response": "punch",
+      "saved": true,
+      "speed": 12.2153787612915,
+      "x": -0.65
+    },
+    {
+      "height": 1.52,
+      "i": 15,
+      "response": "side",
+      "saved": true,
+      "speed": 3.04733943939209,
+      "x": 0.0
+    },
+    {
+      "height": 1.52,
+      "i": 16,
+      "response": "side",
+      "saved": true,
+      "speed": 3.97299766540527,
+      "x": 0.23
+    },
+    {
+      "height": 1.52,
+      "i": 17,
+      "response": "side",
+      "saved": true,
+      "speed": 5.00222253799438,
+      "x": 0.62
+    },
+    {
+      "height": 1.52,
+      "i": 18,
+      "response": "side",
+      "saved": true,
+      "speed": 6.63434457778931,
+      "x": 1.0
+    },
+    {
+      "height": 1.52,
+      "i": 19,
+      "response": "punch",
+      "saved": true,
+      "speed": 12.2633209228516,
+      "x": -0.65
+    }
+  ],
+  "kickoff_matrix": [
+    {
+      "axis": "(0.0, -1.0)",
+      "launch": 12.665207862854,
+      "power": 0.2,
+      "range": 8.0
+    },
+    {
+      "axis": "(0.0, -1.0)",
+      "launch": 18.9900741577148,
+      "power": 1.0,
+      "range": 24.0
+    },
+    {
+      "axis": "(0.0, 1.0)",
+      "launch": 12.665207862854,
+      "power": 0.2,
+      "range": 8.0
+    },
+    {
+      "axis": "(0.0, 1.0)",
+      "launch": 18.9900741577148,
+      "power": 1.0,
+      "range": 24.0
+    },
+    {
+      "axis": "(-1.0, 0.0)",
+      "launch": 12.665207862854,
+      "power": 0.2,
+      "range": 8.0
+    },
+    {
+      "axis": "(-1.0, 0.0)",
+      "launch": 18.9900741577148,
+      "power": 1.0,
+      "range": 24.0
+    },
+    {
+      "axis": "(1.0, 0.0)",
+      "launch": 12.665207862854,
+      "power": 0.2,
+      "range": 8.0
+    },
+    {
+      "axis": "(1.0, 0.0)",
+      "launch": 18.9900741577148,
+      "power": 1.0,
+      "range": 24.0
+    }
+  ],
+  "cross_matrix": [
+    {
+      "endpoint": "(6.40654, 0.109591, -43.13758)",
+      "flank": -1.0,
+      "peak": 0.120753161609173,
+      "power": 0.78,
+      "range": 32.2983894348145,
+      "style": "SERT",
+      "target": "(6.291424, 0.0, -43.10994)"
+    },
+    {
+      "endpoint": "(6.358781, 0.093072, -43.12611)",
+      "flank": -1.0,
+      "peak": 5.76829195022583,
+      "power": 0.78,
+      "range": 32.2492713928223,
+      "style": "YÜKSEK",
+      "target": "(6.291424, 0.0, -43.10994)"
+    },
+    {
+      "endpoint": "(6.471803, 0.06542, -43.02532)",
+      "flank": -1.0,
+      "peak": 3.6324315071106,
+      "power": 0.78,
+      "range": 32.3358879089355,
+      "style": "KAVİS",
+      "target": "(6.291424, 0.0, -43.10994)"
+    },
+    {
+      "endpoint": "(-9.044726, 0.156201, -25.6979)",
+      "flank": -1.0,
+      "peak": 1.8534482717514,
+      "power": 0.35,
+      "range": 18.7782402038574,
+      "style": "",
+      "target": "(-8.979334, 0.0, -25.66718)"
+    },
+    {
+      "endpoint": "(-6.406537, 0.109591, -43.13758)",
+      "flank": 1.0,
+      "peak": 0.120753161609173,
+      "power": 0.78,
+      "range": 32.2983856201172,
+      "style": "SERT",
+      "target": "(-6.291424, 0.0, -43.10994)"
+    },
+    {
+      "endpoint": "(-6.358781, 0.093072, -43.12611)",
+      "flank": 1.0,
+      "peak": 5.76829195022583,
+      "power": 0.78,
+      "range": 32.2492713928223,
+      "style": "YÜKSEK",
+      "target": "(-6.291424, 0.0, -43.10994)"
+    },
+    {
+      "endpoint": "(-6.413773, 0.06542, -43.26718)",
+      "flank": 1.0,
+      "peak": 3.6324315071106,
+      "power": 0.78,
+      "range": 32.3359031677246,
+      "style": "KAVİS",
+      "target": "(-6.291424, 0.0, -43.10994)"
+    },
+    {
+      "endpoint": "(9.035909, 0.156201, -25.71211)",
+      "flank": 1.0,
+      "peak": 1.8534482717514,
+      "power": 0.35,
+      "range": 18.778247833252,
+      "style": "",
+      "target": "(8.979334, 0.0, -25.66718)"
+    }
+  ],
+  "match_flow": {
+    "101": "MATCH_FLOW frames=5645 clock=90.0166666666628 score=[2, 0] possession_changes=23 max_progress=[44.8975524902344, 47.3534965515137] ownership_frames=[1948, 1561, 2136] kicks=24 ai_passes=17 saves=1 shots=[2, 3] completed_passes=[10, 8] restarts={ \"Santra\": 2, \"Taç\": 1 }",
+    "202": "MATCH_FLOW frames=5564 clock=90.0166666666628 score=[0, 0] possession_changes=24 max_progress=[44.8975524902344, 44.4395561218262] ownership_frames=[1765, 1937, 1862] kicks=22 ai_passes=19 saves=2 shots=[1, 2] completed_passes=[7, 9] restarts={ \"Taç\": 2 }",
+    "303": "MATCH_FLOW frames=5645 clock=90.0166666666628 score=[0, 1] possession_changes=23 max_progress=[44.8975524902344, 46.4121475219727] ownership_frames=[1609, 2094, 1942] kicks=24 ai_passes=18 saves=2 shots=[1, 3] completed_passes=[6, 8] restarts={ \"Taç\": 2, \"Santra\": 1 }",
+    "505": "MATCH_FLOW frames=5483 clock=90.0166666666628 score=[1, 0] possession_changes=26 max_progress=[50.7756767272949, 46.8919906616211] ownership_frames=[2120, 1477, 1886] kicks=23 ai_passes=18 saves=2 shots=[2, 2] completed_passes=[10, 7] restarts={ \"Santra\": 1 }",
+    "808": "MATCH_FLOW frames=5724 clock=90.0166666666628 score=[0, 0] possession_changes=25 max_progress=[49.5094604492188, 45.4872398376465] ownership_frames=[1889, 1722, 2113] kicks=23 ai_passes=17 saves=4 shots=[2, 3] completed_passes=[7, 6] restarts={ \"Penaltı\": 1 }",
+    "8443555966804531989": "MATCH_FLOW frames=6048 clock=90.0166666666628 score=[1, 1] possession_changes=20 max_progress=[44.8975524902344, 34.7638473510742] ownership_frames=[1694, 1707, 2647] kicks=24 ai_passes=12 saves=1 shots=[2, 3] completed_passes=[6, 8] restarts={ \"Santra\": 2, \"Taç\": 2, \"Aut\": 1 }",
+    "1415": "MATCH_FLOW frames=5726 clock=90.0166666666628 score=[1, 1] possession_changes=21 max_progress=[44.8051300048828, 44.1954879760742] ownership_frames=[1440, 1895, 2391] kicks=22 ai_passes=15 saves=2 shots=[1, 3] completed_passes=[5, 9] restarts={ \"Santra\": 2, \"Taç\": 1, \"Korner\": 1 }"
+  },
+  "known_limitations": [
+    "Full-match report initially timed out with concurrent headless groups; local retry in progress at report capture.",
+    "No phone performance or user pass completion improvement claim."
+  ],
+  "existing_test_groups": {
+    "unique_headless_groups": 59,
+    "passed_after_broadcast_hud_fix": 59,
+    "note": "Several tests rerun after contextual HUD and default cross spin fixes. Existing MATCH_FLOW thresholds unchanged. Manual kickoff tests now issue required input."
+  }
+}

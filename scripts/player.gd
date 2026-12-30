@@ -596,7 +596,7 @@ func fatigue_acceleration() -> float:
 var keeper_hands:=false
 var save_form:="dive_low"
 
-func begin_save(lateral:float,speed:float=0.0,corner:float=0.0,secured:bool=false,hit:bool=true)->void:
+func begin_save(lateral:float,speed:float=0.0,corner:float=0.0,secured:bool=false,hit:bool=true,response:String="")->void:
 	if not is_keeper:
 		anim_bridge.trigger(AnimBridge.Action.SAVE,0.38,0.8,lateral)
 		return
@@ -605,6 +605,8 @@ func begin_save(lateral:float,speed:float=0.0,corner:float=0.0,secured:bool=fals
 	keeper_hands=secured and hit
 	save_form="dive_low" if save_height<1.05 else "dive_high"
 	if keeper_hands: save_form="smother_1v1"
+	elif response=="punch": save_form="punch"
+	elif response=="corner" and save_height>1.05: save_form="high_one_hand_tip"
 	elif save_height>1.76 and absf(corner)>1.85: save_form="high_one_hand_tip"
 	elif save_height>1.10 and speed>21 and absf(corner)<1.75: save_form="punch"
 	if anim_bridge.trigger(AnimBridge.Action.SAVE,0.38,0.8,lateral,save_form):

@@ -1,5 +1,12 @@
 # FUTBOL — Sıfırdan Efsaneye
 Android için çevrimdışı 3D futbolcu kariyer simülasyonu.
+## 0.12.40 — Yönlü santra, orta, topa koş ve kaleci teması
+- ORTA tuşu kullanıcıda top varken orta, takım arkadaşındayken İSTE, sahipsiz veya pas halindeki topta TOPA KOŞ olur. Basılı tutma tahmini buluşma noktasına sürer; joystick önceliklidir. Top sahipliği değiştiğinde basış iptal edilir, istemsiz orta yoktur.
+- Santra kullanıcıya aitken zaman aşımıyla vuruş yapılmaz. Joystick yönü ve PAS basılı tutma süresi hedef/kuvveti belirler; takım arkadaşının santrasında pas isteği ve değişken AI çıkışı vardır.
+- Orta yönü ve menzili joystick/güçle belirlenir. Aşağı sürükleme sert/yerden, yukarı yüksek, yatay kavisli orta; sabit kale hedefi kaldırıldı.
+- Kaleci temas yanıtı göreli konum, hız, yükseklik, erişim ve enerji kaybına bağlıdır. Yakalama, tutma, yan çelme, kornere çelme ve yumruklama ayrıdır. Oyuncu başı yıldızı yaklaşık %27 küçüldü; minimap değişmedi.
+- Kullanıcı pas seçiminde işaret ettiği sektör önceliklidir. Sürümün önceki ölçülmüş normal/sert/ara pas hız profili ve kayıt formatı korunur. Gerçek fizik matrisi: 30 pas, 20 kaleci teması, 8 santra, 8 orta; 276/276 kontrol. Gerçek cihaz pas isabeti/FPS ve kaleci dengesi henüz telefonda doğrulanmamıştır. `docs/gameplay_01240_report.json`.
+
 ## 0.12.39 — Telefon geri bildirimi: yorgunluk sesi ve sert pas
 - Stamina düştüğünde tetiklenen yapay nefes/sürtünme sesinin üretimi, ses düğümü, per-fizik-adımı çağrısı ve karıştırıcı girdisi tamamen kaldırıldı. Yorgunluk hâlâ hız/ivme ve animasyonu etkiler. Normal çim adımları, top teması, kale direği, düdük ve tribün korunur; 15 kalan klibin süre/PCM karşılaştırması birebir aynı. Eski nefes beklentileri kullanıcının açık talebine göre yokluk kontrolüne dönüştürüldü, normal ses ve fizik kontrolleri değişmedi. 34/34 ayak sesi, 30/30 ses önceliği, 49/49 oynanış ve 14/14 sunum kontrolü; `docs/fatigue_audio_01239.json`.
 - Yalnız SERT PAS (uzun PAS basışı) bonusu normal hızın %15'i yerine en çok %7 ve 1,30 m/s. Normal pas, ara pas, önceki dondurulmuş tuning, gerçek ölçümlü yerden pas profili, saha kenarı koruması ve alıcı yönlendirme aynı. Gerçek Godot 60 Hz 5/10/20/30 m sert pas çıkış hızı 11,56/16,02/20,58/22,94 → 10,75/14,91/19,15/21,70 m/s; varış 10,13/13,39/15,53/15,43 → 9,30/12,19/14,00/14,08 m/s. 113/113 yeni fizik testi, hareketli alıcı 6/6, eski 112/112 pas testi. `docs/driven_01239_report.json`.

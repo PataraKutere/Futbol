@@ -58,6 +58,10 @@ func run() -> void:
 	check(m.restart=="Santra" and m.ball.freeze and m.taker.team==0,"kickoff frozen and correct team")
 	var before:int=m.match_passes[0]
 	m.resume_play(6.0)
+	if m.taker==m.user:
+		check(m.restart=="Santra" and m.ball.freeze and m.match_passes[0]==before,"user kickoff requires input")
+		m.controls.actions.append("PAS")
+		m.resume_play(0.016)
 	check(m.restart=="" and not m.ball.freeze and m.match_passes[0]==before+1,"kickoff uses actual pass")
 	isolate(m)
 	var a=m.players[0]

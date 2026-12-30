@@ -95,6 +95,9 @@ var pass_haptic_sent:=false
 var cross_id:=-1
 var cross_hold:=0.0
 var cross_power:=0.5
+var pass_power:=0.5
+var kick_input_axis:=Vector2.ZERO
+var kick_input_captured:=false
 var touch_deadzone:=0.10
 var swipe_cancel_radius:=155.0
 var gesture_cancelled:=false
@@ -108,8 +111,9 @@ var banner_offset:=-28.0
 func swipe(offset:Vector2,crossing:bool) -> String:
 	if offset.length()<34: return ""
 	if not crossing and offset.y< -45 and absf(offset.x)>45: return "AŞIRT"
-	if absf(offset.x)>absf(offset.y): return "" if crossing else "DIŞ"
-	if crossing: return "SERT" if offset.y>0 else "YÜKSEK"
+	if absf(offset.x)>absf(offset.y): return "KAVİS" if crossing else "DIŞ"
+	if crossing:
+		return "SERT" if offset.y>0 else "YÜKSEK"
 	return "PLASE" if offset.y>0 else "GÜÇ"
 
 var shot_finger := -1
@@ -128,6 +132,11 @@ func defensive() -> bool:
 
 func action_for(button: String) -> String:
 	if not defensive():
+		if button=="ORTA" and is_instance_valid(game) and "restart" in game:
+			if game.restart=="Santra":
+				return "ORTA" if game.taker==game.user else "İSTE"
+			if game.carrier==null: return "TOPA KOŞ"
+			if game.carrier!=game.user: return "İSTE"
 		if button=="ARA PAS" and game and game.carrier==game.user and absf(game.user.position.x)>17 and game.user.position.z< -22: return "ORTA"
 		return button
 	match button:
@@ -135,6 +144,10 @@ func action_for(button: String) -> String:
 		"ARA PAS": return "KAY"
 		"ŞUT": return "KURTAR" if game.user.is_keeper else "MÜDAHALE"
 	return button
+
+func chasing_ball() -> bool:
+	if sync_input_mode(): return false
+	return is_instance_valid(game) and game.on_field and not game.finished and game.restart=="" and game.carrier==null and (fingers.values().has("TOPA KOŞ") or Input.is_physical_key_pressed(KEY_V))
 
 func pressing() -> bool:
 	if sync_input_mode(): return false
@@ -199,6 +212,15 @@ func sync_input_mode() -> bool:
 			set_piece_style="PLASE"
 			set_piece_contact=Vector2.ZERO
 			set_piece_power=0.2
+	if not is_piece and is_instance_valid(game) and "restart" in game:
+		for id in fingers.keys():
+			var held:String=fingers[id]
+			if (held=="TOPA KOŞ" and (game.carrier!=null or game.restart!="")) or (held=="ORTA" and game.carrier!=game.user and not (game.restart=="Santra" and game.taker==game.user)):
+				blocked_touch_ids[id]=true
+				fingers.erase(id)
+				if id==cross_id:
+					cross_id=-1
+					style=""
 	return is_piece
 
 func _physics_process(delta:float)->void:
@@ -334,7 +356,7 @@ func update_pass_hold(dt:float)->void:
 		pass_cancelled=true
 	# Monotonic time also covers a missed rendering frame. Accumulated
 	# render delta keeps the existing controls' responsiveness contract.
-	pass_hold=minf(HARD_PASS_SECONDS,maxf(pass_hold+maxf(0.0,dt),float(Time.get_ticks_usec()-pass_pressed_us)/1000000.0))
+	pass_hold=minf(0.8 if is_instance_valid(game) and "restart" in game and game.restart=="Santra" else HARD_PASS_SECONDS,maxf(pass_hold+maxf(0.0,dt),float(Time.get_ticks_usec()-pass_pressed_us)/1000000.0))
 	if pass_hold>=HARD_PASS_SECONDS and not pass_cancelled and not pass_request_at_press and not pass_haptic_sent:
 		pass_haptic_sent=true
 		# Use the existing Android vibration route only; unsupported platforms
@@ -362,12 +384,17 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 			if pos.distance_to(pass_origin)>swipe_cancel_radius: pass_cancelled=true
 			update_pass_hold(0.0)
 			if not pass_cancelled and not defensive() and not (is_instance_valid(game) and game.finished):
+				pass_power=clampf(maxf(pass_hold,float(Time.get_ticks_usec()-pass_pressed_us)*0.000001)/0.8,0.20,1.0)
+				kick_input_axis=movement()
+				kick_input_captured=true
 				append_touch_action("SERT PAS" if held_pass_action()=="SERT PAS" else "PAS",input_event_us)
 			reset_pass_hold()
 		if id==cross_id:
 			cross_id=-1
 			if not gesture_cancelled:
 				cross_power=maxf(0.20,cross_hold)
+				kick_input_axis=movement()
+				kick_input_captured=true
 				append_touch_action("ORTA",input_event_us)
 			gesture_cancelled=false
 		if id == shot_finger:
@@ -434,7 +461,9 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 			else:
 				shot_finger=id
 				shot_hold=0.0
-	elif action!="BASKI":
+	elif action=="İSTE":
+		append_touch_action("İSTE",input_event_us)
+	elif action not in ["BASKI","TOPA KOŞ"]:
 		append_touch_action(action,input_event_us)
 
 func cancel_finger(id:int) -> void:
@@ -581,6 +610,7 @@ func device_discard_actions()->void:
 
 func clear_actions()->void:
 	actions.clear()
+	kick_input_captured=false
 	if telemetry_enabled: device_discard_actions()
 
 func record_frame(dt: float) -> void:
@@ -664,7 +694,7 @@ func button_radius(key:String)->float:
 
 func circle_button_enabled(key:String)->bool:
 	if key=="ORTA":
-		return hud_state()==HUDState.ATTACK and (not is_instance_valid(game) or game.carrier==game.user)
+		return hud_state()==HUDState.ATTACK and (not is_instance_valid(game) or not ("restart" in game) or (game.on_field and not game.finished and (game.restart=="" or (game.restart=="Santra" and game.taker.team==game.user.team))))
 	return true
 
 func action_at(pos:Vector2)->String:
@@ -895,7 +925,7 @@ func draw_analog()->void:
 	primitive_sprite(center+axis*r*0.43,r*0.45,HudPrimitives.KNOB)
 
 func circle_caption(key:String,action:String,active:bool)->String:
-	if key=="ORTA": return "ORTA"
+	if key=="ORTA": return action
 	var teammate:bool=not defensive() and is_instance_valid(game) and is_instance_valid(game.carrier) and game.carrier!=game.user and game.carrier.team==game.user.team
 	var caption:="İSTE" if key=="PAS" and teammate else action
 	if key=="PAS" and active and action=="PAS" and pass_finger!=-1: caption=held_pass_action()
@@ -923,11 +953,11 @@ func draw_circle_action(key:String)->void:
 	elif key=="DEPAR":
 		primitive_sprite(center,r*1.16,HudPrimitives.SPRINT_RING,Color.WHITE if enabled else Color(1,1,1,0.48))
 	elif key=="PAS" and action=="PAS" and pass_finger!=-1 and not pass_request_at_press:
-		var progress:=clampf(pass_hold/HARD_PASS_SECONDS,0.0,1.0)
+		var progress:=clampf(pass_hold/(0.8 if is_instance_valid(game) and "restart" in game and game.restart=="Santra" else HARD_PASS_SECONDS),0.0,1.0)
 		var tint:=Color("#ff7979") if pass_cancelled else (Color("#ffd063") if progress>=1.0 else MINT)
 		draw_arc(center,r*0.98,-PI*0.5,-PI*0.5+maxf(0.01,progress)*TAU,28,tint,3.0*hud_scale,true)
 	var caption:=circle_caption(key,action,pressed)
-	var icon_name:= "ORTA" if key=="ORTA" else (caption if ICONS.has(caption) else action)
+	var icon_name:="BASKI" if action=="TOPA KOŞ" else (caption if ICONS.has(caption) else action)
 	var ink:=Color("#d3e3ea") if enabled else Color("#76909da0")
 	if pressed: ink=Color.WHITE
 	var icon_size:=r*0.86
