@@ -19,3 +19,8 @@ Kullanıcı önceliği: doğal maç istatistikleri ilk sırada; başlanmış HUD
 - Blend süreleri ve kesilebilir pencereler; her oyuncu 60 Hz fizik ve mevcut velocity–stride ilişkisi, fail durumunda güvenli fallback.
 - Her bağımsız paket kaynak + önceki tüm testler + gerçek yeni regresyon + commit + test APK. Yeni özellik ile BALANCE ayrı commit; fizik katsayıları kontrolsüz değiştirilmez. Doğal istatistikler için sebep logu ve gerçek fizik/AI, zorunlu sayı eşiği değil.
 - Mobil Vulkan, Android ARM64, ücretsiz çevrimdışı, kariyer kayıtları; gerçek telefon FPS/ısı yalnız telefon ölçümü ile doğrulanır.
+
+## 30.12 ikinci aşama sonucu
+- 10 altı dakikalık maçta 18,2 şut ve %70 pas; taç 1,1, korner 1,0, faul 4,7, ofsayt 0. 68 tam çizgi geçişi sayıldı. Yalnızca %1,95 aktif süre x>30m. 7 ofsayt bayrağı gerçek topa müdahalesiz şutlarda, kurala uygun çağrı yok. 335 temas episodu gözlemi mevcut eşikleri düşürmeyi desteklemiyor.
+- Çizgiyi tamamen geçmiş topun son temasına oyuncu/AI müdahalesi engellendi. 28/28 gerçek fizik senaryosu, 8/8 MATCH_FLOW ve 5/5 tam maç; olay toplamlarını yapay artırmaz.
+- Kenar koridoru adayı gerçek x>30 süreyi %46 artırdı, ancak pas ve olay dengesi geriledi ve zorunlu sabit303 başarısız. Ayrı tutuldu; doğal olay frekansı açık. Kart adayı ayrı tutulması talimatı aynen geçerli.

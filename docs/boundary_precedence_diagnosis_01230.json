@@ -1,0 +1,769 @@
+{
+  "source": "Futbol-release-01226, no gameplay modifications; diagnostic hooks only",
+  "definition": "Actual whole ball: abs(x)>34.11 or abs(z)>52.61, using existing 0.11m radius and field dimensions",
+  "baseline_10": {
+    "touchline_crossings": 11,
+    "goal_line_crossings": 57,
+    "goals": 42,
+    "corners": 10,
+    "goal_kicks": 5,
+    "throws": 11,
+    "dropped_exits": 0,
+    "all_authoritative_awards_match": true,
+    "same_tick_outside_ball_contact_in_retained_exit_trails": 0,
+    "retained_unresolved_ending_outside": 0,
+    "wide_attempts": 342,
+    "wide_attempt_reasons": {
+      "controlled_before_wide": 139,
+      "intercepted": 79,
+      "controlled_back_in": 54,
+      "shot": 23,
+      "crossing": 18,
+      "unresolved": 29
+    },
+    "near_touchline_ticks": 4222,
+    "near_goal_line_ticks": 5511,
+    "active_seconds": 3600,
+    "wide_outlets": 82,
+    "wide_crosses": 48,
+    "boundary_blocks": 29,
+    "clearances": 1,
+    "per_seed": [
+      {
+        "seed": 1415,
+        "goal_line_cross": 6,
+        "touchline_cross": 1,
+        "counts": {
+          "Aut": 0,
+          "GOL": 5,
+          "Korner": 1,
+          "Taç": 1
+        },
+        "non_goal_events": [
+          {
+            "t": 296.933,
+            "result": "Korner",
+            "p": [
+              16.76,
+              0.21,
+              -52.71
+            ],
+            "last_touch": 1,
+            "awarded_team": 0
+          },
+          {
+            "t": 320.483,
+            "result": "Taç",
+            "p": [
+              -34.22,
+              0.11,
+              27.52
+            ],
+            "last_touch": 0,
+            "awarded_team": 1
+          }
+        ]
+      },
+      {
+        "seed": 1425,
+        "goal_line_cross": 7,
+        "touchline_cross": 0,
+        "counts": {
+          "Aut": 1,
+          "GOL": 5,
+          "Korner": 1,
+          "Taç": 0
+        },
+        "non_goal_events": [
+          {
+            "t": 47.2,
+            "result": "Korner",
+            "p": [
+              25.29,
+              0.11,
+              -52.8
+            ],
+            "last_touch": 1,
+            "awarded_team": 0
+          },
+          {
+            "t": 48.933,
+            "result": "Aut",
+            "p": [
+              5.7,
+              1.03,
+              -52.65
+            ],
+            "last_touch": 0,
+            "awarded_team": 1
+          }
+        ]
+      },
+      {
+        "seed": 1435,
+        "goal_line_cross": 8,
+        "touchline_cross": 1,
+        "counts": {
+          "Aut": 0,
+          "GOL": 8,
+          "Korner": 0,
+          "Taç": 1
+        },
+        "non_goal_events": [
+          {
+            "t": 248.533,
+            "result": "Taç",
+            "p": [
+              -34.21,
+              0.11,
+              -45.65
+            ],
+            "last_touch": 1,
+            "awarded_team": 0
+          }
+        ]
+      },
+      {
+        "seed": 1445,
+        "goal_line_cross": 4,
+        "touchline_cross": 2,
+        "counts": {
+          "Aut": 1,
+          "GOL": 3,
+          "Korner": 0,
+          "Taç": 2
+        },
+        "non_goal_events": [
+          {
+            "t": 103.217,
+            "result": "Taç",
+            "p": [
+              34.12,
+              0.11,
+              -17.02
+            ],
+            "last_touch": 1,
+            "awarded_team": 0
+          },
+          {
+            "t": 109.65,
+            "result": "Aut",
+            "p": [
+              27.04,
+              1.64,
+              -52.86
+            ],
+            "last_touch": 0,
+            "awarded_team": 1
+          },
+          {
+            "t": 200.767,
+            "result": "Taç",
+            "p": [
+              -34.13,
+              0.11,
+              26.95
+            ],
+            "last_touch": 0,
+            "awarded_team": 1
+          }
+        ]
+      },
+      {
+        "seed": 1455,
+        "goal_line_cross": 5,
+        "touchline_cross": 1,
+        "counts": {
+          "Aut": 1,
+          "GOL": 3,
+          "Korner": 1,
+          "Taç": 1
+        },
+        "non_goal_events": [
+          {
+            "t": 264.7,
+            "result": "Korner",
+            "p": [
+              7.25,
+              0.11,
+              -52.63
+            ],
+            "last_touch": 1,
+            "awarded_team": 0
+          },
+          {
+            "t": 338.883,
+            "result": "Taç",
+            "p": [
+              34.13,
+              0.11,
+              -26.91
+            ],
+            "last_touch": 1,
+            "awarded_team": 0
+          },
+          {
+            "t": 341.15,
+            "result": "Aut",
+            "p": [
+              21.97,
+              2.79,
+              -52.76
+            ],
+            "last_touch": 0,
+            "awarded_team": 1
+          }
+        ]
+      },
+      {
+        "seed": 1515,
+        "goal_line_cross": 3,
+        "touchline_cross": 1,
+        "counts": {
+          "Aut": 0,
+          "GOL": 3,
+          "Korner": 0,
+          "Taç": 1
+        },
+        "non_goal_events": [
+          {
+            "t": 68.9,
+            "result": "Taç",
+            "p": [
+              -34.22,
+              0.11,
+              22.41
+            ],
+            "last_touch": 0,
+            "awarded_team": 1
+          }
+        ]
+      },
+      {
+        "seed": 1525,
+        "goal_line_cross": 4,
+        "touchline_cross": 0,
+        "counts": {
+          "Aut": 0,
+          "GOL": 2,
+          "Korner": 2,
+          "Taç": 0
+        },
+        "non_goal_events": [
+          {
+            "t": 311.517,
+            "result": "Korner",
+            "p": [
+              -31.07,
+              0.14,
+              -52.8
+            ],
+            "last_touch": 1,
+            "awarded_team": 0
+          },
+          {
+            "t": 313.533,
+            "result": "Korner",
+            "p": [
+              -8.75,
+              0.11,
+              -52.83
+            ],
+            "last_touch": 1,
+            "awarded_team": 0
+          }
+        ]
+      },
+      {
+        "seed": 1535,
+        "goal_line_cross": 9,
+        "touchline_cross": 1,
+        "counts": {
+          "Aut": 0,
+          "GOL": 6,
+          "Korner": 3,
+          "Taç": 1
+        },
+        "non_goal_events": [
+          {
+            "t": 224.017,
+            "result": "Korner",
+            "p": [
+              -17.13,
+              0.11,
+              52.68
+            ],
+            "last_touch": 0,
+            "awarded_team": 1
+          },
+          {
+            "t": 227.733,
+            "result": "Korner",
+            "p": [
+              -30.89,
+              0.11,
+              52.64
+            ],
+            "last_touch": 0,
+            "awarded_team": 1
+          },
+          {
+            "t": 350.1,
+            "result": "Taç",
+            "p": [
+              34.29,
+              0.11,
+              13.08
+            ],
+            "last_touch": 0,
+            "awarded_team": 1
+          },
+          {
+            "t": 356.767,
+            "result": "Korner",
+            "p": [
+              21.19,
+              0.15,
+              52.74
+            ],
+            "last_touch": 0,
+            "awarded_team": 1
+          }
+        ]
+      },
+      {
+        "seed": 1545,
+        "goal_line_cross": 10,
+        "touchline_cross": 3,
+        "counts": {
+          "Aut": 1,
+          "GOL": 7,
+          "Korner": 2,
+          "Taç": 3
+        },
+        "non_goal_events": [
+          {
+            "t": 91.667,
+            "result": "Korner",
+            "p": [
+              -32.52,
+              0.17,
+              52.67
+            ],
+            "last_touch": 0,
+            "awarded_team": 1
+          },
+          {
+            "t": 156.65,
+            "result": "Korner",
+            "p": [
+              -21.51,
+              0.2,
+              52.74
+            ],
+            "last_touch": 0,
+            "awarded_team": 1
+          },
+          {
+            "t": 160.65,
+            "result": "Taç",
+            "p": [
+              -34.17,
+              0.11,
+              52.6
+            ],
+            "last_touch": 0,
+            "awarded_team": 1
+          },
+          {
+            "t": 165.183,
+            "result": "Taç",
+            "p": [
+              -34.16,
+              0.11,
+              30.71
+            ],
+            "last_touch": 0,
+            "awarded_team": 1
+          },
+          {
+            "t": 168.65,
+            "result": "Taç",
+            "p": [
+              -34.2,
+              0.25,
+              36.83
+            ],
+            "last_touch": 0,
+            "awarded_team": 1
+          },
+          {
+            "t": 220.933,
+            "result": "Aut",
+            "p": [
+              11.03,
+              0.11,
+              -52.64
+            ],
+            "last_touch": 0,
+            "awarded_team": 1
+          }
+        ]
+      },
+      {
+        "seed": 1555,
+        "goal_line_cross": 1,
+        "touchline_cross": 1,
+        "counts": {
+          "Aut": 1,
+          "GOL": 0,
+          "Korner": 0,
+          "Taç": 1
+        },
+        "non_goal_events": [
+          {
+            "t": 73.15,
+            "result": "Aut",
+            "p": [
+              -25.04,
+              2.81,
+              -52.75
+            ],
+            "last_touch": 0,
+            "awarded_team": 1
+          },
+          {
+            "t": 153.983,
+            "result": "Taç",
+            "p": [
+              -34.14,
+              0.11,
+              18.83
+            ],
+            "last_touch": 0,
+            "awarded_team": 1
+          }
+        ]
+      }
+    ]
+  },
+  "controlled_real_physics": {
+    "not_natural_frequency": true,
+    "two_cases": [
+      {
+        "frame": 7,
+        "position": [
+          34.24,
+          0.1,
+          0.0
+        ],
+        "velocity": [
+          8.69,
+          -0.49,
+          0.0
+        ],
+        "last_touch_before": 0,
+        "last_touch_after": 1,
+        "actual_restart": "Taç",
+        "actual_team": 0,
+        "correct_restart": "Taç",
+        "correct_team": 1
+      },
+      {
+        "frame": 10,
+        "position": [
+          15.0,
+          0.1,
+          -52.64
+        ],
+        "velocity": [
+          0.0,
+          -0.49,
+          -8.69
+        ],
+        "last_touch_before": 1,
+        "last_touch_after": 0,
+        "actual_restart": "Aut",
+        "actual_team": 1,
+        "correct_restart": "Korner",
+        "correct_team": 0
+      }
+    ],
+    "root_cause": "boundary() runs after user movement, carrier claims, offside/foul handling and team_step. The ball already fully out can be claimed and last_touch overwritten before restart classification."
+  },
+  "natural_instrumented_probes": [
+    {
+      "seed": 1415,
+      "completed": true,
+      "observed_crossings": 7,
+      "discrepancies": 0,
+      "events": [
+        {
+          "frame": 3202,
+          "t": 47.267,
+          "position": [
+            -2.62,
+            0.11,
+            -52.78
+          ],
+          "start_last_touch": 0,
+          "dispatch_last_touch": 0,
+          "restart": "Santra",
+          "awarded_team": 1,
+          "first_line": "goal",
+          "discrepancy": false
+        },
+        {
+          "frame": 4727,
+          "t": 71.333,
+          "position": [
+            -2.65,
+            0.11,
+            -52.78
+          ],
+          "start_last_touch": 0,
+          "dispatch_last_touch": 0,
+          "restart": "Santra",
+          "awarded_team": 1,
+          "first_line": "goal",
+          "discrepancy": false
+        },
+        {
+          "frame": 5281,
+          "t": 79.217,
+          "position": [
+            2.56,
+            0.11,
+            52.72
+          ],
+          "start_last_touch": 1,
+          "dispatch_last_touch": 1,
+          "restart": "Santra",
+          "awarded_team": 0,
+          "first_line": "goal",
+          "discrepancy": false
+        },
+        {
+          "frame": 17534,
+          "t": 269.283,
+          "position": [
+            2.4,
+            0.11,
+            52.71
+          ],
+          "start_last_touch": 1,
+          "dispatch_last_touch": 1,
+          "restart": "Santra",
+          "awarded_team": 0,
+          "first_line": "goal",
+          "discrepancy": false
+        },
+        {
+          "frame": 18362,
+          "t": 276.367,
+          "position": [
+            1.7,
+            0.11,
+            52.7
+          ],
+          "start_last_touch": 1,
+          "dispatch_last_touch": 1,
+          "restart": "Santra",
+          "awarded_team": 0,
+          "first_line": "goal",
+          "discrepancy": false
+        },
+        {
+          "frame": 19999,
+          "t": 296.933,
+          "position": [
+            16.76,
+            0.21,
+            -52.71
+          ],
+          "start_last_touch": 1,
+          "dispatch_last_touch": 1,
+          "restart": "Korner",
+          "awarded_team": 0,
+          "first_line": "goal",
+          "discrepancy": false
+        },
+        {
+          "frame": 21734,
+          "t": 320.483,
+          "position": [
+            -34.22,
+            0.11,
+            27.52
+          ],
+          "start_last_touch": 0,
+          "dispatch_last_touch": 0,
+          "restart": "Taç",
+          "awarded_team": 1,
+          "first_line": "touch",
+          "discrepancy": false
+        }
+      ]
+    },
+    {
+      "seed": 1535,
+      "completed": true,
+      "observed_crossings": 10,
+      "discrepancies": 0,
+      "events": [
+        {
+          "frame": 4653,
+          "t": 77.533,
+          "position": [
+            -2.02,
+            0.11,
+            52.71
+          ],
+          "start_last_touch": 1,
+          "dispatch_last_touch": 1,
+          "restart": "Santra",
+          "awarded_team": 0,
+          "first_line": "goal",
+          "discrepancy": false
+        },
+        {
+          "frame": 14129,
+          "t": 224.017,
+          "position": [
+            -17.13,
+            0.11,
+            52.68
+          ],
+          "start_last_touch": 0,
+          "dispatch_last_touch": 0,
+          "restart": "Korner",
+          "awarded_team": 1,
+          "first_line": "goal",
+          "discrepancy": false
+        },
+        {
+          "frame": 14433,
+          "t": 227.733,
+          "position": [
+            -30.89,
+            0.11,
+            52.64
+          ],
+          "start_last_touch": 0,
+          "dispatch_last_touch": 0,
+          "restart": "Korner",
+          "awarded_team": 1,
+          "first_line": "goal",
+          "discrepancy": false
+        },
+        {
+          "frame": 14635,
+          "t": 229.75,
+          "position": [
+            2.51,
+            0.17,
+            52.67
+          ],
+          "start_last_touch": 1,
+          "dispatch_last_touch": 1,
+          "restart": "Santra",
+          "awarded_team": 0,
+          "first_line": "goal",
+          "discrepancy": false
+        },
+        {
+          "frame": 15530,
+          "t": 237.95,
+          "position": [
+            2.48,
+            0.11,
+            52.66
+          ],
+          "start_last_touch": 1,
+          "dispatch_last_touch": 1,
+          "restart": "Santra",
+          "awarded_team": 0,
+          "first_line": "goal",
+          "discrepancy": false
+        },
+        {
+          "frame": 18989,
+          "t": 286.517,
+          "position": [
+            -2.48,
+            0.11,
+            52.76
+          ],
+          "start_last_touch": 1,
+          "dispatch_last_touch": 1,
+          "restart": "Santra",
+          "awarded_team": 0,
+          "first_line": "goal",
+          "discrepancy": false
+        },
+        {
+          "frame": 22575,
+          "t": 339.567,
+          "position": [
+            -2.69,
+            0.11,
+            52.69
+          ],
+          "start_last_touch": 1,
+          "dispatch_last_touch": 1,
+          "restart": "Santra",
+          "awarded_team": 0,
+          "first_line": "goal",
+          "discrepancy": false
+        },
+        {
+          "frame": 23610,
+          "t": 350.1,
+          "position": [
+            34.29,
+            0.11,
+            13.08
+          ],
+          "start_last_touch": 0,
+          "dispatch_last_touch": 0,
+          "restart": "Taç",
+          "awarded_team": 1,
+          "first_line": "touch",
+          "discrepancy": false
+        },
+        {
+          "frame": 24091,
+          "t": 356.767,
+          "position": [
+            21.19,
+            0.15,
+            52.74
+          ],
+          "start_last_touch": 0,
+          "dispatch_last_touch": 0,
+          "restart": "Korner",
+          "awarded_team": 1,
+          "first_line": "goal",
+          "discrepancy": false
+        },
+        {
+          "frame": 24344,
+          "t": 359.633,
+          "position": [
+            2.44,
+            0.11,
+            52.85
+          ],
+          "start_last_touch": 1,
+          "dispatch_last_touch": 1,
+          "restart": "Santra",
+          "awarded_team": 0,
+          "first_line": "goal",
+          "discrepancy": false
+        }
+      ]
+    }
+  ],
+  "fix_concept_only": "After active clock += delta and before halftime/contact/foul/AI, if whole ball already outside call existing boundary() and return. Retain end-of-tick boundary() for existing behavior. No coefficients/counters changes; not implemented in this diagnostic.",
+  "interpretation": "Low natural throws/corners primarily reflect rare actual line access; controlled precedence bug is confirmed but natural effect must not be inferred without observed/complete matched validation."
+}

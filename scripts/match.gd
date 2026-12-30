@@ -2403,6 +2403,31 @@ func leave_match() -> void:
 func reckless_rear_contact(aggressor:CharacterBody3D,victim:CharacterBody3D,ball_point:Vector3)->bool:
 	return aggressor.team!=victim.team and aggressor.slide_time<=0 and flat(aggressor.position-victim.position).length()<Balance.FOUL_CONTACT_RADIUS and flat(aggressor.velocity).length()>Balance.FOUL_RUN_SPEED and flat(aggressor.velocity-victim.velocity).dot(victim.facing)>Balance.FOUL_RELATIVE_CLOSING and flat(aggressor.position-ball_point).length()>Balance.FOUL_BALL_DISTANCE and flat(aggressor.velocity).normalized().dot(victim.facing)>0.65 and flat(aggressor.position-victim.position).normalized().dot(victim.facing)<Balance.FOUL_REAR_DOT
 
+# Account the active physics tick even when a whole-ball crossing ends it
+# before movement. Keep the existing career seconds/stamina formulas intact.
+func record_career_active_tick(delta:float)->void:
+	if not career_match or not on_field:
+		return
+	career_stats.seconds+=MatchDuration.reference_clock(delta,match_duration_seconds)
+	if match_duration_seconds!=MatchDuration.DEFAULT_SECONDS:
+		career_stats["real_seconds"]=float(career_stats.get("real_seconds",0.0))+delta
+	career_stats.distance+=flat(user.velocity).length()*delta
+	career_stats.stamina_sum=float(career_stats.get("stamina_sum",0.0))+user.stamina
+	career_stats.stamina_samples=int(career_stats.get("stamina_samples",0))+1
+
+# Shared final-whistle path: a valid boundary event at expiry is classified
+# first, but the game must not wait for (or execute) a new restart afterwards.
+func finish_at_fulltime()->void:
+	if finished:
+		return
+	finished=true
+	if controls.telemetry_enabled: controls.device_match_finished()
+	finish_shot_contact("interrupted")
+	update_match_atmosphere()
+	controls.status="Maç bitti • PAS veya R: yeniden"
+	if career_match:
+		complete_career()
+
 func _physics_process(delta: float) -> void:
 	update_match_atmosphere()
 	if finished:
@@ -2432,6 +2457,15 @@ func _physics_process(delta: float) -> void:
 		return
 	sounds.set_stoppage(false)
 	clock += delta
+	# Physics integration may already have carried the entire ball across a
+	# line before this tick. End play BEFORE a new claim, foul, offside or AI
+	# kick can overwrite last_touch or replace the authoritative restart.
+	if absf(ball.position.x)>HALF_X+Football.RADIUS or absf(ball.position.z)>HALF_Z+Football.RADIUS:
+		record_career_active_tick(delta)
+		boundary()
+		if clock>=float(match_duration_seconds):
+			finish_at_fulltime()
+		return
 	if clock>=wear_update_at:
 		update_kit_wear()
 		wear_update_at=clock+1.0
@@ -2441,15 +2475,9 @@ func _physics_process(delta: float) -> void:
 	if career_match:
 		if not on_field and clock>=sub_at+clampf(float(score[0]-score[1])*8.0,-16.0,16.0)*MatchDuration.scale(match_duration_seconds):
 			enter_from_bench()
-		if on_field:
-			# Career seconds retain their historical 240-equivalent meaning,
-			# preserving XP, rating, injury and minute display formulas.
-			career_stats.seconds+=MatchDuration.reference_clock(delta,match_duration_seconds)
-			if match_duration_seconds!=MatchDuration.DEFAULT_SECONDS:
-				career_stats["real_seconds"]=float(career_stats.get("real_seconds",0.0))+delta
-			career_stats.distance+=flat(user.velocity).length()*delta
-			career_stats.stamina_sum=float(career_stats.get("stamina_sum",0.0))+user.stamina
-			career_stats.stamina_samples=int(career_stats.get("stamina_samples",0))+1
+		# Career seconds retain their historical 240-equivalent meaning,
+		# preserving XP, rating, injury and minute display formulas.
+		record_career_active_tick(delta)
 	if clock>=float(match_duration_seconds)*0.5 and not half:
 		half=true
 		stop_play("Santra",1,Vector3.ZERO)
@@ -2585,13 +2613,7 @@ func _physics_process(delta: float) -> void:
 	controls.stamina = user.stamina
 	controls.possession = "Top sende" if carrier==user else ("Takımında" if is_instance_valid(carrier) and carrier.team==0 else ("Rakipte" if is_instance_valid(carrier) else "Boş top"))
 	if remaining==0:
-		finished = true
-		if controls.telemetry_enabled: controls.device_match_finished()
-		finish_shot_contact("interrupted")
-		update_match_atmosphere()
-		controls.status = "Maç bitti • PAS veya R: yeniden"
-		if career_match:
-			complete_career()
+		finish_at_fulltime()
 	camera_step(delta)
 var focus:=Vector3.ZERO
 var previous_mode:=-1

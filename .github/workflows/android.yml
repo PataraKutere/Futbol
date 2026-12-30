@@ -84,6 +84,7 @@ jobs:
           godot --headless --fixed-fps 60 --script res://tests/central_shot_contact.gd
           godot --headless --fixed-fps 60 --script res://tests/stadium_atmosphere.gd
           godot --headless --fixed-fps 60 --script res://tests/broadcast_hud.gd
+          godot --headless --fixed-fps 60 --script res://tests/boundary_priority.gd
           godot --headless --fixed-fps 60 --script res://tests/hud_next.gd
           godot --headless --fixed-fps 60 --script res://tests/gameplay_regression.gd
           godot --headless --fixed-fps 60 --script res://tests/hud_set_piece.gd
@@ -169,5 +170,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v0.12.27 >/dev/null 2>&1 || gh release create v0.12.27 --target "$GITHUB_SHA" --title "FUTBOL 0.12.27 Test" --notes "Referans yayın HUD ve gündüz/gün batımı/gece saha atmosferi; eski fizik, kayıt ve cihaz ölçümü korunur." --prerelease
+          gh release view v0.12.27 >/dev/null 2>&1 || gh release create v0.12.27 --target "$GITHUB_SHA" --title "FUTBOL 0.12.27 Test" --notes "Referans yayın HUD, gündüz/gün batımı/gece ve çizgi önceliği kural düzeltmesi; kariyer kaydı ve cihaz ölçümü korunur." --prerelease
           gh release upload v0.12.27 build/FUTBOL-0.12.27.apk --clobber

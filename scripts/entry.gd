@@ -39,6 +39,7 @@ func _ready()->void:
 		var data:=Profile.load_saved(slot_path(Profile.FILE,i))
 		var play:=Button.new()
 		play.custom_minimum_size=Vector2(470,62)
+		play.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		play.add_theme_font_size_override("font_size",21)
 		play.text="%02d    %s"%[i,"Sıfırdan başla" if data.is_empty() else data.first+" "+data.last+"   •   Devam et"]
 		play.clip_text=true
@@ -104,9 +105,16 @@ func _ready()->void:
 		var result:=ControlPreferences.set_preset(ControlPreferences.PRESETS[index])
 		status.text="Kontrol ayarı kaydedilemedi." if result!=OK else ""
 	)
+	# Landscape mobile has ample horizontal space but a short viewport.
+	# Put both next-match settings on one row, retaining their 40px touch
+	# targets and all existing controls without any vertical clipping.
+	var match_options:=HBoxContainer.new()
+	match_options.add_theme_constant_override("separation",22)
+	list.add_child(match_options)
 	var duration_row:=HBoxContainer.new()
 	duration_row.add_theme_constant_override("separation",14)
-	list.add_child(duration_row)
+	duration_row.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	match_options.add_child(duration_row)
 	var duration_title:=Label.new()
 	duration_title.text="Sonraki maç • 90 futbol dk"
 	duration_title.add_theme_font_size_override("font_size",18)
@@ -125,7 +133,8 @@ func _ready()->void:
 	)
 	var atmosphere_row:=HBoxContainer.new()
 	atmosphere_row.add_theme_constant_override("separation",14)
-	list.add_child(atmosphere_row)
+	atmosphere_row.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	match_options.add_child(atmosphere_row)
 	var atmosphere_label:=Label.new()
 	atmosphere_label.text="Stadyum atmosferi"
 	atmosphere_label.add_theme_font_size_override("font_size",18)
