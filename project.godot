@@ -3,7 +3,7 @@ config_version=5
 [application]
 config/quit_on_go_back=false
 config/name="FUTBOL"
-config/version="0.12.15"
+config/version="0.12.16"
 run/max_fps=60
 run/main_scene="res://entry.tscn"
 config/features=PackedStringArray("4.8", "Mobile")

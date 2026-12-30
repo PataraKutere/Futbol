@@ -1,5 +1,11 @@
 # FUTBOL — Sıfırdan Efsaneye
 Android için çevrimdışı 3D futbolcu kariyer simülasyonu.
+## 0.12.16 — BALANCE (yalnızca maç dengesi)
+- Kanat ve bekler daha geniş destek koşuları yapar. Açık kanat ortası gerçek top fiziğiyle, sıkışan savunmacı topu çizgiye doğru fiziksel vuruşla uzaklaştırır; çizgi geçilmeden taç/korner verilmez.
+- Pas koridoru, topun seyahat süresine karşı savunmacının hızı/yönü ve alıcının varış süresiyle puanlanır. Baskı altında kısa güvenli seçeneğe ağırlık verilir. Topun hız/momentumu ve mevcut temas koşulları korunur; mıknatıslanma yoktur.
+- Kaleci topu daha erken izler; gerçek temas mesafesi, köşe, hız, yükseklik ve el marjına bağlı tek denemeli kurtarış/kaçırma ve dışa çelme uygulanır. Kaçırma topun fiziksel yörüngesini değiştirmez.
+- Arkadan orantısız çarpışma kontrolü göreli hız ve temas açısına bağlıdır; hareketli taşıyıcıyı karşılayan AI kontrollü topu bekler. AI koşu zamanlaması ve pas kararı ayrı, gerçek ofsayt anındaki 0.05 m koşulu aynıdır.
+- Yeni denge katsayıları `scripts/match_balance.gd` ve `scripts/keeper_balance.gd` içinde; 0.12.14 top/şut/pas referans profili, kayıt biçimi ve mevcut test eşikleri değişmedi. Aynı beş 90 dakikalık maçın karşılaştırması `docs/balance_01216.json` içindedir. POCO X6 Pro fiziksel FPS doğrulaması değildir.
 ## 0.12.15 — Kutu içi yarış, görsel/ses katmanı ve sabit fizik profili
 - Ön direk, penaltı noktası, arka direk ve yay gerisi: duran top nişanında hedef halkası değişir. Havadan vuruş gerçekten çıktıktan sonra ayrı hücum/savunma koşucuları kendi bölgelerine yönelir; yalnızca sıcak hedefte gerçek zıplama penceresi açılır. Baş/top temas koşulu değişmedi; otomatik gol yok. Aktif hava yarışının isteğe bağlı maç kaydı durum bilgisi eski kayıtlarla uyumludur.
 - Saha çizgileri türev filtreli boya shader'ı, kale ağı dört filtreli yüzey, daha düşük kontrastlı sürekli çim ve Mobile FXAA. Fiziksel kale direkleri değişmedi. Yazılım Vulkan görüntüsü gerçek görsel kontroldür, telefon FPS ölçümü değildir.
