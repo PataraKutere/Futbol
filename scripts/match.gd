@@ -88,7 +88,7 @@ var diagnostic_counts:Dictionary={
 	"offside_flagged_kicks":[0,0],"offside_flagged_players":[0,0],"offside_calls":[0,0],
 	"ai_lane_checks":[0,0],"ai_open_lanes":[0,0],"ai_blocked_lanes":[0,0],"ai_progressive":[0,0],"ai_distribution":[0,0],"ai_fallback":[0,0],
 	"ai_pass_attempts":[0,0],"ai_pass_completed":[0,0],"user_pass_attempts":[0,0],"user_pass_completed":[0,0],
-	"receiver_intended":[0,0],"receiver_other":[0,0],"receiver_intercepted":[0,0],"receiver_self":[0,0],"receiver_timeout":[0,0],"first_touch_clean":[0,0],"first_touch_pressured":[0,0],"first_touch_contested_fast":[0,0],"aerial_receive_frames":0,"wide_outlets":[0,0],"wide_crosses":[0,0],"boundary_clearances":[0,0],"boundary_blocks":[0,0],"keeper_angled_parries":[0,0]
+	"receiver_intended":[0,0],"receiver_other":[0,0],"receiver_intercepted":[0,0],"receiver_self":[0,0],"receiver_timeout":[0,0],"first_touch_clean":[0,0],"first_touch_pressured":[0,0],"first_touch_contested_fast":[0,0],"aerial_receive_frames":0,"wide_outlets":[0,0],"wide_crosses":[0,0],"boundary_clearances":[0,0],"boundary_blocks":[0,0],"keeper_angled_parries":[0,0],"wide_shape_preserved":[0,0],"wide_clear_carry":[0,0]
 }
 func diag_inc(key:String,team:int=-1,amount:int=1)->void:
 	if not diagnostics_enabled: return
@@ -1126,6 +1126,40 @@ func offside_line(team:int) -> float:
 	depths.sort()
 	return depths[-2] if depths.size()>=2 else 50.0
 
+# A real wide option should not be dragged into the central support triangle
+# when another midfielder is available. This never creates a pass/restart.
+func protected_wide_option(teammates:Array[CharacterBody3D],holder:CharacterBody3D)->CharacterBody3D:
+	if teammates.size()<2 or absf(holder.position.x)>18.0: return null
+	var side:float=-1.0 if holder.team==0 else 1.0
+	var depth:=holder.position.z*side
+	if depth< -5.0 or depth>35.0: return null
+	var protected:CharacterBody3D
+	var best:float=-INF
+	for q in teammates:
+		if absf(q.home.x)<Balance.WIDE_ROLE_X or absf(q.home.z)>=27.0 or absf(q.position.x)<19.0 or q.position.x*q.home.x<0.0: continue
+		if likely_offside(q,q.team) or clearance(q.position,q.team)<3.15: continue
+		# The actual player is within existing support range, and remains
+		# usable on his current flank; don't reserve a distant fantasy outlet.
+		var outward:=Vector3(signf(q.home.x)*28.0,0,q.position.z)
+		if clearance(outward,q.team)<3.15: continue
+		var value:=absf(q.position.x)-flat(q.position-holder.position).length()*0.20
+		if value>best:
+			best=value
+			protected=q
+	return protected
+
+func safe_wide_carry_target(p:CharacterBody3D,side:float)->Vector3:
+	if absf(p.home.x)<Balance.WIDE_ROLE_X or absf(p.home.z)>=27.0 or p.position.x*p.home.x<=0: return Vector3.INF
+	var depth:=p.position.z*side
+	var width:=absf(p.position.x)
+	if depth<4.0 or depth>38.0 or width<21.0 or width>=28.0 or p.stamina<0.30: return Vector3.INF
+	var flank:=signf(p.home.x)
+	var endpoint:=flat(p.position)+Vector3(flank*2.45,0,side*3.45)
+	endpoint.x=clampf(endpoint.x,-32.0,32.0)
+	# No forced cross or dribble against pressure: check start, mid and end.
+	if clearance(p.position,p.team)<3.4 or clearance(flat(p.position).lerp(endpoint,0.5),p.team)<3.4 or clearance(endpoint,p.team)<3.7: return Vector3.INF
+	return endpoint
+
 func dribble_lane(p:CharacterBody3D,side:float) -> Vector3:
 	# Select a reachable local lane through open grass. A fixed distant goal
 	# cannot steer around the first defender and makes carriers collide.
@@ -1137,6 +1171,10 @@ func dribble_lane(p:CharacterBody3D,side:float) -> Vector3:
 		var depth:float=p.position.z*side
 		var width:=lerpf(Balance.WING_MIN_X,Balance.WING_MAX_X,smoothstep(4.0,36.0,depth))
 		goal.x=flank*width if depth<42.0 else p.position.x*0.78
+	var safe_wide:=safe_wide_carry_target(p,side)
+	if safe_wide.is_finite():
+		diag_inc("wide_clear_carry",p.team)
+		return safe_wide
 	var forward:=flat(goal-p.position).normalized()
 	var best:=goal
 	var best_score:float=-INF
@@ -1505,6 +1543,7 @@ func team_step(dt: float) -> void:
 	var pressers := [nearest(0),nearest(1)]
 	var support: Array[CharacterBody3D]=[null,null]
 	var attack_help:Array[CharacterBody3D]=[]
+	var protected_wide:CharacterBody3D
 	if is_instance_valid(carrier) and clearance(carrier.position,carrier.team)<3.4:
 		# Two nearby angles of support while preserving the shape of the rest.
 		var contenders:Array[CharacterBody3D]=[]
@@ -1512,7 +1551,11 @@ func team_step(dt: float) -> void:
 			if teammate!=carrier and teammate!=user and teammate.team==carrier.team and not teammate.is_keeper and flat(teammate.position-carrier.position).length()<17.0:
 				contenders.append(teammate)
 		contenders.sort_custom(func(a,b):return flat(a.position-carrier.position).length_squared()<flat(b.position-carrier.position).length_squared())
-		for i in range(mini(2,contenders.size())): attack_help.append(contenders[i])
+		protected_wide=protected_wide_option(contenders,carrier)
+		for candidate in contenders:
+			if candidate==protected_wide: continue
+			if attack_help.size()>=2: break
+			attack_help.append(candidate)
 	if is_instance_valid(carrier):
 		var defending: int=1-carrier.team
 		var best_gap:=INF
@@ -1622,6 +1665,12 @@ func team_step(dt: float) -> void:
 				if absf(b.x)>24.0: side_sign=-signf(b.x)
 				target=b+Vector3(side_sign*(6.2 if helper_index==0 else 9.0),0,-side*(3.6 if helper_index==0 else 6.5))
 			target+=support_space(p)
+			if p==protected_wide:
+				target.x=wing*maxf(26.5,absf(target.x))
+				# The reserve player holds the flank, but cannot be sent ahead
+				# of the true defender/ball line by a support target.
+				target.z=side*minf(target.z*side,maxf(b.z*side,offside_line(p.team))-0.65)
+				diag_inc("wide_shape_preserved",p.team)
 		elif press:
 			target=receive_target(p)
 			if is_instance_valid(carrier) and carrier.team!=p.team:
