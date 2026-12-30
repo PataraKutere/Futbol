@@ -1,0 +1,87 @@
+{
+  "method": "Godot 4.8 headless, fixed 60 Hz. edge_probe.gd uses match_flow input, clock 360 seconds, stamina scale 240/360. Count live samples with no restart and abs(ball.x)>=30. Different sample from historical 1.95%.",
+  "decision": "Keep isolated. Candidate A failed progression (303). Candidate B cleared short flow checks but goals rose from 10 to 19 in three matches.",
+  "base": {
+    "1415": [
+      "EDGE 290 / 21601",
+      "MATCH_FLOW frames=22409 clock=360.000000000001 score=[0, 1] possession_changes=102 max_progress=[45.9638137817383, 34.7523345947266] ownership_frames=[8294, 7264, 6851] kicks=59 ai_passes=70 saves=7 shots=[8, 11] completed_passes=[30, 26] restarts={ \"Taç\": 2, \"Serbest vuruş\": 3, \"Santra\": 2 }"
+    ],
+    "1425": [
+      "EDGE 223 / 21601",
+      "MATCH_FLOW frames=22812 clock=360.000000000001 score=[1, 2] possession_changes=99 max_progress=[43.6738395690918, 46.8127059936523] ownership_frames=[7671, 8262, 6879] kicks=53 ai_passes=71 saves=5 shots=[7, 9] completed_passes=[23, 27] restarts={ \"Serbest vuruş\": 4, \"Aut\": 1, \"Santra\": 4 }"
+    ],
+    "1435": [
+      "EDGE 462 / 21601",
+      "MATCH_FLOW frames=23215 clock=360.000000000001 score=[3, 3] possession_changes=98 max_progress=[46.9848251342773, 49.3620414733887] ownership_frames=[7250, 7517, 8448] kicks=71 ai_passes=63 saves=9 shots=[9, 15] completed_passes=[30, 28] restarts={ \"Santra\": 7, \"Taç\": 2, \"Korner\": 1, \"Serbest vuruş\": 1 }"
+    ]
+  },
+  "candidate_B_parent": "f745e22",
+  "candidate_A": {
+    "1415": [
+      "EDGE 615 / 21601",
+      "MATCH_FLOW frames=23339 clock=360.000000000001 score=[1, 2] possession_changes=102 max_progress=[45.55712890625, 49.1161079406738] ownership_frames=[6664, 7723, 8952] kicks=66 ai_passes=60 saves=13 shots=[7, 15] completed_passes=[28, 30] restarts={ \"Serbest vuruş\": 8, \"Santra\": 4, \"Taç\": 1, \"Korner\": 1 }"
+    ],
+    "1425": [
+      "EDGE 899 / 21601",
+      "MATCH_FLOW frames=24467 clock=360.000000000001 score=[2, 5] possession_changes=97 max_progress=[45.763542175293, 38.6757888793945] ownership_frames=[7413, 8075, 8979] kicks=61 ai_passes=63 saves=4 shots=[5, 11] completed_passes=[24, 30] restarts={ \"Serbest vuruş\": 8, \"Santra\": 8, \"Taç\": 2, \"Aut\": 1 }"
+    ],
+    "1435": [
+      "EDGE 1684 / 21601",
+      "MATCH_FLOW frames=24224 clock=360.000000000001 score=[0, 5] possession_changes=102 max_progress=[44.7382469177246, 50.4728012084961] ownership_frames=[5920, 8541, 9763] kicks=65 ai_passes=68 saves=10 shots=[5, 17] completed_passes=[24, 31] restarts={ \"Serbest vuruş\": 5, \"Santra\": 6, \"Aut\": 1, \"Korner\": 1, \"Taç\": 2, \"Penaltı\": 1 }"
+    ]
+  },
+  "candidate_B": {
+    "1415": [
+      "EDGE 1368 / 21601",
+      "MATCH_FLOW frames=24868 clock=360.000000000001 score=[1, 7] possession_changes=105 max_progress=[44.7848358154297, 45.7338790893555] ownership_frames=[6883, 8336, 9649] kicks=68 ai_passes=62 saves=9 shots=[14, 11] completed_passes=[28, 24] restarts={ \"Santra\": 9, \"Serbest vuruş\": 5, \"Taç\": 3, \"Korner\": 1 }"
+    ],
+    "1425": [
+      "EDGE 1205 / 21601",
+      "MATCH_FLOW frames=24769 clock=360.000000000001 score=[2, 6] possession_changes=102 max_progress=[45.4223785400391, 43.7642288208008] ownership_frames=[7482, 8166, 9121] kicks=61 ai_passes=61 saves=3 shots=[7, 12] completed_passes=[20, 27] restarts={ \"Serbest vuruş\": 7, \"Korner\": 2, \"Santra\": 9, \"Taç\": 1 }"
+    ],
+    "1435": [
+      "EDGE 1130 / 21601",
+      "MATCH_FLOW frames=23499 clock=360.000000000001 score=[0, 3] possession_changes=98 max_progress=[49.8386116027832, 50.272029876709] ownership_frames=[7264, 7957, 8278] kicks=59 ai_passes=66 saves=12 shots=[5, 15] completed_passes=[30, 27] restarts={ \"Santra\": 4, \"Taç\": 3, \"Korner\": 2, \"Serbest vuruş\": 4 }"
+    ]
+  },
+  "short_B": {
+    "101": [
+      "MATCH_FLOW frames=5483 clock=90.0166666666628 score=[0, 0] possession_changes=24 max_progress=[39.1072196960449, 44.1591567993164] ownership_frames=[1876, 1709, 1898] kicks=13 ai_passes=17 saves=1 shots=[0, 4] completed_passes=[7, 9] restarts={ \"Korner\": 1 }"
+    ],
+    "202": [
+      "MATCH_FLOW frames=5767 clock=90.0166666666628 score=[0, 0] possession_changes=27 max_progress=[32.6296615600586, 45.1359519958496] ownership_frames=[1796, 2026, 1945] kicks=13 ai_passes=14 saves=0 shots=[1, 2] completed_passes=[10, 5] restarts={ \"Serbest vuruş\": 3 }"
+    ],
+    "303": [
+      "MATCH_FLOW frames=5886 clock=90.0166666666628 score=[0, 1] possession_changes=24 max_progress=[34.6209182739258, 43.4760475158691] ownership_frames=[1757, 1923, 2206] kicks=14 ai_passes=14 saves=2 shots=[2, 2] completed_passes=[7, 7] restarts={ \"Santra\": 1, \"Serbest vuruş\": 2 }"
+    ],
+    "505": [
+      "MATCH_FLOW frames=6028 clock=90.0166666666628 score=[1, 1] possession_changes=25 max_progress=[32.5591850280762, 42.0293045043945] ownership_frames=[1906, 1831, 2291] kicks=18 ai_passes=15 saves=2 shots=[3, 2] completed_passes=[8, 7] restarts={ \"Serbest vuruş\": 2, \"Santra\": 2 }"
+    ],
+    "808": [
+      "MATCH_FLOW frames=5848 clock=90.0166666666628 score=[2, 0] possession_changes=30 max_progress=[37.7800521850586, 43.6041793823242] ownership_frames=[2186, 1801, 1861] kicks=14 ai_passes=19 saves=0 shots=[3, 0] completed_passes=[12, 8] restarts={ \"Santra\": 2, \"Serbest vuruş\": 2 }"
+    ],
+    "random": [
+      "MATCH_FLOW frames=5483 clock=90.0166666666628 score=[0, 0] possession_changes=24 max_progress=[34.610279083252, 47.4193344116211] ownership_frames=[1771, 2152, 1560] kicks=14 ai_passes=18 saves=1 shots=[1, 3] completed_passes=[8, 5] restarts={ \"Taç\": 1 }"
+    ]
+  },
+  "short_main": {
+    "101": [
+      "MATCH_FLOW frames=5544 clock=90.0166666666628 score=[0, 0] possession_changes=27 max_progress=[34.6041030883789, 41.4096527099609] ownership_frames=[1844, 1927, 1773] kicks=13 ai_passes=18 saves=3 shots=[2, 3] completed_passes=[8, 5] restarts={ \"Serbest vuruş\": 1 }"
+    ],
+    "202": [
+      "MATCH_FLOW frames=5483 clock=90.0166666666628 score=[0, 0] possession_changes=25 max_progress=[34.367618560791, 44.2778816223145] ownership_frames=[2100, 1678, 1705] kicks=13 ai_passes=16 saves=2 shots=[1, 2] completed_passes=[8, 4] restarts={ \"Serbest vuruş\": 1 }"
+    ],
+    "303": [
+      "MATCH_FLOW frames=5483 clock=90.0166666666628 score=[0, 0] possession_changes=24 max_progress=[39.9063377380371, 44.136058807373] ownership_frames=[1383, 2104, 1996] kicks=16 ai_passes=17 saves=3 shots=[1, 3] completed_passes=[5, 8] restarts={ \"Aut\": 1 }"
+    ],
+    "505": [
+      "MATCH_FLOW frames=5706 clock=90.0166666666628 score=[0, 0] possession_changes=25 max_progress=[45.6701393127441, 42.2883148193359] ownership_frames=[1946, 1457, 2303] kicks=14 ai_passes=17 saves=0 shots=[0, 2] completed_passes=[10, 6] restarts={ \"Korner\": 1, \"Ofsayt\": 1, \"Taç\": 1 }"
+    ],
+    "808": [
+      "MATCH_FLOW frames=5866 clock=90.0166666666628 score=[0, 1] possession_changes=25 max_progress=[34.7066917419434, 44.2299995422363] ownership_frames=[1582, 2206, 2078] kicks=11 ai_passes=16 saves=2 shots=[2, 2] completed_passes=[8, 7] restarts={ \"Santra\": 1, \"Serbest vuruş\": 1 }"
+    ],
+    "random": [
+      "MATCH_FLOW frames=5544 clock=90.0166666666628 score=[0, 0] possession_changes=28 max_progress=[30.3296947479248, 40.8470649719238] ownership_frames=[2055, 1964, 1525] kicks=11 ai_passes=18 saves=2 shots=[1, 3] completed_passes=[9, 8] restarts={ \"Serbest vuruş\": 1 }"
+    ]
+  }
+}
