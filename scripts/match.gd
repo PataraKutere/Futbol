@@ -2370,6 +2370,26 @@ func can_escape_rear_pressure(p:CharacterBody3D,target:Vector3,side:float)->bool
 				return false
 	return trailing
 
+# A holding-time limit should prompt an escape pass when play stalls, not
+# automatically interrupt the live carrier who is already advancing unopposed.
+# Sample the same reachable lane used by drive; a real opponent who can reach
+# a waypoint wins the safety check. No override of pressure, shots or requests.
+func open_advancing_carry(p:CharacterBody3D,target:Vector3,side:float)->bool:
+	var path:=flat(target-p.position)
+	if path.length()<3.2 or clearance(p.position,p.team)<3.1 or clearance(target,p.team)<3.0:
+		return false
+	var heading:=path.normalized()
+	var pace:=flat(p.velocity).dot(heading)
+	if pace<4.0 or heading.z*side<0.70:
+		return false
+	for opponent in active_roster:
+		if opponent.team==p.team or flat(opponent.position-p.position).length_squared()>90.25: continue
+		for travel in [1.5,3.0,4.4]:
+			var length:=minf(float(travel),path.length())
+			var point:=flat(p.position)+heading*length
+			if lane_intercept_time(opponent,point)<=length/pace+0.12: return false
+	return true
+
 func try_wide_outlet(p:CharacterBody3D,side:float)->bool:
 	var depth:=p.position.z*side
 	if carrier!=p or absf(p.position.x)>17.0 or depth< -30.0 or depth>29.0 or held_time<BoundaryBalance.OUTLET_HOLD: return false
@@ -3200,7 +3220,7 @@ func team_step(dt: float) -> void:
 					schedule_ai_shot(p,shot_aim,"long_shot")
 				elif absf(p.home.z)>=27.0 and shot_depth<Balance.CLEAR_OWN_DEPTH and absf(p.position.x)>Balance.CLEAR_MIN_X and clearance(p.position,p.team)<Balance.CLEAR_PRESSURE and try_touchline_clearance(p,side):
 					pass
-				elif (danger and held_time>1.30 and open_lane<2.2) or (flat(p.velocity).length()<0.85 and held_time>1.0) or (held_time>3.7*attack_tempo[p.team]*float(policy.tempo) and p.position.z*side<26) or (request>0 and not cross_request and p.team==0):
+				elif (danger and held_time>1.30 and open_lane<2.2) or (flat(p.velocity).length()<0.85 and held_time>1.0) or (held_time>3.7*attack_tempo[p.team]*float(policy.tempo) and p.position.z*side<26 and not open_advancing_carry(p,target,side)) or (request>0 and not cross_request and p.team==0):
 					distribute(p,side)
 					if carrier==p and pending_kick.is_empty(): try_touchline_clearance(p,side)
 		elif carrier==null and p==intended_receiver and receive_window>0:

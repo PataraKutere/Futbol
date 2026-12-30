@@ -1,6 +1,7 @@
 extends Control
 const SceneLoading=preload("res://scripts/scene_loading.gd")
 const Profile=preload("res://scripts/profile.gd")
+const Templates=preload("res://scripts/player_templates.gd")
 const Player=preload("res://scripts/player.gd")
 const MATCH="res://career.tscn"
 var data:Dictionary
@@ -11,6 +12,10 @@ var stats:Label
 var info:Label
 var fields:Dictionary={}
 var form:GridContainer
+var draft_panel:VBoxContainer
+var choice_values:Dictionary={}
+var syncing_fields:=false
+var draft_rng:=RandomNumberGenerator.new()
 var rotation_angle:=PI
 var fresh:=false
 var playing:=false
@@ -167,12 +172,18 @@ func _ready() -> void:
 	scroll.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	scroll.size_flags_stretch_ratio=1.28
 	body.add_child(scroll)
+	draft_rng.randomize()
+	draft_panel=VBoxContainer.new()
+	draft_panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	draft_panel.add_theme_constant_override("separation",10)
+	scroll.add_child(draft_panel)
+	if fresh: build_draft_options()
 	form=GridContainer.new()
 	form.columns=2
 	form.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	form.add_theme_constant_override("h_separation",14)
 	form.add_theme_constant_override("v_separation",10)
-	scroll.add_child(form)
+	draft_panel.add_child(form)
 	line_field("first","Ad")
 	line_field("last","Soyad")
 	choice("country","Milliyet",Profile.COUNTRIES)
@@ -182,10 +193,11 @@ func _ready() -> void:
 	choice("foot","Baskın ayak",["Sağ","Sol"])
 	choice("role","Mevki",Profile.ROLES,["Santrafor","Sol kanat","Sağ kanat","Orta saha","Ön libero","Sol bek","Stoper","Sağ bek","Kaleci"])
 	numeric("number","Forma numarası",1,99)
-	choice_idx("face","Yüz",["Dengeli","Geniş","Uzun"])
-	choice_idx("hair","Saç",["Kısa","Üstü hacimli","Dalgalı","Tıraşlı"])
+	choice_idx("face","Yüz",["Dengeli","Geniş","Uzun","Arda tipi","Osimhen tipi","Mbappé tipi","Messi tipi","Ronaldo tipi"])
+	choice_idx("hair","Saç",["Kısa","Üstü hacimli","Dalgalı","Tıraşlı","Yana taralı","Kıvırcık üst","Kısa fade","Yana ayrık"])
 	choice_idx("skin","Ten rengi",["Buğday","Orta koyu","Açık","Koyu"])
-	choice_idx("hair_color","Saç rengi",["Siyah","Kahverengi","Kumral"])
+	choice_idx("hair_color","Saç rengi",["Siyah","Kahverengi","Kumral","Sarı"])
+	choice_idx("beard","Sakal",["Otomatik","Sakalsız","Kirli sakal","Kısa tam sakal"])
 	var bottom:=HBoxContainer.new()
 	root.add_child(bottom)
 	info=Label.new()
@@ -199,6 +211,67 @@ func _ready() -> void:
 	start.custom_minimum_size=Vector2(242,52)
 	start.pressed.connect(start_match)
 	bottom.add_child(start)
+	rebuild()
+
+func build_draft_options() -> void:
+	var heading:=Label.new()
+	heading.text="FUTBOLCU ŞABLONLARI"
+	heading.add_theme_color_override("font_color",Color("#76e7bc"))
+	heading.add_theme_font_size_override("font_size",19)
+	draft_panel.add_child(heading)
+	var cards:=GridContainer.new()
+	cards.columns=2
+	cards.add_theme_constant_override("h_separation",8)
+	cards.add_theme_constant_override("v_separation",7)
+	draft_panel.add_child(cards)
+	for pair in [["arda","Arda Turan"],["osimhen","Victor Osimhen"],["mbappe","Kylian Mbappé"],["messi","Lionel Messi"],["ronaldo","Cristiano Ronaldo"]]:
+		var id:String=pair[0]
+		var card:=Button.new()
+		card.name="CreatorTemplate_"+id
+		card.text=pair[1]
+		card.custom_minimum_size.y=43
+		card.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		card.pressed.connect(func(): apply_template(id))
+		cards.add_child(card)
+	var random:=Button.new()
+	random.name="CreatorRandomEverything"
+	random.text="TÜMÜNÜ RASTGELE OLUŞTUR"
+	random.custom_minimum_size.y=48
+	random.add_theme_color_override("font_color",Color("#76e7bc"))
+	random.pressed.connect(randomize_draft)
+	draft_panel.add_child(random)
+	var hint:=Label.new()
+	hint.text="Şablonlar düzenlenebilir görünüm ve beden örnekleridir. Başlangıç yeteneklerin seçmelerde belirlenir."
+	hint.add_theme_font_size_override("font_size",14)
+	hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	draft_panel.add_child(hint)
+
+func can_replace_draft() -> bool:
+	return fresh and not playing and attempts==0 and drill==0
+
+func apply_template(id:String) -> bool:
+	if not can_replace_draft(): return false
+	var replacement:=Templates.make(id)
+	if replacement.is_empty(): return false
+	data=replacement
+	sync_draft_fields()
+	return true
+
+func randomize_draft() -> bool:
+	if not can_replace_draft(): return false
+	data=Templates.random_profile(draft_rng)
+	sync_draft_fields()
+	return true
+
+func sync_draft_fields() -> void:
+	syncing_fields=true
+	for key in fields:
+		var field:Control=fields[key]
+		if field is LineEdit: field.text=data[key]
+		elif field is SpinBox: field.set_value_no_signal(data[key])
+		elif field is OptionButton:
+			field.select(choice_values[key].find(data[key]) if choice_values.has(key) else int(data[key]))
+	syncing_fields=false
 	rebuild()
 
 func cell(title:String) -> VBoxContainer:
@@ -236,6 +309,7 @@ func choice(key:String,title:String,values:Array,labels:Array=[]) -> void:
 	var field:=OptionButton.new()
 	for i in values.size():
 		field.add_item(str(values[i] if labels.is_empty() else labels[i]))
+	choice_values[key]=values
 	field.select(values.find(data[key]))
 	field.custom_minimum_size.y=43
 	field.item_selected.connect(func(index): data[key]=values[index]; changed(key))
@@ -253,7 +327,8 @@ func choice_idx(key:String,title:String,values:Array) -> void:
 	fields[key]=field
 
 func changed(key:String) -> void:
-	if key in ["height","weight","number","face","hair","skin","hair_color","role"]:
+	if syncing_fields: return
+	if key in ["height","weight","number","face","hair","skin","hair_color","beard","role","foot"]:
 		rebuild()
 	else:
 		refresh_rating()
@@ -396,7 +471,7 @@ func start_match() -> void:
 		rotate_buttons.hide()
 		rotation_angle=PI
 		avatar.rotation.y=PI
-		form.get_parent().hide()
+		draft_panel.get_parent().hide()
 		var source=preload("res://scripts/football.gd").new()
 		source.freeze=true
 		stage.add_child(source)

@@ -320,12 +320,17 @@ func setup(side: int, start: Vector3, keeper: bool, number: int = 9, custom: Dic
 	var skin: Color = skins[(number+side)%skins.size()]
 	var hair := [Color("#211b19"),Color("#4c3425"),Color("#806441"),Color("#342820")][posmod(number*3+side,4)] as Color
 	if not custom.is_empty():
-		skin=skins[int(custom.get("skin",0))]
-		var colors: Array[Color]=[Color("#29201b"),Color("#70503b"),Color("#b59458")]
-		hair=colors[int(custom.get("hair_color",0))]
+		skin=skins[clampi(int(custom.get("skin",0)),0,skins.size()-1)]
+		var colors: Array[Color]=[Color("#29201b"),Color("#70503b"),Color("#b59458"),Color("#d5b46a")]
+		hair=colors[clampi(int(custom.get("hair_color",0)),0,colors.size()-1)]
+	# A dyed blond top does not bleach eyebrows or beard.
+	var brow_color:=Color("#29201b") if int(custom.get("hair_color",0))==3 else hair
 	var stature:float=float(custom.get("height",178))/178.0
 	var bulk:float=clampf(sqrt(float(custom.get("weight",70))/70.0)/stature,0.81,1.19)
 	var stubble:=0.0 if not custom.is_empty() else float(posmod(number+side*2,3))*0.25
+	var face:int=clampi(int(custom.get("face",AthleteVisuals.ai_face(number,side))),0,7)
+	var beard:int=clampi(int(custom.get("beard",0)),0,3)
+	if beard>0: stubble=0.0
 	var boot_color:Color=[Color("#19242d"),Color("#333d46"),Color("#c9cdd0"),Color("#243848")][posmod(number+side*2,4)]
 	var hit := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
@@ -345,10 +350,12 @@ func setup(side: int, start: Vector3, keeper: bool, number: int = 9, custom: Dic
 	torso_bone=athlete_skeleton.find_bone("torso")
 	head_bone=athlete_skeleton.find_bone("head")
 	athlete_mesh=athlete.find_children("*","MeshInstance3D",true,false)[0]
+	var original_body:Mesh=athlete_mesh.mesh
+	athlete_mesh.mesh=AthleteVisuals.face_mesh(original_body,face)
 	for j in athlete_mesh.mesh.get_surface_count():
 		var material_name:String=athlete_mesh.mesh.surface_get_material(j).resource_name
 		match material_name:
-			"skin": athlete_mesh.set_surface_override_material(j,AthleteVisuals.skin(skin,hair,stubble))
+			"skin": athlete_mesh.set_surface_override_material(j,AthleteVisuals.skin(skin,brow_color,stubble,face,beard))
 			"shirt": athlete_mesh.set_surface_override_material(j,kit(shirt))
 			"socks": athlete_mesh.set_surface_override_material(j,AthleteVisuals.apparel(shirt,1))
 			"shorts": athlete_mesh.set_surface_override_material(j,AthleteVisuals.apparel(shorts,0))
@@ -358,9 +365,8 @@ func setup(side: int, start: Vector3, keeper: bool, number: int = 9, custom: Dic
 	head_attachment.bone_name="head"
 	athlete_skeleton.add_child(head_attachment)
 	var hairstyle:int=int(custom.get("hair",AthleteVisuals.ai_hair(number,side)))
-	AthleteVisuals.add_hair(head_attachment,athlete_mesh.mesh,hairstyle,hair)
-	var face:int=int(custom.get("face",AthleteVisuals.ai_face(number,side)))
-	var face_scale:Vector3=[Vector3.ONE,Vector3(1.07,0.96,1.03),Vector3(0.94,1.04,1.0)][face]
+	AthleteVisuals.add_hair(head_attachment,original_body,hairstyle,hair)
+	var face_scale:Vector3=AthleteVisuals.face_scale(face)
 	athlete_skeleton.set_bone_pose_scale(athlete_skeleton.find_bone("head"),face_scale)
 	# Invisible joint control nodes feed the real weighted mesh (no legacy shell pieces).
 	for i in [-1,1]:

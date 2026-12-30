@@ -2,14 +2,14 @@ extends RefCounted
 
 const FILE := "user://footballer_v1.json"
 const ROLES := ["ST","LW","RW","CM","DM","LB","CB","RB","GK"]
-const COUNTRIES := ["Türkiye","Almanya","Fransa","İngiltere","İspanya","İtalya","Portekiz","Hollanda","Brezilya","Arjantin","Diğer"]
+const COUNTRIES := ["Türkiye","Almanya","Fransa","İngiltere","İspanya","İtalya","Portekiz","Hollanda","Brezilya","Arjantin","Diğer","Nijerya"]
 const STATS := ["speed","shot","pass","dribble","defense","stamina","physical"]
 static var current: Dictionary = {}
 static var save_path:=FILE
 
 static func defaults() -> Dictionary:
 	return {"first":"", "last":"", "country":"Türkiye", "age":16, "height":178, "weight":70,
-		"foot":"Sağ", "role":"ST", "number":9, "face":0,"hair":0,"skin":0,"hair_color":0,
+		"foot":"Sağ", "role":"ST", "number":9, "face":0,"hair":0,"skin":0,"hair_color":0,"beard":0,
 		"speed":64,"shot":62,"pass":55,"dribble":61,"defense":42,"stamina":62,"physical":58}
 
 static func clean(raw: Dictionary) -> Dictionary:
@@ -20,7 +20,7 @@ static func clean(raw: Dictionary) -> Dictionary:
 		var options := COUNTRIES if key=="country" else (ROLES if key=="role" else ["Sağ","Sol"])
 		if raw.get(key) in options:
 			result[key]=raw[key]
-	var ranges := {"age":[16,19],"height":[155,200],"weight":[48,100],"number":[1,99],"face":[0,2],"hair":[0,3],"skin":[0,3],"hair_color":[0,2]}
+	var ranges := {"age":[16,19],"height":[155,200],"weight":[48,100],"number":[1,99],"face":[0,7],"hair":[0,7],"skin":[0,3],"hair_color":[0,3],"beard":[0,3]}
 	for key in STATS:
 		ranges[key]=[35,75]
 	for key in ranges:
