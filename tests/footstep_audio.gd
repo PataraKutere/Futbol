@@ -16,7 +16,7 @@ func run() -> void:
 	root.add_child(s)
 	await process_frame
 	check(s.step_clips.size()==8,"eight original clips loaded at actual SFX ready")
-	check(s.voices.size()==9 and s.step_voice.max_polyphony==1,"one dedicated non-overlapping user footstep voice")
+	check(s.voices.size()==8 and not s.voices.has("breath") and s.step_voice.max_polyphony==1,"one dedicated non-overlapping user footstep voice")
 	check(s.voices.crowd.stream.loop,"original crowd ambience preserved")
 	check(s.voices.gasp.stream is AudioStreamOggVorbis and s.voices.cheer.stream is AudioStreamOggVorbis,"event ambience preserved")
 	var signatures:Dictionary={}
@@ -84,6 +84,16 @@ func run() -> void:
 	m.controls.axis=Vector2(1,0)
 	for i in range(90): await physics_frame
 	check(m.user.is_on_floor() and m.sounds.step_count>=2,"real match movement reaches footstep hook")
+	# The handset feedback concerns the synthesized fatigue-only noise. At
+	# actual low stamina the ordinary movement Foley must still sound, but no
+	# fatigue emitter, cached clip or queued cue may exist.
+	var steps_before_tired:int=m.sounds.step_count
+	m.user.stamina=0.12
+	m.controls.sprint=true
+	for i in range(60): await physics_frame
+	check(m.user.stamina<0.48 and m.sounds.step_count>steps_before_tired,"actual tired player still has normal footsteps")
+	check(not m.sounds.voices.has("breath") and not SFX.samples.has("breath") and not m.sounds.cue_count.has("breath"),"actual tired match cannot allocate or play fatigue sound")
+	m.controls.sprint=false
 	m.controls.axis=Vector2.ZERO
 	for i in range(30): await physics_frame
 	check(not m.sounds.step_active and not m.sounds.step_voice.playing,"actual match idle stops footstep voice")

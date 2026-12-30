@@ -179,10 +179,8 @@ func run() -> void:
 	user.stamina=0.17
 	user.drive(Vector3.FORWARD,true,1.0/60.0)
 	check(user.velocity.length()<fresh and user.fatigue_acceleration()<0.8,"low stamina reduces real sprint acceleration")
-	m.sounds.fatigue(0.15,5.0,0.1)
-	check(m.sounds.voices.breath.stream.get_length()>0.6 and m.sounds.breath_level> -45 and m.sounds.breath_delay>0.6,"quiet breath cue timed without per-frame replay")
-	m.sounds.fatigue(1.0,5.0,0.1)
-	check(m.sounds.breath_level< -70,"fresh athlete breath cue muted")
+	check(not m.sounds.voices.has("breath") and not m.sounds.play("breath"),"fatigue-only audio removed at source")
+	check(not m.sounds.has_method("fatigue") and not m.sounds.cue_count.has("breath"),"no fatigue trigger or queued breath")
 	isolate(m)
 	user.position=Vector3.ZERO
 	user.facing=Vector3.FORWARD

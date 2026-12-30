@@ -888,7 +888,11 @@ func ground_pass_speed(distance:float,quality:float=1.0)->float:
 func ground_speed_to(aim:Vector3,quality:float,through:bool=false,driven:bool=false)->float:
 	var path:=flat(aim-ball.position)
 	var distance:=path.length()
-	var speed:=ground_pass_speed(distance,quality)*(1.15 if driven else 1.0)+(Tuning.PASS_THROUGH_BONUS if through else 0.0)
+	# A held pass is still recognizably firmer, but must not become a short
+	# range rocket. Normal and through pacing keep the measured .37 profile.
+	var base_speed:=ground_pass_speed(distance,quality)
+	var held_bonus:=minf(base_speed*0.07,1.30) if driven else 0.0
+	var speed:=base_speed+held_bonus+(Tuning.PASS_THROUGH_BONUS if through else 0.0)
 	var direction:=path.normalized()
 	# A hard outward ball to a teammate at the chalk needs a softer arrival;
 	# the current rules deliberately require close boot control at this edge.
@@ -3080,7 +3084,6 @@ func _physics_process(delta: float) -> void:
 		user.drive(press_direction(reception_direction(manual)),sprinting,delta)
 		sounds.footsteps(user.position,user.is_on_floor() and user.jump_height<=0.035 and user.slide_time<=0 and user.dive_time<=0,delta)
 		resolve_header(user)
-		sounds.fatigue(user.stamina,flat(user.velocity).length(),delta)
 		if user.slide_time>0 and not user.slide_resolved:
 			resolve_user_tackle(true,user.slide_direction)
 			if restart!="":

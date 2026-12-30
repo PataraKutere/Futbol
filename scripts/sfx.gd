@@ -39,7 +39,7 @@ var goal_swell_strength:=0.0
 const GOAL_SWELL_DURATION:=1.20
 var cue_cooldowns:Dictionary={}
 var cue_count:Dictionary={}
-var base_gains:Dictionary={"pass":-8.0,"shot":-8.0,"post":-8.0,"whistle":-15.0,"crowd":CROWD_NORMAL,"gasp":-8.0,"cheer":-8.0,"breath":-80.0}
+var base_gains:Dictionary={"pass":-8.0,"shot":-8.0,"post":-8.0,"whistle":-15.0,"crowd":CROWD_NORMAL,"gasp":-8.0,"cheer":-8.0}
 
 func setup_mix() -> void:
 	for label in ["Master","SFX","Crowd"]:
@@ -69,7 +69,7 @@ func _ready() -> void:
 	tracks.cheer.loop=false
 	tracks.gasp.loop=false
 	samples.merge(tracks,true)
-	for key in ["pass","shot","post","whistle","crowd","gasp","cheer","breath"]:
+	for key in ["pass","shot","post","whistle","crowd","gasp","cheer"]:
 		if not samples.has(key):
 			samples[key]=render_sound(key)
 		var voice:=AudioStreamPlayer.new()
@@ -186,8 +186,6 @@ func stop_footsteps(reset_position:bool=true) -> void:
 	if reset_position:
 		step_has_previous=false
 		stop_nearby_footsteps()
-		if voices.has("breath"):
-			voices.breath.stop()
 
 # Budget is fixed at two nearby field players plus one local athlete, irrespective
 # of team size. Retain a slot for an athlete who is still selected to avoid re-triggering.
@@ -320,8 +318,6 @@ func update_mix(delta:float) -> void:
 		var gain:float=base_gains[key]
 		if key=="crowd":
 			gain=crowd_level
-		elif key=="breath":
-			gain=breath_level
 		voices[key].volume_db=gain if key in PRIORITY_CUES else gain+duck_now
 	if is_instance_valid(step_voice):
 		step_voice.volume_db=step_base_gain+duck_now
@@ -345,22 +341,17 @@ func _process(delta:float) -> void:
 func render_sound(key:String) -> AudioStreamWAV:
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=128
-	var duration:float={"pass":0.15,"shot":0.26,"post":0.5,"whistle":0.32,"breath":0.72}[key]
+	var duration:float={"pass":0.15,"shot":0.26,"post":0.5,"whistle":0.32}[key]
 	var count:=int(duration*RATE)
 	var data:=PackedByteArray()
 	data.resize(count*2)
-	var rumble:=0.0
 	for i in count:
 		var t:=float(i)/RATE
 		var noise:=rng.randf_range(-1.0,1.0)
-		rumble=lerpf(rumble,noise,0.16)
 		var value:=0.0
 		match key:
 			"post": value=(sin(TAU*730*t)+0.5*sin(TAU*1138*t))*0.55*exp(-10*t)
 			"whistle": value=sin(TAU*2580*t+1.4*sin(TAU*40*t))*0.55
-			"breath":
-				var envelope:=sin(PI*clampf(t/duration,0,1))
-				value=(0.76*rumble+0.08*noise)*pow(envelope,1.8)
 			_:
 				var hz:=86 if key=="shot" else 126
 				value=0.72*sin(TAU*(hz*t+1.1*(1.0-exp(-80*t))))*exp(-5*t/duration)+0.5*noise*exp(-140*t)
@@ -410,23 +401,7 @@ func cancel_goal_swell()->void:
 	goal_swell_remaining=0.0
 	goal_swell_strength=0.0
 
-var breath_delay:=0.0
-var breath_level:=-80.0
-func fatigue(stamina:float,pace:float,dt:float) -> void:
-	breath_delay=maxf(0.0,breath_delay-dt)
-	var tired:=1.0-smoothstep(0.12,0.48,stamina)
-	breath_level=lerpf(-55.0,-29.0,tired)*1.0
-	if tired<0.05 or pace<1.5:
-		breath_level=-80.0
-		if voices.has("breath") and voices.breath.playing:
-			voices.breath.stop()
-	if voices.has("breath"):
-		voices.breath.volume_db=breath_level+duck_now
-		if tired>0.05 and pace>1.5 and breath_delay<=0.0:
-			breath_delay=lerpf(2.5,0.95,tired)*randf_range(0.85,1.15)
-			voices.breath.pitch_scale=randf_range(0.93,1.07)
-			play("breath")
-
+# No stamina-triggered sound emitter; fatigue remains physical/gameplay-only.
 func set_critical(amount:float)->void:
 	critical_level=clampf(amount,0.0,1.0)
 

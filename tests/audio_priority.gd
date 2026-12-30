@@ -32,7 +32,7 @@ func run() -> void:
 		var limiter=AudioServer.get_bus_effect(index,1)
 		check(limiter is AudioEffectHardLimiter and is_equal_approx(limiter.ceiling_db,-1.5),label+" limiter ceiling")
 	check(s.voices.crowd.bus=="Crowd" and s.voices.cheer.bus=="Crowd" and s.voices.gasp.bus=="Crowd","crowd routing")
-	check(s.voices.breath.bus=="SFX" and s.voices.breath.stream.loop_mode==AudioStreamWAV.LOOP_DISABLED and s.voices.breath.max_polyphony==1,"one-shot breath")
+	check(not s.voices.has("breath") and not s.play("breath"),"fatigue sound is removed, not merely muted")
 	check(s.step_voice.bus=="SFX" and s.remote_voices[0].bus=="SFX","grass routing")
 	s.set_stoppage(false)
 	s.stop_footsteps()

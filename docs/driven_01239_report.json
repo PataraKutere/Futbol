@@ -1,0 +1,238 @@
+{
+  "scope": "only held SERT PAS bonus; ordinary and through unchanged",
+  "base_commit": "9d7f53c",
+  "method": "Godot headless fixed 60 physics, actual production queue_user_kick then 4-tick release; not real POCO or human input",
+  "old": {
+    "driven_flight": [
+      {
+        "action": "PAS",
+        "arrival": 8.52465534210205,
+        "distance": 5.0,
+        "launch": 10.0476408004761,
+        "requested": 10.0869520820048,
+        "time": 0.55
+      },
+      {
+        "action": "SERT PAS",
+        "arrival": 10.1276416778564,
+        "distance": 5.0,
+        "launch": 11.5581617355347,
+        "requested": 11.5999948943055,
+        "time": 0.466666666666667
+      },
+      {
+        "action": "PAS",
+        "arrival": 11.1840648651123,
+        "distance": 10.0,
+        "launch": 13.9287576675415,
+        "requested": 13.9745480619578,
+        "time": 0.8
+      },
+      {
+        "action": "SERT PAS",
+        "arrival": 13.3909826278687,
+        "distance": 10.0,
+        "launch": 16.0214462280273,
+        "requested": 16.0707302712515,
+        "time": 0.683333333333333
+      },
+      {
+        "action": "PAS",
+        "arrival": 12.6036233901978,
+        "distance": 20.0,
+        "launch": 17.8965644836426,
+        "requested": 17.9489786208305,
+        "time": 1.33333333333333
+      },
+      {
+        "action": "SERT PAS",
+        "arrival": 15.5300540924072,
+        "distance": 20.0,
+        "launch": 20.5844211578369,
+        "requested": 20.6413254139551,
+        "time": 1.11666666666667
+      },
+      {
+        "action": "PAS",
+        "arrival": 12.6247282028198,
+        "distance": 30.0,
+        "launch": 20.4069442749023,
+        "requested": 20.4635494436305,
+        "time": 1.85
+      },
+      {
+        "action": "SERT PAS",
+        "arrival": 15.4300107955933,
+        "distance": 30.0,
+        "launch": 22.9391670227051,
+        "requested": 23.0,
+        "time": 1.58333333333333
+      }
+    ],
+    "driven_moving": [
+      {
+        "distance": 10.0,
+        "driven": false,
+        "gap": 0.825806498527527,
+        "intended": true,
+        "time": 0.75
+      },
+      {
+        "distance": 10.0,
+        "driven": true,
+        "gap": 0.844482839107513,
+        "intended": true,
+        "time": 0.633333333333333
+      },
+      {
+        "distance": 20.0,
+        "driven": false,
+        "gap": 0.900996327400208,
+        "intended": true,
+        "time": 1.28333333333333
+      },
+      {
+        "distance": 20.0,
+        "driven": true,
+        "gap": 0.773832321166992,
+        "intended": true,
+        "time": 1.08333333333333
+      },
+      {
+        "distance": 30.0,
+        "driven": false,
+        "gap": 0.892014861106873,
+        "intended": true,
+        "time": 1.81666666666667
+      },
+      {
+        "distance": 30.0,
+        "driven": true,
+        "gap": 0.853166818618774,
+        "intended": true,
+        "time": 1.56666666666667
+      }
+    ],
+    "strict_gate": "DRIVEN_PASS 87/113"
+  },
+  "new": {
+    "driven_flight": [
+      {
+        "action": "PAS",
+        "arrival": 8.52465534210205,
+        "distance": 5.0,
+        "launch": 10.0476408004761,
+        "requested": 10.0869520820048,
+        "time": 0.55
+      },
+      {
+        "action": "SERT PAS",
+        "arrival": 9.29797840118408,
+        "distance": 5.0,
+        "launch": 10.7525501251221,
+        "requested": 10.7930387277451,
+        "time": 0.5
+      },
+      {
+        "action": "PAS",
+        "arrival": 11.184063911438,
+        "distance": 10.0,
+        "launch": 13.9287576675415,
+        "requested": 13.9745480619578,
+        "time": 0.8
+      },
+      {
+        "action": "SERT PAS",
+        "arrival": 12.1871280670166,
+        "distance": 10.0,
+        "launch": 14.9053449630737,
+        "requested": 14.9527664262949,
+        "time": 0.75
+      },
+      {
+        "action": "PAS",
+        "arrival": 12.6036233901978,
+        "distance": 20.0,
+        "launch": 17.8965644836426,
+        "requested": 17.9489786208305,
+        "time": 1.33333333333333
+      },
+      {
+        "action": "SERT PAS",
+        "arrival": 14.0007295608521,
+        "distance": 20.0,
+        "launch": 19.1508979797363,
+        "requested": 19.2054071242886,
+        "time": 1.21666666666667
+      },
+      {
+        "action": "PAS",
+        "arrival": 12.6247329711914,
+        "distance": 30.0,
+        "launch": 20.4069442749023,
+        "requested": 20.4635494436305,
+        "time": 1.85
+      },
+      {
+        "action": "SERT PAS",
+        "arrival": 14.0822229385376,
+        "distance": 30.0,
+        "launch": 21.7047786712646,
+        "requested": 21.7635494436305,
+        "time": 1.7
+      }
+    ],
+    "driven_moving": [
+      {
+        "distance": 10.0,
+        "driven": false,
+        "gap": 0.82580840587616,
+        "intended": true,
+        "time": 0.75
+      },
+      {
+        "distance": 10.0,
+        "driven": true,
+        "gap": 0.919685423374176,
+        "intended": true,
+        "time": 0.683333333333333
+      },
+      {
+        "distance": 20.0,
+        "driven": false,
+        "gap": 0.900994479656219,
+        "intended": true,
+        "time": 1.28333333333333
+      },
+      {
+        "distance": 20.0,
+        "driven": true,
+        "gap": 0.802466452121735,
+        "intended": true,
+        "time": 1.18333333333333
+      },
+      {
+        "distance": 30.0,
+        "driven": false,
+        "gap": 0.892014682292938,
+        "intended": true,
+        "time": 1.81666666666667
+      },
+      {
+        "distance": 30.0,
+        "driven": true,
+        "gap": 0.923667252063751,
+        "intended": true,
+        "time": 1.66666666666667
+      }
+    ],
+    "strict_gate": "DRIVEN_PASS 113/113"
+  },
+  "test_summary": {
+    "existing_live_ground_pass": "112/112",
+    "passfeel": "12/12",
+    "pass_balance": "10/10",
+    "tuning_lock": "33/33",
+    "gameplay_regression": "49/49"
+  }
+}

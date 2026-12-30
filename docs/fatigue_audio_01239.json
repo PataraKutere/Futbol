@@ -1,0 +1,90 @@
+{
+  "removed": [
+    "breath"
+  ],
+  "added": [],
+  "surviving_clips_equal": true,
+  "surviving": {
+    "cheer": {
+      "length": 5.0
+    },
+    "crowd": {
+      "length": 32.0
+    },
+    "gasp": {
+      "length": 3.0
+    },
+    "grass_step_0": {
+      "length": 0.0886167800453515,
+      "pcm_sha256": "fb65c8602aed4b7ae9423b4e0053225a0982fe912bfd24350d9d2d00578d0280"
+    },
+    "grass_step_1": {
+      "length": 0.101133786848073,
+      "pcm_sha256": "0ec9f2286f4c4ea8835132702f308fc621d9bc979506896e3323601da65d50a5"
+    },
+    "grass_step_2": {
+      "length": 0.108526077097506,
+      "pcm_sha256": "0057aee375f67a26b0b92ee6b3c2ff6842c5fdfeabe17fd72943cd5610ba86bf"
+    },
+    "grass_step_3": {
+      "length": 0.113015873015873,
+      "pcm_sha256": "ffad475e410a19bbd1d2afdda83c80c4959a0919b5a6d0e1c7927763a3ac0281"
+    },
+    "grass_step_4": {
+      "length": 0.0838548752834467,
+      "pcm_sha256": "fda756e9763ea2ead2b61131833b805b1e5cbdb99a4e16d2a5c1f036632705de"
+    },
+    "grass_step_5": {
+      "length": 0.1140589569161,
+      "pcm_sha256": "3e867ed6ded4b79e936a8aff583464c9005562bd5c245d422b6642f6e6c0f63c"
+    },
+    "grass_step_6": {
+      "length": 0.105986394557823,
+      "pcm_sha256": "b72cefe90a43887ec16a15c82a50a294f1fc04159031748150f081c95be8e961"
+    },
+    "grass_step_7": {
+      "length": 0.0901587301587302,
+      "pcm_sha256": "a4bb4a61c5b18d92176074707d226bf0917390228df2f1b8f2529ab89b0ac10e"
+    },
+    "pass": {
+      "length": 0.149977324263039,
+      "pcm_sha256": "08d6f883cb0fb639e63b5f13c0116eaeffc0288db6709bc02ebe7b9188bbe30d"
+    },
+    "post": {
+      "length": 0.5,
+      "pcm_sha256": "8ba51b00e85eda33e437938412ebc912181b88af906f6202dedf27fd72ef698f"
+    },
+    "shot": {
+      "length": 0.26,
+      "pcm_sha256": "d6e1c5884bfe66f2c34e764197154df100b533f00ab1ad8687ed553d7e8d1a8a"
+    },
+    "whistle": {
+      "length": 0.32,
+      "pcm_sha256": "d598cffcce51ce1c60676b260e60d00793e08742427d3f766de39e78d76665b4"
+    }
+  },
+  "unchanged_original_ogg_sha256": {
+    "crowd.ogg": "0d46df1e78599dc3c95d3553b2147f4a483c936b0cc99bdadbc160049137b57c",
+    "gasp.ogg": "946a88d5f1fb743b1c1407180a51d087ab16e8048c2da6f7be42b45c9fc9e5c1",
+    "cheer.ogg": "b6a412a6ffea30f4fbbcc9a30d4bea6a34f619d7c19239b0cdc19fffff0ae5ac"
+  },
+  "actual_driver": "headless Dummy; physical speaker perception must be verified on handset",
+  "checks": {
+    "footstep_audio": [
+      34,
+      34
+    ],
+    "audio_priority": [
+      30,
+      30
+    ],
+    "gameplay_regression": [
+      49,
+      49
+    ],
+    "presentation_polish": [
+      14,
+      14
+    ]
+  }
+}
