@@ -11,6 +11,10 @@ var brake:=0.0
 var turn:=0.0
 var last_speed:=0.0
 var direction:=Vector2(1,0) # forward, right
+# Inertial load in local forward/lateral axes. Derived from actual measured
+# displacement, never from joystick intent; collision/stopping is visible.
+var load_transfer:=Vector2.ZERO
+var previous_local_velocity:=Vector2.ZERO
 const RESPONSE_TIME:=0.15
 const MAX_HALF_STRIDE:=0.39
 
@@ -33,6 +37,11 @@ func update(dt:float,speed:float,local_direction:Vector2,turn_signal:float,body_
 	half_stride=pace*stance/(2.0*cadence*scale) if cadence>0 else 0.0
 	phase=fposmod(phase+maxf(0.0,dt)*cadence,1.0)
 	var a:=response(dt)
+	var local_velocity:=local_direction.normalized()*pace if local_direction.length_squared()>0.02 else Vector2.ZERO
+	var acceleration:=(local_velocity-previous_local_velocity)/maxf(dt,0.001)
+	previous_local_velocity=local_velocity
+	var load_target:=Vector2(clampf(acceleration.x/18.0,-1.0,1.0),clampf(acceleration.y/18.0,-1.0,1.0))
+	load_transfer=load_transfer.lerp(load_target,a)
 	var slowing:=clampf((last_speed-pace)/maxf(dt,0.0001)/18.0,0,1) if dt>0 else 0.0
 	brake=lerpf(brake,slowing,a)
 	last_speed=pace

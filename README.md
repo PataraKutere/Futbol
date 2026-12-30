@@ -1,5 +1,11 @@
 # FUTBOL — Sıfırdan Efsaneye
 Android için çevrimdışı 3D futbolcu kariyer simülasyonu.
+## 0.13.0 — Fiziksel hareketle bağlantılı iskelet revizyonu
+- Görsel ayak ritmi, hareket komutundan değil, çarpışma ve saha sınırı sonrası gerçekleşen yer değiştirmeden hesaplanır. İlerleyemeyen futbolcu artık yerinde koşu adımı atmaz.
+- Gerçek gövde hızındaki değişimden filtrelenen boylamsal/yatay yük aktarımı; frenleme, hızlanma ve yön değişiminde bağımsız üst gövde dengesi. Mevcut 14 kemik, gerçek temas, ayak kilidi, pas/şut zamanlaması ve fiziksel kontrol sınırları korunur.
+- 24/24 mevcut iskelet hareket testi, 5/5 yeni gerçek sürüş/engel/pivot testi ve animasyon köprüsü/temas testleri yerel olarak geçer. Bu aşama ölçümlü prosedürel animasyon revizyonudur; tüm hareketlerin klip tabanlı yeniden üretimi ve cihaz görsel doğrulaması değildir.
+- Yol haritası: 0.14.0 takım yapay zekâsı, 0.15.0 şut ve mücadele, 0.16.0 grafik, 0.17.0 mobil performans, 0.18.0 kariyer, 0.19.0 futbol dünyası, 0.20.0 bütünleşik test, 1.0.0 tam sürüm.
+
 ## 0.12.42 — Boşluğa pas ve fiziksel ilk temas
 - Kullanıcının boşluğa gönderdiği pasın yönüne müdahale edilmez. AI destek koşucusu tahmini fiziksel karşılaşma süresi ve erişilebilirlik ile 10 Hz seçilir. Kullanıcı hareketi AI tarafından sürülmez.
 - Gerçek ayak temasını yapan aynı takımın alternatif alıcısı da fiziksel ilk temas sönümlemesini ve kademeli kontrolü kullanır; daha büyük temas yarıçapı veya top ışınlama yoktur.

@@ -947,7 +947,7 @@ func dribble_offset(heading:Vector3, pace:float) -> Vector3:
 	var lead:=lerpf(0.46,0.76,run)/skill("dribble")
 	return heading*(lead+0.09*run*(1.0-stamina)+0.065*run*sin(2.0*cycle))+side*(0.12*run*cos(cycle))
 
-func animate(delta: float, pace: float) -> void:
+func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> void:
 	cancel_celebration()
 	anim_bridge.update(delta,pace,dribble_weight)
 	gait=move_toward(gait,clampf(pace/3.0,0,1),delta*5.0)
@@ -955,10 +955,11 @@ func animate(delta: float, pace: float) -> void:
 	var cycles:=lerpf(0.90,2.65,physics_run)
 	# Existing ball-touch and feint clock is deliberately bit-for-bit preserved.
 	phase=fposmod(phase+delta*cycles*gait,1.0)
-	var planar:=Vector3(velocity.x,0,velocity.z)
+	var planar:=Vector3(actual_motion.x,0,actual_motion.z) if actual_motion.is_finite() else Vector3(velocity.x,0,velocity.z)
+	var visual_pace:=planar.length() if actual_motion.is_finite() else pace
 	var actual_heading:=planar.normalized() if planar.length()>0.08 else facing
 	var local_heading:=Vector2(actual_heading.dot(facing),actual_heading.dot(facing.cross(Vector3.UP)))
-	locomotion.update(delta,pace,local_heading,clampf(-turn_lean/0.18,-1,1),rig.scale.z)
+	locomotion.update(delta,visual_pace,local_heading,clampf(-turn_lean/0.18,-1,1),rig.scale.z)
 	var run_blend:=locomotion.run_blend
 	var motion:=locomotion.activity
 	var brake:=locomotion.brake
@@ -974,6 +975,8 @@ func animate(delta: float, pace: float) -> void:
 		rig.rotation.z=lerpf(rig.rotation.z,0.0,Locomotion.response(delta))
 	rig.rotation.x=lerpf(rig.rotation.x,0.0,Locomotion.response(delta))
 	var upper_target:=Vector3(-lerpf(0.025,0.17,run_blend)*motion+0.18*brake,0.15*gait_turn-0.10*sin(locomotion.phase*TAU)*motion,-0.20*gait_turn+0.025*sin(locomotion.phase*TAU)*motion)
+	upper_target.x+=-0.045*locomotion.load_transfer.x
+	upper_target.z+=-0.06*locomotion.load_transfer.y
 	if is_keeper: upper_target=Vector3.ZERO
 	upper_balance=upper_balance.lerp(upper_target,Locomotion.response(delta))
 	kick_time=anim_bridge.remaining if anim_bridge.active in [AnimBridge.Action.PASS,AnimBridge.Action.SHOOT] else 0.0
@@ -1185,6 +1188,7 @@ func drive(direction: Vector3, sprint: bool, delta: float) -> void:
 		accel*=0.45
 	horizontal = target if slide_time>0 else horizontal.move_toward(target,delta*accel)
 	velocity = Vector3(horizontal.x,-2.0,horizontal.z)
+	var movement_start:=position
 	move_and_slide()
 	position.x = clampf(position.x,-34.5,34.5)
 	position.z = clampf(position.z,-53,53)
@@ -1197,7 +1201,9 @@ func drive(direction: Vector3, sprint: bool, delta: float) -> void:
 		facing=Vector3(-sin(rig.rotation.y),0,-cos(rig.rotation.y))
 	else:
 		turn_lean=move_toward(turn_lean,0,delta*0.8)
-	animate(delta,Vector2(velocity.x,velocity.z).length())
+	# Keep gameplay foot-contact timing tied to the legacy velocity;
+	# visual gait instead follows achieved travel after collisions/clamps.
+	animate(delta,Vector2(velocity.x,velocity.z).length(),(position-movement_start)/maxf(delta,0.0001))
 
 func official() -> void:
 	if is_instance_valid(athlete_mesh):
