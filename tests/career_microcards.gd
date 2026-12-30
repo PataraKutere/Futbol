@@ -45,7 +45,7 @@ func run() -> void:
 	var fixture:=League.next_fixture(state.league,state.club)
 	var enemy:String=League.opponent(fixture.opponent).name
 	check(card.source=="Tribünler" and card.text.contains("1 gol, 1 asist"),"fans respond to actual goal and assist")
-	check(card.context.contains("Marmara Yıldızları") and card.context.contains(enemy) and card.context.contains("2-1") and card.context.contains("36 dk sahada"),"actual club, opposition, score and played minutes")
+	check(card.context.contains("Altınordu") and card.context.contains(enemy) and card.context.contains("2-1") and card.context.contains("36 dk sahada"),"actual club, opposition, score and played minutes")
 	check(played.press_history.size()==1 and played.wallet>=state.wallet and played.goals==1,"one card per completed result")
 	var isolated:=played.duplicate(true)
 	isolated.last.erase("microcard")

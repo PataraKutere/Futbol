@@ -2,6 +2,7 @@ extends Node
 const SceneLoading=preload("res://scripts/scene_loading.gd")
 const Profile=preload("res://scripts/profile.gd")
 const Career=preload("res://scripts/career.gd")
+const Identity=preload("res://scripts/club_identity.gd")
 const ControlPreferences=preload("res://scripts/control_preferences.gd")
 const MatchDuration=preload("res://scripts/match_duration.gd")
 const FirstTouchLab=preload("res://scripts/first_touch_lab.gd")
@@ -338,7 +339,7 @@ func _ready()->void:
 	laboratory.add_theme_color_override("font_color",Color("#ffe4a0"))
 	footer.add_child(laboratory)
 	laboratory.pressed.connect(open_first_touch_lab)
-	var guide_text:=text_label(list,"Hücum: kısa PAS normal, uzun PAS sert; ARA PAS • ORTA. Şut ve ortayı basılı tutup bırak.\nSavunma: KAY (kayarak), MÜDAHALE (ayakta), BASKI (basılı tut).\nTop sende değilken TOPA KOŞ’u tut; joystick öncelikli. İSTE: pas, KOŞU İSTE: derin pas.\nDuran top: yönü/temas noktasını seç; VUR tuşunu basılı tutup bırak.",15,MUTED)
+	var guide_text:=text_label(list,"Hücum: kısa PAS normal, uzun PAS sert; ARA PAS • ORTA. Şut ve ortayı basılı tutup bırak.\nSavunma: KAY (kayarak), MÜDAHALE (ayakta), BASKI (basılı tut).\nTop sende değilken TOPA KOŞ’u tut; joystick öncelikli. İSTE: pas, KOŞU İSTE: derin pas.\nDuran top: yönü/temas noktasını seç; VUR tuşunu basılı tutup bırak.\nEDO bağımsız bir kariyer simülasyonudur; kulüplerle resmî bağlantısı yoktur.",15,MUTED)
 	guide_text.name="ControlGuideText"
 	guide_text.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	guide_text.custom_minimum_size.x=300
@@ -439,7 +440,21 @@ func build_slot(i:int)->void:
 	meta.add_theme_constant_override("separation",1)
 	row.add_child(meta)
 	var club:Dictionary=Career.club(str(state.get("club",""))) if occupied else {}
-	var club_line:=text_label(meta,str(club.get("name","Kulüp seçilmedi")) if occupied else "Kendi futbolcunu oluştur",14,CYAN,true)
+	var club_row:=HBoxContainer.new()
+	club_row.add_theme_constant_override("separation",5)
+	meta.add_child(club_row)
+	var art:=Identity.texture_for(str(club.get("id","")))
+	if art!=null:
+		var crest:=TextureRect.new()
+		crest.name="SlotClubCrest%d"%i
+		crest.texture=art
+		crest.custom_minimum_size=Vector2(22,22)
+		crest.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		crest.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		crest.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		club_row.add_child(crest)
+	var club_line:=text_label(club_row,str(club.get("name","Kulüp seçilmedi")) if occupied else "Kendi futbolcunu oluştur",14,CYAN,true)
+	club_line.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	club_line.name="SlotClub%d"%i
 	club_line.tooltip_text=club_line.text
 	fit_label(club_line)

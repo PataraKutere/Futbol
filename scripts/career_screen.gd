@@ -4,6 +4,7 @@ const ControlPreferences=preload("res://scripts/control_preferences.gd")
 
 const Career=preload("res://scripts/career.gd")
 const League=preload("res://scripts/league.gd")
+const Identity=preload("res://scripts/club_identity.gd")
 const Competitions=preload("res://scripts/competitions.gd")
 const Profile=preload("res://scripts/profile.gd")
 const Player=preload("res://scripts/player.gd")
@@ -26,31 +27,6 @@ var portrait_mask:ShaderMaterial
 var safe_margin:MarginContainer
 var menu_stack:VBoxContainer
 var base_safe_top:=14
-
-# Original vector badge for the fictional club, made from its real
-# saved name and team color; never impersonates a real club crest.
-class ClubBadge extends Control:
-	var ink:=Color("#4076a0")
-	var monogram:=""
-	func _draw()->void:
-		var s:=minf(size.x,size.y)
-		var origin:=size*0.5-Vector2.ONE*s*0.5
-		var shape:=PackedVector2Array([Vector2(.13,.09),Vector2(.87,.09),Vector2(.82,.67),Vector2(.5,.94),Vector2(.18,.67)])
-		var points:=PackedVector2Array()
-		for point in shape: points.append(origin+point*s)
-		draw_colored_polygon(points,ink.darkened(.17))
-		var inside:=PackedVector2Array()
-		for point in shape: inside.append(origin+Vector2(.5,.5)*s+(point-Vector2(.5,.5))*s*.80)
-		draw_colored_polygon(inside,ink)
-		var line:=points.duplicate()
-		line.append(points[0])
-		draw_polyline(line,Color("#dce7f6"),maxf(1,s*.025),true)
-		draw_line(origin+Vector2(.24,.24)*s,origin+Vector2(.76,.24)*s,Color("#ffffff70"),maxf(1,s*.022),true)
-		var font:=get_theme_default_font()
-		var px:=roundi(s*.245)
-		var label_size:=font.get_string_size(monogram,HORIZONTAL_ALIGNMENT_LEFT,-1,px)
-		draw_string(font,Vector2(size.x*.5-label_size.x*.5,size.y*.55),monogram,HORIZONTAL_ALIGNMENT_LEFT,-1,px,Color.WHITE)
-		draw_line(origin+Vector2(.36,.68)*s,origin+Vector2(.64,.68)*s,Color("#ffffff70"),maxf(1,s*.022),true)
 
 var content:VBoxContainer
 var info:Label
@@ -248,22 +224,33 @@ func pair_labels(parent:Control,caption:String,value:String)->void:
 	right.autowrap_mode=TextServer.AUTOWRAP_OFF
 	right.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 
-func badge(parent:Control,club_data:Dictionary,extent:float=58)->ClubBadge:
-	var crest:=ClubBadge.new()
-	var short_name:=str(club_data.get("short",""))
-	if short_name.is_empty():
-		var words:=str(club_data.get("name","")).split(" ",false)
-		for word in words:
-			if short_name.length()<3 and not word.is_empty(): short_name+=word.left(1).to_upper()
-		if short_name.length()==1: short_name=str(club_data.get("name","")).left(3).to_upper()
-	crest.monogram=short_name
-	crest.ink=Color(str(club_data.get("color","#4076a0")))
-	crest.custom_minimum_size=Vector2.ONE*extent
-	crest.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
-	crest.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-	crest.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	parent.add_child(crest)
-	return crest
+# Only verified authentic art is displayed as a crest. Missing art receives
+# plain abbreviation text, never a newly invented shield.
+func badge(parent:Control,club_data:Dictionary,extent:float=58)->Control:
+	var id:=str(club_data.get("id",""))
+	var art:=Identity.texture_for(id)
+	if art!=null:
+		var crest:=TextureRect.new()
+		crest.name="ClubCrest"
+		crest.texture=art
+		crest.tooltip_text=str(club_data.get("name",""))+(" • bayrak" if Identity.artwork_kind(id)=="national_flag" else " • kulüp arması")
+		crest.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		crest.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		crest.custom_minimum_size=Vector2.ONE*extent
+		crest.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+		crest.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+		crest.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		parent.add_child(crest)
+		return crest
+	var short_name:=str(club_data.get("short",str(club_data.get("name","")).left(3).to_upper()))
+	var mark:=label(parent,short_name,roundi(extent*0.27),MUTED)
+	mark.name="ClubTextOnly"
+	mark.custom_minimum_size=Vector2.ONE*extent
+	mark.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	mark.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	mark.tooltip_text=str(club_data.get("name",""))+" • Arma mevcut değil"
+	mark.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	return mark
 
 func build_portrait(p:Dictionary,club_data:Dictionary)->void:
 	var key:="%s:%s:%s:%s:%s:%s:%s:%s:%s"%[p.get("face"),p.get("skin"),p.get("hair"),p.get("hair_color"),p.get("height"),p.get("weight"),p.get("role"),p.get("number"),club_data.get("id","")]
@@ -514,8 +501,8 @@ func render() -> void:
 		else:
 			var resume:=Career.session.has("resume")
 			var fixture:Dictionary=Career.session if resume else League.next_fixture(d.league,d.club)
-			var enemy:=League.opponent(str(fixture.get("opponent","")))
-			var opponent_label:=str(fixture.get("opponent_name",enemy.get("name","")))
+			var enemy:=Identity.identity(str(fixture.get("opponent","")))
+			var opponent_label:=str(enemy.get("name",fixture.get("opponent_name","")))
 			var is_reserve:bool=state=="reserve" if not resume else fixture.get("kind","")=="reserve"
 			var fixture_card:=panel(middle,1,8,true)
 			fixture_card.get_parent().name="CareerNextFixture"
@@ -525,7 +512,7 @@ func render() -> void:
 			fixture_card.add_child(duel)
 			var match_club:=c
 			if fixture.get("kind","")=="national":
-				match_club={"name":str(fixture.get("country",p.country)),"color":str(fixture.get("self_color",c.get("color","#2982c9")))}
+				match_club=Identity.identity(str(fixture.get("country",p.country)))
 			badge(duel,match_club,34)
 			var versus:=label(duel,"VS",15,MUTED)
 			versus.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -623,7 +610,7 @@ func render() -> void:
 				feedback_preview.max_lines_visible=2
 			if not microcard.is_empty():
 				if not feedback.is_empty(): divider(coach)
-				var preview:=label(coach,str(microcard.source)+" • "+str(microcard.context),13,MUTED)
+				var preview:=label(coach,"MAÇ SONU • "+str(microcard.source)+" • "+str(microcard.context),13,MUTED)
 				preview.max_lines_visible=1
 	apply_responsive()
 	atmosphere_settings(content)
@@ -735,7 +722,7 @@ func render() -> void:
 			label(full_review,"Maaş ₺%d • Prim ₺%d" % [d.last.get("wages",0),d.last.get("bonus",0)],16,MUTED)
 		var last_microcard:Dictionary=d.last.get("microcard",{})
 		if not last_microcard.is_empty():
-			label(full_review,str(last_microcard.source)+" • "+str(last_microcard.context),15,MINT)
+			label(full_review,"MAÇ SONU • "+str(last_microcard.source)+" • "+str(last_microcard.context),15,MINT)
 			label(full_review,str(last_microcard.text),16,TEXT)
 	if d.milestones.is_empty():
 		label(journey,"İlk hedef: akademi seçmelerini başarıyla tamamla.",17,Color("#adc5cd"))

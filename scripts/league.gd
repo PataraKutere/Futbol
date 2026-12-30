@@ -1,13 +1,13 @@
 extends RefCounted
-# Fictional eight-club league. Each round has four unique fixtures.
+# Custom eight-club career league; names represent real clubs, not official standings. Each round has four unique fixtures.
 const OPPONENTS:=[
-	{"id":"yildirim","name":"Yıldırım FK","short":"YIL","color":"#b34042","power":68},
-	{"id":"marti","name":"Martı Spor","short":"MRT","color":"#d2a333","power":59},
-	{"id":"hisar","name":"Hisar SK","short":"HIS","color":"#526ab2","power":65},
-	{"id":"ova","name":"Ova Birliği","short":"OVA","color":"#4b9961","power":56},
-	{"id":"sahil","name":"Sahil Atletik","short":"SHL","color":"#dd8c42","power":62},
-	{"id":"tepe","name":"Tepe 34","short":"TEP","color":"#a453a3","power":70},
-	{"id":"demir","name":"Demirspor","short":"DEM","color":"#c2c8d1","power":66},
+	{"id":"yildirim","name":"Fenerbahçe","short":"FB","color":"#243b70","power":68},
+	{"id":"marti","name":"Göztepe","short":"GÖZ","color":"#ddad2b","power":59},
+	{"id":"hisar","name":"Trabzonspor","short":"TS","color":"#91364e","power":65},
+	{"id":"ova","name":"Konyaspor","short":"KON","color":"#3b8958","power":56},
+	{"id":"sahil","name":"Samsunspor","short":"SAM","color":"#d23840","power":62},
+	{"id":"tepe","name":"Bursaspor","short":"BUR","color":"#2a8854","power":70},
+	{"id":"demir","name":"Adana Demirspor","short":"ADS","color":"#438bc7","power":66},
 ]
 const WEEKS:=14
 

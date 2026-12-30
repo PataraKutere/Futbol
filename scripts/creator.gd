@@ -86,7 +86,7 @@ func _ready() -> void:
 	var top:=HBoxContainer.new()
 	root.add_child(top)
 	var title:=Label.new()
-	title.text="FUTBOL  /  Futbolcunu oluştur"
+	title.text=str(ProjectSettings.get_setting("application/config/brand_name","FUTBOL"))+"  /  Futbolcunu oluştur"
 	title.add_theme_font_size_override("font_size",28)
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	top.add_child(title)

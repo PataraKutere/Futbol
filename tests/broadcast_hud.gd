@@ -158,6 +158,14 @@ func run()->void:
 	root.add_child(reloaded)
 	await process_frame
 	reloaded.set_physics_process(false)
+	check(reloaded.controls.broadcast_team_ids()[0]=="marmara","actual club ID in scoreboard")
+	Career.session.kind="national"
+	Career.session.country="Türkiye"
+	Career.session.opponent="Almanya"
+	check(reloaded.controls.broadcast_team_ids()==["Türkiye","Almanya"],"national scoreboard uses country not contracted club")
+	Career.session.kind="trial"
+	Career.session.erase("country")
+	Career.session.erase("opponent")
 	check(reloaded.controls.hud_possession_seconds[0]>=held[0] and reloaded.controls.hud_possession_seconds[1]>=held[1],"actual new HUD reads optional measured resume values")
 	reloaded.queue_free()
 	await process_frame

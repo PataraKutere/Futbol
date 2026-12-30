@@ -82,7 +82,7 @@ func _ready() -> void:
 	top.color=MINT
 	column.add_child(top)
 	var title:=Label.new()
-	title.text="FUTBOL   /   MAÇ GÜNÜ" if target=="res://main.tscn" else "FUTBOL   /   KARİYER"
+	title.text=str(ProjectSettings.get_setting("application/config/brand_name","FUTBOL"))+("   /   MAÇ GÜNÜ" if target=="res://main.tscn" else "   /   KARİYER")
 	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size",30)
 	title.add_theme_color_override("font_color",Color("#edf4ef"))

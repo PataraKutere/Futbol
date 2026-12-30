@@ -10,14 +10,14 @@ const Competitions=preload("res://scripts/competitions.gd")
 const RoleForm=preload("res://scripts/career_role.gd")
 const SKILL_KEYS:=["speed","shot","pass","dribble","defense","stamina","physical"]
 const CLUBS:=[
-	{"id":"marmara","name":"Marmara Yıldızları","level":"Yerel akademi","threshold":6.25,"salary":12500,"color":"#277bad"},
-	{"id":"bogaz","name":"Boğaz Akademi","level":"Bölgesel akademi","threshold":6.65,"salary":21500,"color":"#257c65"},
-	{"id":"liman","name":"Kuzey Liman SK","level":"Seçkin akademi","threshold":7.15,"salary":32000,"color":"#8454b3"}
+	{"id":"marmara","name":"Altınordu","short":"ALT","level":"Yerel akademi","threshold":6.25,"salary":12500,"color":"#bd303b"},
+	{"id":"bogaz","name":"Gençlerbirliği","short":"GEN","level":"Bölgesel akademi","threshold":6.65,"salary":21500,"color":"#be2634"},
+	{"id":"liman","name":"İstanbulspor","short":"İST","level":"Seçkin akademi","threshold":7.15,"salary":32000,"color":"#d9b32c"}
 ]
 const PRO_CLUBS:=[
-	{"id":"anadolu","name":"Anadolu 1907","level":"Profesyonel","salary":45000,"color":"#305f95","min_gen":58,"min_trust":50},
-	{"id":"birlik","name":"Anka Birliği","level":"Üst lig","salary":68000,"color":"#a34639","min_gen":65,"min_trust":65},
-	{"id":"zirve","name":"Zirve FK","level":"Şampiyon adayı","salary":96000,"color":"#5b429a","min_gen":72,"min_trust":78}
+	{"id":"anadolu","name":"Kasımpaşa","short":"KAS","level":"Profesyonel","salary":45000,"color":"#3869a6","min_gen":58,"min_trust":50},
+	{"id":"birlik","name":"Beşiktaş","short":"BJK","level":"Üst lig","salary":68000,"color":"#25282f","min_gen":65,"min_trust":65},
+	{"id":"zirve","name":"Galatasaray","short":"GS","level":"Şampiyon adayı","salary":96000,"color":"#bf3036","min_gen":72,"min_trust":78}
 ]
 static var current:Dictionary={}
 static var session:Dictionary={}
@@ -156,6 +156,12 @@ static func load_resume() -> void:
 	f.close()
 	if data is Dictionary and data.has("resume") and data.get("club")==current.get("club") and int(data.get("serial",-1))==int(current.matches)+int(current.academy_matches)+1:
 		session=data
+		if session.get("kind","")=="club_cup":
+			var opponent:=League.opponent(str(session.get("opponent","")))
+			if not opponent.is_empty():
+				session.opponent_name=opponent.name
+				session.enemy_color=opponent.color
+				session.short=opponent.short
 
 static func clear_resume() -> void:
 	if FileAccess.file_exists(save_path+".match"):

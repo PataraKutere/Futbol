@@ -53,6 +53,13 @@ func inspect(size_requested:Vector2i)->void:
 	check(big!=null and small!=null and big.texture!=null and big.texture==small.texture and hub.portrait_view.size==Vector2i(256,256),"one cached actual athlete portrait")
 	var training:=hub.find_child("CareerJumpTraining",true,false) as Button
 	check(training!=null and hub.find_child("CareerJumpJourney",true,false)!=null and hub.find_child("CareerJumpMarket",true,false)!=null and hub.find_child("CareerEditProfile",true,false)!=null and hub.find_child("CareerSelectSlot",true,false)!=null,"all five navigation tabs exist")
+	var badge_test:=HBoxContainer.new()
+	hub.add_child(badge_test)
+	var authentic:Control=hub.badge(badge_test,Career.club("zirve"),34)
+	var missing:Control=hub.badge(badge_test,Career.club("anadolu"),34)
+	check(authentic is TextureRect and authentic.texture==preload("res://scripts/club_identity.gd").texture_for("zirve"),"real Galatasaray crest in dashboard")
+	check(missing is Label and missing.name=="ClubTextOnly","unverified Kasımpaşa shield never manufactured")
+	badge_test.queue_free()
 	if size_requested.x==1024:
 		viewport.size=Vector2i(760,576)
 		for i in range(10): await process_frame

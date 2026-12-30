@@ -1,6 +1,7 @@
 extends Control
 const Career=preload("res://scripts/career.gd")
 const League=preload("res://scripts/league.gd")
+const Identity=preload("res://scripts/club_identity.gd")
 const ControlPreferences=preload("res://scripts/control_preferences.gd")
 const MatchDuration=preload("res://scripts/match_duration.gd")
 const DeviceProbe=preload("res://scripts/device_match_probe.gd")
@@ -1436,13 +1437,30 @@ func score_poly(origin:Vector2,points:Array,color:Color)->void:
 	for point in points: polygon.append(origin+Vector2(point)*top_scale)
 	draw_colored_polygon(polygon,color)
 
+func broadcast_team_ids()->Array[String]:
+	if not is_instance_valid(game) or not game.career_match:
+		return ["",""]
+	var own:=str(Career.session.get("country","Türkiye")) if Career.session.get("kind","")=="national" else str(Career.session.get("club",""))
+	return [own,str(Career.session.get("opponent",""))]
+
+func draw_team_crest(art:Texture2D,center:Vector2,extent:float)->void:
+	if art==null: return
+	var intrinsic:=art.get_size()
+	var fitted:=intrinsic*(extent/maxf(intrinsic.x,intrinsic.y))
+	draw_texture_rect(art,Rect2(center-fitted*0.5,fitted),false)
+
 func draw_broadcast(mid:Vector2) -> void:
 	var sc:=top_scale
 	var rect:=score_rect(mid)
 	var at:=rect.position
 	broadcast_panel(rect)
-	var home:="MAV"
-	var away:="KIR"
+	var ids:=broadcast_team_ids()
+	var home:=Identity.short_for(ids[0],"MAV")
+	var away:=Identity.short_for(ids[1],"KIR")
+	var home_art:=Identity.texture_for(ids[0])
+	var away_art:=Identity.texture_for(ids[1])
+	var home_color:=Identity.color_for(ids[0],Color("#244eae"))
+	var away_color:=Identity.color_for(ids[1],Color("#ac353b"))
 	var elapsed:=0
 	var half_label:="1. YARI"
 	var scores:=[0,0]
@@ -1450,21 +1468,23 @@ func draw_broadcast(mid:Vector2) -> void:
 		elapsed=clampi(roundi(game.clock*90/match_seconds()*60),0,5400)
 		half_label="MAÇ SONU" if game.finished else ("2. YARI" if game.half else "1. YARI")
 		scores=game.score
-		if game.career_match:
-			var club:Dictionary=Career.club(str(Career.session.get("club","")))
-			home=str(club.get("short",str(club.get("name","MAV")).left(3).to_upper())).left(7)
-			var opponent:=League.opponent(str(Career.session.get("opponent","")))
-			away=str(Career.session.get("short",opponent.get("short","RAK"))).left(7)
+		if game.career_match and ids[1].is_empty():
+			away="RAK"
+	# Score plates use actual club colors; ensure two close colors remain legible.
+	if Vector3(home_color.r,home_color.g,home_color.b).distance_to(Vector3(away_color.r,away_color.g,away_color.b))<0.23:
+		away_color=away_color.lerp(Color("#34445b"),0.68)
 	# Trapezoidal team plates, dark score slots and centered time strip.
-	score_poly(at,[Vector2(9,1),Vector2(80,1),Vector2(94,54),Vector2(9,54),Vector2(1,47),Vector2(1,8)],Color("#244eae"))
-	score_poly(at,[Vector2(80,1),Vector2(131,1),Vector2(146,54),Vector2(94,54)],Color("#1b315d"))
+	score_poly(at,[Vector2(9,1),Vector2(80,1),Vector2(94,54),Vector2(9,54),Vector2(1,47),Vector2(1,8)],home_color.darkened(0.16))
+	score_poly(at,[Vector2(80,1),Vector2(131,1),Vector2(146,54),Vector2(94,54)],home_color.darkened(0.55))
 	score_poly(at,[Vector2(132,1),Vector2(239,1),Vector2(224,54),Vector2(146,54)],Color("#101c2c"))
-	score_poly(at,[Vector2(239,1),Vector2(291,1),Vector2(277,54),Vector2(224,54)],Color("#682735"))
-	score_poly(at,[Vector2(291,1),Vector2(361,1),Vector2(369,8),Vector2(369,47),Vector2(361,54),Vector2(277,54)],Color("#ac353b"))
+	score_poly(at,[Vector2(239,1),Vector2(291,1),Vector2(277,54),Vector2(224,54)],away_color.darkened(0.55))
+	score_poly(at,[Vector2(291,1),Vector2(361,1),Vector2(369,8),Vector2(369,47),Vector2(361,54),Vector2(277,54)],away_color.darkened(0.16))
 	draw_line(at+Vector2(7,4)*sc,at+Vector2(7,51)*sc,Color("#4d9bff"),5*sc,true)
 	draw_line(at+Vector2(363,4)*sc,at+Vector2(363,51)*sc,Color("#ff6266"),5*sc,true)
-	hud_text(home,at+Vector2(45,27)*sc,hud_font_size(21,sc),Color.WHITE,true,72*sc)
-	hud_text(away,at+Vector2(324,27)*sc,hud_font_size(21,sc),Color.WHITE,true,72*sc)
+	if home_art!=null: draw_team_crest(home_art,at+Vector2(27,27)*sc,29*sc)
+	if away_art!=null: draw_team_crest(away_art,at+Vector2(340,27)*sc,29*sc)
+	hud_text(home,at+Vector2(57 if home_art!=null else 45,27)*sc,hud_font_size(17 if home_art!=null else 21,sc),Color.WHITE,true,(38 if home_art!=null else 72)*sc)
+	hud_text(away,at+Vector2(306 if away_art!=null else 324,27)*sc,hud_font_size(17 if away_art!=null else 21,sc),Color.WHITE,true,(38 if away_art!=null else 72)*sc)
 	var score_color:=Color("#ffe6a1") if score_flash>0 else Color.WHITE
 	hud_text(str(scores[0]),at+Vector2(109,28)*sc,hud_font_size(34,sc),score_color,true)
 	hud_text(str(scores[1]),at+Vector2(260,28)*sc,hud_font_size(34,sc),score_color,true)

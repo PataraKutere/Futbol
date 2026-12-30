@@ -1,0 +1,61 @@
+{
+  "assets": {
+    "marmara": {
+      "asset": "assets/club_identity/marmara.svg",
+      "commons": "https://commons.wikimedia.org/wiki/File:Alt%C4%B1nordu_Futbol_Kul%C3%BCb%C3%BC_%28logo%29.svg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/a/af/Alt%C4%B1nordu_Futbol_Kul%C3%BCb%C3%BC_%28logo%29.svg",
+      "official_reference": "https://www.altinordu.org.tr/Dosyalar/kurumsal_kimlik_klavuzu.pdf",
+      "copyright_status": "PD-textlogo",
+      "source_sha256": "15d2ef1b04f1472faf82c032b95197820e1164e87d066e99a42af1d8150a6e67",
+      "asset_sha256": "15d2ef1b04f1472faf82c032b95197820e1164e87d066e99a42af1d8150a6e67",
+      "note": "Club-sourced Commons artwork; actual interlocking A/O letter crest in official identity guide.",
+      "change": "original downloaded SVG"
+    },
+    "birlik": {
+      "asset": "assets/club_identity/birlik.svg",
+      "commons": "https://commons.wikimedia.org/wiki/File:Logo_of_Be%C5%9Fikta%C5%9F_JK.svg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/2/20/Logo_of_Be%C5%9Fikta%C5%9F_JK.svg",
+      "official_reference": "https://images.bjk.com.tr/media/uploads/4.5.2024_11.5.2024_Tuzuk_Tadil_Metni.pdf",
+      "copyright_status": "PD-Turkey",
+      "source_sha256": "b283477728186a5e043aa0d95103e6008532b2021e7a4a34e934119e74ba22d3",
+      "asset_sha256": "b283477728186a5e043aa0d95103e6008532b2021e7a4a34e934119e74ba22d3",
+      "note": "Anonymous circa 1920 club shield; official 2024 statute describes same crest; no football title stars added.",
+      "change": "original downloaded SVG"
+    },
+    "zirve": {
+      "asset": "assets/club_identity/zirve.png",
+      "commons": "https://commons.wikimedia.org/wiki/File:Galatasaray_Sports_Club_Logo.png",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/f/f6/Galatasaray_Sports_Club_Logo.png",
+      "official_reference": "https://www.galatasaray.org",
+      "copyright_status": "PD-Turkey; PD-textlogo",
+      "source_sha256": "362ef8a5a01e419595ed4fd11753c173f694327a15d583e573bc8debd7f7c981",
+      "asset_sha256": "8571a4b641c663b5cdf9335f18b0cf390b384a84d2e464194da7868eb6fe2b4b",
+      "note": "Official club media-kit emblem; Ayet Emin (d. 1931) credited; base club emblem, not title-star variant.",
+      "change": "resized to within 512x512, no design modification"
+    },
+    "Türkiye": {
+      "asset": "assets/club_identity/turkiye.svg",
+      "commons": "https://commons.wikimedia.org/wiki/File:Flag_of_Turkey.svg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/b/b4/Flag_of_Turkey.svg",
+      "official_reference": "https://commons.wikimedia.org/wiki/File:Flag_of_Turkey.svg",
+      "copyright_status": "PD-Turkey; PD-shape",
+      "source_sha256": "5a47e932cdb371d9708d8c9a209d3acfd006cdd3ee7dd38ae44df6180e170e90",
+      "asset_sha256": "5a47e932cdb371d9708d8c9a209d3acfd006cdd3ee7dd38ae44df6180e170e90",
+      "note": "National flag, not TFF crest.",
+      "change": "original downloaded SVG"
+    }
+  },
+  "notice": "Unofficial game. Club names and marks identify represented teams; no endorsement, affiliation or trademark license implied. Public-domain copyright status does not remove trademark or national-flag usage restrictions. Missing crests are omitted rather than replaced with invented artwork.",
+  "missing": [
+    "bogaz",
+    "liman",
+    "anadolu",
+    "yildirim",
+    "marti",
+    "hisar",
+    "ova",
+    "sahil",
+    "tepe",
+    "demir"
+  ]
+}

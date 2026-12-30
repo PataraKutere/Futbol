@@ -30,9 +30,13 @@ func make_menu()->Node:
 	return menu
 
 func wait_scene(path:String)->bool:
+	# The headless fixed-FPS loop can consume 600 simulated frames in a few
+	# real milliseconds. Give the actual threaded loader CPU time, retaining
+	# the same frame count and requiring the exact destination and no overlay.
 	for i in range(600):
 		await process_frame
 		if get_first_node_in_group("scene_loading_overlay")==null and current_scene!=null and current_scene.scene_file_path==path: return true
+		OS.delay_msec(2)
 	return false
 
 func write_fixture(i:int,first:String,last:String,club:String,level:int,xp:int,role:String)->Dictionary:
@@ -80,6 +84,9 @@ func run()->void:
 		check(name_line.text==fixture.profile.first+" "+fixture.profile.last and role.text.contains("%d GEN"%expect_gen) and role.text.contains("Seviye %d"%fixture.career.level),"slot "+str(slot)+" real saved name, role, effective rating and level")
 		check(club.text==Career.club(fixture.career.club).name and xp.value==float(fixture.career.xp) and xp.max_value==float(Career.xp_goal(fixture.career.level)) and xp_text.text.contains("%d / %d"%[fixture.career.xp,Career.xp_goal(fixture.career.level)]),"slot "+str(slot)+" real club and XP progress")
 		check(menu.find_child("CareerSlotReset%d"%slot,true,false)!=null and menu.find_child("CareerSlotPlay%d"%slot,true,false).text.begins_with("DEVAM ET"),"occupied slot has continue and reset")
+	var true_crest:=menu.find_child("SlotClubCrest1",true,false) as TextureRect
+	check(true_crest!=null and true_crest.texture==preload("res://scripts/club_identity.gd").texture_for("marmara"),"actual Altınordu crest on occupied slot")
+	check(menu.find_child("SlotClubCrest2",true,false)==null,"unverified İstanbulspor crest not invented")
 	check(menu.find_child("CareerSlotPlay3",true,false).text.begins_with("YENİ KARİYER") and menu.find_child("CareerSlotReset3",true,false)==null and menu.find_child("SlotXP3",true,false)==null,"empty third slot has new-career control, no invented progress")
 	var backdrop:=menu.find_child("MenuStadiumBackdrop",true,false) as TextureRect
 	check(backdrop.texture!=null and menu.find_child("FutbolShield",true,false)!=null,"stadium backdrop or safe renderable fallback and original shield")
