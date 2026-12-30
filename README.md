@@ -1,5 +1,11 @@
 # FUTBOL — Sıfırdan Efsaneye
 Android için çevrimdışı 3D futbolcu kariyer simülasyonu.
+## 0.12.36 — Faz 9: maç, menü ve kariyer cilası
+- Maç sonu gerçek skor ve ulaşılabilir dönüş/tekrar maç düğmesi (yedek oyuncu dahil); savunma tuşlarının kısa bağlamsal açıklaması, rematch eski özet temizliği, güvenli alan, yüzde 85–115 dokunmatik ölçek ve kaydırılabilir ana menü. Mevcut kısa şut ve gol özetleri korunur.
+- Duran top sonrası uygun yakın kamera 240 ms içinde oyuna döner; uzak konum ve kamera modu değişiminde beklemeden geçiş. Tehlikeli gerçek şutlarda tribün tepkisi, gol/düdük/direk önceliği; fizik ve RNG değişmez.
+- Kariyer bölüm kısayolları, haftalık/önceki antrenman sonucu, gerçek fiziksel deneme kaçırma geri bildirimi, transfer teklif inceleme/onay ve mevcut maaş/güven etkileri. Kayıt şeması ve 30 XP haftalık tavanı değişmez.
+- 28/28 HUD, 14/14 sunum, 11/11 kariyer ve genişletilmiş 41/41 haftalık antrenman yerel testleri. Mevcut fizik, test eşikleri, Android ARM64 Mobile Vulkan ve imza korunur. Gerçek POCO X6 Pro performansı henüz ölçülmedi.
+
 ## 0.12.35 — Faz 7–8: Gol sevinci ve ölçümlü mobil HUD optimizasyonu
 - Gerçek gol olayından önceki futbolcu pozisyonu kullanılarak en fazla 0,90 saniyelik iskeletli diz üstü kayma, kolları açma ve yakındaki en fazla iki takım arkadaşının kısa tepkisi. Kamera yalnız görünür golcüde yumuşak odak, mevcut santra ve maç süresi aynen; düdük, oyun devamı veya sahneden çıkışta animasyon iptal edilir. Mevcut tribün ve gol sesi sınırlı, yeni müzik yok.
 - 21/21 gol senaryosu, eski 5 sabit maç ve regresyonlar yerelde başarılı. 22.500 gerçek font ölçümünde medyan CPU 456,22→27,37 ms, 25.000 radar projeksiyonunda 10,99→5,13 ms; bu mikroölçümler, telefon FPS ölçümü değildir. 6/6 yeni HUD performans kontrolü, üç eşleşmiş maç tohumu bütün rapor alanlarıyla birebir.

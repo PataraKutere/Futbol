@@ -8,6 +8,9 @@ const Competitions=preload("res://scripts/competitions.gd")
 const Profile=preload("res://scripts/profile.gd")
 var content:VBoxContainer
 var info:Label
+var scroll:ScrollContainer
+var section_links:Dictionary={}
+var market_dialog:ConfirmationDialog
 
 func _ready() -> void:
 	if Profile.current.is_empty():
@@ -33,7 +36,7 @@ func _ready() -> void:
 		margin.add_theme_constant_override("margin_"+side,inset)
 	margin.add_theme_constant_override("margin_top",18)
 	margin.add_theme_constant_override("margin_bottom",18)
-	var scroll:=ScrollContainer.new()
+	scroll=ScrollContainer.new()
 	scroll.scroll_deadzone=10
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	margin.add_child(scroll)
@@ -91,6 +94,7 @@ func panel(parent:Control,weight:float=1.0) -> VBoxContainer:
 	return col
 
 func render() -> void:
+	section_links.clear()
 	for child in content.get_children():
 		content.remove_child(child)
 		child.queue_free()
@@ -103,6 +107,15 @@ func render() -> void:
 	button(top,"Kariyer seç",select_slot).size_flags_horizontal=Control.SIZE_SHRINK_END
 	var edit:=button(top,"Futbolcum",func():SceneLoading.open(get_tree(),"res://creator.tscn"))
 	edit.size_flags_horizontal=Control.SIZE_SHRINK_END
+	var nav:=HBoxContainer.new()
+	nav.add_theme_constant_override("separation",8)
+	content.add_child(nav)
+	for item in [["training","Antrenman"],["journey","Kariyer günlüğü"]]:
+		var shortcut:=button(nav,item[1],jump_to.bind(item[0]))
+		shortcut.name="CareerJump"+str(item[0]).capitalize()
+	if d.stage=="professional":
+		var shortcut:=button(nav,"Transfer" if d.league.finished else "Lig tablosu",jump_to.bind("market" if d.league.finished else "league"))
+		shortcut.name="CareerJumpMarket"
 	var row:=HBoxContainer.new()
 	row.add_theme_constant_override("separation",14)
 	content.add_child(row)
@@ -264,6 +277,7 @@ func render() -> void:
 			label(competitions,"%d. sezon • %s" % [award.season,award.title],17,Color("#72eac3"))
 	if d.stage=="professional" and d.league.finished:
 		var market:=panel(content)
+		section_links["market"]=market.get_parent()
 		label(market,"TRANSFER VE SÖZLEŞME DÖNEMİ",24)
 		label(market,"Sezon ortalaman %.1f • güven %d • GEN %d" % [Career.season_average(d),d.trust,Profile.rating(p)],18,Color("#adc5cd"))
 		for offer in Career.offers(Profile.current,d):
@@ -272,17 +286,23 @@ func render() -> void:
 			var heading:String="Mevcut sözleşmeye devam" if offer.kind=="stay" else ("Sözleşmeni yenile" if offer.kind=="renew" else "Transfer teklifi")
 			label(offer_panel,heading+" • "+club_data.name,21,Color("#72eac3"))
 			label(offer_panel,"%d sezon • ₺%d / ay • ₺%d imza primi" % [offer.years,offer.salary,offer.bonus],17)
+			var delta:int=int(offer.salary)-int(d.contract.get("salary",0))
+			label(offer_panel,"Mevcut maaşa göre %+d ₺/ay • %s" % [delta,"Yeni kulüpte güven yeniden hesaplanır" if offer.kind=="transfer" else "Kulüp ve güven korunur"],16,Color("#adc5cd"))
 			var actions_row:=HBoxContainer.new()
 			offer_panel.add_child(actions_row)
-			button(actions_row,"Kabul et",accept_market.bind(offer.id),true)
+			var review:=button(actions_row,"Teklifi incele",review_market.bind(offer.id),true)
+			review.name="ContractReview_"+str(offer.id).replace(":","_")
+			review.disabled=not Career.session.is_empty()
 			if offer.kind=="transfer":
 				var counter_btn:=button(actions_row,"%10 daha iste",counter.bind(offer.id))
-				counter_btn.disabled=offer.get("negotiated",false)
-				button(actions_row,"Reddet",reject_market.bind(offer.id))
+				counter_btn.disabled=offer.get("negotiated",false) or not Career.session.is_empty()
+				var decline:=button(actions_row,"Reddet",review_rejection.bind(offer.id))
+				decline.disabled=not Career.session.is_empty()
 				if offer.get("negotiated",false):
 					label(offer_panel,"Karşı teklif kabul edildi." if offer.get("counter_accepted",false) else "Karşı teklif reddedildi; ilk teklif geçerli.",16)
 	if d.stage=="professional":
 		var league_panel:=panel(content)
+		section_links["league"]=league_panel.get_parent()
 		label(league_panel,"LİG TABLOSU  •  %d. SEZON" % d.league.season,24)
 		var table:=GridContainer.new()
 		table.columns=9
@@ -313,6 +333,7 @@ func render() -> void:
 					continue
 				label(league_panel,"%s  %d - %d  %s" % [League.opponent(game.home).get("name",""),game.hs,game.as,League.opponent(game.away).get("name","")],16)
 	var journey:=panel(content)
+	section_links["journey"]=journey.get_parent()
 	label(journey,"KARİYER YOLCULUĞU",24)
 	if d.milestones.is_empty():
 		label(journey,"İlk hedef: akademi seçmelerini başarıyla tamamla.",17,Color("#adc5cd"))
@@ -329,14 +350,30 @@ func render() -> void:
 			label(journey,str(entry.source)+" • "+str(entry.context),15,Color("#adc5cd"))
 			label(journey,str(entry.text),16)
 	var drill_panel:=panel(content)
+	section_links["training"]=drill_panel.get_parent()
 	label(drill_panel,"HAFTALIK SAHA ANTRENMANLARI",24)
 	label(drill_panel,"Pas hedefi, şut bölgesi veya depar/denge parkuru seç. En çok 60 saniye, altı hedef. Haftanın ilk tamamlanan çalışmasında isabet başına 5 XP (toplam en çok 30 XP); sonraki tekrarlar ödülsüz." ,17,Color("#adc5cd"))
 	var drill_last:Dictionary=d.get("weekly_training_last",{})
 	var can_reward:=Career.weekly_drill_available(d)
 	var can_practice:=Career.weekly_drill_access(d)
-	if drill_last.get("week_key","")==Career.weekly_drill_week_key(d) and not drill_last.is_empty():
-		label(drill_panel,"Bu hafta tamamlandı: %d / %d hedef • +%d XP" % [drill_last.hits,drill_last.attempts,drill_last.xp],18,Color("#72eac3"))
 	var drill_names:Dictionary={"pass":"Pas hedefi","shot":"Şut bölgesi","sprint":"Depar ve denge"}
+	var this_week:bool=not drill_last.is_empty() and drill_last.get("week_key","")==Career.weekly_drill_week_key(d)
+	var reward_status:="Bu haftanın ödüllü çalışması hazır: en çok 30 XP." if can_reward else ("Bu haftanın ödülü alındı • tekrarlar +0 XP." if this_week else "Şu anda ödüllü çalışma kapalı.")
+	if int(d.level)>=99 and can_reward:
+		reward_status="Azami seviye: çalışma tamamlanabilir, XP kazanılmaz."
+	var status_label:=label(drill_panel,reward_status,18,Color("#72eac3") if can_reward else Color("#adc5cd"))
+	status_label.name="WeeklyRewardStatus"
+	if not drill_last.is_empty():
+		var last_text:="Bu hafta" if this_week else "Son ödüllü çalışma (geçmiş hafta)"
+		var last_label:=label(drill_panel,"%s: %s • %d / %d hedef • +%d XP" % [last_text,drill_names.get(drill_last.get("mode","pass"),"Pas hedefi"),drill_last.hits,drill_last.attempts,drill_last.xp],18,Color("#72eac3"))
+		last_label.name="WeeklyLastResult"
+		var result_bar:=ProgressBar.new()
+		result_bar.name="WeeklyResultProgress"
+		result_bar.max_value=Career.WEEKLY_DRILL_ATTEMPTS
+		result_bar.value=drill_last.hits
+		result_bar.show_percentage=false
+		result_bar.custom_minimum_size.y=8
+		drill_panel.add_child(result_bar)
 	var ids:Dictionary={"pass":"WeeklyDrillButton","shot":"WeeklyShotButton","sprint":"WeeklySprintButton"}
 	for mode in Career.WEEKLY_DRILL_MODES:
 		var caption: String=drill_names[mode]+(" • XP kazan" if can_reward else " • Serbest çalışma")
@@ -381,6 +418,48 @@ func decide_story(choice:String) -> void:
 		render()
 	else:
 		info.text="Karar kaydedilemedi."
+
+func jump_to(section:String) -> void:
+	var target:Variant=section_links.get(section)
+	if is_instance_valid(target) and is_instance_valid(scroll):
+		scroll.ensure_control_visible.call_deferred(target)
+
+func current_market_offer(id:String) -> Dictionary:
+	for offer in Career.offers(Profile.current,Career.current):
+		if offer.id==id:
+			return offer
+	return {}
+
+func review_market(id:String) -> void:
+	var offer:=current_market_offer(id)
+	if offer.is_empty() or not Career.session.is_empty():
+		info.text="Teklif artık geçerli değil veya aktif maç var."
+		return
+	var current_salary:int=int(Career.current.contract.get("salary",0))
+	var terms:="%s\n%d sezon • ₺%d / ay (%+d ₺/ay)\nİmza primi: ₺%d\n%s\nOnay yeni sezonu başlatır." % [Career.club(offer.club).get("name",offer.club),offer.years,offer.salary,int(offer.salary)-current_salary,offer.bonus,"Yeni kulüpte teknik direktör güveni yeniden hesaplanır." if offer.kind=="transfer" else "Mevcut kulüpte kalırsın."]
+	show_market_dialog("Sözleşmeyi onayla",terms,"İmzala",accept_market.bind(id))
+
+func review_rejection(id:String) -> void:
+	var offer:=current_market_offer(id)
+	if offer.is_empty() or offer.kind!="transfer" or not Career.session.is_empty():
+		return
+	show_market_dialog("Transfer teklifini reddet","%s teklifi bu sezon yeniden gösterilmeyecek. Mevcut sözleşmeni etkilemez." % Career.club(offer.club).get("name",offer.club),"Reddet",reject_market.bind(id))
+
+func show_market_dialog(heading:String,terms:String,ok_text:String,on_confirm:Callable) -> void:
+	if is_instance_valid(market_dialog):
+		market_dialog.queue_free()
+	var dialog:=ConfirmationDialog.new()
+	dialog.name="MarketDecisionDialog"
+	dialog.title=heading
+	dialog.dialog_text=terms
+	dialog.ok_button_text=ok_text
+	dialog.cancel_button_text="Vazgeç"
+	add_child(dialog)
+	market_dialog=dialog
+	dialog.confirmed.connect(on_confirm)
+	dialog.confirmed.connect(dialog.queue_free)
+	dialog.canceled.connect(dialog.queue_free)
+	dialog.popup_centered(Vector2i(460,220))
 
 func accept_market(id:String) -> void:
 	if Career.accept_contract(Profile.current,id):

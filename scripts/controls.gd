@@ -61,6 +61,9 @@ const SHOT_SECONDS:=1.2
 const GOAL_SECONDS:=1.8
 const NOTICE_SECONDS:=1.05
 var summary_total_age:=100.0
+var defense_tip_age:=100.0
+var defense_tip_seen:=false
+const DEFENSE_HELP:="KAY: kayarak • MÜDAHALE: ayakta • BASKI: basılı tut"
 
 
 var action_boxes:Dictionary={}
@@ -166,6 +169,9 @@ func sync_input_mode() -> bool:
 	var state:=hud_state()
 	var is_piece:=state==HUDState.SET_PIECE
 	if state!=last_state:
+		if state==HUDState.DEFENSE and not defense_tip_seen and not game.user.is_keeper:
+			defense_tip_seen=true
+			defense_tip_age=0.0
 		if is_piece or piece_active_last:
 			clear_input()
 		else:
@@ -218,6 +224,8 @@ func sample_live_clock()->int:
 
 func _process(dt: float) -> void:
 	var now_us:=sample_live_clock()
+	if is_instance_valid(game) and game.finished and (shot_finger!=-1 or cross_id!=-1 or stick_id!=-1 or not fingers.is_empty()):
+		clear_input()
 	var is_piece:=sync_input_mode()
 	if is_piece:
 		if "piece_style" in game: set_piece_style=game.piece_style
@@ -241,6 +249,7 @@ func _process(dt: float) -> void:
 			toast_text=status
 			toast_age=0.0
 	toast_age+=dt
+	defense_tip_age+=dt
 	if is_instance_valid(game):
 		var score_state:="%d:%d"%[game.score[0],game.score[1]]
 		if last_score!="" and score_state!=last_score:
@@ -334,6 +343,9 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 		return
 	if camera_button().has_point(pos):
 		mode=(mode+1)%3
+		return
+	if is_instance_valid(game) and game.finished:
+		if finish_button().has_point(pos): append_touch_action("PAS",input_event_us)
 		return
 	if is_piece:
 		piece_press(id,pos)
@@ -571,7 +583,12 @@ func layout() -> void:
 	var bottom:=size.y-safe_bottom
 	var positions:={"ORTA":Vector2(359,82),"PAS":Vector2(226,86),"ARA PAS":Vector2(185,216),"DEPAR":Vector2(74,105),"ŞUT":Vector2(61,263)}
 	for key in btns:
-		btns[key]=(Vector2(right,bottom)-positions[key]*hud_scale)/size
+		# Include the outer ring, including the charged shot halo, at every thumb size.
+		var offset:Vector2=positions[key]*hud_scale
+		var outer:=button_radius(key)*(1.07 if key=="ŞUT" else 1.01)+2.5
+		offset.x=maxf(offset.x,outer)
+		offset.y=maxf(offset.y,outer)
+		btns[key]=(Vector2(right,bottom)-offset)/size
 	defense_pills.clear()
 	var names:=["KAY","MÜDAHALE","BASKI"]
 	for i in range(names.size()):
@@ -678,6 +695,7 @@ func player_display_name()->String:
 
 func current_possession_label()->Array:
 	if not is_instance_valid(game) or not is_instance_valid(game.user): return ["BOŞ TOP",Color("#b7c6d3")]
+	if game.finished: return ["MAÇ SONU",Color("#b7c6d3")]
 	if game.career_match and not game.on_field: return ["YEDEK",Color("#b7c6d3")]
 	if not is_instance_valid(game.carrier): return ["BOŞ TOP",Color("#d6c576")]
 	if game.carrier==game.user: return ["TOP SENDE",Color("#54dfae")]
@@ -832,8 +850,10 @@ func draw_analog()->void:
 
 func circle_caption(key:String,action:String,active:bool)->String:
 	if key=="ORTA": return "ORTA"
-	var caption:="İSTE" if key=="PAS" and possession=="Takımında" else action
-	if key=="ARA PAS" and possession=="Takımında": caption="KOŞU İSTE"
+	var teammate:bool=not defensive() and is_instance_valid(game) and is_instance_valid(game.carrier) and game.carrier!=game.user and game.carrier.team==game.user.team
+	var caption:="İSTE" if key=="PAS" and teammate else action
+	if key=="ARA PAS" and teammate: caption="KOŞU İSTE"
+	if key=="ŞUT" and teammate: caption="İSTE"
 	if key=="ŞUT" and is_instance_valid(game) and game.has_method("can_request_header") and game.can_request_header(game.user): caption="KAFA"
 	if active and style!="" and action in ["ŞUT","ORTA"] and caption!="KAFA": caption=style
 	return caption
@@ -852,7 +872,7 @@ func draw_circle_action(key:String)->void:
 	draw_arc(center,r,0,TAU,44,Color("#a8c1cb53"),2,true)
 	draw_arc(center,r*0.89,0,TAU,44,Color("#b0c7da55"),1.4,true)
 	draw_circle(center,r*0.84,Color(0.20,0.31,0.40,0.16),true,-1,true)
-	if key=="ŞUT":
+	if key=="ŞUT" and not defensive():
 		var start:=-PI*0.5
 		var charge:=shot_hold if shot_finger!=-1 else 0.0
 		var colors:=[Color("#7ce0ce"),Color("#a9d382"),Color("#8986f3")]
@@ -983,8 +1003,8 @@ func summary_visible()->bool:
 	var duration:=GOAL_SECONDS if summary_title.begins_with("GOL") else SHOT_SECONDS
 	return not last_summary.is_empty() and summary_total_age<duration
 
-func message_rect(mid:Vector2)->Rect2:
-	var extent:=Vector2(minf(290*top_scale,size.x-2*inset),30*top_scale)
+func message_rect(mid:Vector2,wide:bool=false)->Rect2:
+	var extent:=Vector2(minf((390 if wide else 290)*top_scale,size.x-2*inset),30*top_scale)
 	return Rect2(mid+Vector2(0,82*top_scale)-extent*0.5,extent)
 
 func draw_incoming_toast(mid:Vector2)->void:
@@ -993,11 +1013,19 @@ func draw_incoming_toast(mid:Vector2)->void:
 	if not game.finished and not incoming and not piece_active() and summary_visible():
 		draw_shot_summary(mid)
 		return
-	var message:="PAS SANA GELİYOR" if incoming else toast_text
-	if message=="" or (not incoming and toast_age>=NOTICE_SECONDS and not game.finished): return
-	var rect:=message_rect(mid)
+	var message:=live_notice(incoming)
+	if message=="": return
+	var rect:=message_rect(mid,message==DEFENSE_HELP)
 	broadcast_panel(rect)
-	hud_text(message.left(48),rect.get_center(),hud_font_size(15,top_scale),MINT if incoming else Color.WHITE,true,rect.size.x-12*top_scale)
+	hud_text(message,rect.get_center(),hud_font_size(15,top_scale),MINT if incoming else Color.WHITE,true,rect.size.x-12*top_scale)
+
+func live_notice(incoming:bool)->String:
+	var message:="PAS SANA GELİYOR" if incoming else (toast_text if toast_age<NOTICE_SECONDS else "")
+	if game.finished:
+		message="MAÇ SONU" if not game.career_match else ("SONUÇ KAYDEDİLDİ" if game.result_saved else "KAYIT BAŞARISIZ • TEKRAR DENE")
+	elif message=="" and show_defense_shortcuts() and defense_tip_age<2.6:
+		message=DEFENSE_HELP
+	return message
 
 func draw_career_status(mid:Vector2)->void:
 	if not is_instance_valid(game) or not game.career_match: return
@@ -1013,10 +1041,24 @@ func draw_career_status(mid:Vector2)->void:
 	if game.on_field and telemetry_enabled:
 		hud_text("PAS %d/%d • Kilit %d • İsabet %d • Ofs %d"%[e.pass_completed,e.pass_attempts,e.key_passes,e.on_target,e.offsides],r.get_center()+Vector2(0,12*sc),hud_font_size(12,sc),Color("#b9cad6"),false,r.size.x-8*sc)
 
+func finish_button()->Rect2:
+	var extent:=Vector2(minf(290*top_scale,size.x-2*inset),48*top_scale)
+	return Rect2(Vector2(size.x*0.5,size.y-safe_bottom-42*top_scale)-extent*0.5,extent)
+
+func draw_finish_button()->void:
+	var r:=finish_button()
+	broadcast_panel(r,true)
+	var caption:="YENİDEN OYNA"
+	if game.career_match: caption="KARİYERİME DÖN" if game.result_saved else "KAYDI TEKRAR DENE"
+	hud_text(caption,r.get_center(),hud_font_size(18,top_scale),MINT,true,r.size.x-12*top_scale)
+
 func _draw() -> void:
 	draw_critical_tint()
-	ball_indicator()
-	if piece_active():
+	var match_finished:bool=is_instance_valid(game) and game.finished
+	if not match_finished: ball_indicator()
+	if match_finished:
+		draw_finish_button()
+	elif piece_active():
 		draw_set_piece()
 	elif not game or not game.career_match or game.on_field:
 		draw_analog()
@@ -1030,7 +1072,7 @@ func _draw() -> void:
 	draw_career_status(mid)
 	if telemetry_enabled and not (is_instance_valid(game) and game.finished and device_probe!=null and device_probe.completed):
 		draw_telemetry()
-	if game and not piece_active(): radar()
+	if game and not piece_active() and not match_finished: radar()
 	if telemetry_enabled and is_instance_valid(game) and game.finished and device_probe!=null and device_probe.completed:
 		draw_device_match_summary()
 
@@ -1092,6 +1134,10 @@ func update_presentation(dt:float)->void:
 	summary_total_age+=dt
 	if is_instance_valid(game) and "shot_summary" in game:
 		var data:Variant=game.shot_summary
+		if data is Dictionary and data.is_empty() and not last_summary.is_empty():
+			last_summary.clear()
+			summary_total_age=100.0
+			summary_title=""
 		if data is Dictionary and not data.is_empty() and data.has("serial"):
 			var changed:bool=last_summary.is_empty() or data.get("serial")!=last_summary.get("serial") or data.get("result")!=last_summary.get("result")
 			if changed:
@@ -1201,7 +1247,7 @@ func draw_broadcast(mid:Vector2) -> void:
 	var scores:=[0,0]
 	if is_instance_valid(game):
 		elapsed=clampi(roundi(game.clock*90/match_seconds()*60),0,5400)
-		half_label="2. YARI" if game.half else "1. YARI"
+		half_label="MAÇ SONU" if game.finished else ("2. YARI" if game.half else "1. YARI")
 		scores=game.score
 		if game.career_match:
 			var club:Dictionary=Career.club(str(Career.session.get("club","")))

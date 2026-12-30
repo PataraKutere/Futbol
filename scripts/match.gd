@@ -594,7 +594,7 @@ func resolve_header(p:CharacterBody3D) -> bool:
 	last_touch=p.team
 	touch_delay=0.28
 	cooldown=0.25
-	sounds.play("shot" if shot else "pass")
+	sounds.ball_contact("shot" if shot else "pass",ball.position,p.team)
 	if is_instance_valid(set_piece_runs): set_piece_runs.finish_flight()
 	if p==user:
 		notice="Kafa vuruşu"
@@ -681,7 +681,7 @@ func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, cur
 		elif lateral>0.40: pose_style="DIŞ"
 		elif lateral< -0.20: pose_style="PLASE"
 	p.begin_kick(clampf(strength/Tuning.KICK_MAX_SPEED,0,1),flat(p.position-ball.position).length(),kind,pose_style,cross)
-	sounds.play("shot" if kind=="shot" else "pass")
+	sounds.ball_contact("shot" if kind=="shot" else "pass",ball.position,p.team)
 	if p==user: impact=1.0 if kind=="shot" else 0.42
 	last_touch = p.team
 	carrier = null
@@ -2078,6 +2078,8 @@ func frame_goal_reaction()->void:
 	camera.fov=lerpf(goal_camera_fov,camera.fov,blend)
 
 func stop_play(kind:String, team:int, location:Vector3) -> void:
+	camera_recovery_remaining=0.0
+	camera.v_offset=0.0
 	clear_goal_reaction(true)
 	if diagnostics_enabled and boundary_trace!=null:
 		boundary_trace.finish(clock,"unresolved",ball.position,ball.linear_velocity,last_touch,"restart: "+kind)
@@ -2247,6 +2249,12 @@ func resume_play(dt:float) -> void:
 	if active and piece_engaged:
 		taker.technique="GÜÇ" if piece_style=="GÜÇLÜ" else piece_style
 		taker.anim_bridge.technique=taker.technique
+	# Capture the camera that was actually visible during the accepted restart.
+	# A short recovery is optional; controls and physics restart immediately.
+	camera_recovery_from=camera.global_transform
+	camera_recovery_fov=camera.fov
+	camera_recovery_mode=controls.mode
+	camera_recovery_remaining=CAMERA_RECOVERY_TIME
 	restart=""
 	controls.clear_actions()
 	reset_set_piece()
@@ -2932,6 +2940,11 @@ func _physics_process(delta: float) -> void:
 	camera_step(delta)
 var focus:=Vector3.ZERO
 var previous_mode:=-1
+const CAMERA_RECOVERY_TIME:=0.24
+var camera_recovery_remaining:=0.0
+var camera_recovery_from:=Transform3D.IDENTITY
+var camera_recovery_fov:=58.0
+var camera_recovery_mode:=-1
 func camera_step(dt:float) -> void:
 	var mode:int=controls.mode
 	var lead:=flat(ball.position-user.position)
@@ -2964,12 +2977,29 @@ func camera_step(dt:float) -> void:
 		aim.y+=clampf(ball.position.y-0.15,0,6)*0.48
 	impact=move_toward(impact,0,dt*6.0)
 	camera.v_offset=0.045*impact*sin(impact*PI*2.0)
-	var blend:=1.0 if previous_mode!=mode else 1.0-exp(-dt*controls.camera_response_rate)
+	var blend:=1.0 if previous_mode!=mode or camera_recovery_remaining>0.0 else 1.0-exp(-dt*controls.camera_response_rate)
 	previous_mode=mode
 	focus=focus.lerp(aim,blend)
 	camera.position=camera.position.lerp(center+offset,blend)
 	camera.fov=lerpf(camera.fov,lens,blend)
 	camera.look_at(focus)
+	if camera_recovery_remaining>0.0:
+		var normal_view:=camera.global_transform
+		var normal_fov:=camera.fov
+		# Explicit camera switches must stay instant (broadcast axes differ).
+		# Far restarts also cut: an orbit across half the field obscures play.
+		if mode!=camera_recovery_mode or camera_recovery_from.origin.distance_to(normal_view.origin)>24.0 or camera_recovery_from.basis.z.dot(normal_view.basis.z)<0.45:
+			camera_recovery_remaining=0.0
+			return
+		camera_recovery_remaining=maxf(0.0,camera_recovery_remaining-dt)
+		var progress:=smoothstep(0.0,1.0,1.0-camera_recovery_remaining/CAMERA_RECOVERY_TIME)
+		camera.global_transform=camera_recovery_from.interpolate_with(normal_view,progress)
+		camera.fov=lerpf(camera_recovery_fov,normal_fov,progress)
+		var tracked:=user.position+Vector3.UP if on_field else ball.position
+		if not camera.is_position_in_frustum(tracked):
+			camera.global_transform=normal_view
+			camera.fov=normal_fov
+			camera_recovery_remaining=0.0
 
 # Presentation only: used by the selected match atmosphere and capture tools.
 func apply_atmosphere(requested:String) -> bool:

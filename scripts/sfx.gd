@@ -299,6 +299,7 @@ func set_stoppage(active:bool) -> void:
 	stoppage=active
 	if stoppage:
 		stop_footsteps()
+		voices.gasp.stop()
 
 func update_mix(delta:float) -> void:
 	duck_hold=maxf(0.0,duck_hold-delta)
@@ -371,10 +372,11 @@ func render_sound(key:String) -> AudioStreamWAV:
 	clip.data=data
 	return clip
 
-func play(key:String) -> void:
+func play(key:String) -> bool:
 	if not voices.has(key) or float(cue_cooldowns.get(key,0.0))>0.0 or voices[key].playing:
-		return
+		return false
 	if key in PRIORITY_CUES:
+		voices.gasp.stop()
 		# Repeated goal-frame contacts or restart events cannot continually renew ducking.
 		var hold:float={"post":0.26,"whistle":0.40,"cheer":0.55}[key]
 		cue_cooldowns[key]=hold+0.25
@@ -388,10 +390,15 @@ func play(key:String) -> void:
 		voices[key].pitch_scale=randf_range(0.94,1.06)
 	if AudioServer.get_driver_name()!="Dummy":
 		voices[key].play()
-	if key=="shot":
+	return true
+
+# Genuine shots near the attacking goal can produce a crowd gasp. An ordinary
+# long-range strike or pass gets only its contact cue; priority events win.
+func ball_contact(kind:String,origin:Vector3,team:int)->void:
+	if not play(kind): return
+	var goal_z:float=-52.5 if team==0 else 52.5
+	if kind=="shot" and absf(origin.z-goal_z)<24.0 and absf(origin.x)<25.0 and duck_hold<=0.0:
 		play("gasp")
-	if key=="cheer":
-		voices.gasp.stop()
 
 # Only called by the authoritative goal-line hook, not by proximity or xG.
 func goal_reaction(margin_after:int,late:bool)->void:

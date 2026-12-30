@@ -63,6 +63,16 @@ func run() -> void:
 	var before:=FileAccess.get_sha256(Career.save_path)
 	change_scene_to_file("res://career.tscn")
 	check(await wait_scene("res://career.tscn"),"actual career menu")
+	var last_result:=current_scene.find_child("WeeklyLastResult",true,false) as Label
+	check(last_result!=null and last_result.text.contains("5 / 6") and last_result.text.contains("+25 XP"),"migrated result shown in actual menu")
+	var status:=current_scene.find_child("WeeklyRewardStatus",true,false) as Label
+	check(status!=null and status.text.contains("+0 XP"),"weekly reward cap shown")
+	var shortcut:=current_scene.find_child("CareerJumpTraining",true,false) as Button
+	check(shortcut!=null,"training shortcut exists")
+	shortcut.pressed.emit()
+	await process_frame
+	await process_frame
+	check(current_scene.scroll.scroll_vertical>0,"shortcut scrolls to training section")
 	var drill=await open_mode("WeeklyShotButtonPractice")
 	if drill==null:
 		quit(1)
@@ -76,8 +86,11 @@ func run() -> void:
 		drill.loft.value=5.5 if target.y>1.0 else 3.5
 		drill.pass_button.pressed.emit()
 		check(await wait_attempt(drill,i+1),"shot attempt %d completed" % (i+1))
+		if i==1:
+			check(drill.feedback.text.contains("düzelt"),"physical missed shot provides actionable correction")
 		print("shot ",i+1," hits=",drill.hits," target=",target," elapsed=",drill.elapsed)
 	check(drill.hits==5 and drill.finished and drill.saved,"shot mode has real hit and miss")
+	check(drill.feedback.text.contains("5/6") and drill.feedback.text.contains("+0 XP"),"final practice feedback reflects real score and reward")
 	check(FileAccess.get_sha256(Career.save_path)==before and Career.current.xp==25,"practice never changes save or XP")
 	await go_back(drill)
 	drill=await open_mode("WeeklyDrillButtonPractice")

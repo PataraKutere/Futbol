@@ -282,7 +282,7 @@ func reset_attempt() -> void:
 	preview_aim()
 
 func update_score() -> void:
-	score.text="%d / 6 hedef • %d hak kaldı" % [hits,Career.WEEKLY_DRILL_ATTEMPTS-attempts]
+	score.text="%d / 6 hedef • %d hak kaldı\n%s" % [hits,Career.WEEKLY_DRILL_ATTEMPTS-attempts,"Serbest çalışma • XP yok" if practice else "Mevcut isabet XP: +%d (tamamla)" % (hits*Career.WEEKLY_DRILL_XP_PER_HIT if Career.current.level<99 else 0)]
 
 func reset_course_gate() -> void:
 	var target:Vector2=COURSE[attempts]
@@ -359,7 +359,8 @@ func process_course(delta:float) -> void:
 			record_attempt(true)
 			return
 	if course_age>=COURSE_LEG_SECONDS:
-		record_attempt(false)
+		var reason:="Halkaya %.1f m uzak kaldın." % distance if distance>COURSE_RADIUS else ("Depar hızına ulaş." if attempts%2==0 else "Halka içinde durup dengeni koru.")
+		record_attempt(false,reason)
 		return
 	update_course_label()
 
@@ -418,16 +419,26 @@ func _physics_process(delta:float) -> void:
 		var valid:=absf(crossing.x-gate.position.x)<=HALF_GATE-Football.RADIUS and crossing.y<=0.5
 		if mode=="shot":
 			valid=absf(crossing.x-gate.position.x)<=SHOT_HALF_WIDTH-Football.RADIUS and absf(crossing.y-gate.position.y)<=SHOT_HALF_HEIGHT-Football.RADIUS
-		record_attempt(valid)
+		var offset:float=crossing.x-gate.position.x
+		var width:float=(SHOT_HALF_WIDTH if mode=="shot" else HALF_GATE)-Football.RADIUS
+		var reason:="HEDEF BAŞARILI!"
+		if not valid:
+			if absf(offset)>width:
+				reason="Hedefin %s %.1f m; yönü düzelt." % ["sağında" if offset>0 else "solunda",absf(offset)]
+			elif mode=="pass":
+				reason="Top fazla yükseldi; yerden pası hedefle."
+			else:
+				reason="Vuruş %s; yüksekliği düzelt." % ("yüksek" if crossing.y>gate.position.y else "alçak")
+		record_attempt(valid,reason)
 	elif age>=5.0 or absf(now.x)>10 or now.z< -18 or now.y< -1 or (age>0.35 and ball.linear_velocity.length()<0.15):
-		record_attempt(false)
+		record_attempt(false,"Top hedef çizgisine ulaşmadı; yönü/gücü düzelt.")
 	previous=now
 
-func record_attempt(success:bool) -> void:
+func record_attempt(success:bool,reason:String="") -> void:
 	flying=false
 	attempts+=1
 	hits+=1 if success else 0
-	feedback.text="HEDEF BAŞARILI!" if success else "Hedef tamamlanamadı."
+	feedback.text=reason if not reason.is_empty() else ("HEDEF BAŞARILI!" if success else "Hedef tamamlanamadı.")
 	update_score()
 	if attempts>=Career.WEEKLY_DRILL_ATTEMPTS:
 		finished=true
@@ -465,7 +476,7 @@ func persist_result() -> void:
 		return
 	saved=Career.complete_weekly_drill(ticket,hits,attempts)
 	if saved:
-		feedback.text="Serbest çalışma tamamlandı • +0 XP" if practice else "Antrenman tamamlandı • +%d XP" % Career.current.weekly_training_last.xp
+		feedback.text="%d/6 hedef • Serbest çalışma • +0 XP" % hits if practice else "%d/6 hedef • Kazanılan XP: +%d" % [hits,Career.current.weekly_training_last.xp]
 		pass_button.text="Tamamlandı"
 		pass_button.disabled=true
 		quit_button.text="Kariyere dön"

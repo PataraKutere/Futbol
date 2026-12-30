@@ -5,6 +5,7 @@ const Career=preload("res://scripts/career.gd")
 const ControlPreferences=preload("res://scripts/control_preferences.gd")
 const MatchDuration=preload("res://scripts/match_duration.gd")
 const FirstTouchLab=preload("res://scripts/first_touch_lab.gd")
+const BroadcastTheme=preload("res://assets/hud/broadcast_theme.tres")
 var dialog:ConfirmationDialog
 var status:=Label.new()
 
@@ -14,31 +15,44 @@ static func slot_path(base:String,n:int)->String:
 func _ready()->void:
 	var bg:=ColorRect.new()
 	bg.color=Color("#091c29")
+	bg.theme=BroadcastTheme
 	add_child(bg)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var margin:=MarginContainer.new()
+	bg.add_child(margin)
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var scroll:=ScrollContainer.new()
+	scroll.name="MainMenuScroll"
+	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	margin.add_child(scroll)
 	var center:=CenterContainer.new()
-	bg.add_child(center)
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	scroll.add_child(center)
 	var list:=VBoxContainer.new()
 	center.add_child(list)
-	list.add_theme_constant_override("separation",8)
+	list.add_theme_constant_override("separation",7)
+	var header:=HBoxContainer.new()
+	list.add_child(header)
 	var title:=Label.new()
 	title.text="FUTBOL    /    Kariyer seç"
 	title.add_theme_font_size_override("font_size",32)
-	list.add_child(title)
+	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	header.add_child(title)
 	var version:=Label.new()
 	version.name="GameVersion"
 	version.text=ControlPreferences.version_label()
-	version.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
+	version.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	version.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	version.add_theme_color_override("font_color",Color("#6df1ca"))
 	version.add_theme_font_size_override("font_size",17)
-	list.add_child(version)
+	header.add_child(version)
 	for i in range(1,4):
 		var row:=HBoxContainer.new()
 		list.add_child(row)
 		var data:=Profile.load_saved(slot_path(Profile.FILE,i))
 		var play:=Button.new()
-		play.custom_minimum_size=Vector2(470,62)
+		play.custom_minimum_size=Vector2(380,62)
 		play.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		play.add_theme_font_size_override("font_size",21)
 		play.text="%02d    %s"%[i,"Sıfırdan başla" if data.is_empty() else data.first+" "+data.last+"   •   Devam et"]
@@ -49,7 +63,7 @@ func _ready()->void:
 		if not data.is_empty():
 			var reset:=Button.new()
 			reset.text="Kariyeri sıfırla"
-			reset.custom_minimum_size.x=162
+			reset.custom_minimum_size=Vector2(162,48)
 			row.add_child(reset)
 			reset.pressed.connect(confirm.bind(i,play,reset))
 	var options:=HBoxContainer.new()
@@ -100,7 +114,7 @@ func _ready()->void:
 	explanation.text="Kamera ve tuş geri bildirimi"
 	explanation.add_theme_color_override("font_color",Color("#a8d2d1"))
 	explanation.add_theme_font_size_override("font_size",14)
-	list.add_child(explanation)
+	feel_row.add_child(explanation)
 	selected.item_selected.connect(func(index:int):
 		var result:=ControlPreferences.set_preset(ControlPreferences.PRESETS[index])
 		status.text="Kontrol ayarı kaydedilemedi." if result!=OK else ""
@@ -108,7 +122,7 @@ func _ready()->void:
 	# Landscape mobile has ample horizontal space but a short viewport.
 	# Put both next-match settings on one row, retaining their 40px touch
 	# targets and all existing controls without any vertical clipping.
-	var match_options:=HBoxContainer.new()
+	var match_options:=BoxContainer.new()
 	match_options.add_theme_constant_override("separation",22)
 	list.add_child(match_options)
 	var duration_row:=HBoxContainer.new()
@@ -151,15 +165,50 @@ func _ready()->void:
 		var result:=ControlPreferences.set_atmosphere(ControlPreferences.ATMOSPHERE_MODES[index])
 		status.text="Stadyum atmosferi kaydedilemedi." if result!=OK else ""
 	)
+	var footer:=BoxContainer.new()
+	footer.add_theme_constant_override("separation",12)
+	list.add_child(footer)
+	var guide:=Button.new()
+	guide.name="ControlGuide"
+	guide.text="Kontroller • nasıl oynanır?"
+	guide.custom_minimum_size.y=48
+	guide.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	footer.add_child(guide)
+	var guide_text:=Label.new()
+	guide_text.name="ControlGuideText"
+	guide_text.text="Hücum: PAS • ARA PAS • ORTA; şut ve ortayı basılı tutup bırak.\nSavunma: KAY (kayarak), MÜDAHALE (ayakta), BASKI (basılı tut).\nTop takımındayken İSTE ile pas iste; KOŞU İSTE ile derin pas iste.\nDuran top: yönü/temas noktasını seç; VUR tuşunu basılı tutup bırak."
+	guide_text.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	guide_text.custom_minimum_size.x=340
+	guide_text.add_theme_color_override("font_color",Color("#b8d9e1"))
+	guide_text.hide()
+	list.add_child(guide_text)
+	guide.pressed.connect(func(): guide_text.visible=not guide_text.visible)
 	var laboratory:=Button.new()
 	laboratory.name="FirstTouchLab"
 	laboratory.text="İlk Dokunuş Laboratuvarı • Deneysel / Kayıtsız"
-	laboratory.custom_minimum_size=Vector2(470,40)
+	laboratory.custom_minimum_size=Vector2(380,48)
 	laboratory.add_theme_font_size_override("font_size",16)
 	laboratory.modulate=Color("#ffe4a0")
-	list.add_child(laboratory)
+	laboratory.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	footer.add_child(laboratory)
 	laboratory.pressed.connect(open_first_touch_lab)
 	list.add_child(status)
+	status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	var relayout:=func():
+		var padding:=Vector4(24,12,24,12)
+		if OS.get_name()=="Android":
+			var safe:=DisplayServer.get_display_safe_area()
+			var screen:=DisplayServer.screen_get_size()
+			if screen.x>0 and screen.y>0 and safe.size.x>0 and safe.size.y>0:
+				var scale:=bg.size/Vector2(screen)
+				padding=Vector4(maxf(24,safe.position.x*scale.x+12),maxf(12,safe.position.y*scale.y+8),maxf(24,(screen.x-safe.end.x)*scale.x+12),maxf(12,(screen.y-safe.end.y)*scale.y+8))
+		for side in ["left","top","right","bottom"]:
+			margin.add_theme_constant_override("margin_"+side,roundi(padding[["left","top","right","bottom"].find(side)]))
+		# Narrow landscapes stack the two next-match settings while leaving the menu vertically scrollable.
+		match_options.vertical=bg.size.x-padding.x-padding.z<950
+		footer.vertical=bg.size.x-padding.x-padding.z<750
+	bg.resized.connect(relayout)
+	relayout.call()
 
 func open_first_touch_lab()->void:
 	if get_tree().get_first_node_in_group("scene_loading_overlay")!=null: return
