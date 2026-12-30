@@ -9,6 +9,7 @@ const Football = preload("res://scripts/football.gd")
 const Tuning=preload("res://scripts/match_tuning.gd")
 const Balance=preload("res://scripts/match_balance.gd")
 const KeeperBalance=preload("res://scripts/keeper_balance.gd")
+const RuleObservation=preload("res://scripts/rule_observation.gd")
 const CentralShotGeometry=preload("res://scripts/central_shot_geometry.gd")
 const BoundaryBalance=preload("res://scripts/boundary_balance.gd")
 const FirstTouch=preload("res://scripts/first_touch_balance.gd")
@@ -177,13 +178,74 @@ func trace_log()->BoundaryTrace:
 func boundary_trace_report()->Dictionary:
 	if not diagnostics_enabled: return {}
 	return trace_log().report(clock,finished,ball.position,ball.linear_velocity,last_touch)
+# Diagnostic observations only; existing competition has no card/suspension
+# rules. Never treat absent card support as a real zero-card match.
+var rule_probe_enabled:=false
+var rule_observation:=RuleObservation.new()
+func rule_probe_report()->Dictionary:
+	return rule_observation.finish(clock) if rule_probe_enabled else {}
+
+func observed_offside_candidate(receiver:CharacterBody3D,passer:CharacterBody3D,context:String)->bool:
+	var rejected:=likely_offside(receiver,passer.team)
+	if rule_probe_enabled:
+		var side:float=-1.0 if passer.team==0 else 1.0
+		var margin:=receiver.position.z*side-maxf(0.0,maxf(ball.position.z*side,offside_line(passer.team)))
+		rule_observation.candidate(context,rejected,passer,receiver,margin,clock)
+	return rejected
+
+func observe_flag_release(p:CharacterBody3D,receiver:CharacterBody3D,kind:String)->void:
+	if not rule_probe_enabled: return
+	var side:float=-1.0 if p.team==0 else 1.0
+	rule_observation.start_flag(p,receiver,flagged,clock,offside_line(p.team),ball.position.z*side,kind)
+
+func observe_near_contacts()->void:
+	if not rule_probe_enabled: return
+	var present:Array[String]=[]
+	if is_instance_valid(carrier):
+		for q in players:
+			if q.team==carrier.team: continue
+			var body:=flat(q.position-carrier.position)
+			var distance:=body.length()
+			if distance>=0.80: continue
+			var key:=str(q.team)+":"+str(q.jersey_number)+":"+str(carrier.jersey_number)
+			present.append(key)
+			var relative:=flat(q.velocity-carrier.velocity)
+			var speed:=flat(q.velocity).length()
+			var forward_closing:=relative.dot(carrier.facing)
+			var ball_gap:=flat(q.position-ball.position).length()
+			var reason:="qualifies_rear_whistle"
+			# First failed gate in exactly the existing rear-contact predicate.
+			if q.slide_time>0: reason="sliding_excluded"
+			elif distance>=Balance.FOUL_CONTACT_RADIUS: reason="outside_body_radius"
+			elif speed<=Balance.FOUL_RUN_SPEED: reason="insufficient_run_speed"
+			elif forward_closing<=Balance.FOUL_RELATIVE_CLOSING: reason="insufficient_relative_forward"
+			elif ball_gap<=Balance.FOUL_BALL_DISTANCE: reason="ball_available"
+			elif flat(q.velocity).normalized().dot(carrier.facing)<=0.65: reason="approach_misaligned"
+			elif body.normalized().dot(carrier.facing)>=Balance.FOUL_REAR_DOT: reason="not_rear_contact"
+			rule_observation.contact_frame(key,{"team":q.team,"offender":q.jersey_number,"victim":carrier.jersey_number,"clock":clock,"body_gap":distance,"relative_speed":relative.length(),"closing_speed":-relative.dot(body.normalized())},reason)
+	rule_observation.close_contacts(present,clock)
+
+var referee_events:Array[Dictionary]=[]
+var referee_dropped:=0
+func referee_event(event:Dictionary)->void:
+	if not diagnostics_enabled: return
+	if referee_events.size()>=256:
+		referee_dropped+=1
+		return
+	referee_events.append(event)
+
+func referee_report()->Dictionary:
+	return {"schema":1,"cards_supported":false,"yellow_cards":null,"red_cards":null,
+		"events":referee_events.duplicate(true),"dropped":referee_dropped,
+		"note":"Existing foul/penalty/offside events are authoritative. Card rules are not implemented."}
+
 var diagnostic_counts:Dictionary={
 	"touchline_cross":[0,0],"goal_line_cross":[0,0],"throw_awarded":[0,0],"corner_awarded":[0,0],"goal_kick_awarded":[0,0],
 	"goals":[0,0],"keeper_attempts":[0,0],"keeper_misses":[0,0],"keeper_parries":[0,0],"keeper_collections":[0,0],"near_touchline_frames":0,"near_goal_line_frames":0,"min_touchline_gap":34.0,"min_goal_line_gap":52.5,
 	"offside_flagged_kicks":[0,0],"offside_flagged_players":[0,0],"offside_calls":[0,0],
 	"ai_lane_checks":[0,0],"ai_open_lanes":[0,0],"ai_blocked_lanes":[0,0],"ai_progressive":[0,0],"ai_distribution":[0,0],"ai_fallback":[0,0],
 	"ai_pass_attempts":[0,0],"ai_pass_completed":[0,0],"user_pass_attempts":[0,0],"user_pass_completed":[0,0],
-	"receiver_intended":[0,0],"receiver_other":[0,0],"receiver_intercepted":[0,0],"receiver_self":[0,0],"receiver_timeout":[0,0],"first_touch_clean":[0,0],"first_touch_pressured":[0,0],"first_touch_contested_fast":[0,0],"aerial_receive_frames":0,"wide_outlets":[0,0],"wide_crosses":[0,0],"boundary_clearances":[0,0],"boundary_blocks":[0,0],"keeper_angled_parries":[0,0],"central_shot_waits":[0,0],"central_shot_deflections":[0,0]
+	"receiver_intended":[0,0],"receiver_other":[0,0],"receiver_intercepted":[0,0],"receiver_self":[0,0],"receiver_timeout":[0,0],"first_touch_clean":[0,0],"first_touch_pressured":[0,0],"first_touch_contested_fast":[0,0],"aerial_receive_frames":0,"wide_outlets":[0,0],"wide_crosses":[0,0],"boundary_clearances":[0,0],"boundary_blocks":[0,0],"keeper_angled_parries":[0,0],"foul_awarded":[0,0],"foul_offender":[0,0],"foul_late_slide":[0,0],"foul_rear_standing":[0,0],"foul_reckless_rear":[0,0],"foul_unclassified":[0,0],"offside_target_release":[0,0],"offside_uninvolved_release":[0,0],"central_shot_waits":[0,0],"central_shot_deflections":[0,0]
 }
 func diag_inc(key:String,team:int=-1,amount:int=1)->void:
 	if not diagnostics_enabled: return
@@ -458,6 +520,10 @@ func _ready() -> void:
 	camera.look_at(user.position+Vector3(0,0,-3.5))
 
 func reset_ball(at: Vector3) -> void:
+	if rule_probe_enabled:
+		rule_observation.finish_flag("restart_before_control",clock)
+		rule_observation.close_contacts([],clock)
+		rule_observation.finish_tackle("restart",clock)
 	if diagnostics_enabled and boundary_trace!=null:
 		boundary_trace.reset(clock,ball.position,ball.linear_velocity,last_touch,"ball reset/restart before classified event")
 	active_shot.clear()
@@ -525,6 +591,7 @@ func resolve_header(p:CharacterBody3D) -> bool:
 		pass_awaited=true
 		last_pass_side=p.team
 		last_pass_distance=impact_speed
+	observe_flag_release(p,null,"header_shot" if shot else "header_pass")
 	p.header_resolved=true
 	release_player=p
 	intended_receiver=null
@@ -579,8 +646,13 @@ func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, cur
 		pass_awaited=true
 		last_pass_side=p.team
 		last_pass_distance=flat(target-ball.position).length()
+		if diagnostics_enabled and not flagged.is_empty():
+			var intended_flagged:bool=is_instance_valid(intended_receiver) and flagged.has(intended_receiver)
+			diag_inc("offside_target_release" if intended_flagged else "offside_uninvolved_release",p.team)
+			referee_event({"event":"offside_release_snapshot","clock":clock,"team":p.team,"kicker":p.jersey_number,"intended_receiver":intended_receiver.jersey_number if is_instance_valid(intended_receiver) else -1,"intended_flagged":intended_flagged,"flagged_players":flagged.map(func(q): return q.jersey_number),"ball":BoundaryTrace.v3(ball.position),"target":BoundaryTrace.v3(target)})
 	elif kind=="shot":
 		match_shots[p.team]+=1
+	observe_flag_release(p,intended_receiver,kind)
 	keeper_contact_latched.assign([false,false])
 	if diagnostics_enabled:
 		trace_log().kick(clock,kind,ball.position,ball.linear_velocity,p.team,p.jersey_number,target,d*clampf(strength,Tuning.KICK_MIN_SPEED,Tuning.KICK_MAX_SPEED)+Vector3.UP*loft,intended_receiver.jersey_number if is_instance_valid(intended_receiver) else -1)
@@ -627,7 +699,7 @@ func select_pass_receiver(p: CharacterBody3D, through: bool = false, intent: Vec
 			value+=8.0
 		if alignment<0.0:
 			value-=8.0
-		if likely_offside(other,p.team):
+		if observed_offside_candidate(other,p,"user_receiver_score"):
 			value-=12.0
 		if through:
 			value+=direction.z*(-1.0 if p.team==0 else 1.0)*3.5+minf(3.0,flat(other.velocity).length())
@@ -807,6 +879,7 @@ func update_carrier(delta: float) -> void:
 	receive_window=maxf(0,receive_window-delta)
 	if receive_window<=0:
 		if old_receive_window>0 and is_instance_valid(intended_receiver) and last_pass_side>=0:
+			if rule_probe_enabled: rule_observation.flag_timeout()
 			diag_inc("receiver_timeout",last_pass_side)
 			if diagnostics_enabled:
 				trace_log().event(clock,"receiver_window_expired",ball.position,ball.linear_velocity,last_pass_side,{"receiver":intended_receiver.jersey_number})
@@ -1028,11 +1101,15 @@ func press_direction(manual: Vector3) -> Vector3:
 
 func begin_user_tackle(sliding: bool, manual: Vector3) -> bool:
 	if not defense_active() or user.is_keeper:
+		if rule_probe_enabled: rule_observation.tackle_reject("no_defense_or_keeper")
 		return false
 	var toward:=flat(ball.position-user.position)
 	var direction:=manual.normalized() if manual.length()>0.25 else toward.normalized()
 	if not user.begin_tackle(direction,sliding):
+		if rule_probe_enabled:
+			rule_observation.tackle_reject("cooldown" if user.tackle_cooldown>0 else ("already_sliding" if user.slide_time>0 else "stamina"))
 		return false
+	if rule_probe_enabled: rule_observation.tackle_begin(sliding,clock)
 	if not sliding:
 		resolve_user_tackle(false,direction)
 	return true
@@ -1049,6 +1126,9 @@ func resolve_user_tackle(sliding: bool, direction: Vector3) -> bool:
 	var reach:float=(1.12 if sliding else 0.90)*user.skill("defense")
 	var ball_first:bool=distance<=reach and ball.position.y<0.36 and alignment>0.30
 	if ball_first and (not from_behind or distance+0.28<body_distance):
+		if rule_probe_enabled:
+			rule_observation.tackle_eval("legal_ball_first")
+			rule_observation.finish_tackle("legal_ball_first",clock)
 		if sliding:
 			user.slide_resolved=true
 			carrier=null
@@ -1070,11 +1150,16 @@ func resolve_user_tackle(sliding: bool, direction: Vector3) -> bool:
 		notice_time=1.2
 		return true
 	if body_distance<0.80 and (sliding or from_behind):
+		if rule_probe_enabled: rule_observation.tackle_eval("body_foul")
 		user.slide_resolved=true
 		if career_match:
 			career_stats.fouls+=1
-		foul(victim)
+		foul(victim,user,"late_slide" if sliding else "rear_standing",ball_first,sliding)
 		return true
+	if rule_probe_enabled:
+		var reason:="ball_out_of_reach" if distance>reach else ("ball_height" if ball.position.y>=0.36 else ("misaligned" if alignment<=0.30 else ("rear_ball_not_first" if from_behind else "no_body_foul")))
+		rule_observation.tackle_eval(reason)
+		if not sliding: rule_observation.finish_tackle("standing_no_contact",clock)
 	return false
 
 var held_by: CharacterBody3D
@@ -1270,7 +1355,7 @@ func try_wide_outlet(p:CharacterBody3D,side:float)->bool:
 	var best:float=-INF
 	var aim:=Vector3.ZERO
 	for mate in players:
-		if mate==p or mate.team!=p.team or mate.is_keeper or likely_offside(mate,p.team): continue
+		if mate==p or mate.team!=p.team or mate.is_keeper or observed_offside_candidate(mate,p,"wide_outlet"): continue
 		if absf(mate.position.x)<BoundaryBalance.OUTLET_MIN_X: continue
 		var candidate:=mate.position+flat(mate.velocity)*0.25
 		candidate.x=clampf(candidate.x,-33.0,33.0)
@@ -1305,7 +1390,7 @@ func try_wide_delivery(p:CharacterBody3D,side:float)->bool:
 	var target:=Vector3.ZERO
 	var best:float=-INF
 	for q in players:
-		if q==p or q.team!=p.team or q.is_keeper or likely_offside(q,p.team):
+		if q==p or q.team!=p.team or q.is_keeper or observed_offside_candidate(q,p,"wide_delivery"):
 			continue
 		if q.position.z*side<32.0 or absf(q.position.x)>17.0: continue
 		var aim:=q.position+flat(q.velocity)*0.28
@@ -1363,7 +1448,7 @@ func try_progressive_pass(p:CharacterBody3D,side:float) -> bool:
 	var aim:=Vector3.ZERO
 	var best:float=-INF
 	for q in players:
-		if q==p or q.team!=p.team or q.is_keeper or likely_offside(q,p.team):
+		if q==p or q.team!=p.team or q.is_keeper or observed_offside_candidate(q,p,"progressive"):
 			continue
 		# A runner must be onside *when the ball leaves*, but the destination
 		# may be beyond the defender line. Try both his feet and open grass.
@@ -1406,7 +1491,7 @@ func distribute(p: CharacterBody3D, sign_z: float) -> void:
 	var called: bool = request>0 and p.team==0
 	var policy:Dictionary=TACTICS[tactic_profiles[p.team]]
 	for q in players:
-		if q==p or q.team!=p.team or q.is_keeper or likely_offside(q,p.team):
+		if q==p or q.team!=p.team or q.is_keeper or observed_offside_candidate(q,p,"distribution"):
 			continue
 		var asked: bool = called and q==user
 		var ahead := through_request if asked else q.velocity.z*sign_z>3.0
@@ -1705,6 +1790,7 @@ func team_step(dt: float) -> void:
 				var limit:=maxf(b.z*side,offside_line(p.team))
 				var timed_run:bool=role_depth<12.0 and b.z*side>5.0 and held_time<Balance.OFFSIDE_RUN_WINDOW and carrier.facing.z*side>0.25
 				progress=minf(progress,limit+(Balance.OFFSIDE_RUN_MARGIN if timed_run else Balance.OFFSIDE_RECOVER_MARGIN))
+				if rule_probe_enabled and role_depth<12.0: rule_observation.run_frame(timed_run,p.position.z*side-maxf(0.0,limit),progress-maxf(0.0,limit))
 			var target_x:float=p.home.x*0.92*attack_width[p.team]*float(policy.width)+b.x*0.16
 			if wide_role:
 				var width:=lerpf(Balance.WING_MIN_X,Balance.WING_MAX_X,smoothstep(0.0,30.0,b.z*side))
@@ -1979,9 +2065,36 @@ func restart_plan(manual:bool=false) -> Dictionary:
 		lift=6
 	return {"aim":aim,"power":power,"lift":lift,"kind":"shot" if restart=="Penaltı" or (manual and controls.actions.has("ŞUT")) else "pass"}
 
-func foul(victim:CharacterBody3D) -> void:
+func foul(victim:CharacterBody3D,offender:CharacterBody3D=null,contact_kind:String="unclassified",ball_first:bool=false,sliding:bool=false) -> void:
+	if rule_probe_enabled and is_instance_valid(offender):
+		rule_observation.mark_whistle(str(offender.team)+":"+str(offender.jersey_number)+":"+str(victim.jersey_number))
+		if offender==user: rule_observation.finish_tackle("foul",clock)
 	var dz := -1 if victim.team==0 else 1
-	if absf(victim.position.x)<=20.16 and victim.position.z*dz>=36:
+	var penalty:bool=absf(victim.position.x)<=20.16 and victim.position.z*dz>=36
+	if diagnostics_enabled:
+		var cause:String=contact_kind if contact_kind in ["late_slide","rear_standing","reckless_rear"] else "unclassified"
+		diag_inc("foul_awarded",victim.team)
+		var row:Dictionary={"event":"foul","clock":clock,"awarded_team":victim.team,"victim":victim.jersey_number,
+			"cause":cause,"restart":"Penaltı" if penalty else "Serbest vuruş","position":BoundaryTrace.v3(victim.position),
+			"ball":BoundaryTrace.v3(ball.position),"ball_first":ball_first if is_instance_valid(offender) else null,"sliding":sliding if is_instance_valid(offender) else null,
+			"offender":null,"offender_team":null,"body_gap_m":null,"ball_gap_m":null,"relative_speed_mps":null,"closing_speed_mps":null,"rear_dot":null,"offender_speed_mps":null}
+		if is_instance_valid(offender) and offender.team!=victim.team:
+			diag_inc("foul_offender",offender.team)
+			diag_inc("foul_"+cause,offender.team)
+			var body:=flat(offender.position-victim.position)
+			var relative:=flat(offender.velocity-victim.velocity)
+			row["offender"]=offender.jersey_number
+			row["offender_team"]=offender.team
+			row["body_gap_m"]=body.length()
+			row["ball_gap_m"]=flat(offender.position-ball.position).length()
+			row["relative_speed_mps"]=relative.length()
+			row["closing_speed_mps"]=-relative.dot(body.normalized())
+			row["rear_dot"]=body.normalized().dot(victim.facing)
+			row["offender_speed_mps"]=flat(offender.velocity).length()
+		else:
+			diag_inc("foul_unclassified",1-victim.team)
+		referee_event(row)
+	if penalty:
 		stop_play("Penaltı",victim.team,Vector3(0,0,dz*41.5))
 	else:
 		stop_play("Serbest vuruş",victim.team,victim.position)
@@ -2460,6 +2573,7 @@ func _physics_process(delta: float) -> void:
 				user.begin_feint(feint_direction)
 		previous_manual=manual
 		user.drive(press_direction(manual),sprinting,delta)
+		if rule_probe_enabled and not rule_observation.tackle_pending.is_empty() and user.slide_time<=0.0: rule_observation.finish_tackle("slide_expired_no_contact",clock)
 		sounds.footsteps(user.position,user.is_on_floor() and user.jump_height<=0.035 and user.slide_time<=0 and user.dive_time<=0,delta)
 		resolve_header(user)
 		sounds.fatigue(user.stamina,flat(user.velocity).length(),delta)
@@ -2471,20 +2585,24 @@ func _physics_process(delta: float) -> void:
 		sounds.stop_footsteps()
 		controls.clear_actions()
 	shot_charge = controls.shot_power
+	observe_near_contacts()
 	if carrier!=null:
 		for q in players:
 			if reckless_rear_contact(q,carrier,ball.position):
 				if career_match and q==user:
 					career_stats.fouls+=1
-				foul(carrier)
+				foul(carrier,q,"reckless_rear",false,false)
 				return
 	var previous_carrier:=carrier
 	sample_central_shot_probe(delta)
 	update_carrier(delta)
 	record_central_shot_claim(previous_carrier)
 	if carrier!=null:
+		if rule_probe_enabled and previous_carrier==null: rule_observation.flag_control(carrier,flagged.has(carrier),clock)
 		if flagged.has(carrier):
 			diag_inc("offside_calls",carrier.team)
+			if diagnostics_enabled:
+				referee_event({"event":"offside_call","clock":clock,"offender_team":carrier.team,"offender":carrier.jersey_number,"position":BoundaryTrace.v3(carrier.position),"ball":BoundaryTrace.v3(ball.position)})
 			if career_match and carrier==user: career_stats.offsides+=1
 			stop_play("Ofsayt",1-carrier.team,carrier.position)
 			return
