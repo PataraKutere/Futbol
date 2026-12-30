@@ -210,7 +210,7 @@ func _ready()->void:
 	footer.add_child(guide)
 	var guide_text:=Label.new()
 	guide_text.name="ControlGuideText"
-	guide_text.text="Hücum: kısa PAS normal, uzun PAS sert; ARA PAS • ORTA. Şut ve ortayı basılı tutup bırak.\nSavunma: KAY (kayarak), MÜDAHALE (ayakta), BASKI (basılı tut).\nTop takımındayken İSTE ile pas iste; KOŞU İSTE ile derin pas iste.\nDuran top: yönü/temas noktasını seç; VUR tuşunu basılı tutup bırak."
+	guide_text.text="Hücum: kısa PAS normal, uzun PAS sert; ARA PAS • ORTA. Şut ve ortayı basılı tutup bırak.\nSavunma: KAY (kayarak), MÜDAHALE (ayakta), BASKI (basılı tut).\nTop sende değilken TOPA KOŞ’u tut; joystick öncelikli. İSTE: pas, KOŞU İSTE: derin pas.\nDuran top: yönü/temas noktasını seç; VUR tuşunu basılı tutup bırak."
 	guide_text.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	guide_text.custom_minimum_size.x=340
 	guide_text.add_theme_color_override("font_color",Color("#b8d9e1"))

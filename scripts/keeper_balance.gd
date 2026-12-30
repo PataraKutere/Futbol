@@ -15,6 +15,15 @@ static func miss_probability(goal:Vector3,ball_at:Vector3,velocity:Vector3,conta
 	risk+=corner*speed*0.08*smoothstep(1.70,2.30,ball_at.y)
 	return clampf(risk,0.0,0.86)
 
+# A planted keeper who has reached a rolling shot is not penalised twice
+# for its original placement. Actual marginal stretches retain full risk,
+# and high/airborne contacts are unaffected.
+static func ground_contact_risk(risk:float,ball_at:Vector3,velocity:Vector3,lateral_edge:float,body_contact:bool)->float:
+	if not body_contact or ball_at.y>0.23 or absf(velocity.y)>0.8:
+		return risk
+	var alignment:=1.0-smoothstep(0.25,0.90,lateral_edge)
+	return risk*lerpf(1.0,0.42,alignment)
+
 static func contact_roll(seed_value:int,team:int,attempt_index:int) -> float:
 	# Stable seeded contact roll independent of the AI's main RNG stream.
 	return float(posmod(hash([seed_value,team,attempt_index]),1000003))/1000003.0

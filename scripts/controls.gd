@@ -15,7 +15,8 @@ const ROLE_NAMES={"ST":"SANTRAFOR","LW":"SOL KANAT","RW":"SAĞ KANAT","CM":"ORTA
 const RADIUS_REF={"ORTA":48.0,"PAS":56.0,"ARA PAS":54.0,"DEPAR":72.0,"ŞUT":61.0}
 var hud_scale:=0.8
 var top_scale:=0.8
-var defense_pills:Dictionary={}
+var chase_button:=Rect2()
+var chase_key_blocked:=false
 var live_last_us:=0
 var live_frame_ms:=0.0
 var battery_percent:=-1
@@ -140,8 +141,7 @@ func action_for(button: String) -> String:
 		if button=="ORTA" and is_instance_valid(game) and "restart" in game:
 			if game.restart=="Santra":
 				return "ORTA" if game.taker==game.user else "İSTE"
-			if game.carrier==null: return "TOPA KOŞ"
-			if game.carrier!=game.user: return "İSTE"
+			if is_instance_valid(game.carrier) and game.carrier!=game.user: return "İSTE"
 		return button
 	match button:
 		"PAS": return "BASKI"
@@ -149,13 +149,20 @@ func action_for(button: String) -> String:
 		"ŞUT": return "KURTAR" if game.user.is_keeper else "MÜDAHALE"
 	return button
 
+# Independent, hold-to-run control. It is not a tackle request or a kick.
+func chase_available() -> bool:
+	return is_instance_valid(game) and "restart" in game and "on_field" in game and game.on_field and not game.finished and game.restart=="" and is_instance_valid(game.user) and game.carrier!=game.user and not (game.has_method("replay_running") and game.replay_running())
+
 func chasing_ball() -> bool:
 	if sync_input_mode(): return false
-	return is_instance_valid(game) and game.on_field and not game.finished and game.restart=="" and game.carrier==null and (fingers.values().has("TOPA KOŞ") or Input.is_physical_key_pressed(KEY_V))
+	var key_down:=Input.is_physical_key_pressed(KEY_V)
+	if not key_down: chase_key_blocked=false
+	elif not chase_available(): chase_key_blocked=true
+	return chase_available() and (fingers.values().has("TOPA KOŞ") or (key_down and not chase_key_blocked))
 
 func pressing() -> bool:
 	if sync_input_mode(): return false
-	return defensive() and (fingers.values().has("BASKI") or Input.is_physical_key_pressed(KEY_V))
+	return defensive() and (fingers.values().has("BASKI") or Input.is_physical_key_pressed(KEY_B))
 
 
 func _ready() -> void:
@@ -203,7 +210,7 @@ func sync_input_mode() -> bool:
 		else:
 			# A turnover cancels pending kicks without releasing the stick or sprint.
 			for id in fingers.keys():
-				if fingers[id]!="DEPAR":
+				if fingers[id]!="DEPAR" and not (fingers[id]=="TOPA KOŞ" and chase_available()):
 					blocked_touch_ids[id]=true
 					fingers.erase(id)
 			reset_pass_hold()
@@ -219,12 +226,14 @@ func sync_input_mode() -> bool:
 	if not is_piece and is_instance_valid(game) and "restart" in game:
 		for id in fingers.keys():
 			var held:String=fingers[id]
-			if (held=="TOPA KOŞ" and (game.carrier!=null or game.restart!="")) or (held=="ORTA" and game.carrier!=game.user and not (game.restart=="Santra" and game.taker==game.user)):
+			if (held=="TOPA KOŞ" and not chase_available()) or (held=="ORTA" and game.carrier!=game.user and not (game.restart=="Santra" and game.taker==game.user)):
 				blocked_touch_ids[id]=true
 				fingers.erase(id)
 				if id==cross_id:
 					cross_id=-1
 					style=""
+	if not Input.is_physical_key_pressed(KEY_V): chase_key_blocked=false
+	elif is_piece or not chase_available(): chase_key_blocked=true
 	return is_piece
 
 func _physics_process(delta:float)->void:
@@ -328,6 +337,9 @@ func _input(event: InputEvent) -> void:
 			var new_style:="İPTAL" if gesture_cancelled else swipe(displacement,event.index==cross_id)
 			if style!=new_style and new_style!="" and OS.get_name()=="Android": Input.vibrate_handheld(22)
 			style=new_style
+		if fingers.get(event.index,"")=="TOPA KOŞ" and not chase_button.grow(22.0*hud_scale).has_point(event.position):
+			fingers.erase(event.index)
+			blocked_touch_ids[event.index]=true
 		if event.index==pass_finger and event.position.distance_to(pass_origin)>swipe_cancel_radius:
 			pass_cancelled=true
 		if event.index == stick_id:
@@ -508,6 +520,7 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 		return
 	var action:=action_at(pos)
 	if action=="": return
+	if action=="TOPA KOŞ" and fingers.values().has("TOPA KOŞ"): return
 	# Only one pending kick gesture at a time; stick and sprint still work
 	# concurrently, while an accidental second kick finger cannot double-fire.
 	if action in ["PAS","ARA PAS","ORTA","ŞUT"] and (pass_finger!=-1 or cross_id!=-1 or shot_finger!=-1): return
@@ -569,7 +582,7 @@ func cancel_finger(id:int) -> void:
 		style=""
 
 func movement() -> Vector2:
-	if sync_input_mode(): return Vector2.ZERO
+	if sync_input_mode() and not piece_user_can_move(): return Vector2.ZERO
 	var keys := Vector2(
 		float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT))-float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT)),
 		float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN))-float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)))
@@ -763,28 +776,26 @@ func layout() -> void:
 		offset.x=maxf(offset.x,outer)
 		offset.y=maxf(offset.y,outer)
 		btns[key]=(Vector2(right,bottom)-offset)/size
-	defense_pills.clear()
-	var names:=["KAY","MÜDAHALE","BASKI"]
-	for i in range(names.size()):
-		var width:float=[65.0,111.0,76.0][i]*hud_scale
-		var center:=Vector2(right-302.0*hud_scale,bottom-(268.0-i*37.0)*hud_scale)
-		defense_pills[names[i]]=Rect2(center-Vector2(width,28*hud_scale)*0.5,Vector2(width,28*hud_scale))
+	# Place the single chase button in the former mini-pill column, with
+	# dynamic separation from the actual slide/through circle at every scale.
+	var chase_extent:=Vector2(134.0,48.0)*hud_scale*button_scale
+	var chase_right:float=btns["ARA PAS"].x*size.x-button_radius("ARA PAS")*1.16-8.0*hud_scale
+	var chase_center_y:float=btns["ARA PAS"].y*size.y
+	chase_button=Rect2(chase_right-chase_extent.x,chase_center_y-chase_extent.y*0.5,chase_extent.x,chase_extent.y)
 
 func button_radius(key:String)->float:
 	return float(RADIUS_REF.get(key,56.0))*hud_scale*button_scale
 
 func circle_button_enabled(key:String)->bool:
 	if key=="ORTA":
-		return hud_state()==HUDState.ATTACK and (not is_instance_valid(game) or not ("restart" in game) or (game.on_field and not game.finished and (game.restart=="" or (game.restart=="Santra" and game.taker.team==game.user.team))))
+		return hud_state()==HUDState.ATTACK and (not is_instance_valid(game) or not ("restart" in game) or (game.on_field and not game.finished and ((game.restart=="" and is_instance_valid(game.carrier)) or (game.restart=="Santra" and is_instance_valid(game.taker) and game.taker.team==game.user.team))))
 	return true
 
 func action_at(pos:Vector2)->String:
-	# Mini-pills cannot fire in attack, but are physical aliases for the
-	# existing defensive bindings when the opponent owns the ball.
-	for key in defense_pills:
-		if defense_pills[key].has_point(pos):
-			if not show_defense_shortcuts(): return ""
-			return key
+	# Reserve this independent hit box even when the user owns the ball:
+	# tapping the disabled button cannot leak into a neighboring action.
+	if chase_button.has_point(pos):
+		return "TOPA KOŞ" if chase_available() else ""
 	var nearest:=""
 	var closest:=INF
 	for key in btns:
@@ -893,6 +904,7 @@ func top_mid()->Vector2:
 	return Vector2(size.x*0.5,safe_top+89.5*top_scale)
 
 func clear_input() -> void:
+	chase_key_blocked=Input.is_physical_key_pressed(KEY_V)
 	reset_pass_hold()
 	for id in down_touch_ids:
 		blocked_touch_ids[id]=true
@@ -1041,7 +1053,7 @@ func draw_circle_action(key:String)->void:
 		var tint:=Color("#ff7979") if pass_cancelled else (Color("#ffd063") if progress>=1.0 else MINT)
 		draw_arc(center,r*0.98,-PI*0.5,-PI*0.5+maxf(0.01,progress)*TAU,28,tint,3.0*hud_scale,true)
 	var caption:=circle_caption(key,action,pressed)
-	var icon_name:="BASKI" if action=="TOPA KOŞ" else (caption if ICONS.has(caption) else action)
+	var icon_name:=caption if ICONS.has(caption) else action
 	var ink:=Color("#d3e3ea") if enabled else Color("#76909da0")
 	if pressed: ink=Color.WHITE
 	var icon_size:=r*0.86
@@ -1054,21 +1066,17 @@ func draw_circle_action(key:String)->void:
 		var detail:=style if style!="" else ("ORTA" if action=="ORTA" else ("HAVADAN" if shot_hold>=0.4 else "YERDEN"))
 		hud_text("%s • %d%%"%[detail,roundi(power*100)],center-Vector2(0,r+16*hud_scale),hud_font_size(15,hud_scale),power_color(power,gesture_cancelled),true)
 
-func show_defense_shortcuts()->bool:
-	return defensive() and not game.user.is_keeper
-
-func draw_defense_pills()->void:
-	if not show_defense_shortcuts(): return
-	for key in defense_pills:
-		var rect:Rect2=defense_pills[key]
-		var action:String=key
-		var pressed:=fingers.values().has(action)
-		broadcast_panel(rect,pressed)
-		var dot:=rect.end-Vector2(10*hud_scale,rect.size.y*0.5)
-		var tint:=Color("#7fd9bc")
-		draw_circle(dot,6.2*hud_scale,tint,true,-1,true)
-		draw_arc(dot,7.6*hud_scale,0,TAU,18,Color("#b4cbdc70"),1,true)
-		hud_text(action,rect.get_center()-Vector2(8*hud_scale,0),hud_font_size(14,hud_scale),Color("#e3f4e6"),false,rect.size.x-22*hud_scale)
+func draw_chase_button()->void:
+	var enabled:=chase_available()
+	var held:=enabled and fingers.values().has("TOPA KOŞ")
+	# One visible control; muted when personally carrying the ball.
+	broadcast_panel(chase_button,held)
+	var tint:=MINT if held else (Color("#d3e3ea") if enabled else Color("#76909da0"))
+	var sc:=hud_scale*button_scale
+	var icon_size:=Vector2.ONE*26.0*sc
+	var icon_center:=chase_button.position+Vector2(20.0*sc,chase_button.size.y*0.5)
+	draw_texture_rect(ICONS["DEPAR"],Rect2(icon_center-icon_size*0.5,icon_size),false,tint)
+	hud_text("TOPA KOŞ",chase_button.get_center()+Vector2(13.0*sc,0.0),hud_font_size(15,sc),tint,true,chase_button.size.x-40.0*sc)
 
 func draw_player_avatar(at:Vector2,r:float)->void:
 	var identity:Dictionary=game.user.identity if is_instance_valid(game) and is_instance_valid(game.user) else {}
@@ -1176,7 +1184,7 @@ func live_notice(incoming:bool)->String:
 		message="MAÇ TATİL EDİLDİ • 7 OYUNCU ALTI"
 	elif game.finished:
 		message="MAÇ SONU" if not game.career_match else ("SONUÇ KAYDEDİLDİ" if game.result_saved else "KAYIT BAŞARISIZ • TEKRAR DENE")
-	elif message=="" and show_defense_shortcuts() and defense_tip_age<2.6:
+	elif message=="" and defensive() and not game.user.is_keeper and defense_tip_age<2.6:
 		message=DEFENSE_HELP
 	return message
 
@@ -1252,7 +1260,7 @@ func _draw() -> void:
 	elif not game or game.on_field:
 		draw_analog()
 		for key in btns: draw_circle_action(key)
-		draw_defense_pills()
+		draw_chase_button()
 	var mid:=top_mid()+Vector2(0,banner_offset)*top_scale
 	draw_broadcast(mid)
 	draw_profile_card()
@@ -1525,6 +1533,12 @@ func action_mark(action:String,c:Vector2,tint:Color,scale_factor:float=1.0) -> v
 func piece_active() -> bool:
 	return hud_state()==HUDState.SET_PIECE
 
+func piece_user_can_move()->bool:
+	return is_instance_valid(game) and game.has_method("can_restart_user_move") and game.can_restart_user_move()
+
+func piece_movement_center()->Vector2:
+	return Vector2(inset+82,maxf(safe_top+154,size.y-safe_bottom-300.0))
+
 func piece_contact_center() -> Vector2:
 	return Vector2(inset+112,size.y-safe_bottom-124)
 
@@ -1542,6 +1556,11 @@ func piece_style_rect(index:int) -> Rect2:
 	return Rect2(mid-(width+8)*2+index*(width+8)+4,size.y-safe_bottom-100,width,54)
 
 func piece_press(id:int,pos:Vector2) -> void:
+	if piece_user_can_move() and stick_id==-1 and pos.distance_to(piece_movement_center())<=62.0:
+		stick_id=id
+		stick_origin=pos
+		axis=Vector2.ZERO
+		return
 	for i in range(SET_PIECE_STYLES.size()):
 		if piece_style_rect(i).has_point(pos):
 			set_piece_style=SET_PIECE_STYLES[i]
@@ -1566,7 +1585,9 @@ func piece_update_contact(pos:Vector2) -> void:
 	game.set_piece_contact(set_piece_contact)
 
 func piece_drag(id:int,pos:Vector2,relative:Vector2) -> void:
-	if id==piece_contact_id:
+	if id==stick_id and piece_user_can_move():
+		axis=((pos-stick_origin)/54.0).limit_length()
+	elif id==piece_contact_id:
 		piece_update_contact(pos)
 	elif id==piece_aim_id:
 		game.set_piece_aim(relative)
@@ -1588,6 +1609,13 @@ func piece_release(id:int) -> bool:
 
 func draw_set_piece() -> void:
 	var mint:=Color("#6df1ca")
+	if piece_user_can_move():
+		var center:=piece_movement_center()
+		var r:=52.0
+		primitive_sprite(center,r*1.04,HudPrimitives.ANALOG)
+		primitive_sprite(center+axis*r*0.43,r*0.45,HudPrimitives.KNOB)
+		label_at("KOŞU",center+Vector2(0,66),13,mint)
+
 	var contact:=piece_contact_center()
 	panel(Rect2(contact-Vector2(94,102),Vector2(188,194)),Color("#081727df"))
 	label_at("TEMAS NOKTASI",contact+Vector2(0,-81),14,mint)

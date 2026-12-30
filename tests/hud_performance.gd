@@ -49,7 +49,7 @@ func run()->void:
 	# Same repeated static labels plus changing realistic match clock, score,
 	# possession, player names and optional telemetry. Deliberately exercise fit.
 	var rows:Array=[]
-	var labels:=["FUTBOL","MAV","KIR","TOP SENDE","TAKIMINDA","RAKİPTE","1. YARI","TAKİP","ANA MENÜ","PERFORMANS","ŞUT","PAS","ORTA","ARA PAS","DEPAR","MÜDAHALE","KAY","BASKI","90 GEN","PAS SANA GELİYOR",h.player_display_name(),"UZUN TÜRKÇE OYUNCU ADI 1903"]
+	var labels:=["FUTBOL","MAV","KIR","TOP SENDE","TAKIMINDA","RAKİPTE","1. YARI","TAKİP","ANA MENÜ","PERFORMANS","ŞUT","PAS","ORTA","ARA PAS","DEPAR","MÜDAHALE","KAY","BASKI","TOPA KOŞ","90 GEN","PAS SANA GELİYOR",h.player_display_name(),"UZUN TÜRKÇE OYUNCU ADI 1903"]
 	for frame in 900:
 		for i in labels.size():
 			var px:int=h.hud_font_size(16.0 if i%3!=0 else 23.0,h.top_scale)

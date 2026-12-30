@@ -27,6 +27,7 @@ var experimental_first_touch:=false
 const Landing=preload("res://scripts/landing_indicator.gd")
 const SetPieceTarget=preload("res://scripts/set_piece_target.gd")
 const SetPieceRuns=preload("res://scripts/set_piece_runs.gd")
+const AISetPiece=preload("res://scripts/ai_set_piece.gd")
 const SceneLoading=preload("res://scripts/scene_loading.gd")
 const HALF_X := 34.0
 const HALF_Z := 52.5
@@ -398,7 +399,7 @@ var diagnostic_counts:Dictionary={
 	"goals":[0,0],"keeper_attempts":[0,0],"keeper_misses":[0,0],"keeper_parries":[0,0],"keeper_collections":[0,0],"near_touchline_frames":0,"near_goal_line_frames":0,"min_touchline_gap":34.0,"min_goal_line_gap":52.5,
 	"foul_offender":[0,0],"foul_awarded":[0,0],"foul_unclassified":[0,0],"foul_late_slide":[0,0],"foul_rear_standing":[0,0],"foul_reckless_rear":[0,0],
 	"offside_flagged_kicks":[0,0],"offside_flagged_players":[0,0],"offside_calls":[0,0],
-	"ai_wall_returns":[0,0],"ai_wall_completions":[0,0],"ai_support_calls":[0,0],"ai_counter_regains":[0,0],"ai_counter_passes":[0,0],"ai_short_passes":[0,0],
+	"ai_air_shots":[0,0],"ai_volleys":[0,0],"ai_header_shots":[0,0],"ai_wall_returns":[0,0],"ai_wall_completions":[0,0],"ai_support_calls":[0,0],"ai_counter_regains":[0,0],"ai_counter_passes":[0,0],"ai_short_passes":[0,0],
 	"ai_lane_checks":[0,0],"ai_open_lanes":[0,0],"ai_blocked_lanes":[0,0],"ai_progressive":[0,0],"ai_distribution":[0,0],"ai_fallback":[0,0],
 	"ai_pass_attempts":[0,0],"ai_pass_completed":[0,0],"user_pass_attempts":[0,0],"user_pass_completed":[0,0],
 	"receiver_intended":[0,0],"receiver_other":[0,0],"receiver_intercepted":[0,0],"receiver_self":[0,0],"receiver_timeout":[0,0],"first_touch_clean":[0,0],"first_touch_pressured":[0,0],"first_touch_contested_fast":[0,0],"aerial_receive_frames":0,"wide_outlets":[0,0],"wide_crosses":[0,0],"boundary_clearances":[0,0],"boundary_blocks":[0,0],"keeper_angled_parries":[0,0],"central_shot_waits":[0,0],"central_shot_deflections":[0,0]
@@ -761,6 +762,97 @@ func nearest(side: int) -> CharacterBody3D:
 			distance = d
 	return best
 
+# AI-shot geometry uses the actual air-drag profile, gravity and bar height.
+# Ground attempts remain available when the trajectory or body alignment
+# cannot support a lifted strike; the frozen global tuning profile is intact.
+func ai_shot_loft(p:CharacterBody3D,target:Vector3)->float:
+	var path:=flat(target-ball.position)
+	var distance:=path.length()
+	if distance<7.0 or distance>24.0 or ball.position.y>0.35 or p.stamina<0.22 or path.normalized().dot(p.facing)<0.66:
+		return Tuning.SHOT_AI_LOFT
+	var keeper:=team_keeper(1-p.team)
+	var side:float=-1.0 if p.team==0 else 1.0
+	var advanced:float=52.5-keeper.position.z*side if is_instance_valid(keeper) else 0.0
+	# Over an advancing keeper or from a balanced central shooting angle
+	# aim above the low-save corridor, below the crossbar.
+	if advanced<2.1 and (absf(p.position.x)>12.0 or distance>17.5 or clearance(p.position,p.team)<1.5):
+		return Tuning.SHOT_AI_LOFT
+	var flight:float=(exp(Football.AIR_DRAG*distance)-1.0)/(Football.AIR_DRAG*Tuning.SHOT_AI_POWER)
+	var height:=lerpf(1.30,1.78,smoothstep(1.0,6.0,advanced))
+	var lift:float=(height-ball.position.y)/flight+4.9*flight
+	if lift<=2.4 or lift>Tuning.SHOT_LOFT_MAX: return Tuning.SHOT_AI_LOFT
+	# No shot is lifted above the realistic target simply by clamping power.
+	return lift
+
+func schedule_ai_shot(p:CharacterBody3D,target:Vector3,event:String="")->bool:
+	var lift:=ai_shot_loft(p,target)
+	return schedule_kick(p,target,Tuning.SHOT_AI_POWER,lift,0.0,"shot",null,false,false,event,false,false,false,"YÜKSEK" if lift>2.4 else "")
+
+func offside_aerial_contact(p:CharacterBody3D)->bool:
+	if not flagged.has(p): return false
+	diag_inc("offside_calls",p.team)
+	if career_match and p==user: career_stats.offsides+=1
+	referee_event({"event":"offside","clock":clock,"offender":p.jersey_number,"team":p.team,"position":BoundaryTrace.v3(p.position)})
+	stop_play("Ofsayt",1-p.team,p.position)
+	return true
+
+func ai_volley_contact(p:CharacterBody3D)->bool:
+	if not is_instance_valid(p) or p==user or p.is_keeper or p.discipline_dismissed or not p in active_roster:
+		return false
+	if carrier!=null or ball.freeze or restart!="" or finished or cooldown>0.0 or touch_delay>0.12 or not pending_kick.is_empty() or p.slide_time>0.0 or p.slide_recovery>0.12 or p.header_time>0.0 or p.stamina<0.12:
+		return false
+	if p==release_player and touch_delay>0.0: return false
+	var gap:=flat(ball.position-p.position)
+	var height:=ball.position.y-p.position.y
+	# The actual ball centre must be in front of the boot and descending
+	# below hip height. A one-metre gap or torso-height ball is not a volley.
+	var side:float=-1.0 if p.team==0 else 1.0
+	return ball.linear_velocity.y< -0.08 and height>=0.52 and height<=0.87 and gap.length()>=0.12 and gap.length()<=0.65 and gap.normalized().dot(p.facing)>0.28 and ball.position.z*side>30.0 and absf(ball.position.x)<19.0 and p.facing.dot(flat(Vector3(0,0,side*52.5)-p.position).normalized())>0.38
+
+func try_ai_volley(p:CharacterBody3D)->bool:
+	if not ai_volley_contact(p): return false
+	if offside_aerial_contact(p): return true
+	var side:float=-1.0 if p.team==0 else 1.0
+	var keeper:=team_keeper(1-p.team)
+	var target:=Vector3(-2.0 if not is_instance_valid(keeper) or keeper.position.x>=0 else 2.0,0,side*52.5)
+	var distance:=flat(target-ball.position).length()
+	if distance<1.0 or distance>25.0: return false
+	var incoming:=flat(ball.linear_velocity-p.velocity).length()
+	var speed:=clampf(20.0*p.skill("shot")+minf(3.5,incoming*0.12),17.0,26.0)
+	var flight:float=(exp(Football.AIR_DRAG*distance)-1.0)/(Football.AIR_DRAG*speed)
+	var lift:=clampf((1.32-ball.position.y)/flight+4.9*flight,0.7,6.4)
+	return schedule_kick(p,target,speed,lift,0.0,"shot",null,false,false,"",false,false,false,"VOLE")
+
+func ai_header_meeting(p:CharacterBody3D)->Vector3:
+	if absf(ball.spin)>1.8: return Vector3.INF
+	var speed:=flat(ball.linear_velocity).length()
+	var direction:=flat(ball.linear_velocity).normalized()
+	var elapsed:float=p.HEADER_DURATION-p.header_time if p.header_time>0.0 else 0.0
+	var best:=Vector3.INF
+	var best_cost:=INF
+	for time in [0.10,0.16,0.22,0.28,0.34]:
+		var t:float=time
+		var phase:=elapsed+t
+		if phase>=p.HEADER_DURATION: continue
+		var jump:=maxf(0.0,p.JUMP_SPEED*phase-0.5*p.JUMP_GRAVITY*phase*phase)
+		if jump<0.09: continue
+		var ball_y:float=ball.position.y+ball.linear_velocity.y*t-4.9*t*t
+		var head_y:float=p.position.y+1.69*p.rig.scale.y+jump
+		var vertical:=absf(ball_y-head_y)
+		if vertical>0.33: continue
+		var travel:=FirstTouch.travel_distance(speed,ball.linear_velocity.y,ball.position.y,t,Football.GROUND_DRAG,Football.AIR_DRAG,Football.RADIUS)
+		var point:Vector3=flat(ball.position)+direction*travel-p.facing*0.12
+		var expected:=flat(p.position+p.velocity*t)
+		var gap:=point.distance_to(expected)
+		# Header approach acceleration is intentionally limited during the
+		# ballistic jump. Reject intercepts outside a small reachable cone.
+		if gap>0.45+3.2*t*t: continue
+		var cost:=gap+vertical
+		if cost<best_cost:
+			best_cost=cost
+			best=point
+	return best
+
 func can_request_header(p:CharacterBody3D) -> bool:
 	return is_instance_valid(p) and not p.is_keeper and p.header_lock<=0.0 and p.slide_time<=0.0 and not ball.freeze and carrier==null and ball.position.y>0.92 and flat(p.position-ball.position).length()<5.5 and ball.linear_velocity.y<3.5
 
@@ -778,6 +870,9 @@ func resolve_header(p:CharacterBody3D) -> bool:
 		direction=p.facing
 	var forward:float=-1.0 if p.team==0 else 1.0
 	var shot:bool=p.position.z*forward>25.0 and absf(p.position.x)<19.0 and direction.z*forward>0.35
+	# Offside is evaluated from the preceding release's snapshot before
+	# awarding an actual header contact, not after the new snapshot.
+	if offside_aerial_contact(p): return true
 	var contact_quality:=clampf(1.0-distance/0.39,0.0,1.0)
 	var impact_speed:float=lerpf(8.0,16.0,contact_quality)*p.skill("physical")+minf(2.0,flat(ball.linear_velocity).length()*0.08)
 	pass_awaited=false
@@ -786,6 +881,7 @@ func resolve_header(p:CharacterBody3D) -> bool:
 	snapshot(p)
 	if shot:
 		match_shots[p.team]+=1
+		if p!=user: diag_inc("ai_header_shots",p.team)
 	else:
 		match_passes[p.team]+=1
 		diag_inc("user_pass_attempts" if p==user else "ai_pass_attempts",p.team)
@@ -850,20 +946,20 @@ func kick_metrics(p:CharacterBody3D,event:String,count_ai:bool,called:bool,recei
 		notice="Pas sana geliyor" if receiver==user else "Takım arkadaşına pas"
 		notice_time=1.1
 
-func schedule_kick(p:CharacterBody3D,target:Vector3,strength:float,loft:float,curl:float=0.0,kind:String="pass",receiver:CharacterBody3D=null,cross:bool=false,ground_pass:bool=false,event:String="",count_ai:bool=false,called:bool=false,aimed_ground:bool=false)->bool:
+func schedule_kick(p:CharacterBody3D,target:Vector3,strength:float,loft:float,curl:float=0.0,kind:String="pass",receiver:CharacterBody3D=null,cross:bool=false,ground_pass:bool=false,event:String="",count_ai:bool=false,called:bool=false,aimed_ground:bool=false,ai_style:String="")->bool:
 	if not pending_kick.is_empty(): return false
 	# Actual first-time redirects, airborne volleys and keeper distribution
 	# already have a physical contact now; delaying would miss that ball.
 	aimed_ground=aimed_ground or (ground_pass and called and receiver==user)
 	var quick:bool=(p==user and redirect_ready and carrier==p) or p.is_keeper or (carrier==null and kind=="shot" and ball.position.y>0.55)
 	if quick:
-		if kick(p,target,strength,loft,curl,kind,receiver,cross,ground_pass,aimed_ground):
+		if kick(p,target,strength,loft,curl,kind,receiver,cross,ground_pass,aimed_ground,ai_style):
 			kick_metrics(p,event,count_ai,called,receiver)
 			return true
 		return false
 	var loose:bool=carrier==null
 	if not kick_windup_valid(p,kind,loose): return false
-	var style:String=queued_style if p==user else ""
+	var style:String=queued_style if p==user else ai_style
 	var action:String=queued_action if p==user else ""
 	var speed_ratio:=strength/maxf(0.001,ground_speed_to(target,p.skill("pass"),action=="ARA PAS",action=="SERT PAS")) if ground_pass else 1.0
 	var ticks:int=6 if kind=="shot" else (5 if cross or not ground_pass else 4)
@@ -924,13 +1020,14 @@ func advance_kick_windup()->void:
 		p.cancel_kick_windup()
 		windup_cancels+=1
 
-func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, curl: float = 0.0, kind:String="pass", receiver:CharacterBody3D=null,cross:bool=false, ground_pass:bool=false,aimed_ground:bool=false) -> bool:
+func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, curl: float = 0.0, kind:String="pass", receiver:CharacterBody3D=null,cross:bool=false, ground_pass:bool=false,aimed_ground:bool=false,ai_style:String="") -> bool:
 	if not is_instance_valid(p) or p.discipline_dismissed: return false
 	if is_instance_valid(receiver) and receiver.discipline_dismissed: receiver=null
 	var hands:bool=p.is_keeper and carrier==p and p.keeper_hands and kind=="pass"
 	ground_pass=ground_pass and kind=="pass" and not hands and not cross and absf(curl)<0.001 and loft<=0.30 and ball.position.y<0.20
 	var reach:=1.40 if carrier==p else 1.10
-	var volley:=kind=="shot" and p==user and carrier==null and ball.linear_velocity.y<0 and flat(p.position-ball.position).length()<0.94
+	var volley:=kind=="shot" and carrier==null and ball.linear_velocity.y<0 and flat(p.position-ball.position).length()<0.94 and (p==user or (ai_style=="VOLE" and ai_volley_contact(p)))
+	if p!=user and ai_style=="VOLE" and not volley: return false
 	if cooldown > 0 or flat(p.position-ball.position).length() > reach or ball.position.y > (1.15 if volley or hands else 0.72):
 		return false
 	if is_instance_valid(carrier) and carrier != p and flat(p.position-ball.position).length()>0.60:
@@ -1006,10 +1103,12 @@ func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, cur
 	chase_air_refresh=-1.0
 	ball.strike(d,clampf(strength,Tuning.KICK_MIN_SPEED,Tuning.KICK_MAX_SPEED),loft,curl,ground_pass)
 	if kind=="shot":
+		if p!=user and volley: diag_inc("ai_volleys",p.team)
+		elif p!=user and (timed_release_style=="YÜKSEK" or ai_style=="YÜKSEK"): diag_inc("ai_air_shots",p.team)
 		# The recorded vector is the exact requested impulse velocity after the same
 		# engine speed/spin caps; no guessing from a power-slider percentage.
-		capture_shot(p,d*clampf(strength,Tuning.KICK_MIN_SPEED,Tuning.KICK_MAX_SPEED)+Vector3.UP*loft,curl,shot_style_for(p))
-	var pose_style:String=timed_release_style if releasing_windup else (queued_style if p==user and not queued_action.is_empty() else "")
+		capture_shot(p,d*clampf(strength,Tuning.KICK_MIN_SPEED,Tuning.KICK_MAX_SPEED)+Vector3.UP*loft,curl,ai_style if ai_style!="" else shot_style_for(p))
+	var pose_style:String=timed_release_style if releasing_windup else (queued_style if p==user and not queued_action.is_empty() else ai_style)
 	if hands:
 		pose_style=distribution
 	elif redirect:
@@ -1472,6 +1571,7 @@ func try_aerial_cushion()->bool:
 	var p:=intended_receiver
 	if p.is_keeper or p.header_time>0 or p.slide_time>0 or receive_window<=0 or touch_delay>0 or ball.freeze: return false
 	if flagged.has(p) or (p==user and (queued_action!="" or controls.actions.has("ŞUT"))): return false
+	if p!=user and try_ai_volley(p): return true
 	var height:float=ball.position.y-p.position.y
 	if height<0.62 or height>1.53 or ball.linear_velocity.y>=-0.25: return false
 	var offset:=flat(ball.position-p.position)
@@ -1799,9 +1899,18 @@ var chase_air_refresh:=-1.0
 var chase_air_target:=Vector3.ZERO
 
 func chase_direction(manual:Vector3)->Vector3:
-	if not controls.chasing_ball() or user.slide_time>0 or user.is_keeper: return manual
+	if not controls.chasing_ball() or user.slide_time>0: return manual
 	# Explicit joystick retains priority even while the assist button is held.
 	if manual.length()>0.12: return manual
+	if is_instance_valid(carrier):
+		# Track the real dribble position and near-term carrier motion. Do
+		# not charge through a teammate/opponent or change ball ownership.
+		# A separate standing/sliding action is still required to tackle.
+		var held_target:=flat(ball.position)+flat(carrier.velocity)*0.13
+		var held_gap:=flat(held_target-user.position)
+		var stand_off:=1.05 if carrier.team==user.team else 0.82
+		# Brake early enough for real acceleration and sprint inertia.
+		return held_gap.normalized()*clampf((held_gap.length()-stand_off)*0.40,0.0,1.0)
 	var target:=receive_target(user)
 	if ball.position.y>0.55 or absf(ball.linear_velocity.y)>1.0:
 		if clock>=chase_air_refresh:
@@ -2361,7 +2470,7 @@ func keeper_step(p: CharacterBody3D, side: float, dt: float) -> void:
 		diag_inc("keeper_attempts",p.team)
 		var edge:float=clampf(glove_gap/glove_reach,0.0,1.0)
 		if direct: edge=minf(edge,clampf(body_gap/Balance.KEEPER_BODY_REACH,0.0,1.0))
-		var risk:=KeeperBalance.miss_probability(goal,b,v,edge)
+		var risk:=KeeperBalance.ground_contact_risk(KeeperBalance.miss_probability(goal,b,v,edge),swept_contact,v,absf(swept_contact.x-p.position.x)/Balance.KEEPER_BODY_REACH,direct)
 		var roll:=KeeperBalance.contact_roll(match_rng.seed,p.team,keeper_contact_index[p.team])
 		if roll<risk:
 			# No impulse and no goal awarded here. A missed reaction leaves
@@ -2695,6 +2804,9 @@ func team_step(dt: float) -> void:
 		var wing := signf(p.home.x)
 		var deep := absf(p.home.z)>=30
 		var press: bool = p==pressers[p.team] and not (carrier==null and is_instance_valid(intended_receiver) and receive_window>0 and intended_receiver.team==p.team and intended_receiver!=p and p!=backup_receiver)
+		if carrier==null and (p==intended_receiver or press) and try_ai_volley(p):
+			if restart!="": return
+			continue
 		var cache_id:int=slot
 		var far:bool=p!=carrier and p!=intended_receiver and not press and p!=support[p.team] and not attack_help.has(p) and flat(p.position-b).length_squared()>32.0*32.0 and flat(p.position-user.position).length_squared()>30.0*30.0
 		if far and ai_targets.has(cache_id) and ai_tick%3!=cache_id%3:
@@ -2724,9 +2836,9 @@ func team_step(dt: float) -> void:
 				if try_wide_delivery(p,side):
 					pass
 				elif in_box and (clearance(p.position,p.team)>0.90 or shot_depth>40.0):
-					schedule_kick(p,shot_aim,Tuning.SHOT_AI_POWER,Tuning.SHOT_AI_LOFT,0,"shot")
+					schedule_ai_shot(p,shot_aim)
 				elif open_edge_shot and goal_open and shot_depth>Balance.LONG_SHOT_MIN_DEPTH and clearance(p.position,p.team)>1.0:
-					schedule_kick(p,shot_aim,Tuning.SHOT_AI_POWER,Tuning.SHOT_AI_LOFT,0,"shot",null,false,false,"long_shot")
+					schedule_ai_shot(p,shot_aim,"long_shot")
 				elif try_requested_pass(p):
 					pass
 				elif try_wall_return(p,side):
@@ -2738,7 +2850,7 @@ func team_step(dt: float) -> void:
 				elif try_progressive_pass(p,side):
 					pass
 				elif open_edge_shot and (clearance(p.position,p.team)>0.95 or shot_depth>40.0):
-					schedule_kick(p,shot_aim,Tuning.SHOT_AI_POWER,Tuning.SHOT_AI_LOFT,0,"shot",null,false,false,"long_shot")
+					schedule_ai_shot(p,shot_aim,"long_shot")
 				elif absf(p.home.z)>=27.0 and shot_depth<Balance.CLEAR_OWN_DEPTH and absf(p.position.x)>Balance.CLEAR_MIN_X and clearance(p.position,p.team)<Balance.CLEAR_PRESSURE and try_touchline_clearance(p,side):
 					pass
 				elif (danger and held_time>1.30 and open_lane<2.2) or (flat(p.velocity).length()<0.85 and held_time>1.0) or (held_time>3.7*attack_tempo[p.team]*float(policy.tempo) and p.position.z*side<26) or (request>0 and p.team==0):
@@ -2854,10 +2966,14 @@ func team_step(dt: float) -> void:
 			sprinting=true
 		if carrier==p:
 			sprinting=(clearance(p.position,p.team)>1.65 or clearance(target,p.team)>2.8) and p.stamina>0.18
-		if can_request_header(p) and ball.linear_velocity.y<0.0 and ball.position.y>1.75 and ball.position.y<2.85 and (p==intended_receiver or press):
-			var expected:=flat(ball.position+ball.linear_velocity*0.22-p.position)
-			if expected.length()<1.45:
-				p.begin_header(Vector3(0,0,side),ball.position,ball.linear_velocity)
+		if carrier==null and (p==intended_receiver or press) and (p.header_time>0.0 or can_request_header(p)) and ball.linear_velocity.y<0.0 and ball.position.y>1.55:
+			var meeting:=ai_header_meeting(p)
+			if meeting.is_finite():
+				if p.header_time<=0.0:
+					var head_direction:=flat(Vector3(0,0,side*52.5)-meeting).normalized() if meeting.z*side>25.0 and absf(meeting.x)<19.0 else Vector3(0,0,side)
+					p.begin_header(head_direction,ball.position,ball.linear_velocity)
+				target=meeting
+				move=flat(target-p.position)
 		var drive_input:Vector3=(move*1.6).limit_length()
 		if carrier==null and p==intended_receiver and target==route_receive_target and route_receive_remaining>0.08:
 			var max_speed:=receiving_run_speed(p)
@@ -2865,6 +2981,7 @@ func team_step(dt: float) -> void:
 			sprinting=true
 		p.drive(drive_input,sprinting,dt)
 		resolve_header(p)
+		if restart!="": return
 
 var referee: CharacterBody3D
 var flagged := []
@@ -2877,6 +2994,10 @@ var piece_pitch:=0.0
 var piece_engaged:=false
 var piece_fire:=false
 var piece_idle:=0.0
+var ai_piece_cache:Dictionary={}
+var ai_piece_cache_age:=0.0
+var restart_anchors:Dictionary={}
+
 var wait_time := 0.0
 var taker: CharacterBody3D
 var spot := Vector3.ZERO
@@ -3040,6 +3161,8 @@ func stop_play(kind:String, team:int, location:Vector3) -> void:
 	if kind=="Penaltı" and team==0 and not user.is_keeper and on_field:
 		taker=user
 	arrange_restart(kind,team)
+	restart_anchors.clear()
+	for p in active_roster: restart_anchors[p]=flat(p.position)
 	reset_set_piece()
 	if is_instance_valid(set_piece_runs): set_piece_runs.prepare(active_roster,user,taker,team,spot,kind)
 	if set_piece_active():
@@ -3056,6 +3179,8 @@ func set_piece_active() -> bool:
 	return restart in ["Korner","Serbest vuruş","Ofsayt"] and is_instance_valid(taker) and is_instance_valid(user) and taker.team==user.team and on_field
 
 func reset_set_piece() -> void:
+	ai_piece_cache={}
+	ai_piece_cache_age=0.0
 	piece_style="ORTA" if restart=="Korner" else "PLASE"
 	piece_contact=Vector2.ZERO
 	piece_power=0.62
@@ -3099,6 +3224,7 @@ func manual_piece_plan() -> Dictionary:
 	return SetPieceTarget.plan(spot,restart_dir,piece_yaw,piece_power,piece_contact,piece_style,taker.team,restart,taker.kick_leg)
 
 func piece_preview(dt:float) -> void:
+	ai_piece_cache_age=maxf(0.0,ai_piece_cache_age-dt)
 	if not is_instance_valid(taker):
 		return
 	if set_piece_active():
@@ -3130,6 +3256,11 @@ func resume_play(dt:float) -> void:
 		camera.position=taker.position-restart_dir*6.4+Vector3.UP*(4.6 if restart in ["Korner","Taç","Aut"] else 2.9)
 		camera.fov=57
 		camera.look_at(spot+restart_dir*6+Vector3.UP*0.65)
+	if can_restart_user_move() and not piece_engaged and controls.movement().length()>0.12 and not camera.is_position_in_frustum(user.position+Vector3.UP):
+		var center:=flat(user.position).lerp(flat(spot),0.32)
+		camera.position=center+Vector3(0,19.0,20.0)
+		camera.fov=61.0
+		camera.look_at(center+Vector3.UP)
 	frame_goal_reaction()
 	var manual:bool=taker==user and not controls.actions.is_empty()
 	if restart=="Santra":
@@ -3154,6 +3285,7 @@ func resume_play(dt:float) -> void:
 	if is_instance_valid(landing_indicator): landing_indicator.hide()
 	if is_instance_valid(set_piece_guide): set_piece_guide.clear_path()
 	cooldown=0
+	ai_piece_cache={} # final plan sees the actual receiver/wall positions
 	var plan:=manual_piece_plan() if active and piece_engaged else restart_plan(manual)
 	var target:CharacterBody3D=plan.get("receiver",null)
 	if active and piece_engaged:
@@ -3170,6 +3302,12 @@ func resume_play(dt:float) -> void:
 				if gap<best:
 					best=gap
 					target=teammate
+	if plan.has("mode") and restart in ["Serbest vuruş","Ofsayt"]:
+		var aim_direction:=flat(Vector3(plan.aim)-spot).normalized()
+		if aim_direction.length_squared()>0.01:
+			taker.position=flat(spot)-aim_direction*0.82
+			taker.facing=aim_direction
+			taker.rig.rotation.y=atan2(-aim_direction.x,-aim_direction.z)
 	if restart=="Santra":
 		active_pass_intent={"heading":plan.get("intent",flat(plan.aim-spot).normalized()),"reason":"kickoff_lock","manual":bool(plan.get("manual",false)),"action":"SANTRA"}
 	var accepted:=kick(taker,plan.aim,plan.power,plan.lift,float(plan.get("spin",0.0)),plan.kind,target,false,bool(plan.get("ground",false)),restart=="Santra" and bool(plan.get("manual",false)))
@@ -3177,7 +3315,9 @@ func resume_play(dt:float) -> void:
 	if not accepted:
 		ball.freeze=true
 		return
-	if is_instance_valid(set_piece_runs) and restart in ["Korner","Serbest vuruş","Ofsayt"]:
+	if plan.has("mode"):
+		referee_event({"event":"restart_kick","clock":clock,"team":taker.team,"mode":plan.mode,"kind":plan.kind,"power":plan.power,"lift":plan.lift,"target":BoundaryTrace.v3(plan.aim),"receiver":players.find(target)})
+	if is_instance_valid(set_piece_runs) and restart in ["Korner","Serbest vuruş","Ofsayt"] and plan.kind=="pass":
 		var initial_velocity:Vector3=flat(plan.aim-spot).normalized()*float(plan.power)+Vector3.UP*float(plan.lift)
 		var flight:=SetPieceTarget.forecast(spot,initial_velocity,float(plan.get("spin",0.0)))
 		set_piece_runs.begin_flight(flight.endpoint,plan.lift)
@@ -3197,6 +3337,7 @@ func resume_play(dt:float) -> void:
 	camera_recovery_mode=controls.mode
 	camera_recovery_remaining=CAMERA_RECOVERY_TIME
 	restart=""
+	restart_anchors.clear()
 	controls.clear_actions()
 	reset_set_piece()
 
@@ -3255,8 +3396,70 @@ func kickoff_plan(manual:bool)->Dictionary:
 	if manual and is_instance_valid(receiver): strength=clampf(strength*lerpf(0.82,1.12,charge),GroundPass.MIN_SPEED,GroundPass.MAX_SPEED)
 	return {"aim":aim,"power":strength,"lift":0.12,"kind":"pass","receiver":receiver,"ground":true,"intent":direction,"manual":manual}
 
+func ai_free_kick_plan()->Dictionary:
+	if not ai_piece_cache.is_empty() and ai_piece_cache_age>0.0: return ai_piece_cache
+	ai_piece_cache={}
+	var team:int=taker.team
+	var side:float=-1.0 if team==0 else 1.0
+	var opponent_keeper:=team_keeper(1-team)
+	var opponents:Array[CharacterBody3D]=[]
+	for q in active_roster:
+		if q.team!=team: opponents.append(q)
+	# Indirect offside restarts cannot be shot directly.
+	if restart=="Serbest vuruş":
+		var shot:=AISetPiece.direct(spot,team,opponent_keeper.position.x if is_instance_valid(opponent_keeper) else 0.0,opponents,taker.skill("shot"))
+		if not shot.is_empty():
+			ai_piece_cache=shot
+			ai_piece_cache_age=0.25
+			return ai_piece_cache
+	var best_pass:Dictionary={}
+	var pass_score:float=-INF
+	var best_cross:CharacterBody3D
+	var cross_target:=Vector3.ZERO
+	var cross_score:float=-INF
+	var goal_depth:=spot.z*side
+	for mate in active_roster:
+		if mate==taker or mate.team!=team or mate.is_keeper or not receive_eligible(mate) or likely_offside(mate,team): continue
+		var aim:=ground_pass_aim(taker,mate)
+		var distance:=flat(aim-spot).length()
+		var gain:float=(aim.z-spot.z)*side
+		var open:=clearance(aim,team)
+		if distance>=3.0 and distance<=31.0:
+			var risk:=passing_risk(taker,aim)
+			var value:=minf(open,6.0)*1.45+clampf(gain,-9.0,16.0)*0.34-distance*0.19-risk*15.0
+			# Choose the least unsafe viable outlet rather than always
+			# kicking along the direction in which the taker is facing.
+			if value>pass_score:
+				pass_score=value
+				best_pass={"aim":aim,"power":ground_speed_to(aim,taker.skill("pass")),"lift":0.12,"spin":0.0,"kind":"pass","mode":"ground_pass","receiver":mate,"ground":true}
+		if restart=="Serbest vuruş" and goal_depth>12.0 and (absf(spot.x)>14.0 or goal_depth<25.0) and mate.position.z*side>32.0 and absf(mate.position.x)<17.0:
+			var aerial:=flat(mate.position)+flat(mate.velocity)*0.6
+			aerial.x=clampf(aerial.x,-16.5,16.5)
+			aerial.z=clampf(aerial.z,-49.0,49.0)
+			var travel:=flat(aerial-spot).length()
+			var value:=minf(clearance(aerial,team),6.0)*1.5+(aerial.z-spot.z)*side*0.26-travel*0.09
+			if travel>=9.0 and travel<=38.0 and value>cross_score:
+				cross_score=value
+				best_cross=mate
+				cross_target=aerial
+	if is_instance_valid(best_cross) and (best_pass.is_empty() or cross_score>pass_score-0.5):
+		var cross:=AISetPiece.cross(spot,cross_target)
+		if not cross.is_empty():
+			cross["receiver"]=best_cross
+			ai_piece_cache=cross
+	if ai_piece_cache.is_empty(): ai_piece_cache=best_pass
+	if ai_piece_cache.is_empty():
+		# A heavily depleted roster still makes a legal ordinary restart.
+		var aim:=flat(spot)+restart_dir*9.0
+		aim.x=clampf(aim.x,-32.0,32.0)
+		aim.z=clampf(aim.z,-50.0,50.0)
+		ai_piece_cache={"aim":aim,"power":ground_speed_to(aim,taker.skill("pass")),"lift":0.12,"kind":"pass","mode":"space_pass","ground":true}
+	ai_piece_cache_age=0.25
+	return ai_piece_cache
+
 func restart_plan(manual:bool=false) -> Dictionary:
 	if restart=="Santra": return kickoff_plan(manual)
+	if restart in ["Serbest vuruş","Ofsayt"] and not manual: return ai_free_kick_plan()
 	var dz := -1 if taker.team==0 else 1
 	var aim:=pass_target(taker)
 	var power:=13.0
@@ -3471,7 +3674,7 @@ func enter_from_bench() -> void:
 func shot_style_for(p:CharacterBody3D)->String:
 	if restart=="Penaltı": return "PENALTI"
 	if restart in ["Korner","Serbest vuruş","Ofsayt"] and piece_engaged: return piece_style
-	if releasing_windup and p==user and timed_release_action=="ŞUT" and timed_release_style!="": return timed_release_style
+	if releasing_windup and timed_release_style!="" and (p!=user or timed_release_action=="ŞUT"): return timed_release_style
 	if p==user and queued_action=="ŞUT" and queued_style!="": return queued_style
 	return "NORMAL"
 
@@ -3739,6 +3942,104 @@ func restore_match() -> void:
 	wear_update_at=clock+1.0
 	Career.session.erase("resume")
 
+func can_restart_user_move()->bool:
+	return restart!="" and is_instance_valid(taker) and is_instance_valid(user) and on_field and not user_dismissed and user!=taker and active_roster.has(user) and not finished
+
+func restart_legal_position(p:CharacterBody3D,requested:Vector3)->Vector3:
+	var at:=flat(requested)
+	at.x=clampf(at.x,-33.5,33.5)
+	at.z=clampf(at.z,-52.0,52.0)
+	var origin:=flat(spot)
+	var attack:bool=p.team==taker.team
+	var side:float=-1.0 if taker.team==0 else 1.0
+	if restart=="Santra":
+		# Apart from the kicker, both teams must remain in their own half.
+		var own_side:float=1.0 if p.team==0 else -1.0
+		at.z=own_side*maxf(0.08,at.z*own_side)
+	elif restart=="Penaltı":
+		if p.is_keeper and not attack:
+			at.x=clampf(at.x,-3.45,3.45)
+			at.z=side*52.35
+			return at
+		# Behind the penalty mark and outside the penalty area.
+		at.z=side*minf(at.z*side,origin.z*side-0.3)
+		if absf(at.x)<20.25 and at.z*side>35.7: at.z=side*35.7
+	elif restart=="Aut" and not attack and absf(at.x)<20.25 and at.z*side< -35.7:
+		at.z=-side*35.7
+	var minimum:=0.95 if attack else (2.0 if restart=="Taç" else 9.15)
+	if restart=="Penaltı": minimum=9.15
+	var offset:=at-origin
+	if offset.length()<minimum:
+		var away:=offset.normalized()
+		if away.length_squared()<0.1: away=-restart_dir
+		at=origin+away*(minimum+0.03)
+		at.x=clampf(at.x,-33.5,33.5)
+		at.z=clampf(at.z,-52.0,52.0)
+		if flat(at-origin).length()<minimum:
+			# Boundary-side restarts need an inward legal alternative.
+			var inward:Vector3=(-origin).normalized()
+			if inward.length_squared()<0.1: inward=-restart_dir
+			at=origin+inward*(minimum+0.04)
+	if restart=="Santra":
+		var own_side:float=1.0 if p.team==0 else -1.0
+		at.z=own_side*maxf(0.08,at.z*own_side)
+		if not attack and at.length()<9.15: at=at.normalized()*9.18
+	if restart=="Penaltı":
+		at.z=side*minf(at.z*side,origin.z*side-0.3)
+		if absf(at.x)<20.25 and at.z*side>35.7: at.z=side*35.7
+		if flat(at-origin).length()<9.15: at.z=origin.z-side*9.18
+	return at
+
+func restart_move_step(dt:float)->void:
+	if not is_instance_valid(taker) or not ball.freeze: return
+	# Resume snapshots already contain actual player positions; reconstruct
+	# transient formation anchors from them instead of rewriting career data.
+	if restart_anchors.is_empty():
+		for p in active_roster: restart_anchors[p]=flat(p.position)
+	var origin:=flat(spot)
+	var side:float=-1.0 if taker.team==0 else 1.0
+	for p in active_roster:
+		if p==taker or goal_reaction_members.has(p): continue
+		var attack:bool=p.team==taker.team
+		var input:=Vector3.ZERO
+		if p==user and can_restart_user_move():
+			input=controls.camera_pitch_axis(controls.movement())
+		elif p!=user:
+			var anchor:Vector3=restart_anchors.get(p,flat(p.position))
+			var target:=anchor
+			# Box lanes remain tied to the same planned airborne destination.
+			# The wall holds its position; only free attackers/markers move.
+			var wall:bool=not attack and restart=="Serbest vuruş" and absf((anchor-origin).dot(restart_dir)-9.4)<0.8 and absf((anchor-origin).dot(restart_dir.cross(Vector3.UP)))<2.3
+			if not wall and not p.is_keeper and restart in ["Korner","Serbest vuruş","Ofsayt"]:
+				var lane:int=set_piece_runs.lane_for(p) if is_instance_valid(set_piece_runs) else -1
+				if lane>=0 and lane<set_piece_runs.zones.size():
+					var zone:Vector3=set_piece_runs.zones[lane]
+					target=anchor+(zone-anchor).limit_length(2.6 if attack else 1.5)
+				elif attack and anchor.distance_to(origin)<25.0:
+					# Check toward a nearby free outlet, not the frozen ball.
+					target=anchor+Vector3(signf(anchor.x-origin.x)*1.8,0,side*1.1)
+			elif attack and not p.is_keeper and restart in ["Taç","Aut"] and anchor.distance_to(origin)<25.0:
+				target=anchor+Vector3(signf(anchor.x-origin.x)*1.5,0,side*1.8)
+			target=restart_legal_position(p,target)
+			input=(target-flat(p.position)).limit_length(1.0)*0.70
+		# Project the desired local motion onto the legal pre-kick region,
+		# retaining tangential movement and the normal physical drive path.
+		var current:=flat(p.position)
+		var requested:=restart_legal_position(p,current+input*2.5)
+		var motion:Vector3=(requested-current)/2.5
+		p.drive(motion.limit_length(),false,dt)
+		# Inertial movement or player collision may cross a legal boundary
+		# by centimeters. Correct only the illegal component, never the ball.
+		var legal:=restart_legal_position(p,p.position)
+		if flat(p.position).distance_to(legal)>0.003:
+			var correction:=legal-flat(p.position)
+			p.position=Vector3(legal.x,p.position.y,legal.z)
+			var normal:=correction.normalized()
+			var v:=flat(p.velocity)
+			if v.dot(normal)<0.0:
+				v-=normal*v.dot(normal)
+				p.velocity=Vector3(v.x,p.velocity.y,v.z)
+
 func resume_player(index:int) -> CharacterBody3D:
 	return players[index] if index>=0 and index<players.size() and not players[index].discipline_dismissed else null
 
@@ -3859,6 +4160,7 @@ func _physics_process(delta: float) -> void:
 			if resting!=taker and not resting.is_keeper and resting.stamina<0.22 and not goal_reaction_members.has(resting):
 				resting.rest_pose()
 		advance_goal_reaction(delta)
+		restart_move_step(delta)
 		piece_preview(delta)
 		resume_play(delta)
 		return
@@ -3932,9 +4234,10 @@ func _physics_process(delta: float) -> void:
 			user.prepare_receive_pose(ball.position)
 		var chasing:bool=controls.chasing_ball()
 		var motion:=chase_direction(manual) if chasing else reception_direction(manual)
-		user.drive(press_direction(motion),sprinting or (chasing and manual.length()<=0.12),delta)
+		user.drive(motion if chasing else press_direction(motion),sprinting or (chasing and manual.length()<=0.12),delta)
 		sounds.footsteps(user.position,user.is_on_floor() and user.jump_height<=0.035 and user.slide_time<=0 and user.dive_time<=0,delta)
 		resolve_header(user)
+		if restart!="": return
 		if user.slide_time>0 and not user.slide_resolved:
 			resolve_user_tackle(true,user.slide_direction)
 			if restart!="":
@@ -3953,6 +4256,7 @@ func _physics_process(delta: float) -> void:
 	var previous_carrier:=carrier
 	sample_central_shot_probe(delta)
 	update_carrier(delta)
+	if restart!="": return
 	record_central_shot_claim(previous_carrier)
 	if carrier!=null:
 		if flagged.has(carrier):

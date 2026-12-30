@@ -178,12 +178,12 @@ func run()->void:
 	m.user.position=Vector3(0,0.02,0)
 	m.ball.position=Vector3(0,0.12,-5)
 	m.ball.linear_velocity=Vector3(0,0,-3)
-	check(h.action_for("ORTA")=="TOPA KOŞ" and h.circle_button_enabled("ORTA"),"loose attack has chase button")
-	h.touch(42,h.btns["ORTA"]*h.size,true)
+	check(h.chase_available() and h.action_at(h.chase_button.get_center())=="TOPA KOŞ" and not h.circle_button_enabled("ORTA"),"loose attack has separate chase button and no duplicate ORTA chase")
+	h.touch(42,h.chase_button.get_center(),true)
 	check(h.chasing_ball() and h.actions.is_empty(),"held chase never queues a kick")
 	check(m.chase_direction(Vector3.ZERO).z< -0.9,"chase predicts interception")
 	check(m.chase_direction(Vector3.RIGHT)==Vector3.RIGHT,"manual input wins")
-	h.touch(42,h.btns["ORTA"]*h.size,false)
+	h.touch(42,h.chase_button.get_center(),false)
 	check(not h.chasing_ball() and h.actions.is_empty(),"release cancels chase without cross")
 	m.carrier=m.user
 	check(h.action_for("ORTA")=="ORTA","owner restores cross")
@@ -195,7 +195,7 @@ func run()->void:
 	m.user.position=Vector3(0,0.02,0)
 	m.ball.position=Vector3(0,0.12,-5)
 	m.ball.linear_velocity=Vector3.ZERO
-	h.touch(43,h.btns["ORTA"]*h.size,true)
+	h.touch(43,h.chase_button.get_center(),true)
 	var initial:Vector3=m.user.position
 	var acquired:=false
 	for i in range(120):
@@ -209,7 +209,7 @@ func run()->void:
 			check(gap<=1.15 and m.ball.position.is_equal_approx(prior),"held chase reaches actual contact without moving ball")
 			break
 	check(acquired and m.user.position.distance_to(initial)>3.0,"actual player reaches loose ball")
-	h.touch(43,h.btns["ORTA"]*h.size,false)
+	h.touch(43,h.chase_button.get_center(),false)
 	check(h.actions.is_empty() and not h.chasing_ball(),"ownership transition cannot release unwanted cross")
 	check(m.player_marker.pixel_size>=0.000245 and m.player_marker.pixel_size<=0.000263,"head star reduced 25-30 percent")
 	m.queue_free()

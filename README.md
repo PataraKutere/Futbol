@@ -28,7 +28,7 @@ Android için çevrimdışı 3D futbolcu kariyer simülasyonu.
 - Rakip kesme ve fiziksel ilk temas korunur. Manuel joystick öncelikli; eski kayıt şeması ve normal/sert pas hız sınırları değişmedi. Yeni CI matrisi eski testlerin yerine değil yanına eklenmiştir. Altı sabit MATCH_FLOW geçti; rastgele -2090308372330762129 senaryosu eski sürümde 16, yeni sürümde 9 tamamlanan pas (eşik 10) üretti. Kullanıcı yönü dışında sağa otomatik pas artık verilmediğinden maç akışı değişti; bu regresyon açık, eşik değiştirilmedi.
 
 ## 0.12.40 — Yönlü santra, orta, topa koş ve kaleci teması
-- ORTA tuşu kullanıcıda top varken orta, takım arkadaşındayken İSTE, sahipsiz veya pas halindeki topta TOPA KOŞ olur. Basılı tutma tahmini buluşma noktasına sürer; joystick önceliklidir. Top sahipliği değiştiğinde basış iptal edilir, istemsiz orta yoktur.
+- ORTA tuşu kullanıcıda top varken orta, takım arkadaşındayken İSTE olur. Ayrı TOPA KOŞ düğmesi (V tuşu) takım/rakip topu veya boştaki topta basılı tutulduğunda canlı buluşma noktasına sürer; joystick önceliklidir. Oyuncu kendi topunu kazanınca, oyun durunca veya parmak iptal edilince kovalamaca durur. Rakipten top çalmak için yine açık müdahale gerekir.
 - Santra kullanıcıya aitken zaman aşımıyla vuruş yapılmaz. Joystick yönü ve PAS basılı tutma süresi hedef/kuvveti belirler; takım arkadaşının santrasında pas isteği ve değişken AI çıkışı vardır.
 - Orta yönü ve menzili joystick/güçle belirlenir. Aşağı sürükleme sert/yerden, yukarı yüksek, yatay kavisli orta; sabit kale hedefi kaldırıldı.
 - Kaleci temas yanıtı göreli konum, hız, yükseklik, erişim ve enerji kaybına bağlıdır. Yakalama, tutma, yan çelme, kornere çelme ve yumruklama ayrıdır. Oyuncu başı yıldızı yaklaşık %27 küçüldü; minimap değişmedi.
