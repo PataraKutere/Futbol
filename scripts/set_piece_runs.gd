@@ -198,9 +198,9 @@ func restore_state(players:Array,state:Dictionary)->void:
 	forward=float(state.get("forward",-1 if source_team==0 else 1))
 	zones.assign(state.zones)
 	for index in state.attackers:
-		attackers.append(players[index] if int(index)>=0 and int(index)<players.size() else null)
+		attackers.append(players[index] if int(index)>=0 and int(index)<players.size() and not players[index].discipline_dismissed else null)
 	for index in state.defenders:
-		defenders.append(players[index] if int(index)>=0 and int(index)<players.size() else null)
+		defenders.append(players[index] if int(index)>=0 and int(index)<players.size() and not players[index].discipline_dismissed else null)
 	hot_zone=clampi(int(state.get("hot",0)),0,3)
 	active=true
 	remaining=clampf(float(state.remaining),0.0,3.1)

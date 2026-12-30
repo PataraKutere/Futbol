@@ -11,6 +11,11 @@ static var mesh_cache: Dictionary = {}
 var home := Vector3.ZERO
 var team := 0
 var is_keeper := false
+var discipline_yellows:=0
+var discipline_dismissed:=false
+var discipline_direct_red:=false
+var match_original_keeper:=false
+var match_original_shirt:=Color.WHITE
 var stamina := 1.0
 var facing := Vector3(0,0,-1)
 var rig: Node3D
@@ -225,6 +230,8 @@ func setup(side: int, start: Vector3, keeper: bool, number: int = 9, custom: Dic
 		shirt=club_color
 	if keeper:
 		shirt = Color("#d7b932") if side == 0 else Color("#59ad73")
+	match_original_keeper=keeper
+	match_original_shirt=shirt
 	shorts = Color("#17283e") if side == 0 else Color("#e8e5dd")
 	var skins := [Color("#bd845d"),Color("#936143"),Color("#e0ae89"),Color("#734b36")]
 	var skin: Color = skins[(number+side)%skins.size()]
@@ -576,7 +583,30 @@ func animate(delta: float, pace: float) -> void:
 		knees[kick_leg].rotation.x=lerpf(knees[kick_leg].rotation.x,-0.55,charge_pose)
 	sync_skin()
 
+func set_match_keeper(value:bool)->void:
+	if is_keeper==value: return
+	is_keeper=value
+	shirt=Color("#d7b932") if team==0 else Color("#59ad73")
+	if not value: shirt=match_original_shirt
+	if is_instance_valid(athlete_mesh):
+		for j in athlete_mesh.mesh.get_surface_count():
+			var name:String=athlete_mesh.mesh.surface_get_material(j).resource_name
+			if name=="shirt": athlete_mesh.set_surface_override_material(j,kit(shirt))
+			elif name=="socks": athlete_mesh.set_surface_override_material(j,mat(shirt))
+	clear_tackle()
+
+func set_match_dismissed(value:bool)->void:
+	if discipline_dismissed==value: return
+	discipline_dismissed=value
+	if value:
+		velocity=Vector3.ZERO
+		clear_tackle()
+	collision_layer=0 if value else 2
+	collision_mask=0 if value else 3
+	visible=not value
+
 func drive(direction: Vector3, sprint: bool, delta: float) -> void:
+	if discipline_dismissed: return
 	header_lock=maxf(0.0,header_lock-delta)
 	if not is_keeper:
 		header_time=maxf(0.0,header_time-delta)
