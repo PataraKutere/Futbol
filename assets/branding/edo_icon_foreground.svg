@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="432" height="432" viewBox="0 0 432 432">
+<defs><linearGradient id="edge" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#75e2ff"/><stop offset="1" stop-color="#58f0ae"/></linearGradient><linearGradient id="steel" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffffff"/><stop offset="1" stop-color="#a9dbe3"/></linearGradient></defs>
+<path d="M216 94 315 126v88c0 61-39 98-99 128-60-30-99-67-99-128v-88Z" fill="#1a4c51" opacity=".4"/>
+<path d="M216 101 310 132v82c0 58-37 93-94 119-57-26-94-61-94-119v-82Z" fill="#0a2231" stroke="url(#edge)" stroke-width="7" stroke-linejoin="round"/>
+<path d="M216 116 295 142v71c0 49-28 81-79 106-51-25-79-57-79-106v-71Z" fill="none" stroke="#4c94a9" stroke-width="2" opacity=".8"/>
+<circle cx="216" cy="176" r="43" fill="url(#steel)" stroke="#70dde5" stroke-width="3"/>
+<path d="m216 156 19 13-7 22h-24l-7-22z" fill="#142f40"/><path d="M216 133v23m-42 11 23 2m38 0 23-2m-54 24-13 20m37-20 13 20" fill="none" stroke="#142f40" stroke-width="4" stroke-linecap="round"/>
+<path d="M178 157l12-4 4-12m60 16-12-4-4-12m-55 58 8-5m51 5-8-5" stroke="#142f40" stroke-width="4" fill="none" stroke-linecap="round"/>
+<!-- EDO custom geometric letters, outlined path rather than font dependency. -->
+<path transform="translate(19 0) scale(.86 1)" d="M159 233h36v9h-25v9h22v9h-22v10h25v9h-36ZM203 233h20c15 0 23 9 23 23s-8 23-23 23h-20zm11 9v28h8c9 0 13-5 13-14s-4-14-13-14Z M255 256c0-16 10-24 23-24s23 8 23 24-10 24-23 24-23-8-23-24zm11 0c0 10 5 15 12 15s12-5 12-15-5-15-12-15-12 5-12 15z" fill="url(#steel)" fill-rule="evenodd"/>
+<path d="M190 294h52" stroke="url(#edge)" stroke-width="4" stroke-linecap="round"/>
+</svg>

@@ -6,6 +6,52 @@ const Career=preload("res://scripts/career.gd")
 const League=preload("res://scripts/league.gd")
 const Competitions=preload("res://scripts/competitions.gd")
 const Profile=preload("res://scripts/profile.gd")
+const Player=preload("res://scripts/player.gd")
+const UI_FONT=preload("res://assets/hud/fonts/Inter-Regular.ttf")
+const UI_BOLD=preload("res://assets/hud/fonts/Inter-Bold.ttf")
+const TEXT=Color("#eaf1fc")
+const MUTED=Color("#9bafc8")
+const MINT=Color("#63f1ad")
+const GREEN=Color("#1aab63")
+const ROLE_NAMES={"ST":"Santrafor","LW":"Sol kanat","RW":"Sağ kanat","CM":"Orta saha","DM":"Ön libero","LB":"Sol bek","CB":"Stoper","RB":"Sağ bek","GK":"Kaleci"}
+const STADIUM_BACKGROUND="res://assets/hud/menu_stadium.webp"
+var header:BoxContainer
+var dashboard:BoxContainer
+var portrait_view:SubViewport
+var portrait_player:CharacterBody3D
+var portrait_stage:Node3D
+var portrait_camera:Camera3D
+var portrait_key:=""
+var portrait_mask:ShaderMaterial
+var safe_margin:MarginContainer
+var menu_stack:VBoxContainer
+var base_safe_top:=14
+
+# Original vector badge for the fictional club, made from its real
+# saved name and team color; never impersonates a real club crest.
+class ClubBadge extends Control:
+	var ink:=Color("#4076a0")
+	var monogram:=""
+	func _draw()->void:
+		var s:=minf(size.x,size.y)
+		var origin:=size*0.5-Vector2.ONE*s*0.5
+		var shape:=PackedVector2Array([Vector2(.13,.09),Vector2(.87,.09),Vector2(.82,.67),Vector2(.5,.94),Vector2(.18,.67)])
+		var points:=PackedVector2Array()
+		for point in shape: points.append(origin+point*s)
+		draw_colored_polygon(points,ink.darkened(.17))
+		var inside:=PackedVector2Array()
+		for point in shape: inside.append(origin+Vector2(.5,.5)*s+(point-Vector2(.5,.5))*s*.80)
+		draw_colored_polygon(inside,ink)
+		var line:=points.duplicate()
+		line.append(points[0])
+		draw_polyline(line,Color("#dce7f6"),maxf(1,s*.025),true)
+		draw_line(origin+Vector2(.24,.24)*s,origin+Vector2(.76,.24)*s,Color("#ffffff70"),maxf(1,s*.022),true)
+		var font:=get_theme_default_font()
+		var px:=roundi(s*.245)
+		var label_size:=font.get_string_size(monogram,HORIZONTAL_ALIGNMENT_LEFT,-1,px)
+		draw_string(font,Vector2(size.x*.5-label_size.x*.5,size.y*.55),monogram,HORIZONTAL_ALIGNMENT_LEFT,-1,px,Color.WHITE)
+		draw_line(origin+Vector2(.36,.68)*s,origin+Vector2(.64,.68)*s,Color("#ffffff70"),maxf(1,s*.022),true)
+
 var content:VBoxContainer
 var info:Label
 var scroll:ScrollContainer
@@ -19,114 +65,331 @@ func _ready() -> void:
 		SceneLoading.open.call_deferred(get_tree(),"res://creator.tscn")
 		return
 	Career.ensure()
+	theme=preload("res://assets/hud/broadcast_theme.tres").duplicate()
 	var bg:=ColorRect.new()
-	bg.color=Color("#0a1823")
+	bg.name="CareerStadiumFallback"
+	bg.color=Color("#07121f")
+	bg.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
 	bg.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	if ResourceLoader.exists(STADIUM_BACKGROUND):
+		var picture:=TextureRect.new()
+		picture.name="CareerStadiumBackdrop"
+		picture.texture=load(STADIUM_BACKGROUND)
+		picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		picture.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		add_child(picture)
+		picture.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	var dim:=ColorRect.new()
+	dim.color=Color(0.027,0.065,0.12,0.66)
+	dim.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	add_child(dim)
+	dim.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	var margin:=MarginContainer.new()
+	safe_margin=margin
+	margin.name="CareerSafeArea"
 	add_child(margin)
 	margin.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	var inset:=32
+	var inset:=22
+	var safe_top:=14
+	var safe_bottom:=12
 	if OS.get_name()=="Android":
 		var safe:=DisplayServer.get_display_safe_area()
 		var screen:=DisplayServer.screen_get_size()
 		if screen.x>0 and safe.size.x>0:
 			inset=maxi(inset,ceili(maxi(safe.position.x,screen.x-safe.end.x)*size.x/screen.x)+12)
+		if screen.y>0 and safe.size.y>0:
+			safe_top=maxi(safe_top,ceili(safe.position.y*size.y/screen.y)+6)
+			safe_bottom=maxi(safe_bottom,ceili((screen.y-safe.end.y)*size.y/screen.y)+6)
 	for side in ["left","right"]:
 		margin.add_theme_constant_override("margin_"+side,inset)
-	margin.add_theme_constant_override("margin_top",18)
-	margin.add_theme_constant_override("margin_bottom",18)
+	base_safe_top=safe_top
+	margin.add_theme_constant_override("margin_top",safe_top)
+	margin.add_theme_constant_override("margin_bottom",safe_bottom)
+	var stack:=VBoxContainer.new()
+	menu_stack=stack
+	stack.add_theme_constant_override("separation",12)
+	margin.add_child(stack)
+	var header_card:=PanelContainer.new()
+	header_card.name="CareerHeader"
+	header_card.add_theme_stylebox_override("panel",glass(10,Color(0.055,0.105,0.18,0.94)))
+	stack.add_child(header_card)
+	header=BoxContainer.new()
+	header.add_theme_constant_override("separation",12)
+	header_card.add_child(header)
 	scroll=ScrollContainer.new()
+	scroll.name="CareerScroll"
 	scroll.scroll_deadzone=10
+	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
-	margin.add_child(scroll)
+	stack.add_child(scroll)
 	content=VBoxContainer.new()
 	content.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	content.add_theme_constant_override("separation",12)
 	scroll.add_child(content)
-	var up:=button(self,"↑  Başa",func():scroll.scroll_vertical=0)
+	var up:=button(self,"↑ Başa",func():scroll.scroll_vertical=0)
+	up.name="CareerBackToTop"
 	up.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT)
-	up.position-=Vector2(inset+14,22)
+	up.offset_left=-float(inset+110)
+	up.offset_right=-float(inset)
+	up.offset_top=-float(safe_bottom+52)
+	up.offset_bottom=-float(safe_bottom+8)
+	up.z_index=20
+	# Keep the longstanding scene-level jump button index for native tests.
+	move_child(up,2)
 	up.hide()
 	scroll.get_v_scroll_bar().value_changed.connect(func(value):up.visible=value>120)
+	resized.connect(apply_responsive)
 	render()
 
-func label(parent:Control,value:String,px:int=19,color:=Color("#e8f4f0")) -> Label:
+func glass(padding:float=14.0,background:Color=Color(0.055,0.105,0.18,0.88))->StyleBoxFlat:
+	var style:=StyleBoxFlat.new()
+	style.bg_color=background
+	style.border_color=Color(0.43,0.58,0.77,0.42)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(13)
+	style.shadow_color=Color(0,0.02,0.06,0.3)
+	style.shadow_size=3
+	style.shadow_offset=Vector2(0,2)
+	for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]:
+		style.set_content_margin(side,padding)
+	return style
+
+func label(parent:Control,value:String,px:int=16,color:Color=TEXT)->Label:
 	var l:=Label.new()
 	l.text=value
+	l.add_theme_font_override("font",UI_BOLD if px>=20 else UI_FONT)
 	l.add_theme_font_size_override("font_size",px)
-	l.modulate=color
+	l.add_theme_color_override("font_color",color)
 	l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	parent.add_child(l)
 	return l
 
-func button(parent:Control,value:String,callback:Callable,primary:bool=false) -> Button:
+func button(parent:Control,value:String,callback:Callable,primary:bool=false)->Button:
 	var b:=Button.new()
 	b.text=value
-	b.custom_minimum_size=Vector2(0,44)
-	b.add_theme_font_size_override("font_size",19)
+	b.custom_minimum_size=Vector2(0,40)
+	b.add_theme_font_override("font",UI_BOLD if primary else UI_FONT)
+	b.add_theme_font_size_override("font_size",16)
 	b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	for state in ["normal","hover","pressed"]:
+	for state in ["normal","hover","pressed","disabled","focus"]:
 		var style:=StyleBoxFlat.new()
-		style.bg_color=(Color("#147e69") if state=="normal" else Color("#22a186")) if primary else (Color("#1d3341") if state=="normal" else Color("#2c4f5e"))
-		style.set_corner_radius_all(9)
-		style.content_margin_left=14
-		style.content_margin_right=14
+		style.bg_color=(Color("#159b57") if state=="normal" else Color("#21b76b")) if primary else (Color("#172b42") if state=="normal" else Color("#253e58"))
+		if state=="disabled": style.bg_color=Color("#233346")
+		if state=="focus": style.bg_color=Color.TRANSPARENT
+		style.border_color=Color("#62d99e91") if primary else Color("#667e9c75")
+		style.set_border_width_all(1 if state!="focus" else 2)
+		style.set_corner_radius_all(8)
+		style.content_margin_left=10
+		style.content_margin_right=10
+		style.content_margin_top=5
+		style.content_margin_bottom=5
 		b.add_theme_stylebox_override(state,style)
+	b.add_theme_color_override("font_color",Color.WHITE)
+	b.add_theme_color_override("font_disabled_color",Color("#899aab"))
 	b.pressed.connect(callback)
 	parent.add_child(b)
 	return b
 
-func panel(parent:Control,weight:float=1.0) -> VBoxContainer:
+func panel(parent:Control,weight:float=1.0,padding:float=14.0,subtle:bool=false)->VBoxContainer:
 	var box:=PanelContainer.new()
 	box.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	box.size_flags_stretch_ratio=weight
-	var style:=StyleBoxFlat.new()
-	style.bg_color=Color("#142936")
-	style.set_corner_radius_all(12)
-	for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]:
-		style.set_content_margin(side,14)
-	box.add_theme_stylebox_override("panel",style)
+	box.add_theme_stylebox_override("panel",glass(padding,Color(0.035,0.075,0.135,0.67) if subtle else Color(0.055,0.105,0.18,0.9)))
 	parent.add_child(box)
 	var col:=VBoxContainer.new()
-	col.add_theme_constant_override("separation",8)
+	col.add_theme_constant_override("separation",7)
 	box.add_child(col)
 	return col
 
-func render() -> void:
-	section_links.clear()
-	for child in content.get_children():
-		content.remove_child(child)
-		child.queue_free()
-	var d:=Career.current
-	var p:=Career.effective_profile(Profile.current,d)
-	var top:=HBoxContainer.new()
-	content.add_child(top)
-	var title:=label(top,"KARİYERİM",29)
-	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	button(top,"Kariyer seç",select_slot).size_flags_horizontal=Control.SIZE_SHRINK_END
-	var edit:=button(top,"Futbolcum",func():SceneLoading.open(get_tree(),"res://creator.tscn"))
-	edit.size_flags_horizontal=Control.SIZE_SHRINK_END
-	var nav:=HBoxContainer.new()
-	nav.add_theme_constant_override("separation",8)
-	content.add_child(nav)
-	for item in [["training","Antrenman"],["journey","Kariyer günlüğü"]]:
-		var shortcut:=button(nav,item[1],jump_to.bind(item[0]))
-		shortcut.name="CareerJump"+str(item[0]).capitalize()
-	if d.stage=="professional":
-		var shortcut:=button(nav,"Transfer" if d.league.finished else "Lig tablosu",jump_to.bind("market" if d.league.finished else "league"))
-		shortcut.name="CareerJumpMarket"
+func section(parent:Control,title:String)->Label:
+	return label(parent,title,14,MINT)
+
+func divider(parent:Control)->void:
+	var line:=ColorRect.new()
+	line.color=Color("#617e9e45")
+	line.custom_minimum_size.y=1
+	line.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	parent.add_child(line)
+
+func meter(parent:Control,value:float,maximum:float,fill:Color=MINT)->ProgressBar:
+	var bar:=ProgressBar.new()
+	bar.max_value=maxf(1.0,maximum)
+	bar.value=value
+	bar.show_percentage=false
+	bar.custom_minimum_size.y=8
+	var base:=StyleBoxFlat.new()
+	base.bg_color=Color("#233751")
+	base.set_corner_radius_all(4)
+	var accent:=StyleBoxFlat.new()
+	accent.bg_color=fill
+	accent.set_corner_radius_all(4)
+	bar.add_theme_stylebox_override("background",base)
+	bar.add_theme_stylebox_override("fill",accent)
+	parent.add_child(bar)
+	return bar
+
+func metric(parent:Control,value:String,title:String)->void:
+	var cell:=panel(parent,1,6,true)
+	var amount:=label(cell,value,22,TEXT)
+	amount.autowrap_mode=TextServer.AUTOWRAP_OFF
+	amount.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	var caption:=label(cell,title,13,MUTED)
+	caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+
+func pair_labels(parent:Control,caption:String,value:String)->void:
 	var row:=HBoxContainer.new()
-	row.add_theme_constant_override("separation",14)
-	content.add_child(row)
+	row.add_theme_constant_override("separation",6)
+	parent.add_child(row)
+	var left:=label(row,caption,14,MUTED)
+	left.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var right:=label(row,value,15,TEXT)
+	right.autowrap_mode=TextServer.AUTOWRAP_OFF
+	right.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+
+func badge(parent:Control,club_data:Dictionary,extent:float=58)->ClubBadge:
+	var crest:=ClubBadge.new()
+	var short_name:=str(club_data.get("short",""))
+	if short_name.is_empty():
+		var words:=str(club_data.get("name","")).split(" ",false)
+		for word in words:
+			if short_name.length()<3 and not word.is_empty(): short_name+=word.left(1).to_upper()
+		if short_name.length()==1: short_name=str(club_data.get("name","")).left(3).to_upper()
+	crest.monogram=short_name
+	crest.ink=Color(str(club_data.get("color","#4076a0")))
+	crest.custom_minimum_size=Vector2.ONE*extent
+	crest.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+	crest.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	crest.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	parent.add_child(crest)
+	return crest
+
+func build_portrait(p:Dictionary,club_data:Dictionary)->void:
+	var key:="%s:%s:%s:%s:%s:%s:%s:%s:%s"%[p.get("face"),p.get("skin"),p.get("hair"),p.get("hair_color"),p.get("height"),p.get("weight"),p.get("role"),p.get("number"),club_data.get("id","")]
+	if is_instance_valid(portrait_view) and key==portrait_key: return
+	portrait_key=key
+	if not is_instance_valid(portrait_view):
+		portrait_view=SubViewport.new()
+		portrait_view.name="CareerPortraitRender"
+		portrait_view.own_world_3d=true
+		portrait_view.size=Vector2i(256,256)
+		portrait_view.render_target_update_mode=SubViewport.UPDATE_DISABLED
+		add_child(portrait_view)
+		portrait_stage=Node3D.new()
+		portrait_view.add_child(portrait_stage)
+		var world:=WorldEnvironment.new()
+		var env:=Environment.new()
+		env.background_mode=Environment.BG_COLOR
+		env.background_color=Color("#20334d")
+		env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_color=Color("#e5e9f8")
+		env.ambient_light_energy=0.85
+		world.environment=env
+		portrait_stage.add_child(world)
+		var light:=DirectionalLight3D.new()
+		light.rotation_degrees=Vector3(-32,145,0)
+		light.light_energy=1.25
+		portrait_stage.add_child(light)
+		portrait_camera=Camera3D.new()
+		portrait_camera.projection=Camera3D.PROJECTION_ORTHOGONAL
+		portrait_stage.add_child(portrait_camera)
+		portrait_camera.current=true
+		var shader:=Shader.new()
+		shader.code="shader_type canvas_item; void fragment(){vec4 px=texture(TEXTURE,UV);float mask=1.0-smoothstep(0.485,0.5,length(UV-vec2(0.5)));COLOR=vec4(px.rgb,px.a*mask);}"
+		portrait_mask=ShaderMaterial.new()
+		portrait_mask.shader=shader
+	if is_instance_valid(portrait_player):
+		portrait_stage.remove_child(portrait_player)
+		portrait_player.queue_free()
+	portrait_player=Player.new()
+	portrait_player.setup(0,Vector3.ZERO,p.get("role","ST")=="GK",int(p.get("number",9)),Profile.clean(p),Color(str(club_data.get("color","#2982c9"))))
+	portrait_stage.add_child(portrait_player)
+	portrait_player.collision_layer=0
+	portrait_player.collision_mask=0
+	portrait_player.rotation.y=PI
+	var stature:=float(p.get("height",178))/178.0
+	portrait_camera.size=0.70*stature
+	portrait_camera.position=Vector3(0,1.54*stature,2.0)
+	portrait_camera.look_at(Vector3(0,1.54*stature,0))
+	portrait_view.render_target_update_mode=SubViewport.UPDATE_ONCE
+
+func avatar(parent:Control,extent:float)->TextureRect:
+	var image:=TextureRect.new()
+	image.texture=portrait_view.get_texture()
+	image.material=portrait_mask
+	image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	image.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	image.custom_minimum_size=Vector2.ONE*extent
+	image.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+	image.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	image.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	parent.add_child(image)
+	return image
+
+func apply_responsive()->void:
+	var width:=size.x
+	if width<=0 and get_viewport()!=null: width=get_viewport_rect().size.x
+	if is_instance_valid(header): header.vertical=width<900
+	if is_instance_valid(dashboard):
+		dashboard.vertical=width<790
+		dashboard.custom_minimum_size.y=maxf(0.0,size.y*.736) if not dashboard.vertical else 0.0
+	if is_instance_valid(safe_margin):
+		safe_margin.add_theme_constant_override("margin_top",base_safe_top+roundi(clampf((size.y-576.0)*0.18,0.0,34.0)))
+	if is_instance_valid(menu_stack):
+		menu_stack.add_theme_constant_override("separation",12+roundi(clampf((size.y-576.0)*0.065,0.0,12.0)))
+
+func navigation_button(parent:Control,title:String,callback:Callable,id:String)->Button:
+	var nav:=button(parent,title,callback)
+	nav.name=id
+	nav.add_theme_font_size_override("font_size",14)
+	nav.custom_minimum_size.y=36
+	nav.size_flags_horizontal=Control.SIZE_SHRINK_END
+	return nav
+
+func render_header(p:Dictionary,d:Dictionary,c:Dictionary)->void:
+	for child in header.get_children():
+		header.remove_child(child)
+		child.queue_free()
+	var identity:=HBoxContainer.new()
+	identity.name="CareerHeaderIdentity"
+	identity.add_theme_constant_override("separation",10)
+	identity.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	identity.size_flags_stretch_ratio=0.72
+	header.add_child(identity)
+	avatar(identity,44).name="CareerHeaderAvatar"
+	var words:=VBoxContainer.new()
+	words.add_theme_constant_override("separation",0)
+	words.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	identity.add_child(words)
+	label(words,"KARİYERİM",24,TEXT)
+	var club_text:=str(c.get("name","Akademi seç"))
+	label(words,str(p.first)+" "+str(p.last)+"  •  "+club_text,14,MUTED)
+	var nav:=HFlowContainer.new()
+	nav.name="CareerNavigation"
+	nav.add_theme_constant_override("h_separation",6)
+	nav.add_theme_constant_override("v_separation",6)
+	nav.alignment=FlowContainer.ALIGNMENT_END
+	nav.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	nav.size_flags_stretch_ratio=1.8
+	header.add_child(nav)
+	navigation_button(nav,"Antrenman",jump_to.bind("training"),"CareerJumpTraining")
+	navigation_button(nav,"Kariyer Günlüğü",jump_to.bind("journey"),"CareerJumpJourney")
+	var league_btn:=navigation_button(nav,"Lig Tablosu",jump_to.bind("league"),"CareerJumpMarket")
+	league_btn.disabled=d.stage!="professional"
+	navigation_button(nav,"Futbolcum",func():SceneLoading.open(get_tree(),"res://creator.tscn"),"CareerEditProfile")
+	navigation_button(nav,"Kariyer Seç",select_slot,"CareerSelectSlot")
+
+func atmosphere_settings(parent:Control)->void:
 	var atmosphere_row:=HBoxContainer.new()
-	atmosphere_row.add_theme_constant_override("separation",14)
-	content.add_child(atmosphere_row)
-	var atmosphere_label:=label(atmosphere_row,"Sonraki maç atmosferi",18,Color("#adc5cd"))
+	atmosphere_row.add_theme_constant_override("separation",12)
+	parent.add_child(atmosphere_row)
+	var atmosphere_label:=label(atmosphere_row,"Sonraki maç atmosferi",16,MUTED)
+	atmosphere_label.mouse_filter=Control.MOUSE_FILTER_PASS
 	atmosphere_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var atmosphere_choice:=OptionButton.new()
 	atmosphere_choice.name="CareerMatchAtmosphere"
-	atmosphere_choice.custom_minimum_size=Vector2(200,42)
+	atmosphere_choice.custom_minimum_size=Vector2(170,40)
 	for atmosphere_label_text in ControlPreferences.ATMOSPHERE_LABELS:
 		atmosphere_choice.add_item(atmosphere_label_text)
 	atmosphere_choice.select(ControlPreferences.ATMOSPHERE_MODES.find(ControlPreferences.get_atmosphere()))
@@ -139,52 +402,92 @@ func render() -> void:
 		else:
 			atmosphere_label.text="Sonraki maç atmosferi"
 	)
-	var left:=panel(row,0.85)
-	var middle:=panel(row,1.15)
-	var right:=panel(row,1.0)
-	label(left,p.first+" "+p.last,24)
-	label(left,"%s  •  %d yaş  •  #%d" % [p.role,p.age,p.number],17,Color("#adc5cd"))
-	label(left,"%d GEN" % Profile.rating(p),27,Color("#72eac3"))
-	label(left,"Seviye %d • %d gelişim puanı" % [d.level,d.skill_points],17,Color("#72eac3"))
-	var xp_bar:=ProgressBar.new()
-	xp_bar.max_value=Career.xp_goal(d.level)
-	xp_bar.value=xp_bar.max_value if d.level>=99 else d.xp
-	xp_bar.show_percentage=false
-	xp_bar.custom_minimum_size.y=9
-	left.add_child(xp_bar)
-	label(left,"XP %d / %d" % [d.xp,Career.xp_goal(d.level)] if d.level<99 else "Azami seviye",16)
-	label(left,"Teknik direktör güveni   %d / 100" % d.trust,17)
-	var bar:=ProgressBar.new()
-	bar.max_value=100
-	bar.value=d.trust
-	bar.show_percentage=false
-	bar.custom_minimum_size.y=10
-	left.add_child(bar)
+
+func render() -> void:
+	section_links.clear()
+	for child in content.get_children():
+		content.remove_child(child)
+		child.queue_free()
+	var d:=Career.current
+	var p:=Career.effective_profile(Profile.current,d)
+	var c:=Career.club(d.club)
+	build_portrait(p,c)
+	render_header(p,d,c)
+	dashboard=BoxContainer.new()
+	dashboard.name="CareerDashboard"
+	dashboard.add_theme_constant_override("separation",12)
+	content.add_child(dashboard)
+	var left:=panel(dashboard,1,12)
+	left.get_parent().name="CareerProfileCard"
+	left.add_theme_constant_override("separation",5)
+	var middle:=panel(dashboard,1,12)
+	middle.get_parent().name="CareerClubCard"
+	middle.add_theme_constant_override("separation",5)
+	var right:=panel(dashboard,1,12)
+	right.get_parent().name="CareerEvaluationCard"
+	right.add_theme_constant_override("separation",5)
+	section(left,"FUTBOLCUM")
+	var player_row:=HBoxContainer.new()
+	player_row.add_theme_constant_override("separation",10)
+	left.add_child(player_row)
+	avatar(player_row,80).name="CareerPlayerAvatar"
+	var player_labels:=VBoxContainer.new()
+	player_labels.add_theme_constant_override("separation",3)
+	player_labels.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	player_row.add_child(player_labels)
+	label(player_labels,p.first+" "+p.last,22,TEXT)
+	label(player_labels,"%s • %d yaş • #%d" % [ROLE_NAMES.get(p.role,p.role),p.age,p.number],14,MUTED)
+	label(player_labels,"%d GEN" % Profile.rating(p),27,MINT).name="CareerOverall"
+	divider(left)
+	pair_labels(left,"Seviye %d" % d.level,"%d gelişim puanı" % d.skill_points)
+	var xp_bar:=meter(left,Career.xp_goal(d.level) if d.level>=99 else d.xp,Career.xp_goal(d.level),Color("#50cdb6"))
+	xp_bar.name="CareerXPBar"
+	label(left,"XP %d / %d" % [d.xp,Career.xp_goal(d.level)] if d.level<99 else "Azami seviye",13,MUTED)
+	pair_labels(left,"Teknik direktör güveni","%d / 100" % d.trust)
+	meter(left,d.trust,100,Color("#46da8a")).name="CareerTrustBar"
 	var state:=Career.selection(d)
 	var status:String={"trial":"Altyapı / seçme","offer":"Sözleşme teklifi","starter":"İlk 11","bench":"Yedek kulübesi","reserve":"Rezerv kadro"}[state]
-	label(left,status,20,Color("#72eac3"))
+	var lineup:=panel(left,1,7,true)
+	pair_labels(lineup,"Kadro durumu",status)
 	if d.stage=="professional":
 		var comp:=Career.RoleForm.competition(d,str(p.role))
-		label(left,"Forma rekabeti: %d / %d" % [comp.score,comp.required if comp.uses_form else 65],17,Color("#72eac3"))
-		label(left,"Son %d maç mevki formu: %d/100" % [comp.samples,comp.form] if comp.uses_form else "Yeni mevki formu: %d / 3 maç" % comp.samples,16,Color("#adc5cd"))
-	label(left,"Pro. maç %d  •  Gol %d  •  Asist %d" % [d.matches,d.goals,d.assists],16)
+		pair_labels(lineup,"Forma rekabeti","%d / %d" % [comp.score,comp.required if comp.uses_form else 65])
+		label(lineup,"Son %d maç formu: %d/100" % [comp.samples,comp.form] if comp.uses_form else "Yeni mevki formu: %d / 3 maç" % comp.samples,13,MUTED)
+	var stats:=HBoxContainer.new()
+	stats.add_theme_constant_override("separation",6)
+	left.add_child(stats)
+	metric(stats,str(d.matches),"Pro. maç")
+	metric(stats,str(d.goals),"Gol")
+	metric(stats,str(d.assists),"Asist")
 	if d.stage=="professional":
-		label(left,"Soğukkanlılık %d / 100 • Sakatlık riski %d%%" % [d.composure,roundi(float(d.injury_risk)*100)],16)
-		label(left,"Oyun içi bakiye: ₺%d" % d.wallet,18,Color("#72eac3"))
-		label(left,"Piyasa değeri: ₺%d" % Career.market_value(Profile.current,d),16)
-	var c:=Career.club(d.club)
+		label(left,"Soğukkanlılık %d/100 • Sakatlık riski %d%%" % [d.composure,roundi(float(d.injury_risk)*100)],13,MUTED)
+		pair_labels(left,"Oyun içi bakiye","₺%d" % d.wallet)
+		pair_labels(left,"Piyasa değeri","₺%d" % Career.market_value(Profile.current,d))
+	section(middle,"KULÜBÜM")
 	if c.is_empty():
 		label(middle,"Akademini seç",23)
 	else:
-		label(middle,c.name,23)
+		var club_row:=HBoxContainer.new()
+		club_row.add_theme_constant_override("separation",10)
+		middle.add_child(club_row)
+		badge(club_row,c,61).name="CareerClubBadge"
+		var club_words:=VBoxContainer.new()
+		club_words.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		club_words.add_theme_constant_override("separation",3)
+		club_row.add_child(club_words)
+		label(club_words,c.name,23,TEXT)
+		label(club_words,str(c.get("level","Kulüp")),14,MUTED)
+		divider(middle)
 	if d.stage=="academy":
-		label(middle,"Seçmeler",20,Color("#72eac3"))
+		section(middle,"SEÇMELER")
 		for club in Career.CLUBS:
 			var chosen:bool=d.club==club.id
 			button(middle,("✓ " if chosen else "")+club.name+" • "+str(club.threshold),func():if_choose(club.id),chosen)
 		if not c.is_empty():
 			label(middle,"Seçme: %d / 2  •  Gerekli ort. %.2f" % [d.trial_count,c.threshold],16)
-			var trial_button:=button(middle,"Maça devam et" if Career.session.has("resume") else "Seçme maçına çık",launch,true)
+			var trial_button:=button(middle,"MAÇA DEVAM ET" if Career.session.has("resume") else "SEÇME MAÇINA ÇIK",launch,true)
+			trial_button.name="CareerMatchPrimary"
+			trial_button.custom_minimum_size.y=48
 			trial_button.disabled=not d.story_pending.is_empty() and not Career.session.has("resume")
 			if d.story_pending.get("kind","")=="injury":
 				label(middle,"SAĞLIK KARARI: Hafif sakatlık",20,Color("#ffcf83"))
@@ -200,21 +503,60 @@ func render() -> void:
 	elif d.stage=="offer":
 		label(middle,"İlk profesyonel sözleşme",20,Color("#72eac3"))
 		label(middle,"1 sezon\nAylık oyun içi maaş: ₺%d" % c.salary,20)
-		button(middle,"Sözleşmeyi imzala",accept,true)
+		button(middle,"SÖZLEŞMEYİ İMZALA",accept,true).name="CareerMatchPrimary"
 	else:
-		label(middle,"Sözleşme: %d sezon • ₺%d / ay" % [d.contract.get("seasons",1),d.contract.get("salary",0)],17)
-		label(middle,"Kadro: güven + son beş mevki performansı; 3 ölçümlü maçtan sonra forma rekabeti devreye girer. 30 altı güven: rezerv.",17,Color("#adc5cd"))
-		if d.league.finished:
-			label(middle,"Sezon tamamlandı",22,Color("#72eac3"))
-			label(middle,"Transfer dönemi açıldı. Aşağıdaki sözleşme tekliflerinden birini seç.",17,Color("#72eac3"))
+		pair_labels(middle,"Sözleşme","%d sezon • ₺%d/ay" % [d.contract.get("seasons",1),d.contract.get("salary",0)])
+		if d.league.finished and not Career.session.has("resume"):
+			section(middle,"SEZON SONU")
+			label(middle,"Sezon tamamlandı",22,MINT)
+			label(middle,"Transfer dönemi açıldı. Sözleşme tekliflerini değerlendirebilirsin.",16,MUTED)
+			button(middle,"TRANSFER TEKLİFLERİ",jump_to.bind("market"),true).name="CareerMatchPrimary"
 		else:
-			var fixture:=League.next_fixture(d.league,d.club)
-			var enemy:=League.opponent(fixture.get("opponent",""))
-			label(middle,"Hafta %d / 14 • %s" % [fixture.get("week",1),"Ev sahibi" if fixture.get("home",true) else "Deplasman"],17)
-			label(middle,"Rakip: "+str(enemy.get("name","")),20,Color("#72eac3"))
-			label(middle,"Rezerv maçları yalnızca teknik direktör güvenini etkiler." if state=="reserve" else "Sonuç doğrudan lig tablosuna işlenir.",16)
-			var match_button:=button(middle,"Maça devam et" if Career.session.has("resume") else ("Sıradaki maça çık" if state!="reserve" else "Rezerv maçına çık"),launch,true)
-			match_button.disabled=not d.story_pending.is_empty() and not Career.session.has("resume")
+			var resume:=Career.session.has("resume")
+			var fixture:Dictionary=Career.session if resume else League.next_fixture(d.league,d.club)
+			var enemy:=League.opponent(str(fixture.get("opponent","")))
+			var opponent_label:=str(fixture.get("opponent_name",enemy.get("name","")))
+			var is_reserve:bool=state=="reserve" if not resume else fixture.get("kind","")=="reserve"
+			var fixture_card:=panel(middle,1,8,true)
+			fixture_card.get_parent().name="CareerNextFixture"
+			section(fixture_card,"DEVAM EDEN MAÇ" if resume else "SIRADAKİ MAÇ")
+			var duel:=HBoxContainer.new()
+			duel.add_theme_constant_override("separation",8)
+			fixture_card.add_child(duel)
+			var match_club:=c
+			if fixture.get("kind","")=="national":
+				match_club={"name":str(fixture.get("country",p.country)),"color":str(fixture.get("self_color",c.get("color","#2982c9")))}
+			badge(duel,match_club,34)
+			var versus:=label(duel,"VS",15,MUTED)
+			versus.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+			versus.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			if not opponent_label.is_empty():
+				var opponent_data:=enemy.duplicate()
+				opponent_data["name"]=opponent_label
+				opponent_data["color"]=str(fixture.get("enemy_color",enemy.get("color","#9baec4")))
+				badge(duel,opponent_data,34)
+			elif is_reserve:
+				label(duel,"Rezerv",16,TEXT)
+			var opponent_text:=label(fixture_card,"Rezerv takımı" if is_reserve else ("Rakip: "+opponent_label if not opponent_label.is_empty() else "Rakip bilgisi yok"),18,TEXT)
+			opponent_text.name="CareerFixtureOpponent"
+			opponent_text.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+			var match_context:=""
+			if not is_reserve:
+				if fixture.has("label"):
+					match_context=str(fixture.label)
+				elif fixture.has("week"):
+					match_context="Hafta %d / %d • %s" % [fixture.week,League.WEEKS,"Ev sahibi" if fixture.get("home",true) else "Deplasman"]
+			if match_context.is_empty():
+				match_context="Forma rekabeti" if is_reserve else "Maç oturumu"
+			var context_label:=label(fixture_card,match_context,14,MUTED)
+			context_label.name="CareerFixtureContext"
+			context_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+			var match_button:=button(middle,"REZERV MAÇINA ÇIK" if is_reserve and not resume else "MAÇA DEVAM ET",launch,true)
+			match_button.name="CareerMatchPrimary"
+			match_button.custom_minimum_size.y=49
+			match_button.add_theme_font_size_override("font_size",18)
+			match_button.disabled=not d.story_pending.is_empty() and not resume
+			label(middle,"Rezerv maçları teknik direktör güvenini etkiler." if is_reserve else ("Kaldığın maçtan devam et." if resume else "Sonuç doğrudan lig tablosuna işlenir."),13,MUTED)
 			if d.story_pending.get("kind","")=="injury":
 				label(middle,"SAĞLIK KARARI: Hafif sakatlık",20,Color("#ffcf83"))
 				label(middle,"Dinlenirsen lig maçı sensiz simüle edilir. Oynarsan geçici olarak hız, fizik ve dayanıklılık düşer; risk artar.",16)
@@ -228,42 +570,63 @@ func render() -> void:
 			if not d.story_tactic.is_empty():
 				label(middle,"Maç hedefi: "+("Baskıda kilit pas" if d.story_tactic=="risk" else "En az 3 pas, %75 isabet ve en fazla 1 kayıp"),16,Color("#72eac3"))
 	if d.stage!="offer" and not c.is_empty() and (d.stage=="academy" or not d.league.get("finished",false)):
-		var task:=Career.RoleForm.assignment(str(p.role),state)
-		var coach_task:=label(middle,"TEKNİK DİREKTÖR • "+str(task.title),18,Color("#72eac3"))
+		var task:=Career.RoleForm.assignment(str(p.role),str(Career.session.get("kind",state)) if Career.session.has("resume") else state)
+		var objective_card:=panel(middle,1,10,true)
+		section(objective_card,"TEKNİK DİREKTÖR GÖREVİ")
+		var coach_task:=label(objective_card,str(task.title),17,TEXT)
 		coach_task.name="CareerRoleTask"
-		label(middle,"%s: %d • Pozisyon kalitesi: ≥%d/100" % [task.metric,task.target,task.zone],16,Color("#adc5cd"))
-	label(right,"Son değerlendirme",21)
+		label(objective_card,"%s: %d • Pozisyon kalitesi: ≥%d/100" % [task.metric,task.target,task.zone],14,MUTED)
+	section(right,"SON DEĞERLENDİRME")
 	if d.last.is_empty():
-		label(right,"Henüz tamamlanmış maç yok.",17,Color("#adc5cd"))
+		label(right,"Henüz tamamlanmış maç yok.",20,TEXT)
+		label(right,"Maçını tamamladığında performansın, pozisyon puanın ve teknik direktör yorumu burada görünecek.",16,MUTED)
 	else:
 		var e:Dictionary=d.last.stats
-		label(right,"%.1f / 10   •   %d - %d" % [d.last.rating,d.last.score[0],d.last.score[1]],26,Color("#72eac3"))
-		label(right,"%d dk • Gol %d • Asist %d" % [roundi(float(e.seconds)*90/240),e.goals,e.assists],17)
-		label(right,"Pas %d/%d • Şut %d" % [e.pass_completed,e.pass_attempts,e.shots],17)
-		label(right,"Top kazanma %d • Kayıp %d" % [e.recoveries,e.losses],17)
+		var grade_row:=HBoxContainer.new()
+		grade_row.add_theme_constant_override("separation",8)
+		right.add_child(grade_row)
+		var grade:=label(grade_row,"%.1f" % d.last.rating,39,MINT)
+		grade.autowrap_mode=TextServer.AUTOWRAP_OFF
+		grade.name="CareerLastRating"
+		grade_row.add_child(VSeparator.new())
+		var result_words:=VBoxContainer.new()
+		result_words.add_theme_constant_override("separation",2)
+		result_words.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		grade_row.add_child(result_words)
+		label(result_words,"MAÇ PUANI / 10",12,MUTED)
+		label(result_words,"%d - %d" % [d.last.score[0],d.last.score[1]],25,TEXT)
+		divider(right)
+		var numbers:=GridContainer.new()
+		numbers.columns=3
+		numbers.add_theme_constant_override("h_separation",6)
+		numbers.add_theme_constant_override("v_separation",6)
+		right.add_child(numbers)
+		metric(numbers,str(roundi(float(e.get("seconds",0))*90/240)),"Dk")
+		metric(numbers,str(e.get("goals",0)),"Gol")
+		metric(numbers,str(e.get("assists",0)),"Asist")
+		metric(numbers,"%d/%d"%[e.get("pass_completed",0),e.get("pass_attempts",0)],"Pas")
+		metric(numbers,str(e.get("shots",0)),"Şut")
+		metric(numbers,str(e.get("recoveries",0)),"Top kazanma")
 		var role_result:Dictionary=d.last.get("role_objective",{})
 		if not role_result.is_empty() and bool(role_result.get("measured",false)):
-			var role_label:=label(right,"Pozisyon alma: %d/100 • %s" % [role_result.position,"Görev tamamlandı" if role_result.passed else "Görev gelişiyor"],17,Color("#72eac3"))
+			var role_label:=label(right,"Pozisyon alma: %d/100 • %s" % [role_result.position,"Görev tamamlandı" if role_result.passed else "Görev gelişiyor"],14,MINT)
 			role_label.name="CareerPositionResult"
-			label(right,"%s: %d/%d • Forma puanı %d" % [role_result.metric,role_result.actual,role_result.target,role_result.points],16)
-		label(right,"Güven %+d" % d.last.trust_change,18)
-		label(right,"+%d XP • +%d gelişim puanı" % [d.last.get("xp",0),d.last.get("earned_points",0)],16,Color("#72eac3"))
-		label(right,"xG %.2f • Kilit pas %d" % [e.get("xg",0.0),e.get("key_passes",0)],16)
-		if int(e.get("pressured_passes",0))>0:
-			label(right,"Baskı altında pas %d/%d" % [e.get("pressured_completed",0),e.get("pressured_passes",0)],16)
-		if not str(d.get("coach_feedback","")).is_empty():
-			label(right,"Teknik direktör: "+str(d.coach_feedback),16,Color("#adc5cd"))
-		var penalties:Array=d.last.get("penalties",[])
-		if not penalties.is_empty():
-			label(right,"Penaltılar (simüle): %d-%d" % [penalties[0],penalties[1]],16)
-		if int(d.last.get("wages",0))+int(d.last.get("bonus",0))>0:
-			label(right,"Maaş ₺%d • Prim ₺%d" % [d.last.get("wages",0),d.last.get("bonus",0)],16,Color("#72eac3"))
+		label(right,"Güven %+d  •  +%d XP  •  +%d gelişim puanı" % [d.last.get("trust_change",0),d.last.get("xp",0),d.last.get("earned_points",0)],14,MINT)
+		label(right,"Kayıp %d • xG %.2f • Kilit pas %d" % [e.get("losses",0),e.get("xg",0.0),e.get("key_passes",0)],13,MUTED)
+		var feedback:=str(d.get("coach_feedback",""))
 		var microcard:Dictionary=d.last.get("microcard",{})
-		if not microcard.is_empty():
-			var reaction:=panel(right)
-			label(reaction,"MAÇ SONU • "+str(microcard.source),18,Color("#72eac3"))
-			label(reaction,str(microcard.context),15,Color("#adc5cd"))
-			label(reaction,str(microcard.text),16)
+		if not feedback.is_empty() or not microcard.is_empty():
+			var coach:=panel(right,1,8,true)
+			if not feedback.is_empty():
+				section(coach,"TEKNİK DİREKTÖR")
+				var feedback_preview:=label(coach,feedback,14,TEXT)
+				feedback_preview.max_lines_visible=2
+			if not microcard.is_empty():
+				if not feedback.is_empty(): divider(coach)
+				var preview:=label(coach,str(microcard.source)+" • "+str(microcard.context),13,MUTED)
+				preview.max_lines_visible=1
+	apply_responsive()
+	atmosphere_settings(content)
 	if d.stage=="professional":
 		var competitions:=panel(content)
 		label(competitions,"KUPALAR VE MİLLİ TAKIM",24)
@@ -354,6 +717,26 @@ func render() -> void:
 	var journey:=panel(content)
 	section_links["journey"]=journey.get_parent()
 	label(journey,"KARİYER YOLCULUĞU",24)
+	if not d.last.is_empty():
+		var full_review:=panel(journey,1,12,true)
+		section(full_review,"SON MAÇIN AYRINTILARI")
+		var previous_stats:Dictionary=d.last.stats
+		var previous_role:Dictionary=d.last.get("role_objective",{})
+		if not previous_role.is_empty() and bool(previous_role.get("measured",false)):
+			label(full_review,"%s: %d/%d • Forma puanı %d" % [previous_role.metric,previous_role.actual,previous_role.target,previous_role.points],16,MUTED)
+		if not str(d.get("coach_feedback","")).is_empty():
+			label(full_review,str(d.coach_feedback),16,TEXT)
+		if int(previous_stats.get("pressured_passes",0))>0:
+			label(full_review,"Baskı altında pas %d/%d" % [previous_stats.get("pressured_completed",0),previous_stats.get("pressured_passes",0)],16,MUTED)
+		var previous_penalties:Array=d.last.get("penalties",[])
+		if not previous_penalties.is_empty():
+			label(full_review,"Penaltılar (simüle): %d-%d" % [previous_penalties[0],previous_penalties[1]],16,MUTED)
+		if int(d.last.get("wages",0))+int(d.last.get("bonus",0))>0:
+			label(full_review,"Maaş ₺%d • Prim ₺%d" % [d.last.get("wages",0),d.last.get("bonus",0)],16,MUTED)
+		var last_microcard:Dictionary=d.last.get("microcard",{})
+		if not last_microcard.is_empty():
+			label(full_review,str(last_microcard.source)+" • "+str(last_microcard.context),15,MINT)
+			label(full_review,str(last_microcard.text),16,TEXT)
 	if d.milestones.is_empty():
 		label(journey,"İlk hedef: akademi seçmelerini başarıyla tamamla.",17,Color("#adc5cd"))
 	else:

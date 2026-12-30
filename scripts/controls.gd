@@ -1100,7 +1100,7 @@ func draw_profile_card()->void:
 	var rect:=profile_rect()
 	var sc:=top_scale
 	broadcast_panel(sky_label_rect(false))
-	hud_text("FUTBOL",sky_label_rect(false).get_center(),hud_font_size(19,sc),CYAN,true)
+	hud_text(str(ProjectSettings.get_setting("application/config/brand_name","FUTBOL")),sky_label_rect(false).get_center(),hud_font_size(19,sc),CYAN,true)
 	broadcast_panel(rect)
 	var avatar:=rect.position+Vector2(32,33.5)*sc
 	draw_player_avatar(avatar,21*sc)
