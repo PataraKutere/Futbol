@@ -109,3 +109,26 @@ static func set_msaa_2x(enabled:bool,path:String=FILE)->Error:
 
 static func apply_msaa(viewport:Viewport,enabled:bool)->void:
 	viewport.msaa_3d=Viewport.MSAA_2X if enabled else Viewport.MSAA_DISABLED
+
+## Render cap only, never changes a match's fixed physics step, time_scale,
+## gameplay tuning or career data. Existing saves/configs default to 60.
+const RENDER_FPS_OPTIONS:Array[int]=[60,90,120]
+const DEFAULT_RENDER_FPS:=60
+
+static func get_render_fps(path:String=FILE)->int:
+	var options:=ConfigFile.new()
+	if options.load(path)!=OK: return DEFAULT_RENDER_FPS
+	var value:Variant=options.get_value("presentation","render_fps",DEFAULT_RENDER_FPS)
+	# ConfigFile maintains typed values; malformed/fractional values are
+	# rejected rather than silently promoting old devices to a higher cap.
+	return int(value) if value is int and value in RENDER_FPS_OPTIONS else DEFAULT_RENDER_FPS
+
+static func set_render_fps(value:int,path:String=FILE)->Error:
+	if value not in RENDER_FPS_OPTIONS: return ERR_INVALID_PARAMETER
+	var options:=ConfigFile.new()
+	options.load(path)
+	options.set_value("presentation","render_fps",value)
+	return options.save(path)
+
+static func apply_render_fps(value:int)->void:
+	Engine.max_fps=value if value in RENDER_FPS_OPTIONS else DEFAULT_RENDER_FPS

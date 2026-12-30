@@ -1,0 +1,373 @@
+{
+  "scope": "isolated passfeel-only patch; before timed windup, visuals, and training integration",
+  "base_commit": "f4e60699",
+  "test_method": "Godot fixed-60 six-minute simulated match with scripted controlled footballer and 21 AI; no phone or human input. Raw receiver attribution preserved.",
+  "paired_seeds": [
+    1455,
+    1515
+  ],
+  "rows": [
+    {
+      "seed": 1455,
+      "variant": "base",
+      "loose_pct": 36.10018054719689,
+      "possession_frames": [
+        6951,
+        6852,
+        7798
+      ],
+      "pass_attempt": 103,
+      "pass_complete": 73,
+      "user_attempt": 12,
+      "user_complete": 6,
+      "timeouts": 2,
+      "intended": 67,
+      "interceptions": 14,
+      "shots": 21,
+      "score": [
+        0,
+        3
+      ],
+      "restart_awarded": {
+        "Aut": [
+          0,
+          3
+        ],
+        "Korner": [
+          1,
+          0
+        ],
+        "Santra": [
+          3,
+          1
+        ],
+        "Serbest vuru\u015f": [
+          3,
+          3
+        ],
+        "Ta\u00e7": [
+          7,
+          2
+        ]
+      }
+    },
+    {
+      "seed": 1455,
+      "variant": "candidate",
+      "loose_pct": 30.220823110041202,
+      "possession_frames": [
+        8174,
+        6899,
+        6528
+      ],
+      "pass_attempt": 88,
+      "pass_complete": 70,
+      "user_attempt": 9,
+      "user_complete": 5,
+      "timeouts": 1,
+      "intended": 69,
+      "interceptions": 15,
+      "shots": 21,
+      "score": [
+        3,
+        3
+      ],
+      "restart_awarded": {
+        "Santra": [
+          3,
+          4
+        ],
+        "Serbest vuru\u015f": [
+          2,
+          1
+        ],
+        "Ta\u00e7": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "seed": 1515,
+      "variant": "base",
+      "loose_pct": 35.641868432017034,
+      "possession_frames": [
+        7299,
+        6603,
+        7699
+      ],
+      "pass_attempt": 85,
+      "pass_complete": 63,
+      "user_attempt": 4,
+      "user_complete": 3,
+      "timeouts": 5,
+      "intended": 57,
+      "interceptions": 16,
+      "shots": 24,
+      "score": [
+        1,
+        1
+      ],
+      "restart_awarded": {
+        "Aut": [
+          1,
+          3
+        ],
+        "Korner": [
+          4,
+          0
+        ],
+        "Santra": [
+          1,
+          2
+        ],
+        "Serbest vuru\u015f": [
+          1,
+          1
+        ],
+        "Ta\u00e7": [
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "seed": 1515,
+      "variant": "candidate",
+      "loose_pct": 33.99842599879635,
+      "possession_frames": [
+        6761,
+        7496,
+        7344
+      ],
+      "pass_attempt": 71,
+      "pass_complete": 57,
+      "user_attempt": 6,
+      "user_complete": 3,
+      "timeouts": 1,
+      "intended": 54,
+      "interceptions": 12,
+      "shots": 27,
+      "score": [
+        0,
+        3
+      ],
+      "restart_awarded": {
+        "Aut": [
+          0,
+          1
+        ],
+        "Santra": [
+          3,
+          1
+        ],
+        "Serbest vuru\u015f": [
+          1,
+          2
+        ],
+        "Ta\u00e7": [
+          1,
+          0
+        ]
+      }
+    }
+  ],
+  "timeout_examples": [
+    {
+      "seed": 1455,
+      "ball": "(-3.278895, 0.106757, 24.90457)",
+      "distance": 20.8522071838379,
+      "duration": 2.11666666666667,
+      "end_ball": "(15.14242, 0.106982, 1.936021)",
+      "end_receive_v": "(4.574447, 0.0, -5.694303)",
+      "end_receiver": "(11.56616, 0.000844, 6.386592)",
+      "end_target": "(15.84187, 0.0, 1.063953)",
+      "end_v": "(6.468416, 0.0, -8.064754)",
+      "ground": true,
+      "last_gap": 5.70939636230469,
+      "last_window": 0.0137491649692109,
+      "min_gap": 1.15629136562347,
+      "receive_v": "(-0.000697, 0.0, -7.4)",
+      "receiver": 10,
+      "receiver_start": "(9.821223, 0.000799, 20.27624)",
+      "receiver_user": false,
+      "result": "timeout",
+      "sender": 4,
+      "sender_user": false,
+      "start": 83.1833333333299,
+      "team": 0,
+      "v": "(11.40956, -0.043533, -14.39761)",
+      "window": 2.11374916496921
+    },
+    {
+      "seed": 1455,
+      "ball": "(-9.646551, 0.108824, 14.6761)",
+      "distance": 5.14251232147217,
+      "duration": 1.3,
+      "end_ball": "(-9.595227, 0.10905, 25.19373)",
+      "end_receive_v": "(0.374483, 0.0, 5.807279)",
+      "end_receiver": "(-10.24024, 0.000843, 20.93999)",
+      "end_target": "(-9.562746, 0.0, 31.84977)",
+      "end_v": "(0.032166, 0.0, 6.591436)",
+      "ground": true,
+      "last_gap": 4.30236005783081,
+      "last_window": 0.0137410383038211,
+      "min_gap": 1.43446671962738,
+      "receive_v": "(2.979631, 0.0, 4.226856)",
+      "receiver": 7,
+      "receiver_start": "(-11.21786, 0.000562, 14.53886)",
+      "receiver_user": false,
+      "result": "timeout",
+      "sender": 9,
+      "sender_user": false,
+      "start": 327.083333333365,
+      "team": 1,
+      "v": "(0.064239, -0.043533, 9.862271)",
+      "window": 1.29707437163715
+    },
+    {
+      "seed": 1515,
+      "ball": "(25.77625, 0.10672, 12.87246)",
+      "distance": 16.0808067321777,
+      "duration": 1.86666666666667,
+      "end_ball": "(2.957674, 0.106946, 4.858244)",
+      "end_receive_v": "(-6.689309, 0.0, -3.164356)",
+      "end_receiver": "(6.451131, 0.000645, 6.616127)",
+      "end_target": "(1.941288, 0.0, 4.501275)",
+      "end_v": "(-9.401928, 0.0, -3.302094)",
+      "ground": true,
+      "last_gap": 3.91080498695374,
+      "last_window": 0.0154427540789973,
+      "min_gap": 2.23620891571045,
+      "receive_v": "(-2.157575, 0.0, -6.94359)",
+      "receiver": 10,
+      "receiver_start": "(13.40799, 0.000798, 17.67395)",
+      "receiver_user": false,
+      "result": "timeout",
+      "sender": 11,
+      "sender_user": false,
+      "start": 68.2499999999974,
+      "team": 0,
+      "v": "(-15.66778, -0.043533, -5.587133)",
+      "window": 1.865442754079
+    },
+    {
+      "seed": 1515,
+      "ball": "(-25.39806, 0.106194, 9.883168)",
+      "distance": 16.3430652618408,
+      "duration": 1.88333333333333,
+      "end_ball": "(-2.715642, 0.106419, 1.913402)",
+      "end_receive_v": "(6.362813, 0.0, -3.264638)",
+      "end_receiver": "(-5.158954, 0.000841, 3.304176)",
+      "end_target": "(-1.718417, 0.0, 1.563014)",
+      "end_v": "(9.226008, 0.0, -3.24168)",
+      "ground": true,
+      "last_gap": 2.81140971183777,
+      "last_window": 0.0135866090516287,
+      "min_gap": 1.85621929168701,
+      "receive_v": "(1.216483, 0.0, -7.184981)",
+      "receiver": 8,
+      "receiver_start": "(-11.8566, 0.000704, 14.7487)",
+      "receiver_user": false,
+      "result": "timeout",
+      "sender": 7,
+      "sender_user": false,
+      "start": 142.366666666672,
+      "team": 0,
+      "v": "(15.4049, -0.043533, -5.385716)",
+      "window": 1.88025327571829
+    },
+    {
+      "seed": 1515,
+      "ball": "(31.55485, 0.106857, -13.05341)",
+      "distance": 9.00492572784424,
+      "duration": 1.5,
+      "end_ball": "(24.28456, 0.107082, -27.82299)",
+      "end_receive_v": "(-3.252053, 0.0, -6.647116)",
+      "end_receiver": "(25.75878, 0.000844, -24.75847)",
+      "end_target": "(20.17255, 0.0, -36.17605)",
+      "end_v": "(-3.908971, 0.0, -7.940611)",
+      "ground": true,
+      "last_gap": 3.40067744255066,
+      "last_window": 0.0144876372049921,
+      "min_gap": 1.09529209136963,
+      "receive_v": "(2.038427, 0.0, -7.113706)",
+      "receiver": 11,
+      "receiver_start": "(26.36973, 0.000844, -14.59087)",
+      "receiver_user": false,
+      "result": "timeout",
+      "sender": 2,
+      "sender_user": false,
+      "start": 218.816666666733,
+      "team": 0,
+      "v": "(-5.999311, -0.043533, -12.33663)",
+      "window": 1.49782097053833
+    },
+    {
+      "seed": 1515,
+      "ball": "(-2.454761, 0.106734, 25.4658)",
+      "distance": 20.0181217193604,
+      "duration": 2.08333333333333,
+      "end_ball": "(14.21393, 0.106959, 2.094958)",
+      "end_receive_v": "(4.271467, 0.0, -6.016635)",
+      "end_receiver": "(10.68483, 0.000669, 7.069519)",
+      "end_target": "(14.85985, 0.0, 1.189375)",
+      "end_v": "(5.973546, 0.0, -8.37499)",
+      "ground": true,
+      "last_gap": 6.09924554824829,
+      "last_window": 0.00346824056692651,
+      "min_gap": 1.25138306617737,
+      "receive_v": "(0.023987, 0.0, -7.399961)",
+      "receiver": 10,
+      "receiver_start": "(9.205544, 0.00074, 20.78952)",
+      "receiver_user": false,
+      "result": "timeout",
+      "sender": 4,
+      "sender_user": false,
+      "start": 241.483333333418,
+      "team": 0,
+      "v": "(10.44964, -0.043533, -14.83068)",
+      "window": 2.07013490723359
+    },
+    {
+      "seed": 1515,
+      "ball": "(-10.14261, 0.107824, -14.83811)",
+      "distance": 4.86640405654907,
+      "duration": 1.28333333333333,
+      "end_ball": "(-6.838989, 0.108049, -24.57694)",
+      "end_receive_v": "(1.248657, 0.0, -6.545758)",
+      "end_receiver": "(-6.551681, 0.000844, -22.58142)",
+      "end_target": "(-5.287553, 0.0, -29.15045)",
+      "end_v": "(2.102163, 0.0, -6.197009)",
+      "ground": true,
+      "last_gap": 2.01609444618225,
+      "last_window": 0.0161219395545681,
+      "min_gap": 2.01609444618225,
+      "receive_v": "(-4.470426, 0.0, -0.892135)",
+      "receiver": 7,
+      "receiver_start": "(-6.175478, 0.000844, -15.7898)",
+      "receiver_user": false,
+      "result": "timeout",
+      "sender": 8,
+      "sender_user": false,
+      "start": 298.816666666724,
+      "team": 0,
+      "v": "(3.097236, -0.043533, -9.326123)",
+      "window": 1.28278860622124
+    }
+  ],
+  "tests": {
+    "passfeel": 12,
+    "live_ground_pass": 112,
+    "match_flow_fixed_pass": 6,
+    "first_touch": 17,
+    "boundary_priority": 28,
+    "gameplay_regression": 49,
+    "ai_progression": 5,
+    "pass_balance": 10,
+    "first_touch_lab": 7,
+    "tuning_lock": 33,
+    "live_match_failures": 0
+  },
+  "caution": "Two independent natural simulations improve all-pass accuracy/timeouts, but user-pass rate and corner/throw totals regress; do not generalize to final integrated .38 or physical phone. No counter edits. Ground pass speed profile unchanged."
+}

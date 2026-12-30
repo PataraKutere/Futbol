@@ -79,6 +79,7 @@ jobs:
           godot --headless --script res://tests/animation_bridge.gd
           godot --headless --fixed-fps 60 --script res://tests/animation_locomotion.gd
           godot --headless --fixed-fps 60 --script res://tests/contact_animation.gd
+          godot --headless --fixed-fps 60 --script res://tests/timed_kick.gd
           godot --headless --script res://tests/career_story.gd
           godot --headless --fixed-fps 60 --script res://tests/weekly_drill.gd
           godot --headless --fixed-fps 60 --script res://tests/weekly_training_modes.gd
@@ -107,10 +108,13 @@ jobs:
           godot --headless --fixed-fps 60 --script res://tests/hud_ergonomics.gd
           godot --headless --fixed-fps 60 --script res://tests/render_quality.gd
           godot --headless --fixed-fps 60 --script res://tests/graphics_preference.gd
+          godot --headless --fixed-fps 60 --script res://tests/render_fps_preference.gd
           godot --headless --fixed-fps 60 --script res://tests/set_piece_runs.gd
           godot --headless --fixed-fps 60 --script res://tests/match_diagnostics.gd
           godot --headless --fixed-fps 60 --script res://tests/pass_balance.gd
           godot --headless --fixed-fps 60 --script res://tests/live_ground_pass.gd
+          godot --headless --fixed-fps 120 --script res://tests/live_ground_pass.gd
+          godot --headless --fixed-fps 60 --script res://tests/passfeel.gd
           godot --headless --fixed-fps 60 --script res://tests/ball_visual_size.gd
           godot --headless --fixed-fps 60 --script res://tests/clearance_performance.gd
           godot --headless --fixed-fps 60 --script res://tests/first_touch.gd
@@ -135,22 +139,22 @@ jobs:
       - name: Export signed ARM64 APK
         run: |
           set -euo pipefail
-          godot --headless --export-debug Android build/FUTBOL-0.12.37.apk
-          test -s build/FUTBOL-0.12.37.apk
+          godot --headless --export-debug Android build/FUTBOL-0.12.38.apk
+          test -s build/FUTBOL-0.12.38.apk
           signer="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
           curl -fsSL --retry 3 https://github.com/PataraKutere/Futbol/releases/download/v0.6.0/FUTBOL-0.6.0.apk -o /tmp/previous.apk
-          for apk in /tmp/previous.apk build/FUTBOL-0.12.37.apk; do
+          for apk in /tmp/previous.apk build/FUTBOL-0.12.38.apk; do
             "$signer" verify --print-certs "$apk" | grep 'certificate SHA-256 digest:' > "$apk.fingerprint"
             test -s "$apk.fingerprint"
           done
-          diff /tmp/previous.apk.fingerprint build/FUTBOL-0.12.37.apk.fingerprint
+          diff /tmp/previous.apk.fingerprint build/FUTBOL-0.12.38.apk.fingerprint
           echo "Signing certificate matches 0.6.0"
-          "$signer" verify --verbose build/FUTBOL-0.12.37.apk
-          unzip -l build/FUTBOL-0.12.37.apk | grep 'lib/arm64-v8a/libgodot_android.so'
+          "$signer" verify --verbose build/FUTBOL-0.12.38.apk
+          unzip -l build/FUTBOL-0.12.38.apk | grep 'lib/arm64-v8a/libgodot_android.so'
       - uses: actions/upload-artifact@v4
         with:
-          name: FUTBOL-0.12.37-ARM64
-          path: build/FUTBOL-0.12.37.apk
+          name: FUTBOL-0.12.38-ARM64
+          path: build/FUTBOL-0.12.38.apk
       - name: Capture actual 1080p software Vulkan frames
         id: capture
         run: |
@@ -158,34 +162,34 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq xvfb mesa-vulkan-drivers
           export XDG_DATA_HOME="$RUNNER_TEMP/futbol-visual-data"
-          mkdir -p "$XDG_DATA_HOME" build/visual-0.12.37
+          mkdir -p "$XDG_DATA_HOME" build/visual-0.12.38
           export VK_ICD_FILENAMES="$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' | head -n 1)"
           test -s "$VK_ICD_FILENAMES"
           timeout 150 xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1920x1080 --script res://tests/visual_capture_017.gd 2>&1 | tee /tmp/futbol-vulkan-017.log
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error' /tmp/futbol-vulkan-017.log
-          cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_017/"*.png build/visual-0.12.37/
-          test "$(find build/visual-0.12.37 -name '*.png' | wc -l)" -eq 6
+          cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_017/"*.png build/visual-0.12.38/
+          test "$(find build/visual-0.12.38 -name '*.png' | wc -l)" -eq 6
           timeout 180 xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1920x1080 --script res://tests/visual_capture_atmospheres.gd 2>&1 | tee /tmp/futbol-vulkan-atmosphere.log
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error|ATMOSPHERE_CAPTURE (missing|failed)' /tmp/futbol-vulkan-atmosphere.log
-          cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_atmosphere/"*.png build/visual-0.12.37/
-          for mode in day sunset night; do test -s build/visual-0.12.37/$mode.png; done
-          test "$(find build/visual-0.12.37 -name '*.png' | wc -l)" -eq 9
+          cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_atmosphere/"*.png build/visual-0.12.38/
+          for mode in day sunset night; do test -s build/visual-0.12.38/$mode.png; done
+          test "$(find build/visual-0.12.38 -name '*.png' | wc -l)" -eq 9
           timeout 180 xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1920x1080 --script res://tests/visual_capture_027_hud.gd 2>&1 | tee /tmp/futbol-vulkan-hud.log
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error|VULKAN_HUD (missing|actual fixture pass rejected|screenshot save failed)' /tmp/futbol-vulkan-hud.log
-          cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_027_hud/"*.png build/visual-0.12.37/
-          test "$(find build/visual-0.12.37 -name '*.png' | wc -l)" -eq 16
+          cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_027_hud/"*.png build/visual-0.12.38/
+          test "$(find build/visual-0.12.38 -name '*.png' | wc -l)" -eq 16
           timeout 120 xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1920x1080 --script res://tests/visual_capture_037_athlete.gd 2>&1 | tee /tmp/futbol-vulkan-athlete.log
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error|VULKAN_ATHLETE (actual 1080p missing|write failed|renderer unavailable)' /tmp/futbol-vulkan-athlete.log
-          cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_037_athlete/"*.png build/visual-0.12.37/
-          test "$(find build/visual-0.12.37 -name '*.png' | wc -l)" -eq 20
+          cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_037_athlete/"*.png build/visual-0.12.38/
+          test "$(find build/visual-0.12.38 -name '*.png' | wc -l)" -eq 20
       - uses: actions/upload-artifact@v4
         if: steps.capture.outcome == 'success'
         with:
-          name: FUTBOL-0.12.37-actual-Vulkan-1080p
-          path: build/visual-0.12.37/
+          name: FUTBOL-0.12.38-actual-Vulkan-1080p
+          path: build/visual-0.12.38/
       - name: Publish test APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v0.12.37 >/dev/null 2>&1 || gh release create v0.12.37 --target "$GITHUB_SHA" --title "FUTBOL 0.12.37 Test" --notes "Pas fiziği, alıcı davranışı, animasyon, oyuncu grafikleri, saha ve HUD optimizasyonu; kayıtlar korunur." --prerelease
-          gh release upload v0.12.37 build/FUTBOL-0.12.37.apk --clobber
+          gh release view v0.12.38 >/dev/null 2>&1 || gh release create v0.12.38 --target "$GITHUB_SHA" --title "FUTBOL 0.12.38 Test" --notes "Temas zamanlaması, pas alıcısı ve ilk dokunuş, animasyon ve 60/90/120 FPS seçeneği; kayıtlar korunur." --prerelease
+          gh release upload v0.12.38 build/FUTBOL-0.12.38.apk --clobber

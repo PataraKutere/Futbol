@@ -40,6 +40,7 @@ func run()->void:
 	var before:int=m.match_passes[0]
 	check(not m.likely_offside(runner,0),"runner is onside at release")
 	check(m.try_progressive_pass(passer,-1.0),"open corridor triggers actual forward pass")
+	for frame in range(4): m.advance_kick_windup()
 	check(m.intended_receiver==runner and m.match_passes[0]==before+1,"intended runner and pass accounting")
 	check(m.last_pass_distance>9.0,"destination leads runner beyond his current position")
 	for i in range(35): await physics_frame

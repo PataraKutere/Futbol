@@ -67,7 +67,9 @@ func run()->void:
 	m.cooldown=0
 	m.touch_delay=0
 	m.held_time=0.8
-	check(m.try_progressive_pass(passer,-1.0) and m.intended_receiver==runner,"open wide x30.5 corridor is a legitimate forward pass")
+	var progressive_accepted:bool=m.try_progressive_pass(passer,-1.0)
+	for frame in range(4): m.advance_kick_windup()
+	check(progressive_accepted and m.intended_receiver==runner,"open wide x30.5 corridor is a legitimate forward pass")
 	check(is_equal_approx(m.pass_speed(18.0,0.95),Tuning.pass_speed(18.0,0.95)),"frozen pass speed unchanged")
 	m.queue_free()
 	await process_frame

@@ -125,6 +125,7 @@ func run() -> void:
 			h.touch(43,press_at,false)
 		check(h.actions.has(action),"input "+action)
 		m.queue_user_kick(action,Vector3.FORWARD,h.shot_power)
+		for frame in range(6): m.advance_kick_windup()
 		peak=0
 		for j in range(150):
 			await physics_frame
@@ -184,6 +185,7 @@ func run() -> void:
 		if variant!="NORMAL": h._input(drag)
 		h.touch(7,drag.position,false)
 		m.queue_user_kick(h.actions[0],Vector3.FORWARD,0.72)
+		for frame in range(6): m.advance_kick_windup()
 		await ticks(30)
 		paths[variant]=m.ball.position-origin
 	print("TRAJECTORIES ",paths)

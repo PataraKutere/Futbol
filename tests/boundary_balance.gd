@@ -49,7 +49,9 @@ func run()->void:
 	m.carrier=passer
 	m.cooldown=0
 	m.held_time=1.35
-	check(m.try_wide_outlet(passer,-1.0) and m.intended_receiver==wide,"real safe central pressure selects wide outlet")
+	var outlet_accepted:bool=m.try_wide_outlet(passer,-1.0)
+	for frame in range(4): m.advance_kick_windup()
+	check(outlet_accepted and m.intended_receiver==wide,"real safe central pressure selects wide outlet")
 	check(m.diagnostic_counts.wide_outlets[0]==1 and m.restart=="","outlet launches physical pass, not preassigned restart")
 	for i in range(25): await physics_frame
 	check(m.ball.position.x>4.0 and m.ball.position.x<24.0,"outlet really travels toward flank")

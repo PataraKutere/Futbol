@@ -51,6 +51,7 @@ func release(pair:Array,ai:bool)->bool:
   m.distribute(passer,-1.0)
  else:
   m.queue_user_kick("PAS",Vector3.FORWARD,0.5)
+ for tick in range(4): m.advance_kick_windup()
  return m.ground_pass_active and m.intended_receiver==receiver and m.carrier==null
 func flight(d:float,ai:bool,quality:int,range_time:Vector2)->void:
  var pair:=setup(d,ai,quality)
@@ -133,6 +134,7 @@ func run()->void:
  var driven_pair:=setup(20.0,false)
  await physics_frame
  m.queue_user_kick("SERT PAS",Vector3.FORWARD,0.5)
+ for tick in range(4): m.advance_kick_windup()
  await physics_frame
  var driven_speed:float=m.flat(m.ball.linear_velocity).length()
  check(m.ground_pass_active and m.intended_receiver==driven_pair[1],"held action executes real rolling pass")

@@ -14,6 +14,7 @@ static func slot_path(base:String,n:int)->String:
 
 func _ready()->void:
 	ControlPreferences.apply_msaa(get_viewport(),ControlPreferences.get_msaa_2x())
+	ControlPreferences.apply_render_fps(ControlPreferences.get_render_fps())
 	var bg:=ColorRect.new()
 	bg.color=Color("#091c29")
 	bg.theme=BroadcastTheme
@@ -47,6 +48,23 @@ func _ready()->void:
 	version.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	version.add_theme_color_override("font_color",Color("#6df1ca"))
 	version.add_theme_font_size_override("font_size",17)
+	var fps_choice:=OptionButton.new()
+	fps_choice.name="RenderFPSLimit"
+	fps_choice.custom_minimum_size=Vector2(116,40)
+	fps_choice.tooltip_text="Çizim FPS üst sınırı. Gerçek FPS, ekran yenileme hızı, ısınma ve donanıma bağlıdır. Fizik adımı değişmez."
+	for fps in ControlPreferences.RENDER_FPS_OPTIONS:
+		fps_choice.add_item("FPS: %d"%fps,fps)
+	fps_choice.select(ControlPreferences.RENDER_FPS_OPTIONS.find(ControlPreferences.get_render_fps()))
+	header.add_child(fps_choice)
+	fps_choice.item_selected.connect(func(index:int):
+		var fps:=fps_choice.get_item_id(index)
+		if ControlPreferences.set_render_fps(fps)==OK:
+			ControlPreferences.apply_render_fps(fps)
+			status.text=""
+		else:
+			fps_choice.select(ControlPreferences.RENDER_FPS_OPTIONS.find(ControlPreferences.get_render_fps()))
+			status.text="FPS ayarı kaydedilemedi."
+	)
 	header.add_child(version)
 	for i in range(1,4):
 		var row:=HBoxContainer.new()
@@ -169,7 +187,7 @@ func _ready()->void:
 	var quality:=CheckButton.new()
 	quality.name="GraphicsMSAA2x"
 	quality.text="2× MSAA (FPS düşebilir)"
-	quality.tooltip_text="Deneysel kenar yumuşatma; POCO X6 Pro 60 FPS hedefi için kapalı önerilir."
+	quality.tooltip_text="Deneysel kenar yumuşatma; yüksek FPS için kapalı önerilir."
 	quality.custom_minimum_size.y=40
 	quality.set_pressed_no_signal(ControlPreferences.get_msaa_2x())
 	feel_row.add_child(quality)

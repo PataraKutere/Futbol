@@ -108,6 +108,7 @@ func run()->void:
 	m.ball.position=Vector3(0,0.15,-0.4)
 	m.cooldown=0
 	m.queue_user_kick(h.actions[0],Vector3.ZERO,h.cross_power)
+	for tick in range(5): m.advance_kick_windup()
 	await physics_frame
 	await physics_frame
 	check(m.carrier==null and absf(m.ball.spin)>0.1 and m.ball.linear_velocity.y>0,"central ORTA applies loft and spin")

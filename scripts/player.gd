@@ -81,6 +81,7 @@ var impact_foot:=Vector3.INF
 var impact_target:=Vector3.INF
 var receive_leg_override:=-1
 var impact_leg:=-1
+var windup_anchor:=Vector3.INF
 var impact_pose:Array[Vector3]=[]
 
 # Cosmetic moisture only; one per-mesh instance value, never kit/material duplication.
@@ -418,6 +419,7 @@ func rest_pose()->void:
 	sync_skin()
 
 func lost_control()->void:
+	cancel_kick_windup()
 	clear_preparation()
 	keeper_hands=false
 	protect_from(null)
@@ -518,6 +520,7 @@ func cancel_celebration()->void:
 	celebration_elapsed=0.0
 
 func clear_tackle() -> void:
+	cancel_kick_windup()
 	clear_preparation()
 	clear_foot_anchors()
 	pose_from.clear()
@@ -679,12 +682,56 @@ func piece_step(progress:float,contact:Vector2)->void:
 	upper_balance=Vector3(-0.12*step,contact.x*0.24*step,contact.y*0.1*step)
 	sync_skin()
 
+func kick_follow_time(power:float,kind:String,style:String,cross:bool)->float:
+	if cross: return lerpf(0.30,0.38,power)
+	if style=="one_touch_redirect": return 0.19
+	return lerpf(0.20,0.28,power) if kind=="pass" else lerpf(0.27,0.42,power)
+
+func begin_kick_windup(power:float,kind:String,style:String,cross:bool,ticks:int)->bool:
+	if slide_time>0 or header_time>0 or is_keeper: return false
+	var action:=AnimBridge.Action.PASS if kind=="pass" else AnimBridge.Action.SHOOT
+	if not anim_bridge.begin_windup(action,ticks,kick_follow_time(power,kind,style,cross),power,style): return false
+	start_pose_transition()
+	clear_preparation()
+	clear_foot_anchors()
+	windup_anchor=ankle_world(1-kick_leg)
+	anim_bridge.cross=cross
+	kick_power=power
+	technique=style
+	return true
+
+func cancel_kick_windup()->void:
+	if anim_bridge.windup_total>0 and anim_bridge.impact_frame<0:
+		anim_bridge.clear()
+		kick_time=0.0
+		clear_preparation()
+		clear_foot_anchors()
+	windup_anchor=Vector3.INF
+
+func windup_pose()->void:
+	var t:=anim_bridge.windup_progress()
+	var build:=smoothstep(0.0,0.65,t)
+	var through:=smoothstep(0.42,1.0,t)
+	var swing:=lerpf(-0.52-0.25*kick_power,0.42,through)
+	legs[kick_leg].rotation.x=lerpf(legs[kick_leg].rotation.x,swing,build)
+	knees[kick_leg].rotation.x=lerpf(knees[kick_leg].rotation.x,lerpf(-0.83,-0.25,through),build)
+	ankles[kick_leg].rotation.y=(1-2*kick_leg)*0.28*build
+	arms[1-kick_leg].rotation.z=(1-2*kick_leg)*0.55*build
+	upper_balance.z=lerpf(upper_balance.z,(2*kick_leg-1)*0.14,build)
+	upper_balance.x=lerpf(upper_balance.x,-0.12*build,0.7)
+	if windup_anchor.is_finite():
+		solve_ankle(1-kick_leg,windup_anchor)
+
 func begin_kick(power: float, contact_distance:float=0.70,kind:String="shot",style:String="",cross:bool=false,contact_world:Vector3=Vector3.INF) -> void:
-	var length:=lerpf(0.20,0.28,power) if kind=="pass" else lerpf(0.27,0.42,power)
-	if style=="one_touch_redirect": length=0.19
-	if cross: length=lerpf(0.30,0.38,power)
-	if not anim_bridge.trigger(AnimBridge.Action.PASS if kind=="pass" else AnimBridge.Action.SHOOT,length,power,0.0,style):
+	var length:=kick_follow_time(power,kind,style,cross)
+	var action:=AnimBridge.Action.PASS if kind=="pass" else AnimBridge.Action.SHOOT
+	var timed:=anim_bridge.windup_total>0 and anim_bridge.windup_ticks==0 and anim_bridge.impact_frame<0 and anim_bridge.active==action
+	if not timed and not anim_bridge.trigger(action,length,power,0.0,style):
 		return
+	if timed:
+		anim_bridge.technique=style
+		anim_bridge.power=power
+	windup_anchor=Vector3.INF
 	start_pose_transition()
 	clear_preparation()
 	clear_foot_anchors()
@@ -852,11 +899,11 @@ func start_pose_transition()->void:
 
 func blend_contact_followthrough()->void:
 	if impact_leg<0 or impact_pose.size()!=3: return
-	if anim_bridge.active not in [AnimBridge.Action.PASS,AnimBridge.Action.SHOOT,AnimBridge.Action.RECEIVE] or anim_bridge.progress()>=0.32:
+	if anim_bridge.active not in [AnimBridge.Action.PASS,AnimBridge.Action.SHOOT,AnimBridge.Action.RECEIVE] or anim_bridge.follow_progress()>=0.32:
 		impact_pose.clear()
 		impact_leg=-1
 		return
-	var weight:=smoothstep(0.0,0.32,anim_bridge.progress())
+	var weight:=smoothstep(0.0,0.32,anim_bridge.follow_progress())
 	var joints:Array[Node3D]=[legs[impact_leg],knees[impact_leg],ankles[impact_leg]]
 	for j in range(3):
 		joints[j].rotation=Quaternion.from_euler(impact_pose[j]).slerp(Quaternion.from_euler(joints[j].rotation),weight).get_euler()
@@ -986,8 +1033,10 @@ func animate(delta: float, pace: float) -> void:
 			pose_block(smoothstep(0,0.20,block_time))
 	if is_keeper and kick_time>0 and technique in ["throw_out","roll_short"]:
 		release_pose(technique,anim_bridge.blend)
+	elif anim_bridge.windup_ticks>0:
+		windup_pose()
 	elif kick_time>0 and anim_bridge.active in [AnimBridge.Action.PASS,AnimBridge.Action.SHOOT]:
-		var t:=anim_bridge.progress()
+		var t:=anim_bridge.follow_progress()
 		var is_pass:=anim_bridge.active==AnimBridge.Action.PASS
 		rig.rotation.x=0.035*kick_power*sin(TAU*t)
 		var follow:float=lerpf(0.45,0.83 if is_pass else 1.25,smoothstep(0.0,0.30,t))

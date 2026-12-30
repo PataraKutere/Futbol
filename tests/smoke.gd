@@ -135,6 +135,7 @@ func run() -> void:
 	check(match_scene.queued_action=="ŞUT","no remote kick while ball outside foot reach")
 	match_scene.ball.position=match_scene.user.position+Vector3(0,0.12,-0.82)
 	match_scene.try_queued_kick(0.08)
+	for frame in range(6): match_scene.advance_kick_windup()
 	check(match_scene.queued_action=="" and match_scene.match_shots[0]==1,"dribbling carrier can release delayed shot")
 	match_scene.user.position=Vector3(0,0,1)
 	match_scene.reset_ball(Vector3(0,0.12,0.3))

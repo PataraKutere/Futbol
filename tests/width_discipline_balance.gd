@@ -55,7 +55,9 @@ func run()->void:
 	m.carrier=wing
 	m.held_time=1.1
 	m.cooldown=0.0
-	check(m.try_wide_delivery(wing,-1.0) and m.intended_receiver==teammate,"real wide delivery selects penalty-area teammate")
+	var cross_accepted:bool=m.try_wide_delivery(wing,-1.0)
+	for frame in range(5): m.advance_kick_windup()
+	check(cross_accepted and m.intended_receiver==teammate,"real wide delivery selects penalty-area teammate")
 	var peak:=0.0
 	for i in range(55):
 		await physics_frame
@@ -69,6 +71,7 @@ func run()->void:
 	m.held_time=1.1
 	m.cooldown=0.0
 	check(m.try_touchline_clearance(back,-1.0),"trapped wide defender attempts physical touchline clearance")
+	for frame in range(5): m.advance_kick_windup()
 	for i in range(130):
 		await physics_frame
 		m.boundary()

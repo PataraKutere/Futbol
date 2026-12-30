@@ -9,6 +9,9 @@ const RELEASE_FRAME:=[0,4,7,10,13,6,17,12]
 var impact_frame:=-1
 var contacts:=0
 var cross:=false
+var windup_ticks:=0
+var windup_total:=0
+var follow_duration:=0.0
 
 func frame_index()->int:
 	return maxi(0,floori((duration-remaining)*60.0+0.0001))
@@ -20,13 +23,13 @@ func interruptible()->bool:
 	return remaining<=0 or frame_index()>=first
 
 func contact()->bool:
-	if active==Action.LOCOMOTION or impact_frame>=0: return false
+	if active==Action.LOCOMOTION or impact_frame>=0 or windup_ticks>0: return false
 	impact_frame=frame_index()
 	contacts+=1
 	return true
 
 func possession_lost()->void:
-	if active in [Action.RECEIVE,Action.FEINT]: clear()
+	if active in [Action.RECEIVE,Action.FEINT] or windup_ticks>0: clear()
 
 var active:Action=Action.LOCOMOTION
 var duration:=0.0
@@ -51,6 +54,9 @@ func trigger(action:Action,time:float,strength:float=0.5,lateral:float=0.0,style
 	if active!=Action.LOCOMOTION and remaining>0 and priority(action)<priority(active) and not interruptible():
 		return false
 	impact_frame=-1
+	windup_ticks=0
+	windup_total=0
+	follow_duration=0.0
 	cross=false
 	active=action
 	duration=maxf(time,0.01)
@@ -61,6 +67,28 @@ func trigger(action:Action,time:float,strength:float=0.5,lateral:float=0.0,style
 	blend=1.0
 	return true
 
+func begin_windup(action:Action,ticks:int,follow:float,strength:float,style:String="")->bool:
+	if action not in [Action.PASS,Action.SHOOT] or ticks<1: return false
+	if not trigger(action,float(ticks)/60.0+follow,strength,0.0,style): return false
+	windup_ticks=ticks
+	windup_total=ticks
+	follow_duration=follow
+	return true
+
+func advance_windup()->bool:
+	if windup_ticks<=0 or active not in [Action.PASS,Action.SHOOT]: return false
+	windup_ticks-=1
+	remaining=float(windup_ticks)/60.0+follow_duration
+	return windup_ticks==0
+
+func follow_progress()->float:
+	if windup_total>0 and impact_frame>=0:
+		return clampf(1.0-remaining/maxf(follow_duration,0.001),0,1)
+	return progress()
+
+func windup_progress()->float:
+	return clampf(1.0-float(windup_ticks)/maxi(1,windup_total),0,1)
+
 func update(dt:float,speed:float,dribble_input:float) -> void:
 	pace=move_toward(pace,maxf(speed,0),dt*20.0)
 	dribble=move_toward(dribble,clampf(dribble_input,0,1),dt*10.0)
@@ -68,8 +96,9 @@ func update(dt:float,speed:float,dribble_input:float) -> void:
 	if active==Action.LOCOMOTION:
 		blend=0
 		return
+	if windup_ticks>0: return
 	remaining=maxf(0,remaining-dt)
-	blend=1.0-smoothstep(0.55,1.0,progress())
+	blend=1.0-smoothstep(0.55,1.0,follow_progress())
 	if remaining<=0:
 		clear()
 
@@ -77,6 +106,9 @@ func progress() -> float:
 	return clampf(1.0-remaining/maxf(duration,0.01),0,1)
 
 func clear() -> void:
+	windup_ticks=0
+	windup_total=0
+	follow_duration=0.0
 	impact_frame=-1
 	cross=false
 	active=Action.LOCOMOTION
