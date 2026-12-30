@@ -1126,7 +1126,7 @@ func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> vo
 		var extension:=clampf(dive_time/0.18,0,1)
 		if visual_pace<2.8 or extension>0.0:
 			keeper_ready_pose(extension)
-		if save_time>0 and anim_bridge.active==AnimBridge.Action.SAVE:
+		if save_time>0:
 			save_pose(smoothstep(0,0.29,save_time))
 		elif keeper_hands and anim_bridge.active==AnimBridge.Action.LOCOMOTION:
 			keeper_hold_pose(1.0)
