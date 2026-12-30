@@ -50,12 +50,8 @@ func _ready() -> void:
 	}"""
 	visual.material_override=ink
 
-func _process(_dt:float) -> void:
-	var cam:=get_viewport().get_camera_3d()
-	if cam:
-		var size_factor:=clampf(cam.global_position.distance_to(global_position)*0.050,1.0,1.35)
-		shell.scale=Vector3.ONE*size_factor
-
+# Visual radius is the same 0.11 m sphere as the collider. Do not enlarge
+# the ball with distance; selection/readability comes from the minimap.
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	var velocity_now := state.linear_velocity
 	var planar := Vector3(velocity_now.x,0,velocity_now.z)
@@ -72,11 +68,11 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	spin = move_toward(spin,0,state.step*1.8)
 	state.linear_velocity = Vector3(planar.x,velocity_now.y,planar.z).limit_length(MAX_SPEED)
 
-func strike(direction: Vector3, speed: float, loft: float, curl: float = 0.0) -> void:
+func strike(direction: Vector3, speed: float, loft: float, curl: float = 0.0, rolling_pass:bool=false) -> void:
 	var desired := direction.normalized()*speed+Vector3.UP*loft
 	apply_central_impulse((desired-linear_velocity)*mass)
 	spin = clampf(curl,-Tuning.BALL_SPIN_MAX,Tuning.BALL_SPIN_MAX)
-	angular_velocity = Vector3.UP*spin+Vector3.UP.cross(direction)*speed/RADIUS*0.45
+	angular_velocity = Vector3.UP*spin+Vector3.UP.cross(direction)*speed/RADIUS*(1.0 if rolling_pass else 0.45)
 
 func guide(target: Vector3, carrier_velocity: Vector3, delta: float) -> void:
 	var offset := target-global_position

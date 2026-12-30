@@ -60,11 +60,20 @@ void fragment(){
 	float macro=soft_noise(field*0.23)-0.5;
 	float fade=1.0-smoothstep(0.025,0.15,footprint);
 	float blades=(soft_noise(field*vec2(12.0,7.0))-0.5)*fade;
-	float wear=exp(-pow(field.x/13.5,2.0))*(0.55+0.45*cos(field.y*0.115));
+	float wear_coord=field.x/13.5;
+	float wear=exp(-wear_coord*wear_coord)*(0.55+0.45*cos(field.y*0.115));
+	// Goal mouths and centre stripe have a subtle worn patch; no new geometry.
+	vec2 goal_coord=vec2(field.x/5.8,(abs(field.y)-50.6)/4.0);
+	float goal_wear=exp(-dot(goal_coord,goal_coord));
+	float centre_wear=exp(-dot(field,field)*0.018);
+	float mow=0.5-0.5*cos(field.y*0.837758);
+	float mow_detail=(soft_noise(field*vec2(1.7,0.42))-0.5)*(1.0-smoothstep(0.22,0.75,footprint));
 	float edge=smoothstep(22.0,34.0,abs(field.x));
 	vec3 base=grass.rgb*vec3(0.86,0.75,0.64);
-	base*=1.0+0.075*macro+0.085*blades-0.045*edge;
+	base*=1.0+0.095*macro+0.085*blades-0.045*edge+0.026*mow_detail;
+	base=mix(base,base*vec3(1.035,1.06,1.025),mow*0.34);
 	base=mix(base,base*vec3(1.10,1.02,0.85),wear*0.13);
+	base=mix(base,base*vec3(1.19,1.03,0.78),max(goal_wear,centre_wear)*0.17);
 	float paint=paint_mask(field,footprint);
 	ALBEDO=mix(base,marking_color.rgb*(0.94+0.075*macro),paint);
 	ROUGHNESS=0.95;

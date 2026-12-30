@@ -119,8 +119,10 @@ func run() -> void:
 			lob_key.pressed=true
 			h._input(lob_key)
 		else:
-			h.touch(43,h.btns[action]*h.size,true)
-			h.touch(43,Vector2.ZERO,false)
+			var press_at:Vector2=h.btns[action]*h.size
+			h.touch(43,press_at,true)
+			if action=="PAS": check(h.actions.is_empty(),"PAS waits for release")
+			h.touch(43,press_at,false)
 		check(h.actions.has(action),"input "+action)
 		m.queue_user_kick(action,Vector3.FORWARD,h.shot_power)
 		peak=0

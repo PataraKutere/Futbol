@@ -5,6 +5,7 @@ const SHIN := 0.405
 const ATHLETE_SCENE = preload("res://assets/athlete.glb")
 const AnimBridge=preload("res://scripts/player_anim_bridge.gd")
 const Locomotion=preload("res://scripts/player_locomotion.gd")
+const AthleteVisuals=preload("res://scripts/athlete_visuals.gd")
 const HIP_Y := 0.89
 static var material_cache: Dictionary = {}
 static var mesh_cache: Dictionary = {}
@@ -64,6 +65,24 @@ var locomotion:=Locomotion.new()
 var upper_balance:=Vector3.ZERO
 var torso_bone:=-1
 var head_bone:=-1
+# World-space visual stance anchors. Never write the CharacterBody or phase.
+var planted:Array[bool]=[false,false]
+var plant_anchor:Array[Vector3]=[Vector3.ZERO,Vector3.ZERO]
+var plant_forward:Array[Vector3]=[Vector3.FORWARD,Vector3.FORWARD]
+var plant_previous:=Vector3.INF
+var prepare_time:=0.0
+var prepare_world:=Vector3.INF
+var prepare_kind:=0 # 1=kick, 2=receive; visual only
+var prepare_weight:=0.0
+var pose_from:Array[Vector3]=[]
+var pose_blend_time:=0.0
+var pose_blend_total:=0.10
+var impact_foot:=Vector3.INF
+var impact_target:=Vector3.INF
+var receive_leg_override:=-1
+var impact_leg:=-1
+var impact_pose:Array[Vector3]=[]
+
 # Cosmetic moisture only; one per-mesh instance value, never kit/material duplication.
 var match_wear:=0.0
 var stamina_clock_scale:=1.0
@@ -124,9 +143,18 @@ func kit(tint:Color) -> ShaderMaterial:
 		varying vec3 local;
 		void vertex(){local=VERTEX;}
 		void fragment(){
-			float band=smoothstep(0.42,0.52,abs(fract((local.x+local.y*0.18)*9.0)-0.5));
-			float trim=1.0-smoothstep(0.005,0.014,abs(local.y-1.02));
-			ALBEDO=mix(team_color.rgb*(0.88+0.20*band),vec3(0.88),trim*0.65);
+			// Low-contrast woven pinstripe, side panels and cuff/neck finishing.
+			float band=0.5+0.5*cos((local.x+local.y*0.045)*46.0);
+			float sides=smoothstep(0.13,0.21,abs(local.x));
+			float sleeve=smoothstep(0.17,0.21,abs(local.x))*(1.0-smoothstep(0.004,0.014,abs(local.y-1.277)));
+			float collar=(1.0-smoothstep(0.07,0.12,abs(local.x)))*smoothstep(1.47,1.505,local.y);
+			float bottom=1.0-smoothstep(0.004,0.010,abs(local.y-0.975));
+			ALBEDO=team_color.rgb*(0.93+0.08*band)*(1.0-0.14*sides);
+			vec3 edge_color=clamp(team_color.rgb*1.10+vec3(0.075),vec3(0.0),vec3(1.0));
+			ALBEDO=mix(ALBEDO,edge_color,max(max(sleeve,collar),bottom)*0.74);
+			float weave=sin(local.x*860.0)*sin(local.y*860.0);
+			float weave_visibility=1.0-smoothstep(0.0007,0.0030,max(fwidth(local.x),fwidth(local.y)));
+			ALBEDO*=1.0+weave*weave_visibility*0.024;
 			// Subtle, broad sweat patches on upper torso and underarms; no
 			// procedural high-frequency noise or separate transparency passes.
 			float torso=smoothstep(1.12,1.27,local.y)*(1.0-smoothstep(1.45,1.55,local.y));
@@ -228,14 +256,15 @@ func setup(side: int, start: Vector3, keeper: bool, number: int = 9, custom: Dic
 	shorts = Color("#17283e") if side == 0 else Color("#e8e5dd")
 	var skins := [Color("#bd845d"),Color("#936143"),Color("#e0ae89"),Color("#734b36")]
 	var skin: Color = skins[(number+side)%skins.size()]
-	var hair := Color("#29201b") if number%3 != 0 else Color("#70503b")
+	var hair := [Color("#211b19"),Color("#4c3425"),Color("#806441"),Color("#342820")][posmod(number*3+side,4)] as Color
 	if not custom.is_empty():
 		skin=skins[int(custom.get("skin",0))]
 		var colors: Array[Color]=[Color("#29201b"),Color("#70503b"),Color("#b59458")]
 		hair=colors[int(custom.get("hair_color",0))]
 	var stature:float=float(custom.get("height",178))/178.0
 	var bulk:float=clampf(sqrt(float(custom.get("weight",70))/70.0)/stature,0.81,1.19)
-	var trim := shirt.lightened(0.30)
+	var stubble:=0.0 if not custom.is_empty() else float(posmod(number+side*2,3))*0.25
+	var boot_color:Color=[Color("#19242d"),Color("#333d46"),Color("#c9cdd0"),Color("#243848")][posmod(number+side*2,4)]
 	var hit := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
 	capsule.radius = 0.25*bulk
@@ -257,24 +286,18 @@ func setup(side: int, start: Vector3, keeper: bool, number: int = 9, custom: Dic
 	for j in athlete_mesh.mesh.get_surface_count():
 		var material_name:String=athlete_mesh.mesh.surface_get_material(j).resource_name
 		match material_name:
-			"skin": athlete_mesh.set_surface_override_material(j,mat(skin))
+			"skin": athlete_mesh.set_surface_override_material(j,AthleteVisuals.skin(skin,hair,stubble))
 			"shirt": athlete_mesh.set_surface_override_material(j,kit(shirt))
-			"socks": athlete_mesh.set_surface_override_material(j,mat(shirt))
-			"shorts": athlete_mesh.set_surface_override_material(j,mat(shorts))
-			"boots": athlete_mesh.set_surface_override_material(j,mat(Color("#19242d")))
+			"socks": athlete_mesh.set_surface_override_material(j,AthleteVisuals.apparel(shirt,1))
+			"shorts": athlete_mesh.set_surface_override_material(j,AthleteVisuals.apparel(shorts,0))
+			"boots": athlete_mesh.set_surface_override_material(j,mat(boot_color))
 	athlete_mesh.set_instance_shader_parameter("match_wear",match_wear)
 	var head_attachment:=BoneAttachment3D.new()
 	head_attachment.bone_name="head"
 	athlete_skeleton.add_child(head_attachment)
-	var hairstyle:int=int(custom.get("hair",1 if number%2==0 else 0))
-	if hairstyle!=3:
-		oval(head_attachment,Vector3(0,0.20,0.025),Vector3(0.23,0.095 if hairstyle==0 else 0.13,0.225),hair)
-	if hairstyle==1:
-		oval(head_attachment,Vector3(0,0.235,-0.03),Vector3(0.18,0.12,0.17),hair)
-	if hairstyle==2:
-		for n in range(5):
-			oval(head_attachment,Vector3(-0.078+n*0.039,0.215+0.026*sin(n*1.57),0),Vector3(0.08,0.12,0.16),hair)
-	var face: int=int(custom.get("face",0))
+	var hairstyle:int=int(custom.get("hair",AthleteVisuals.ai_hair(number,side)))
+	AthleteVisuals.add_hair(head_attachment,athlete_mesh.mesh,hairstyle,hair)
+	var face:int=int(custom.get("face",AthleteVisuals.ai_face(number,side)))
 	var face_scale:Vector3=[Vector3.ONE,Vector3(1.07,0.96,1.03),Vector3(0.94,1.04,1.0)][face]
 	athlete_skeleton.set_bone_pose_scale(athlete_skeleton.find_bone("head"),face_scale)
 	# Invisible joint control nodes feed the real weighted mesh (no legacy shell pieces).
@@ -395,6 +418,7 @@ func rest_pose()->void:
 	sync_skin()
 
 func lost_control()->void:
+	clear_preparation()
 	keeper_hands=false
 	protect_from(null)
 	charge_pose=0.0
@@ -494,6 +518,14 @@ func cancel_celebration()->void:
 	celebration_elapsed=0.0
 
 func clear_tackle() -> void:
+	clear_preparation()
+	clear_foot_anchors()
+	pose_from.clear()
+	pose_blend_time=0.0
+	impact_pose.clear()
+	impact_leg=-1
+	impact_target=Vector3.INF
+	impact_foot=Vector3.INF
 	cancel_celebration()
 	keeper_hands=false
 	save_time=0.0
@@ -612,12 +644,21 @@ func release_pose(style:String,w:float)->void:
 	upper_balance=Vector3(-0.52 if roll else -0.12,(2*kick_leg-1)*0.32,0)*w
 	if roll: knees[1-kick_leg].rotation.x=-0.62*w
 
-func begin_receive(incoming:Vector3,softness:float,technique_name:String="instep_cushion") -> void:
+func begin_receive(incoming:Vector3,softness:float,technique_name:String="instep_cushion",contact_world:Vector3=Vector3.INF) -> void:
 	var speed:=Vector3(incoming.x,0,incoming.z).length()
 	var side:=clampf(incoming.normalized().dot(facing.cross(Vector3.UP)),-1,1)
 	if anim_bridge.trigger(AnimBridge.Action.RECEIVE,0.26,clampf(speed/23.0,0.2,1.0)*(1.0-softness*0.3),side,technique_name):
+		start_pose_transition()
+		clear_preparation()
+		clear_foot_anchors()
 		anim_bridge.contact()
+		receive_leg_override=-1
+		if contact_world.is_finite():
+			var local:=rig.to_local(contact_world)
+			receive_leg_override=0 if local.x< -0.08 else (1 if local.x>0.08 else kick_leg)
 		pose_receive_contact(1.0)
+		if contact_world.is_finite() and technique_name=="instep_cushion":
+			solve_ball_contact(receive_leg_override,contact_world)
 		sync_skin()
 
 func begin_feint(direction:Vector3) -> void:
@@ -638,12 +679,15 @@ func piece_step(progress:float,contact:Vector2)->void:
 	upper_balance=Vector3(-0.12*step,contact.x*0.24*step,contact.y*0.1*step)
 	sync_skin()
 
-func begin_kick(power: float, contact_distance:float=0.70,kind:String="shot",style:String="",cross:bool=false) -> void:
+func begin_kick(power: float, contact_distance:float=0.70,kind:String="shot",style:String="",cross:bool=false,contact_world:Vector3=Vector3.INF) -> void:
 	var length:=lerpf(0.20,0.28,power) if kind=="pass" else lerpf(0.27,0.42,power)
 	if style=="one_touch_redirect": length=0.19
 	if cross: length=lerpf(0.30,0.38,power)
 	if not anim_bridge.trigger(AnimBridge.Action.PASS if kind=="pass" else AnimBridge.Action.SHOOT,length,power,0.0,style):
 		return
+	start_pose_transition()
+	clear_preparation()
+	clear_foot_anchors()
 	rig.position.z=0
 	anim_bridge.cross=cross
 	anim_bridge.contact()
@@ -665,6 +709,8 @@ func begin_kick(power: float, contact_distance:float=0.70,kind:String="shot",sty
 	arms[kick_leg].rotation.x=0.35
 	elbows[1-kick_leg].rotation.x=0.42
 	upper_balance=Vector3(-0.04,(1-2*kick_leg)*0.10,0.05*(2*kick_leg-1))
+	if contact_world.is_finite():
+		solve_ball_contact(kick_leg,contact_world)
 	sync_skin()
 
 # Two-link sagittal leg IK. Feet alternate planted and swing phases.
@@ -686,7 +732,7 @@ func pose_leg(index: int, forward: float, lift: float, lateral:float=0.0) -> voi
 func pose_receive_contact(weight:float)->void:
 	# Choose the receiving foot on the actual incoming side. Fast passes
 	# need additional knee flex and arm counterbalance; blend from base gait.
-	var receive_leg:int=0 if anim_bridge.side< -0.12 else (1 if anim_bridge.side>0.12 else kick_leg)
+	var receive_leg:int=receive_leg_override if receive_leg_override>=0 else (0 if anim_bridge.side< -0.12 else (1 if anim_bridge.side>0.12 else kick_leg))
 	if anim_bridge.technique=="chest_trap":
 		upper_balance.x=lerpf(upper_balance.x,0.26,weight)
 		upper_balance.y=lerpf(upper_balance.y,anim_bridge.side*0.28,weight)
@@ -708,6 +754,142 @@ func pose_receive_contact(weight:float)->void:
 	ankles[receive_leg].rotation=old_ankle.lerp(ankles[receive_leg].rotation,weight)
 	arms[1-receive_leg].rotation.z=lerpf(arms[1-receive_leg].rotation.z,(2*(1-receive_leg)-1)*0.46,weight)
 	upper_balance.x=lerpf(upper_balance.x,-0.05*anim_bridge.power,weight)
+
+# Three-dimensional, bounded two-bone IK. The weighted skeleton uses the
+# same thigh/shin lengths and torso counterrotation as the control nodes.
+func ankle_world(index:int)->Vector3:
+	var bone:=joint_bones[index*6+2]
+	return athlete_skeleton.to_global(athlete_skeleton.get_bone_global_pose(bone).origin)
+
+func solve_ankle(index:int,target_world:Vector3,foot_yaw:float=0.0)->bool:
+	var desired:=rig.to_local(target_world)
+	var hip:=Vector3(0,HIP_Y,0)+Quaternion.from_euler(upper_balance)*Vector3(legs[index].position.x,0,0)
+	var offset:=desired-hip
+	var length:=offset.length()
+	if length<0.12 or length>THIGH+SHIN+0.075: return false
+	var distance:=minf(length,THIGH+SHIN-0.002)
+	var axis:=offset.normalized()
+	var forward:=Vector3.FORWARD-axis*axis.dot(Vector3.FORWARD)
+	if forward.length_squared()<0.01: forward=Vector3.DOWN-axis*axis.dot(Vector3.DOWN)
+	forward=forward.normalized()
+	var along:=(THIGH*THIGH+distance*distance-SHIN*SHIN)/(2.0*distance)
+	var knee:=axis*along+forward*sqrt(maxf(0.0,THIGH*THIGH-along*along))
+	var x:=axis.cross(forward).normalized()
+	var y:=-knee.normalized()
+	var basis:=Basis(x,y,x.cross(y)).orthonormalized()
+	var bend:=acos(clampf((distance*distance-THIGH*THIGH-SHIN*SHIN)/(2.0*THIGH*SHIN),-1,1))
+	legs[index].rotation=basis.get_euler()
+	knees[index].rotation=Vector3(-bend,0,0)
+	var shin:=basis*Basis(Vector3.RIGHT,-bend)
+	ankles[index].rotation=(shin.inverse()*Basis(Vector3.UP,foot_yaw)).get_euler()
+	return true
+
+func clear_foot_anchors()->void:
+	planted[0]=false
+	planted[1]=false
+	plant_previous=Vector3.INF
+
+func update_foot_anchors(pace:float)->void:
+	# Synthetic pose previews and stopped/teleported bodies retain base gait.
+	var moved:=0.0 if not plant_previous.is_finite() else Vector2(position.x-plant_previous.x,position.z-plant_previous.z).length()
+	plant_previous=position
+	if is_keeper or pace<0.35 or moved<0.002 or moved>0.35 or anim_bridge.active!=AnimBridge.Action.LOCOMOTION or slide_phase()!=SlidePhase.NONE or header_time>0.0 or wall_time>0 or prepare_time>0:
+		planted[0]=false
+		planted[1]=false
+		return
+	for j in range(2):
+		var stance:=fposmod(locomotion.phase+float(j)*0.5,1.0)<locomotion.stance
+		# Preserve the foot assigned to the original physical dribble contact
+		# clock; the other support foot remains eligible for stance locking.
+		var tap:=dribble_weight*pow(maxf(0.0,cos((phase+float(j)*0.5)*TAU)),4.0)
+		if not stance or tap>0.35:
+			planted[j]=false
+			continue
+		if not planted[j]:
+			# The actual current procedural target becomes a fixed ground anchor.
+			var hip:=Vector3(0,HIP_Y,0)+Quaternion.from_euler(upper_balance)*Vector3(legs[j].position.x,0,0)
+			var thigh:=Basis.from_euler(legs[j].rotation)
+			var shin:=thigh*Basis.from_euler(knees[j].rotation)
+			plant_anchor[j]=rig.to_global(hip+thigh*Vector3(0,-THIGH,0)+shin*Vector3(0,-SHIN,0))
+			var foot_forward:=rig.global_basis*shin*Basis.from_euler(ankles[j].rotation)*Vector3.FORWARD
+			plant_forward[j]=Vector3(foot_forward.x,0,foot_forward.z).normalized()
+			planted[j]=true
+		var local_heading:=rig.global_basis.inverse()*plant_forward[j]
+		var yaw:=atan2(-local_heading.x,-local_heading.z)
+		# Release for a sharp pivot instead of twisting a planted ankle.
+		if absf(yaw)>0.85 or not solve_ankle(j,plant_anchor[j],yaw):
+			planted[j]=false
+
+func clear_preparation()->void:
+	prepare_time=0.0
+	prepare_world=Vector3.INF
+	prepare_kind=0
+	prepare_weight=0.0
+
+func prepare_kick_pose(contact_world:Vector3,weight:float=0.65)->void:
+	if contact_world.is_finite() and anim_bridge.active==AnimBridge.Action.LOCOMOTION and slide_time<=0:
+		prepare_world=contact_world
+		prepare_kind=1
+		prepare_time=0.12
+		prepare_weight=clampf(weight,0,1)
+
+func prepare_receive_pose(contact_world:Vector3,weight:float=0.45)->void:
+	if contact_world.is_finite() and anim_bridge.active==AnimBridge.Action.LOCOMOTION and slide_time<=0:
+		prepare_world=contact_world
+		prepare_kind=2
+		prepare_time=0.12
+		prepare_weight=clampf(weight,0,1)
+
+func start_pose_transition()->void:
+	impact_pose.clear()
+	impact_leg=-1
+	impact_target=Vector3.INF
+	impact_foot=Vector3.INF
+	pose_from.clear()
+	for j in range(2):
+		pose_from.append_array([legs[j].rotation,knees[j].rotation,ankles[j].rotation,arms[j].rotation,elbows[j].rotation])
+	pose_blend_time=pose_blend_total
+
+func blend_contact_followthrough()->void:
+	if impact_leg<0 or impact_pose.size()!=3: return
+	if anim_bridge.active not in [AnimBridge.Action.PASS,AnimBridge.Action.SHOOT,AnimBridge.Action.RECEIVE] or anim_bridge.progress()>=0.32:
+		impact_pose.clear()
+		impact_leg=-1
+		return
+	var weight:=smoothstep(0.0,0.32,anim_bridge.progress())
+	var joints:Array[Node3D]=[legs[impact_leg],knees[impact_leg],ankles[impact_leg]]
+	for j in range(3):
+		joints[j].rotation=Quaternion.from_euler(impact_pose[j]).slerp(Quaternion.from_euler(joints[j].rotation),weight).get_euler()
+
+func blend_secondary_pose(delta:float)->void:
+	# Contact leg is authoritative at impact. Blend only secondary arms
+	# through the first 100ms; never defer the physical impulse.
+	if pose_blend_time<=0 or pose_from.size()!=10: return
+	pose_blend_time=maxf(0.0,pose_blend_time-delta)
+	var t:=smoothstep(0.0,1.0,1.0-pose_blend_time/pose_blend_total)
+	for j in range(2):
+		arms[j].rotation=Quaternion.from_euler(pose_from[j*5+3]).slerp(Quaternion.from_euler(arms[j].rotation),t).get_euler()
+		elbows[j].rotation=Quaternion.from_euler(pose_from[j*5+4]).slerp(Quaternion.from_euler(elbows[j].rotation),t).get_euler()
+	if pose_blend_time<=0: pose_from.clear()
+
+func solve_ball_contact(index:int,contact_world:Vector3)->void:
+	# The ball-surface point is approximated by the toe and a small radius.
+	# Only the render rig moves; an unreachable contact stays measurable.
+	var local:=rig.to_local(contact_world)
+	var boot_yaw:=atan2(-local.x,-local.z)
+	var yaw:=clampf(boot_yaw,-0.65,0.65)
+	var sole:=Vector3(0,-0.025,-0.14)
+	var approach:=Vector3(contact_world.x-position.x,0,contact_world.z-position.z).normalized()
+	var surface:=contact_world-approach*0.11
+	var ankle_target:=surface-rig.global_basis*Basis(Vector3.UP,yaw)*sole
+	impact_target=contact_world
+	if solve_ankle(index,ankle_target,yaw):
+		impact_leg=index
+		impact_pose.assign([legs[index].rotation,knees[index].rotation,ankles[index].rotation])
+	var hip:=Vector3(0,HIP_Y,0)+Quaternion.from_euler(upper_balance)*Vector3(legs[index].position.x,0,0)
+	var thigh:=Basis.from_euler(legs[index].rotation)
+	var shin:=thigh*Basis.from_euler(knees[index].rotation)
+	impact_foot=rig.to_global(hip+thigh*Vector3(0,-THIGH,0)+shin*(Vector3(0,-SHIN,0)+Basis.from_euler(ankles[index].rotation)*sole))
 
 func dribble_offset(heading:Vector3, pace:float) -> Vector3:
 	var run:=clampf(pace/7.4,0,1)
@@ -901,6 +1083,19 @@ func animate(delta: float, pace: float) -> void:
 			arms[1].rotation.x=lerpf(arms[1].rotation.x,1.52 if signal_run else 0.76,w)
 			arms[1].rotation.z=lerpf(arms[1].rotation.z,0.44 if signal_run else 1.12,w)
 			elbows[1].rotation.x=lerpf(elbows[1].rotation.x,0.08 if signal_run else 0.65,w)
+	update_foot_anchors(pace)
+	if prepare_time>0 and anim_bridge.active==AnimBridge.Action.LOCOMOTION:
+		prepare_time=maxf(0.0,prepare_time-delta)
+		var local:=rig.to_local(prepare_world)
+		if local.length()<1.8:
+			var w:=prepare_weight
+			var leg:=kick_leg if prepare_kind==1 else (0 if local.x<0 else 1)
+			legs[leg].rotation.x=lerpf(legs[leg].rotation.x,-0.38 if prepare_kind==1 else 0.26,w)
+			knees[leg].rotation.x=lerpf(knees[leg].rotation.x,-0.58,w)
+			upper_balance.z=lerpf(upper_balance.z,(2*leg-1)*0.16,w)
+			arms[1-leg].rotation.z=lerpf(arms[1-leg].rotation.z,(1-2*leg)*0.55,w)
+	blend_contact_followthrough()
+	blend_secondary_pose(delta)
 	sync_skin()
 
 func drive(direction: Vector3, sprint: bool, delta: float) -> void:

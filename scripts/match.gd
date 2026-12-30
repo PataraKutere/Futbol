@@ -32,7 +32,7 @@ var ball: RigidBody3D
 var landing_indicator:Node3D
 var set_piece_guide:Node3D
 var set_piece_runs:Node3D
-var player_marker:Label3D
+var player_marker:Sprite3D
 var marker_tween:Tween
 var camera: Camera3D
 var controls: Control
@@ -58,6 +58,8 @@ var shot_charge := 0.0
 var intended_receiver: CharacterBody3D
 var release_player: CharacterBody3D
 var receive_window := 0.0
+var ground_pass_active:=false
+const GroundPass=preload("res://scripts/ground_pass_profile.gd")
 var queued_action := ""
 var queued_time := 0.0
 var queued_power := 0.5
@@ -138,6 +140,7 @@ func try_central_shot_contact()->bool:
 		intended_receiver=null
 		receive_window=0.0
 		pass_awaited=false
+		ground_pass_active=false
 		touch_delay=0.22
 		diag_inc("central_shot_deflections",defender.team)
 		publish_shot_result("blocked")
@@ -480,16 +483,16 @@ func _ready() -> void:
 		shadow.position.y=0.032
 		shadow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		athlete.add_child(shadow)
-	var marker:=Label3D.new()
-	marker.text="★"
-	marker.font_size=48
-	marker.pixel_size=0.010
-	marker.modulate=Color("#ffdc35")
-	marker.outline_size=8
+	# Original vector artwork; constant screen size avoids the giant blurry
+	# marker in the close-up and the tiny glyph in broadcast view.
+	var marker:=Sprite3D.new()
+	marker.texture=preload("res://assets/hud/user_star.svg")
+	marker.pixel_size=0.00035
+	marker.fixed_size=true
 	marker.no_depth_test=true
-	marker.outline_modulate=Color("#433500")
+	marker.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	marker.billboard=BaseMaterial3D.BILLBOARD_ENABLED
-	marker.position.y=2.12
+	marker.position.y=2.06
 	user.add_child(marker)
 	player_marker=marker
 	camera = Camera3D.new()
@@ -531,6 +534,7 @@ func reset_ball(at: Vector3) -> void:
 	queued_action=""
 	queued_time=0
 	pass_awaited=false
+	ground_pass_active=false
 	touch_delay = 0.0
 	cooldown = 0.8
 
@@ -569,6 +573,7 @@ func resolve_header(p:CharacterBody3D) -> bool:
 	var contact_quality:=clampf(1.0-distance/0.39,0.0,1.0)
 	var impact_speed:float=lerpf(8.0,16.0,contact_quality)*p.skill("physical")+minf(2.0,flat(ball.linear_velocity).length()*0.08)
 	pass_awaited=false
+	ground_pass_active=false
 	record_kick(p,"shot" if shot else "pass")
 	snapshot(p)
 	if shot:
@@ -601,8 +606,9 @@ func resolve_header(p:CharacterBody3D) -> bool:
 		notice_time=1.0
 	return true
 
-func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, curl: float = 0.0, kind:String="pass", receiver:CharacterBody3D=null,cross:bool=false) -> bool:
+func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, curl: float = 0.0, kind:String="pass", receiver:CharacterBody3D=null,cross:bool=false, ground_pass:bool=false) -> bool:
 	var hands:bool=p.is_keeper and carrier==p and p.keeper_hands and kind=="pass"
+	ground_pass=ground_pass and kind=="pass" and not hands and not cross and absf(curl)<0.001 and loft<=0.30 and ball.position.y<0.20
 	var reach:=1.40 if carrier==p else 1.10
 	var volley:=kind=="shot" and p==user and carrier==null and ball.linear_velocity.y<0 and flat(p.position-ball.position).length()<0.94
 	if cooldown > 0 or flat(p.position-ball.position).length() > reach or ball.position.y > (1.15 if volley or hands else 0.72):
@@ -627,7 +633,7 @@ func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, cur
 			distribution="drop_kick"
 			strength=clampf(18+distance*0.16,22,28)
 			loft=clampf(distance*0.20,6,10)
-	var redirect:bool=p==user and queued_action in ["PAS","ARA PAS"] and redirect_ready and carrier==user
+	var redirect:bool=p==user and queued_action in ["PAS","SERT PAS","ARA PAS"] and redirect_ready and carrier==user
 	if redirect:
 		var reverse:=smoothstep(0.7071,1.0,-d.dot(p.facing))
 		var imbalance:=clampf(absf(p.turn_lean)/0.18,0.0,1.0)
@@ -642,6 +648,7 @@ func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, cur
 	release_player=p
 	receive_window=0.0
 	pass_awaited=false
+	ground_pass_active=false
 	if kind=="pass":
 		match_passes[p.team]+=1
 		diag_inc("user_pass_attempts" if p==user else "ai_pass_attempts",p.team)
@@ -656,7 +663,7 @@ func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, cur
 				intended_receiver=teammate
 		if is_instance_valid(receiver) and receiver!=p and receiver.team==p.team:
 			intended_receiver=receiver
-		receive_window=clampf(flat(target-ball.position).length()/maxf(6.0,strength*0.72)+0.8,0.7,5.0)
+		receive_window=clampf(GroundPass.time_for(flat(target-ball.position).length(),strength)+0.75,0.7,5.0) if ground_pass else clampf(flat(target-ball.position).length()/maxf(6.0,strength*0.72)+0.8,0.7,5.0)
 		pass_awaited=true
 		last_pass_side=p.team
 		last_pass_distance=flat(target-ball.position).length()
@@ -665,7 +672,8 @@ func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, cur
 	keeper_contact_latched.assign([false,false])
 	if diagnostics_enabled:
 		trace_log().kick(clock,kind,ball.position,ball.linear_velocity,p.team,p.jersey_number,target,d*clampf(strength,Tuning.KICK_MIN_SPEED,Tuning.KICK_MAX_SPEED)+Vector3.UP*loft,intended_receiver.jersey_number if is_instance_valid(intended_receiver) else -1)
-	ball.strike(d,clampf(strength,Tuning.KICK_MIN_SPEED,Tuning.KICK_MAX_SPEED),loft,curl)
+	ground_pass_active=ground_pass
+	ball.strike(d,clampf(strength,Tuning.KICK_MIN_SPEED,Tuning.KICK_MAX_SPEED),loft,curl,ground_pass)
 	if kind=="shot":
 		# The recorded vector is the exact requested impulse velocity after the same
 		# engine speed/spin caps; no guessing from a power-slider percentage.
@@ -680,7 +688,7 @@ func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, cur
 		if strength>=24.0*p.skill("shot"): pose_style="GÜÇ"
 		elif lateral>0.40: pose_style="DIŞ"
 		elif lateral< -0.20: pose_style="PLASE"
-	p.begin_kick(clampf(strength/Tuning.KICK_MAX_SPEED,0,1),flat(p.position-ball.position).length(),kind,pose_style,cross)
+	p.begin_kick(clampf(strength/Tuning.KICK_MAX_SPEED,0,1),flat(p.position-ball.position).length(),kind,pose_style,cross,ball.position)
 	sounds.ball_contact("shot" if kind=="shot" else "pass",ball.position,p.team)
 	if p==user: impact=1.0 if kind=="shot" else 0.42
 	last_touch = p.team
@@ -689,7 +697,7 @@ func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, cur
 	cooldown = 0.22
 	return true
 
-func select_pass_receiver(p: CharacterBody3D, through: bool = false, intent: Vector3 = Vector3.ZERO) -> CharacterBody3D:
+func select_pass_receiver(p: CharacterBody3D, through: bool = false, intent: Vector3 = Vector3.ZERO,lob:bool=false,driven:bool=false) -> CharacterBody3D:
 	var aim_direction:Vector3=flat(intent).normalized() if intent.length_squared()>0.05 else p.facing
 	var best:CharacterBody3D
 	var best_score:float=-INF
@@ -702,8 +710,8 @@ func select_pass_receiver(p: CharacterBody3D, through: bool = false, intent: Vec
 			continue
 		var direction:=offset.normalized()
 		var alignment:=aim_direction.dot(direction)
-		var target:=pass_aim(p,other,through)
-		var risk:=passing_risk(p,target,through)
+		var target:=pass_aim(p,other,through,lob,driven)
+		var risk:=passing_risk(p,target,through,false,driven)
 		var reception_space:=minf(5.0,clearance(target,p.team))
 		var margin:=receiver_margin(p,other,target)
 		# Passing assistance chooses the safe nearby outlet in the requested
@@ -727,14 +735,53 @@ func select_pass_receiver(p: CharacterBody3D, through: bool = false, intent: Vec
 			best=other
 	return best
 
-func pass_aim(p:CharacterBody3D, best:CharacterBody3D, through:bool) -> Vector3:
+func pass_aim(p:CharacterBody3D, best:CharacterBody3D, through:bool,lob:bool=false,driven:bool=false) -> Vector3:
 	if not is_instance_valid(best):
 		return p.position+p.facing*10
-	var lead: Vector3 = flat(best.velocity)* (0.55 if through else 0.24)
-	if through:
-		lead += Vector3(0,0,-3.5 if p.team==0 else 3.5)
-	var aim: Vector3 = best.position+lead
-	return Vector3(clampf(aim.x,-33,33),0,clampf(aim.z,-51,51))
+	if lob:
+		# The lofted pass uses its own published trajectory/duration. Preserve
+		# its earlier aim while ground-only calibration is evaluated separately.
+		var lead:=flat(best.velocity)*(0.55 if through else 0.24)
+		if through: lead+=Vector3(0,0,-3.5 if p.team==0 else 3.5)
+		var aim:=best.position+lead
+		return Vector3(clampf(aim.x,-33,33),0,clampf(aim.z,-51,51))
+	return ground_pass_aim(p,best,Vector3(0,0,-3.5 if p.team==0 else 3.5) if through else Vector3.ZERO,through,driven)
+
+func ground_pass_aim(p:CharacterBody3D, receiver:CharacterBody3D, space:Vector3=Vector3.ZERO, through:bool=false,driven:bool=false)->Vector3:
+	var origin:=flat(ball.position)
+	var start:=flat(receiver.position)
+	var velocity:=flat(receiver.velocity).limit_length(7.4*receiver.skill("speed"))
+	var aim:=start+space
+	# Bounded fixed point: iterate the time to the moving target, not a fixed
+	# .24 second extrapolation. Clamp lead to what is reasonable on a pitch.
+	for iteration in range(3):
+		var distance:=origin.distance_to(aim)
+		var speed:=ground_speed_to(aim,p.skill("pass"),through,driven)
+		var flight:=GroundPass.time_for(distance,speed)
+		aim=start+(velocity*clampf(flight,0.0,1.75)).limit_length(9.0)+space
+		aim.x=clampf(aim.x,-33,33)
+		aim.z=clampf(aim.z,-51,51)
+	return aim
+
+func ground_pass_speed(distance:float,quality:float=1.0)->float:
+	return GroundPass.speed_for(distance,quality)
+
+func ground_speed_to(aim:Vector3,quality:float,through:bool=false,driven:bool=false)->float:
+	var path:=flat(aim-ball.position)
+	var distance:=path.length()
+	var speed:=ground_pass_speed(distance,quality)*(1.15 if driven else 1.0)+(Tuning.PASS_THROUGH_BONUS if through else 0.0)
+	var direction:=path.normalized()
+	# A hard outward ball to a teammate at the chalk needs a softer arrival;
+	# the current rules deliberately require close boot control at this edge.
+	var edge:=0.0
+	if direction.x*signf(aim.x)>0.20:
+		edge=maxf(edge,smoothstep(28.0,33.0,absf(aim.x))*smoothstep(0.20,0.65,absf(direction.x)))
+	if direction.z*signf(aim.z)>0.25:
+		edge=maxf(edge,smoothstep(47.0,51.0,absf(aim.z))*smoothstep(0.25,0.70,absf(direction.z)))
+	if edge>0:
+		var cap:=GroundPass.edge_speed(distance,lerpf(14.0,8.2,edge))
+		speed=minf(speed,cap)
+	return minf(speed,GroundPass.MAX_SPEED)
 
 func pass_target(p: CharacterBody3D, through: bool = false, intent: Vector3 = Vector3.ZERO) -> Vector3:
 	return pass_aim(p,select_pass_receiver(p,through,intent),through)
@@ -743,16 +790,16 @@ func pass_speed(distance:float, quality:float=1.0) -> float:
 	# Preserve a receiving speed at the target, accounting for rolling resistance.
 	return Tuning.pass_speed(distance,quality)
 
-func play_pass(p: CharacterBody3D, through: bool, intent: Vector3 = Vector3.ZERO, lob:bool=false) -> bool:
-	var receiver:=select_pass_receiver(p,through,intent)
-	var aim:=pass_aim(p,receiver,through)
-	var speed:=pass_speed(flat(aim-ball.position).length(),p.skill("pass"))
+func play_pass(p: CharacterBody3D, through: bool, intent: Vector3 = Vector3.ZERO, lob:bool=false,driven:bool=false) -> bool:
+	var receiver:=select_pass_receiver(p,through,intent,lob,driven)
+	var aim:=pass_aim(p,receiver,through,lob,driven)
+	var speed:=ground_speed_to(aim,p.skill("pass"),through,driven)
 	if lob:
 		var dist:=flat(aim-ball.position).length()
 		var duration:=clampf(0.65+dist*0.038,0.65,2.35)
 		var launch:float=(exp(Football.AIR_DRAG*dist)-1.0)/(Football.AIR_DRAG*duration)
 		return kick(p,aim,clampf(launch,3.0,28.0),4.95*duration,0,"pass",receiver)
-	return kick(p,aim,speed+(Tuning.PASS_THROUGH_BONUS if through else 0.0),Tuning.PASS_GROUND_LOFT if not through else Tuning.PASS_THROUGH_LOFT,0.0,"pass",receiver)
+	return kick(p,aim,speed,Tuning.PASS_GROUND_LOFT if not through else Tuning.PASS_THROUGH_LOFT,0.0,"pass",receiver,false,true)
 
 var queued_style:=""
 func shot_direction(input:Vector3) -> Vector3:
@@ -770,6 +817,8 @@ func queue_user_kick(action:String, direction:Vector3, power:float) -> void:
 	queued_time=0.34
 	queued_direction=direction
 	queued_power=power
+	if carrier==user and flat(ball.position-user.position).length()<=1.10 and ball.position.y<0.55:
+		user.prepare_kick_pose(ball.position)
 	try_queued_kick(0)
 
 func try_queued_kick(dt:float) -> void:
@@ -835,7 +884,7 @@ func try_queued_kick(dt:float) -> void:
 		var path:=flat(aim-ball.position).rotated(Vector3.UP,-curve*0.022*duration)
 		accepted=kick(user,ball.position+path,lerpf(19.0,27.0,clampf(queued_power,0.0,1.0)) if near_post else speed,0.35 if near_post else duration*4.98,curve,"pass",null,true)
 	else:
-		accepted=play_pass(user,queued_action=="ARA PAS",queued_direction,queued_action=="LOB")
+		accepted=play_pass(user,queued_action=="ARA PAS",queued_direction,queued_action=="LOB",queued_action=="SERT PAS")
 	if accepted:
 		queued_action=""
 		queued_time=0
@@ -860,6 +909,7 @@ func check_jam(dt:float) -> bool:
 	carrier=null
 	intended_receiver=null
 	pass_awaited=false
+	ground_pass_active=false
 	if diagnostics_enabled:
 		trace_log().event(clock,"jam_release",ball.position,ball.linear_velocity,last_touch,{"requested_v":BoundaryTrace.v3(side*3.3+Vector3.UP*0.20)})
 	ball.strike(side,3.3,0.20)
@@ -887,6 +937,7 @@ func try_boundary_block(delta:float)->bool:
 		intended_receiver=null
 		receive_window=0.0
 		pass_awaited=false
+		ground_pass_active=false
 		touch_delay=0.24
 		diag_inc("boundary_blocks",defender.team)
 		if not active_shot.is_empty() and int(active_shot.team)!=defender.team:
@@ -959,6 +1010,7 @@ func update_carrier(delta: float) -> void:
 							intended_receiver=null
 							receive_window=0.0
 							pass_awaited=false
+							ground_pass_active=false
 							if diagnostics_enabled:
 								trace_log().event(clock,"wide_toe_contact",ball.position,ball.linear_velocity,p.team,{"player":p.jersey_number,"requested_v":BoundaryTrace.v3(direction*clampf(4.3+relative*0.65,4.3,9.0)+Vector3.UP*0.12)})
 							ball.strike(direction,clampf(4.3+relative*0.65,4.3,9.0),0.12)
@@ -992,6 +1044,7 @@ func update_carrier(delta: float) -> void:
 					intended_receiver=null
 					receive_window=0.0
 					pass_awaited=false
+					ground_pass_active=false
 					touch_delay=0.22
 					return
 		var closest:=INF
@@ -1009,11 +1062,14 @@ func update_carrier(delta: float) -> void:
 				var expected:=BoundaryBalance.imminent_contact(ball.position,ball.linear_velocity,p.position,p.velocity)
 				if BoundaryBalance.glancing(expected,flat(ball.linear_velocity-p.velocity)):
 					continue
-			var reach:float=1.48 if receiver else (1.15 if p==user else 1.10)
+			var reach:float=(1.18 if ground_pass_active and pass_awaited else 1.48) if receiver else (1.15 if p==user else 1.10)
 			var max_incoming:float=(27.0 if receiver else 19.0)*p.skill("dribble")
 			if absf(ball.position.x)>30.0 and ball.linear_velocity.x*signf(ball.position.x)>3.5 and incoming>10.5 and distance>0.64:
 				continue
-			if distance<=reach and incoming<=max_incoming and ball.linear_velocity.y<2.0:
+			var contact:=distance<=reach
+			if receiver and ground_pass_active and pass_awaited:
+				contact=contact and GroundPass.boot_contact(p.position,p.facing,p.velocity,ball.position,ball.linear_velocity,delta)
+			if contact and incoming<=max_incoming and ball.linear_velocity.y<2.0:
 				if not receiver and defer_central_shot_claim(p):
 					continue
 				var quality:float=distance-(0.28 if receiver else 0.0)
@@ -1022,6 +1078,7 @@ func update_carrier(delta: float) -> void:
 					carrier=p
 		if is_instance_valid(carrier):
 			var expected_receiver:bool=carrier==intended_receiver and receive_window>0.0
+			var measured_ground_contact:=ground_pass_active and pass_awaited and expected_receiver
 			if pass_awaited and last_pass_side>=0:
 				if carrier.team==last_pass_side and carrier!=release_player:
 					match_pass_completed[carrier.team]+=1
@@ -1034,11 +1091,12 @@ func update_carrier(delta: float) -> void:
 				else:
 					diag_inc("receiver_self",last_pass_side)
 			pass_awaited=false
+			ground_pass_active=false
 			intended_receiver=null
 			receive_window=0
 			# Keep the ordinary offside, reception and career accounting path.
 			# The queued kick below record_control provides the only impulse.
-			if expected_receiver and carrier==user and queued_action in ["PAS","ARA PAS"] and queued_time>=delta and cooldown<=0 and on_field and flat(ball.linear_velocity).length()>3.0 and flat(ball.position-user.position).length()<=1.4 and not flagged.has(user):
+			if expected_receiver and carrier==user and queued_action in ["PAS","SERT PAS","ARA PAS"] and queued_time>=delta and cooldown<=0 and on_field and flat(ball.linear_velocity).length()>3.0 and flat(ball.position-user.position).length()<=1.4 and not flagged.has(user):
 				redirect_ready=true
 				last_touch=user.team
 				return
@@ -1049,6 +1107,23 @@ func update_carrier(delta: float) -> void:
 			var deflection:=clampf((incoming_planar.length()-11.0*touch_skill)*0.10*(1.0-first_touch_softness)*5.0,0,1.15)
 			var controlled_velocity: Vector3=flat(carrier.velocity)+carrier.facing*0.95+incoming_planar.normalized()*deflection
 			var contact_impulse:Vector3=(controlled_velocity-incoming_planar)*ball.mass*clampf(first_touch_softness*touch_skill,0.85,0.99)
+			if measured_ground_contact:
+				var gap:=flat(ball.position-carrier.position).length()
+				var pressure_gap:=clearance(carrier.position,carrier.team)
+				first_touch_softness=FirstTouch.contact_quality(incoming_planar,carrier.velocity,carrier.facing,gap,pressure_gap,touch_skill)
+				var cushioned:=FirstTouch.touch_velocity(incoming_planar,carrier.velocity,carrier.facing,Vector3.ZERO,first_touch_softness)
+				if carrier==user:
+					var stick:Vector2=controls.movement()
+					if controls.mode==1: stick=Vector2(stick.y,-stick.x)
+					var manual:=Vector3(stick.x,0,stick.y)
+					if manual.length()>0.22:
+						var heading:=manual.normalized()
+						var alignment:=heading.dot(incoming_planar.normalized())
+						var directional_quality:=clampf((0.45+0.45*touch_skill)*lerpf(0.40,1.0,(alignment+1.0)*0.5),0.15,0.90)
+						var takeoff:=lerpf(2.5,4.0,smoothstep(0.75,1.20,touch_skill))
+						var desired:=flat(carrier.velocity).lerp(heading*takeoff,0.65)+heading*0.65
+						cushioned=cushioned.lerp(desired,directional_quality)
+				contact_impulse=(cushioned-incoming_planar)*ball.mass
 			if experimental_first_touch and expected_receiver:
 				var pressure_gap:=20.0
 				var escape:=Vector3.ZERO
@@ -1067,7 +1142,7 @@ func update_carrier(delta: float) -> void:
 					diag_inc("first_touch_contested_fast",carrier.team)
 				diag_inc("first_touch_clean" if pressure_gap>=FirstTouch.PRESSURE_FAR else "first_touch_pressured",carrier.team)
 			ball.apply_central_impulse(contact_impulse)
-			carrier.begin_receive(incoming_planar,first_touch_softness)
+			carrier.begin_receive(incoming_planar,first_touch_softness,"instep_cushion",ball.position)
 	if is_instance_valid(carrier):
 		var pace:=flat(carrier.velocity).length()
 		var heading:Vector3=flat(carrier.velocity).normalized() if pace>1.2 else carrier.facing
@@ -1131,7 +1206,7 @@ func receive_target(p:CharacterBody3D) -> Vector3:
 	for k in range(1,13):
 		var t:float=float(k)*0.11
 		var remaining_speed:=maxf(0.0,velocity_length-Football.GROUND_DRAG*t)
-		var travel:float=(velocity_length+remaining_speed)*0.5*t
+		var travel:float=GroundPass.travel(velocity_length,t) if pass_awaited and ground_pass_active else (velocity_length+remaining_speed)*0.5*t
 		var predicted:=origin+direction*travel
 		predicted.x=clampf(predicted.x,-33.7,33.7)
 		predicted.z=clampf(predicted.z,-52.0,52.0)
@@ -1152,6 +1227,17 @@ func receive_target(p:CharacterBody3D) -> Vector3:
 # A defending player must actively tackle instead of automatically stealing a held ball.
 func defense_active() -> bool:
 	return on_field and restart=="" and not finished and is_instance_valid(carrier) and carrier.team!=user.team
+
+func reception_direction(manual:Vector3)->Vector3:
+	# Assist a neutral joystick only when a real pass is coming to the user.
+	# A deliberate movement always wins and no assist runs after contact.
+	if manual.length()>0.12 or not ground_pass_active or not pass_awaited or carrier!=null or intended_receiver!=user or receive_window<=0.0 or user.slide_time>0 or user.is_keeper:
+		return manual
+	var target:=intended_receive_target(user)
+	var offset:=flat(target-user.position)
+	if offset.length()>5.5 or flat(ball.position-user.position).length()>12.0:
+		return manual
+	return offset.normalized()*clampf((offset.length()-0.35)*0.38,0.0,0.45)
 
 func press_direction(manual: Vector3) -> Vector3:
 	if not defense_active() or not controls.pressing() or user.slide_time>0:
@@ -1283,14 +1369,14 @@ func lane_intercept_time(q:CharacterBody3D,point:Vector3) -> float:
 		move_time=accelerate_time+maxf(0.0,distance-accelerate_distance)/max_speed
 	return reaction+move_time
 
-func passing_risk(p:CharacterBody3D,aim:Vector3,through:bool=false,shot_lane:bool=false)->float:
+func passing_risk(p:CharacterBody3D,aim:Vector3,through:bool=false,shot_lane:bool=false,driven:bool=false)->float:
 	var start:=flat(ball.position)
 	var end:=flat(aim)
 	var length:=start.distance_to(end)
 	if length<1.4 or length>35.0:
 		return 1.0
 	var direction:Vector3=(end-start).normalized()
-	var speed:=Tuning.SHOT_AI_POWER if shot_lane else pass_speed(length,p.skill("pass"))+(Tuning.PASS_THROUGH_BONUS if through else 0.0)
+	var speed:=Tuning.SHOT_AI_POWER if shot_lane else ground_speed_to(aim,p.skill("pass"),through,driven)
 	var risk:=0.0
 	for q in players:
 		if q.team==p.team:
@@ -1309,7 +1395,7 @@ func passing_risk(p:CharacterBody3D,aim:Vector3,through:bool=false,shot_lane:boo
 		for shift in [0.0,1.8,3.6]:
 			var travel:=clampf(along+float(shift),0.65,length)
 			var intercept:=start+direction*travel
-			var ball_time:=estimated_pass_time(travel,speed)
+			var ball_time:=estimated_pass_time(travel,speed) if shot_lane else GroundPass.time_for(travel,speed)
 			var defender_time:=lane_intercept_time(q,intercept)
 			var time_margin:=ball_time-defender_time
 			var candidate_risk:=smoothstep(-0.24,0.28,time_margin)
@@ -1429,7 +1515,7 @@ func try_wide_outlet(p:CharacterBody3D,side:float)->bool:
 	for mate in players:
 		if mate==p or mate.team!=p.team or mate.is_keeper or likely_offside(mate,p.team): continue
 		if absf(mate.position.x)<BoundaryBalance.OUTLET_MIN_X: continue
-		var candidate:=mate.position+flat(mate.velocity)*0.25
+		var candidate:=ground_pass_aim(p,mate)
 		candidate.x=clampf(candidate.x,-33.0,33.0)
 		candidate.z=clampf(candidate.z,-50.0,50.0)
 		var distance:=flat(candidate-ball.position).length()
@@ -1447,7 +1533,7 @@ func try_wide_outlet(p:CharacterBody3D,side:float)->bool:
 			receiver=mate
 			aim=candidate
 	if receiver==null: return false
-	if not kick(p,aim,pass_speed(flat(aim-ball.position).length(),p.skill("pass")),0.12,0.0,"pass",receiver): return false
+	if not kick(p,aim,ground_speed_to(aim,p.skill("pass")),0.12,0.0,"pass",receiver,false,true): return false
 	diag_inc("wide_outlets",p.team)
 	if diagnostics_enabled:
 		trace_log().tag(clock,"wide_outlets",ball.position,ball.linear_velocity,p.team)
@@ -1507,7 +1593,7 @@ func try_touchline_clearance(p:CharacterBody3D,side:float)->bool:
 
 func receiver_margin(p:CharacterBody3D,q:CharacterBody3D,aim:Vector3)->float:
 	var distance:=flat(aim-ball.position).length()
-	var arrival:=estimated_pass_time(distance,pass_speed(distance,p.skill("pass")))
+	var arrival:=GroundPass.time_for(distance,ground_speed_to(aim,p.skill("pass")))
 	return arrival-lane_intercept_time(q,flat(aim))
 
 func try_progressive_pass(p:CharacterBody3D,side:float) -> bool:
@@ -1524,10 +1610,10 @@ func try_progressive_pass(p:CharacterBody3D,side:float) -> bool:
 			continue
 		# A runner must be onside *when the ball leaves*, but the destination
 		# may be beyond the defender line. Try both his feet and open grass.
-		var at_feet:=q.position+flat(q.velocity)*0.32
+		var at_feet:=ground_pass_aim(p,q)
 		var candidates:Array[Vector3]=[at_feet]
 		if q!=user or q.velocity.z*side>1.0:
-			var into_space:=q.position+flat(q.velocity)*0.42+Vector3(0,0,side*3.0)
+			var into_space:=q.position+flat(ground_pass_aim(p,q,Vector3(0,0,side*3.0))-q.position).limit_length(6.4)
 			into_space.z=clampf(into_space.z,-49.5,49.5)
 			if flat(into_space-q.position).length()<6.5:
 				candidates.append(into_space)
@@ -1547,7 +1633,7 @@ func try_progressive_pass(p:CharacterBody3D,side:float) -> bool:
 				best=value
 				aim=candidate
 				receiver=q
-	if receiver!=null and kick(p,aim,pass_speed(flat(aim-ball.position).length(),p.skill("pass")),0.12,0.0,"pass",receiver):
+	if receiver!=null and kick(p,aim,ground_speed_to(aim,p.skill("pass")),0.12,0.0,"pass",receiver,false,true):
 		passes+=1
 		diag_inc("ai_progressive",p.team)
 		return true
@@ -1567,9 +1653,7 @@ func distribute(p: CharacterBody3D, sign_z: float) -> void:
 			continue
 		var asked: bool = called and q==user
 		var ahead := through_request if asked else q.velocity.z*sign_z>3.0
-		var candidate := q.position+flat(q.velocity)*(0.48 if ahead else 0.21)
-		if ahead:
-			candidate.z += sign_z*2.2
+		var candidate := ground_pass_aim(p,q,Vector3(0,0,sign_z*2.2) if ahead else Vector3.ZERO)
 		candidate.x = clampf(candidate.x,-33.4,33.4)
 		candidate.z = clampf(candidate.z,-51,51)
 		var length:=flat(candidate-p.position).length()
@@ -1609,7 +1693,7 @@ func distribute(p: CharacterBody3D, sign_z: float) -> void:
 		aim=fallback_aim
 		best=fallback_score
 		diag_inc("ai_fallback",p.team)
-	if best>-INF and kick(p,aim,pass_speed(flat(aim-ball.position).length(),p.skill("pass")),0.12,0.0,"pass",receiver):
+	if best>-INF and kick(p,aim,ground_speed_to(aim,p.skill("pass")),0.12,0.0,"pass",receiver,false,true):
 		passes+=1
 		diag_inc("ai_distribution",p.team)
 		if called:
@@ -1731,6 +1815,7 @@ func keeper_step(p: CharacterBody3D, side: float, dt: float) -> void:
 			intended_receiver=null
 			receive_window=0.0
 			pass_awaited=false
+			ground_pass_active=false
 			claim_lock=0.32
 		cooldown=Tuning.KEEPER_SAVE_COOLDOWN
 		touch_delay=Tuning.KEEPER_TOUCH_DELAY
@@ -1855,6 +1940,8 @@ func team_step(dt: float) -> void:
 					if carrier==p: try_touchline_clearance(p,side)
 		elif carrier==null and p==intended_receiver and receive_window>0:
 			target=intended_receive_target(p)
+			if ball.position.y<0.48 and flat(ball.position-p.position).length()<2.2:
+				p.prepare_receive_pose(ball.position)
 		elif carrier!=null and carrier.team==p.team:
 			# Retain width and staggered supporting lines instead of collapsing all players onto the ball.
 			var role_depth:=absf(p.home.z)
@@ -2570,7 +2657,7 @@ func match_resume_snapshot() -> Dictionary:
 	var athletes:Array=[]
 	for p in players:
 		athletes.append({"position":p.position,"velocity":p.velocity,"stamina":p.stamina,"facing":p.facing})
-	var snapshot:Dictionary={"clock":clock,"score":score.duplicate(),"half":half,"on_field":on_field,"sub_at":sub_at,"stats":career_stats.duplicate(true),"athletes":athletes,"ball":ball.position,"velocity":ball.linear_velocity,"spin":ball.spin,"carrier":players.find(carrier),"restart":restart,"spot":spot,"taker":players.find(taker),"wait":wait_time,"restart_dir":restart_dir,"set_piece":{"style":piece_style,"contact":Vector2(piece_contact),"power":piece_power,"yaw":piece_yaw,"pitch":piece_pitch,"engaged":piece_engaged,"idle":piece_idle},"piece_runs":set_piece_runs.save_state(players) if is_instance_valid(set_piece_runs) else {},"width":attack_width.duplicate(),"tempo":attack_tempo.duplicate(),"rng":match_rng.state,"keeper_balance":{"seed":match_rng.seed,"latched":keeper_contact_latched.duplicate(),"index":keeper_contact_index.duplicate()},"tactics":tactic_profiles.duplicate(),"intended":players.find(intended_receiver),"release":players.find(release_player),"receive_window":receive_window,"touch_delay":touch_delay,"cooldown":cooldown,"claim_lock":claim_lock,"pass_pending":pass_pending,"pressured_pending":pressured_pending,"last_kicker":players.find(last_kicker),"assisted":players.find(assisted_player),"user_shot_pending":user_shot_pending,"last_pass_distance":last_pass_distance,"pass_awaited":pass_awaited,"last_pass_side":last_pass_side,"flagged":flagged.map(func(p):return players.find(p))}
+	var snapshot:Dictionary={"clock":clock,"score":score.duplicate(),"half":half,"on_field":on_field,"sub_at":sub_at,"stats":career_stats.duplicate(true),"athletes":athletes,"ball":ball.position,"velocity":ball.linear_velocity,"spin":ball.spin,"carrier":players.find(carrier),"restart":restart,"spot":spot,"taker":players.find(taker),"wait":wait_time,"restart_dir":restart_dir,"set_piece":{"style":piece_style,"contact":Vector2(piece_contact),"power":piece_power,"yaw":piece_yaw,"pitch":piece_pitch,"engaged":piece_engaged,"idle":piece_idle},"piece_runs":set_piece_runs.save_state(players) if is_instance_valid(set_piece_runs) else {},"width":attack_width.duplicate(),"tempo":attack_tempo.duplicate(),"rng":match_rng.state,"keeper_balance":{"seed":match_rng.seed,"latched":keeper_contact_latched.duplicate(),"index":keeper_contact_index.duplicate()},"tactics":tactic_profiles.duplicate(),"intended":players.find(intended_receiver),"release":players.find(release_player),"receive_window":receive_window,"ground_pass_active":ground_pass_active,"touch_delay":touch_delay,"cooldown":cooldown,"claim_lock":claim_lock,"pass_pending":pass_pending,"pressured_pending":pressured_pending,"last_kicker":players.find(last_kicker),"assisted":players.find(assisted_player),"user_shot_pending":user_shot_pending,"last_pass_distance":last_pass_distance,"pass_awaited":pass_awaited,"last_pass_side":last_pass_side,"flagged":flagged.map(func(p):return players.find(p))}
 	if match_duration_seconds!=MatchDuration.DEFAULT_SECONDS:
 		snapshot["match_duration_seconds"]=match_duration_seconds
 	if is_instance_valid(carrier) and carrier.is_keeper and carrier.keeper_hands:
@@ -2661,6 +2748,7 @@ func restore_match() -> void:
 	intended_receiver=resume_player(int(d.get("intended",-1)))
 	release_player=resume_player(int(d.get("release",-1)))
 	receive_window=float(d.get("receive_window",0))
+	ground_pass_active=bool(d.get("ground_pass_active",false))
 	touch_delay=float(d.get("touch_delay",0))
 	cooldown=float(d.get("cooldown",0.8))
 	claim_lock=float(d.get("claim_lock",0))
@@ -2733,11 +2821,11 @@ func _physics_process(delta: float) -> void:
 		sounds.set_stoppage(true)
 		sounds.stop_footsteps()
 		if career_match:
-			if controls.actions.has("PAS") or controls.actions.has("RESET"):
+			if controls.actions.has("PAS") or controls.actions.has("SERT PAS") or controls.actions.has("RESET"):
 				leave_match()
 			controls.clear_actions()
 			return
-		if controls.actions.has("RESET") or controls.actions.has("PAS"):
+		if controls.actions.has("RESET") or controls.actions.has("PAS") or controls.actions.has("SERT PAS"):
 			score = [0,0]
 			clock = 0
 			shot_summary.clear()
@@ -2824,7 +2912,9 @@ func _physics_process(delta: float) -> void:
 					nearest_sq=dist
 		user.protect_from(challenger)
 		if carrier==user or carrier==null or carrier.team!=user.team: user.signal_time=0
-		user.drive(press_direction(manual),sprinting,delta)
+		if carrier==null and pass_awaited and intended_receiver==user and receive_window>0 and ball.position.y<0.48 and flat(ball.position-user.position).length()<2.2:
+			user.prepare_receive_pose(ball.position)
+		user.drive(press_direction(reception_direction(manual)),sprinting,delta)
 		sounds.footsteps(user.position,user.is_on_floor() and user.jump_height<=0.035 and user.slide_time<=0 and user.dive_time<=0,delta)
 		resolve_header(user)
 		sounds.fatigue(user.stamina,flat(user.velocity).length(),delta)
@@ -2909,7 +2999,7 @@ func _physics_process(delta: float) -> void:
 				if restart!="":
 					controls.clear_actions()
 					return
-			"PAS","ARA PAS","LOB","ORTA":
+			"PAS","SERT PAS","ARA PAS","LOB","ORTA":
 				if carrier!=null and carrier!=user and carrier.team==0:
 					request=1.25
 					through_request=action=="ARA PAS"

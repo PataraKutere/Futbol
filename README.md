@@ -1,5 +1,16 @@
 # FUTBOL — Sıfırdan Efsaneye
 Android için çevrimdışı 3D futbolcu kariyer simülasyonu.
+## 0.12.37 — Ölçümlü pas, ilk temas, futbolcu ve maç görünümü
+- 0.12.36 gerçek Godot 60 Hz düz zemin referansı: 5/10/15/20/30 m pasın hedef çizgisine varışı 0,93/1,80/2,67/3,35/4,20 s; 20 m varış hızı 2,67 m/s. Yeni yuvarlanan yerden pas profili gerçek varış süresini kullanır; global şut/kaleci sürtünmesi ve kilitli eski tuning profili değişmez.
+- Hareketli pas alıcısının öngörülen konumu, yönlü ayak teması, baskı/teknik/yön kontrollü fiziksel ilk dokunuş ve joystick boşta iken sınırlı kullanıcı desteği. Manuel joystick öncelikli; top konumu ışınlanmaz. Kısa PAS normal, uzun (0,32 s) PAS sert pas; Android destekliyorsa hafif dokunsal eşik bildirimi. Havadan pas/ortalar ayrı fizik yolunda kalır.
+- Gerçek iskelet destek ayağı kilidi, pas/şut hazırlık ve temas pozları, ilk dokunuş yönü ve kesilebilir devam hareketi; kontrollü 80 örnekte en çok 0,87 cm destek ayağı kayması. Uzak/erişilemez doğal temaslar için bu ölçüm genellenmez.
+- Topun fiziksel ve görsel yarıçapı aynı 0,11 m; kameraya göre 1,35× şişirme kaldırıldı, ek fizik değişikliği yok. 5/5 görsel boyut testi ve aynı 112/112 canlı pas sonuçları.
+- Gerçek CC0 ağırlıklı gövde ve 14 kemik korunur; üç yeni oturan saç mesh'i (eski 6912→5179 saç üçgeni, 54→42 oyuncu mesh düğümü), yüz ve forma görünümü, sabit ekran boyutlu vektör oyuncu yıldızı. 1370 statik düşük poligonlu seyirci ve 360 mimari detay tekil fizik gövdeleri olmadan 3 MultiMesh grubunda, çim aşınma ve biçme ayrıntısı.
+- HUD tekrar eden şekiller ortak mipmap'li atlasta, radar tek indeksli mesh yüzeyinde. Dokunma alanları, canlı güç yayı ve MSDF metin korunur. Opsiyonel 2× MSAA varsayılan kapalı; gerçek POCO FPS/ısı/dokunma ölçümü yapılmadan kalite modu önerilmez.
+- 10 eşleştirilmiş gerçek Godot 6 dk maç: 0.12.36→0.12.37 şut 198→216, taç 15→39, korner 16→14, serbest vuruş 58→46, pas isabeti %71,48→%71,92, AI %73,46→%74,72, kullanıcı %54,95→%49,50 (50→50 isabet, 91→101 deneme). Boş top %30,46→%34,24 ve alıcı zaman aşımı 1→19; bunlar açık denge maddeleri, gizlenmedi. Doğal ofsayt ve kart hedefleri bu sürümde tamamlanmış sayılmaz. `docs/pass_and_contact_01237_match_report.json`.
+- Yerel birleşik 62/62 test grubu, ek top boyutu 5/5, son grafik seçeneği 12/12, 8/8 rapor araç testi. Canlı pas 112/112 (5–30 m ölçümleri, koşan alıcı 3/3, gerçek rakip kesmesi); 7/7 sabit/rastgele MATCH_FLOW.
+- Eski kariyer kayıtları, test kapıları, Android ARM64 Mobile Vulkan, imza kimliği ve 60 FPS hedefi korunur. Godot headless ve gerçek yazılımsal Vulkan doğrulaması fiziksel telefon performansı değildir.
+
 ## 0.12.36 — Faz 9: maç, menü ve kariyer cilası
 - Maç sonu gerçek skor ve ulaşılabilir dönüş/tekrar maç düğmesi (yedek oyuncu dahil); savunma tuşlarının kısa bağlamsal açıklaması, rematch eski özet temizliği, güvenli alan, yüzde 85–115 dokunmatik ölçek ve kaydırılabilir ana menü. Mevcut kısa şut ve gol özetleri korunur.
 - Duran top sonrası uygun yakın kamera 240 ms içinde oyuna döner; uzak konum ve kamera modu değişiminde beklemeden geçiş. Tehlikeli gerçek şutlarda tribün tepkisi, gol/düdük/direk önceliği; fizik ve RNG değişmez.

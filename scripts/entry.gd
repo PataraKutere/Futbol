@@ -13,6 +13,7 @@ static func slot_path(base:String,n:int)->String:
 	return base if n==1 else base.get_basename()+"_"+str(n)+".json"
 
 func _ready()->void:
+	ControlPreferences.apply_msaa(get_viewport(),ControlPreferences.get_msaa_2x())
 	var bg:=ColorRect.new()
 	bg.color=Color("#091c29")
 	bg.theme=BroadcastTheme
@@ -165,6 +166,21 @@ func _ready()->void:
 		var result:=ControlPreferences.set_atmosphere(ControlPreferences.ATMOSPHERE_MODES[index])
 		status.text="Stadyum atmosferi kaydedilemedi." if result!=OK else ""
 	)
+	var quality:=CheckButton.new()
+	quality.name="GraphicsMSAA2x"
+	quality.text="2× MSAA (FPS düşebilir)"
+	quality.tooltip_text="Deneysel kenar yumuşatma; POCO X6 Pro 60 FPS hedefi için kapalı önerilir."
+	quality.custom_minimum_size.y=40
+	quality.set_pressed_no_signal(ControlPreferences.get_msaa_2x())
+	feel_row.add_child(quality)
+	quality.toggled.connect(func(enabled:bool):
+		if ControlPreferences.set_msaa_2x(enabled)==OK:
+			ControlPreferences.apply_msaa(get_viewport(),enabled)
+			status.text=""
+		else:
+			quality.set_pressed_no_signal(ControlPreferences.get_msaa_2x())
+			status.text="Grafik ayarı kaydedilemedi."
+	)
 	var footer:=BoxContainer.new()
 	footer.add_theme_constant_override("separation",12)
 	list.add_child(footer)
@@ -176,7 +192,7 @@ func _ready()->void:
 	footer.add_child(guide)
 	var guide_text:=Label.new()
 	guide_text.name="ControlGuideText"
-	guide_text.text="Hücum: PAS • ARA PAS • ORTA; şut ve ortayı basılı tutup bırak.\nSavunma: KAY (kayarak), MÜDAHALE (ayakta), BASKI (basılı tut).\nTop takımındayken İSTE ile pas iste; KOŞU İSTE ile derin pas iste.\nDuran top: yönü/temas noktasını seç; VUR tuşunu basılı tutup bırak."
+	guide_text.text="Hücum: kısa PAS normal, uzun PAS sert; ARA PAS • ORTA. Şut ve ortayı basılı tutup bırak.\nSavunma: KAY (kayarak), MÜDAHALE (ayakta), BASKI (basılı tut).\nTop takımındayken İSTE ile pas iste; KOŞU İSTE ile derin pas iste.\nDuran top: yönü/temas noktasını seç; VUR tuşunu basılı tutup bırak."
 	guide_text.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	guide_text.custom_minimum_size.x=340
 	guide_text.add_theme_color_override("font_color",Color("#b8d9e1"))

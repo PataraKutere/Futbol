@@ -91,3 +91,21 @@ static func set_atmosphere(mode:String,path:String=FILE) -> Error:
 	options.load(path)
 	options.set_value("presentation","stadium_atmosphere",mode)
 	return options.save(path)
+
+## Optional graphics quality, independent of the career file. The default
+## remains FXAA-only; 2x MSAA is expressly opt-in until mobile testing.
+static func get_msaa_2x(path:String=FILE)->bool:
+	var options:=ConfigFile.new()
+	if options.load(path)!=OK:
+		return false
+	var value:Variant=options.get_value("presentation","msaa_2x",false)
+	return value if value is bool else false
+
+static func set_msaa_2x(enabled:bool,path:String=FILE)->Error:
+	var options:=ConfigFile.new()
+	options.load(path)
+	options.set_value("presentation","msaa_2x",enabled)
+	return options.save(path)
+
+static func apply_msaa(viewport:Viewport,enabled:bool)->void:
+	viewport.msaa_3d=Viewport.MSAA_2X if enabled else Viewport.MSAA_DISABLED

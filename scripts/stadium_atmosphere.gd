@@ -12,6 +12,7 @@ var fill_light:DirectionalLight3D
 var lamp_material:=StandardMaterial3D.new()
 var stand_materials:Array[Dictionary]=[]
 var sunset_light_step:=-1
+var detail:Node3D
 
 func _ready() -> void:
 	world=WorldEnvironment.new()
@@ -55,6 +56,10 @@ func _ready() -> void:
 	add_child(fill_light)
 	lamp_material.roughness=0.8
 	apply_mode(mode)
+	detail=preload("res://scripts/stadium_detail.gd").new()
+	detail.name="StadiumDetail"
+	add_child(detail)
+	detail.populate(self)
 
 func apply_mode(requested:String) -> bool:
 	if requested not in MODES:
@@ -66,7 +71,7 @@ func apply_mode(requested:String) -> bool:
 	match mode:
 		"sunset":
 			# Warm real low-angle sunlight and half-lit lamp banks.
-			set_sky(Color("#4e6c9c"),Color("#f2ba79"),Color("#424659"),Color("#ed9f6b"),19.0)
+			set_sky(Color("#455e91"),Color("#efa66c"),Color("#424659"),Color("#ed9f6b"),19.0)
 			set_environment(Color("#d4d6e5"),0.62,1.10,Color("#c9a7a1"),0.0038)
 			set_key(Vector3(-25,-43,0),Color("#ffe0ad"),1.00,1.28,true)
 			set_fill(Color("#d8e8ff"),0.20)
@@ -81,7 +86,7 @@ func apply_mode(requested:String) -> bool:
 			set_lamps(Color("#eaf3ff"),1.65)
 		_:
 			# Closest to the original day look, preserving familiar readability.
-			set_sky(Color("#4f83b6"),Color("#c1d7de"),Color("#76929a"),Color("#c1d7de"),15.0)
+			set_sky(Color("#4b80b4"),Color("#afcddd"),Color("#76929a"),Color("#b9d1da"),15.0)
 			set_environment(Color("#e2edff"),0.55,1.14,Color("#a3bdc7"),0.0017)
 			set_key(Vector3(-56,-32,0),Color("#fff9ed"),1.10,1.0,true)
 			set_fill(Color.WHITE,0.0)

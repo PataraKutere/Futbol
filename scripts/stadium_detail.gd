@@ -1,0 +1,157 @@
+extends Node3D
+## Purely visual bowl dressing: two spectator batches and one architecture
+## batch. Stable instance distribution (never uses match RNG), no collisions,
+## animation/skeletons, light/shadow draw passes or per-frame CPU work.
+const ROWS:=5
+const PALETTE:Array[Color]=[
+	Color("#9ab0c5"),Color("#596d84"),Color("#a85555"),Color("#8594a9"),
+	Color("#c8ccd0"),Color("#526873"),Color("#7693a0"),Color("#ba9260"),
+	Color("#707c9e"),Color("#a9b2a6"),Color("#4f5d71")]
+var spectator_count:=0
+var architecture_count:=0
+
+func populate(atmosphere:Node3D) -> void:
+	var crowd_mesh:=spectator_mesh()
+	var side_transforms:Array[Transform3D]=[]
+	var side_colors:Array[Color]=[]
+	var end_transforms:Array[Transform3D]=[]
+	var end_colors:Array[Color]=[]
+	# Align with existing seats. Leave deliberate family/group gaps and aisles
+	# completely open; a deterministic local integer hash creates variation.
+	for side in [-1,1]:
+		for row in range(ROWS):
+			for block in range(9):
+				for seat in range(14):
+					var h:=hash_seat(side,row,block,seat,13)
+					if h%100>=73:
+						continue
+					var z:float=-51.0+block*12.0+seat*0.72
+					var x:float=side*(39.0+row*1.8)
+					append_person(side_transforms,side_colors,Vector3(x,row*0.66+0.47,z),-side*PI*0.5,h)
+	for end in [-1,1]:
+		for row in range(ROWS):
+			for block in range(8):
+				for seat in range(8):
+					var h:=hash_seat(end,row,block,seat,91)
+					if h%100>=66:
+						continue
+					var x:float=-36.4+block*9.7+seat*0.82
+					var z:float=end*(57.2+row*1.8)
+					append_person(end_transforms,end_colors,Vector3(x,row*0.66+0.52,z),PI if end>0 else 0.0,h)
+	var side_crowd:=create_batch("SideSpectators",crowd_mesh,side_transforms,side_colors,true)
+	var end_crowd:=create_batch("EndSpectators",crowd_mesh,end_transforms,end_colors,true)
+	atmosphere.register_stand_material(side_crowd.material_override,Color.WHITE)
+	atmosphere.register_stand_material(end_crowd.material_override,Color.WHITE)
+	spectator_count=side_transforms.size()+end_transforms.size()
+	var style_transforms:Array[Transform3D]=[]
+	var style_colors:Array[Color]=[]
+	var rails:=Color("#8493a0")
+	var fascia:=Color("#27394b")
+	var stair:=Color("#a4adb1")
+	var rear:=Color("#344653")
+	# Roof depth, underside lattice, front parapet and discrete concrete treads.
+	# All geometry is the same architecture MultiMesh with instance colors.
+	for side in [-1,1]:
+		add_box(style_transforms,style_colors,Vector3(side*39.1,6.46,0),Vector3(0.22,0.52,112),fascia)
+		add_box(style_transforms,style_colors,Vector3(side*48.7,4.44,0),Vector3(0.22,4.22,112),rear)
+		add_box(style_transforms,style_colors,Vector3(side*38.0,0.44,0),Vector3(0.16,0.13,105),rails)
+		for z in range(-48,49,12):
+			add_box(style_transforms,style_colors,Vector3(side*44,6.32,z),Vector3(9.8,0.20,0.15),rails)
+			add_box(style_transforms,style_colors,Vector3(side*38.1,0.24,z),Vector3(0.14,0.48,0.14),rails)
+		for block in range(8):
+			var z:float=-51.0+block*12.0+10.6
+			for row in range(ROWS):
+				add_box(style_transforms,style_colors,Vector3(side*(39.0+row*1.8),row*0.66+0.337,z),Vector3(1.7,0.035,1.45),stair)
+				add_box(style_transforms,style_colors,Vector3(side*(39.0+row*1.8),row*0.66+0.68,z+0.8),Vector3(0.09,0.66,0.09),rails)
+	for end in [-1,1]:
+		add_box(style_transforms,style_colors,Vector3(0,6.46,end*56.15),Vector3(78,0.52,0.22),fascia)
+		add_box(style_transforms,style_colors,Vector3(0,0.43,end*56.2),Vector3(77,0.13,0.14),rails)
+		for x in range(-36,37,12):
+			add_box(style_transforms,style_colors,Vector3(x,6.32,end*61),Vector3(0.15,0.20,9.8),rails)
+		for block in range(7):
+			var x:float=-36.4+block*9.7+7.4
+			for row in range(ROWS):
+				add_box(style_transforms,style_colors,Vector3(x,row*0.66+0.337,end*(57.2+row*1.8)),Vector3(1.6,0.035,1.7),stair)
+				add_box(style_transforms,style_colors,Vector3(x+0.9,row*0.66+0.68,end*(57.2+row*1.8)),Vector3(0.09,0.66,0.09),rails)
+	var architecture:=create_batch("StadiumArchitecture",BoxMesh.new(),style_transforms,style_colors,false)
+	atmosphere.register_stand_material(architecture.material_override,Color.WHITE)
+	architecture_count=style_transforms.size()
+
+func hash_seat(side:int,row:int,block:int,seat:int,salt:int) -> int:
+	var n:int=(side+2)*17891+(row+1)*132607+(block+1)*9767+(seat+1)*28181+salt*3167
+	n=(n^(n>>13))*1274126177
+	return absi(n^(n>>16))
+
+func append_person(transforms:Array[Transform3D],colors:Array[Color],position:Vector3,yaw:float,h:int) -> void:
+	var height:float=0.90+float((h/100)%19)*0.012
+	var width:float=0.88+float((h/1700)%15)*0.018
+	var angle:=yaw+float((h/2519)%13-6)*0.023
+	var basis:=Basis(Vector3.UP,angle).scaled_local(Vector3(width,height,width))
+	transforms.append(Transform3D(basis,position))
+	colors.append(PALETTE[(h/10000)%PALETTE.size()])
+
+func add_box(transforms:Array[Transform3D],colors:Array[Color],position:Vector3,size:Vector3,color:Color) -> void:
+	transforms.append(Transform3D(Basis.from_scale(size),position))
+	colors.append(color)
+
+func create_batch(batch_name:String,mesh:Mesh,transforms:Array[Transform3D],colors:Array[Color],vertex_colors:bool) -> MultiMeshInstance3D:
+	var batch:=MultiMeshInstance3D.new()
+	batch.name=batch_name
+	var mm:=MultiMesh.new()
+	mm.transform_format=MultiMesh.TRANSFORM_3D
+	mm.use_colors=true
+	mm.mesh=mesh
+	mm.instance_count=transforms.size()
+	for i in transforms.size():
+		mm.set_instance_transform(i,transforms[i])
+		mm.set_instance_color(i,colors[i])
+	batch.multimesh=mm
+	var material:=StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo=true
+	material.roughness=0.94
+	material.metallic=0.0
+	if vertex_colors:
+		# No per-person shadows. Character silhouettes stay visible from behind,
+		# the usual broadcast camera and the set-piece view.
+		material.cull_mode=BaseMaterial3D.CULL_DISABLED
+	batch.material_override=material
+	batch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(batch)
+	return batch
+
+func quad(st:SurfaceTool,a:Vector3,b:Vector3,c:Vector3,d:Vector3,color:Color) -> void:
+	for p in [a,b,c,a,c,d]:
+		st.set_color(color)
+		st.add_vertex(p)
+
+func spectator_mesh() -> ArrayMesh:
+	var st:=SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# A compact seated torso (10 triangles) plus a faceted head (8).
+	# Shoulder taper and rounded/octagonal head retain a human silhouette at
+	# stadium distances without dozens of meshes or expensive billboards.
+	var a:=Vector3(-0.16,0.0,-0.13)
+	var b:=Vector3(0.16,0.0,-0.13)
+	var c:=Vector3(0.16,0.0,0.13)
+	var d:=Vector3(-0.16,0.0,0.13)
+	var e:=Vector3(-0.24,0.42,-0.11)
+	var f:=Vector3(0.24,0.42,-0.11)
+	var g:=Vector3(0.24,0.42,0.14)
+	var j:=Vector3(-0.24,0.42,0.14)
+	quad(st,a,b,f,e,Color("#f6f3ec"))
+	quad(st,b,c,g,f,Color("#dbe1e8"))
+	quad(st,c,d,j,g,Color("#c8d0da"))
+	quad(st,d,a,e,j,Color("#dbe1e8"))
+	quad(st,e,f,g,j,Color("#f0f2f2"))
+	var top:=Vector3(0,0.77,0)
+	var bottom:=Vector3(0,0.40,0)
+	var belt:Array[Vector3]=[Vector3(-0.135,0.60,0),Vector3(0,0.60,0.135),Vector3(0.135,0.60,0),Vector3(0,0.60,-0.135)]
+	for i in range(4):
+		for p in [top,belt[i],belt[(i+1)%4]]:
+			st.set_color(Color("#d0a584"))
+			st.add_vertex(p)
+		for p in [bottom,belt[(i+1)%4],belt[i]]:
+			st.set_color(Color("#b88c72"))
+			st.add_vertex(p)
+	st.generate_normals()
+	return st.commit()

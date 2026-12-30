@@ -5,6 +5,7 @@ const ControlPreferences=preload("res://scripts/control_preferences.gd")
 const MatchDuration=preload("res://scripts/match_duration.gd")
 const DeviceProbe=preload("res://scripts/device_match_probe.gd")
 const Profile=preload("res://scripts/profile.gd")
+const HudPrimitives=preload("res://scripts/hud_primitives.gd")
 const BroadcastTheme=preload("res://assets/hud/broadcast_theme.tres")
 const HudRegular=preload("res://assets/hud/fonts/Inter-Regular.ttf")
 const HudBold=preload("res://assets/hud/fonts/Inter-Bold.ttf")
@@ -83,6 +84,14 @@ var shot_hold := 0.0
 var shot_power := 0.5
 var style:=""
 var gesture_origin:=Vector2.ZERO
+const HARD_PASS_SECONDS:=0.32
+var pass_finger:=-1
+var pass_hold:=0.0
+var pass_pressed_us:=0
+var pass_origin:=Vector2.ZERO
+var pass_cancelled:=false
+var pass_request_at_press:=false
+var pass_haptic_sent:=false
 var cross_id:=-1
 var cross_hold:=0.0
 var cross_power:=0.5
@@ -180,6 +189,7 @@ func sync_input_mode() -> bool:
 				if fingers[id]!="DEPAR":
 					blocked_touch_ids[id]=true
 					fingers.erase(id)
+			reset_pass_hold()
 			cross_id=-1
 			shot_finger=-1
 			style=""
@@ -224,7 +234,7 @@ func sample_live_clock()->int:
 
 func _process(dt: float) -> void:
 	var now_us:=sample_live_clock()
-	if is_instance_valid(game) and game.finished and (shot_finger!=-1 or cross_id!=-1 or stick_id!=-1 or not fingers.is_empty()):
+	if is_instance_valid(game) and game.finished and (shot_finger!=-1 or cross_id!=-1 or pass_finger!=-1 or stick_id!=-1 or not fingers.is_empty()):
 		clear_input()
 	var is_piece:=sync_input_mode()
 	if is_piece:
@@ -241,6 +251,7 @@ func _process(dt: float) -> void:
 		shot_hold = minf(1.0,shot_hold+dt/0.8)
 	if cross_id!=-1:
 		cross_hold=minf(1.0,cross_hold+dt/0.8)
+	update_pass_hold(dt)
 	if status!=last_status:
 		last_status=status
 		if status=="Pas sana geliyor" or status=="":
@@ -257,7 +268,7 @@ func _process(dt: float) -> void:
 		last_score=score_state
 	score_flash=maxf(0,score_flash-dt)
 	redraw_time+=dt
-	if redraw_time>=0.033 or shot_finger!=-1 or stick_id!=-1 or cross_id!=-1:
+	if redraw_time>=0.033 or shot_finger!=-1 or stick_id!=-1 or cross_id!=-1 or pass_finger!=-1:
 		redraw_time=0
 		queue_redraw()
 
@@ -279,6 +290,8 @@ func _input(event: InputEvent) -> void:
 			var new_style:="İPTAL" if gesture_cancelled else swipe(displacement,event.index==cross_id)
 			if style!=new_style and new_style!="" and OS.get_name()=="Android": Input.vibrate_handheld(22)
 			style=new_style
+		if event.index==pass_finger and event.position.distance_to(pass_origin)>swipe_cancel_radius:
+			pass_cancelled=true
 		if event.index == stick_id:
 			axis = ((event.position-stick_origin)/72.0).limit_length()
 	elif event is InputEventKey and event.pressed and not event.echo:
@@ -302,6 +315,37 @@ func _input(event: InputEvent) -> void:
 			KEY_X: actions.append("KAY")
 			KEY_R: actions.append("RESET")
 
+# PAS releases exactly once; contextual teammate requests and defensive
+# pressure retain their meanings, and cannot turn into a driven pass.
+func requesting_pass()->bool:
+	return is_instance_valid(game) and is_instance_valid(game.carrier) and game.carrier!=game.user and game.carrier.team==game.user.team
+
+func reset_pass_hold()->void:
+	pass_finger=-1
+	pass_hold=0.0
+	pass_pressed_us=0
+	pass_cancelled=false
+	pass_request_at_press=false
+	pass_haptic_sent=false
+
+func update_pass_hold(dt:float)->void:
+	if pass_finger==-1: return
+	if requesting_pass()!=pass_request_at_press:
+		pass_cancelled=true
+	# Monotonic time also covers a missed rendering frame. Accumulated
+	# render delta keeps the existing controls' responsiveness contract.
+	pass_hold=minf(HARD_PASS_SECONDS,maxf(pass_hold+maxf(0.0,dt),float(Time.get_ticks_usec()-pass_pressed_us)/1000000.0))
+	if pass_hold>=HARD_PASS_SECONDS and not pass_cancelled and not pass_request_at_press and not pass_haptic_sent:
+		pass_haptic_sent=true
+		# Use the existing Android vibration route only; unsupported platforms
+		# remain silent and no settings or new permission are required.
+		if OS.get_name()=="Android": Input.vibrate_handheld(15)
+
+func held_pass_action()->String:
+	if pass_cancelled: return "İPTAL"
+	if pass_request_at_press: return "İSTE"
+	return "SERT PAS" if pass_hold>=HARD_PASS_SECONDS else "PAS"
+
 func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 	var is_piece:=sync_input_mode()
 	if pressed:
@@ -314,6 +358,12 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 			return
 	if not pressed:
 		if piece_release(id): return
+		if id==pass_finger:
+			if pos.distance_to(pass_origin)>swipe_cancel_radius: pass_cancelled=true
+			update_pass_hold(0.0)
+			if not pass_cancelled and not defensive() and not (is_instance_valid(game) and game.finished):
+				append_touch_action("SERT PAS" if held_pass_action()=="SERT PAS" else "PAS",input_event_us)
+			reset_pass_hold()
 		if id==cross_id:
 			cross_id=-1
 			if not gesture_cancelled:
@@ -359,9 +409,20 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 		return
 	var action:=action_at(pos)
 	if action=="": return
+	# Only one pending kick gesture at a time; stick and sprint still work
+	# concurrently, while an accidental second kick finger cannot double-fire.
+	if action in ["PAS","ORTA","ŞUT"] and (pass_finger!=-1 or cross_id!=-1 or shot_finger!=-1): return
 	fingers[id]=action
 	if action=="DEPAR":
 		sprint=true
+	elif action=="PAS":
+		pass_finger=id
+		pass_hold=0.0
+		pass_pressed_us=Time.get_ticks_usec()
+		pass_origin=pos
+		pass_cancelled=false
+		pass_request_at_press=requesting_pass()
+		pass_haptic_sent=false
 	elif action in ["ORTA","ŞUT"]:
 		if cross_id==-1 and shot_finger==-1:
 			gesture_origin=pos
@@ -386,6 +447,8 @@ func cancel_finger(id:int) -> void:
 		piece_aim_id=-1
 	if id==piece_contact_id:
 		piece_contact_id=-1
+	if id==pass_finger:
+		reset_pass_hold()
 	if id==shot_finger:
 		shot_finger=-1
 	if id==cross_id:
@@ -718,6 +781,7 @@ func top_mid()->Vector2:
 	return Vector2(size.x*0.5,safe_top+89.5*top_scale)
 
 func clear_input() -> void:
+	reset_pass_hold()
 	for id in down_touch_ids:
 		blocked_touch_ids[id]=true
 	piece_fire_id=-1
@@ -781,32 +845,24 @@ func draw_star(at:Vector2,radius:float,tint:Color)->void:
 		points.append(at+Vector2(cos(angle),sin(angle))*radius*(1.0 if i%2==0 else 0.44))
 	draw_colored_polygon(points,tint)
 
+var radar_batch:=HudPrimitives.new()
+
 func radar() -> void:
 	var outer:=radar_rect()
 	var pitch_rect:=outer.grow(-8.0*hud_scale)
-	var mid:=outer.get_center()
-	var ink:=Color(0.63,0.75,0.80,0.50)
 	broadcast_panel(outer)
-	draw_rect(pitch_rect,ink,false,1)
-	draw_line(Vector2(mid.x,pitch_rect.position.y),Vector2(mid.x,pitch_rect.end.y),ink,1)
-	draw_arc(mid,pitch_rect.size.y*0.14,0,TAU,24,ink,1,true)
-	for sign_x in [-1,1]:
-		var edge:=pitch_rect.position.x if sign_x<0 else pitch_rect.end.x
-		var box_w:=pitch_rect.size.x*0.155
-		var goal_w:=pitch_rect.size.x*0.065
-		draw_rect(Rect2(Vector2(edge if sign_x<0 else edge-box_w,mid.y-pitch_rect.size.y*0.29),Vector2(box_w,pitch_rect.size.y*0.58)),ink,false,1)
-		draw_rect(Rect2(Vector2(edge if sign_x<0 else edge-goal_w,mid.y-pitch_rect.size.y*0.17),Vector2(goal_w,pitch_rect.size.y*0.34)),ink,false,1)
+	radar_batch.begin()
+	# Sprite includes the SVG stroke's two-reference-unit antialias gutter.
+	radar_batch.quad(pitch_rect.grow(2.0*hud_scale),HudPrimitives.PITCH)
 	for p in game.players:
 		var at:=radar_point_in_rect(p.position,pitch_rect)
-		var dot:=Color("#397ffc") if p.team==0 else Color("#e14c46")
-		draw_circle(at,5.3*hud_scale,Color("#b7c8ef") if p.team==0 else Color("#eaa49f"),true,-1,true)
-		draw_circle(at,4.2*hud_scale,dot,true,-1,true)
+		radar_batch.quad(HudPrimitives.centered(at,12.0*hud_scale),HudPrimitives.BLUE if p.team==0 else HudPrimitives.RED)
 	var ball_at:=radar_point_in_rect(game.ball.position,pitch_rect)
-	draw_circle(ball_at,9.0*hud_scale,Color(1,1,1,0.10),true,-1,true)
-	draw_circle(ball_at,5.2*hud_scale,Color("#fdfcf4"),true,-1,true)
+	radar_batch.quad(HudPrimitives.centered(ball_at,12.0*hud_scale),HudPrimitives.BALL)
 	if not game.career_match or game.on_field:
 		var star_at:=radar_point_in_rect(game.user.position,pitch_rect)
-		draw_star(star_at,9.0*hud_scale,Color("#ffce51"))
+		radar_batch.quad(HudPrimitives.centered(star_at,12.0*hud_scale),HudPrimitives.STAR)
+	draw_mesh(radar_batch.finish(),HudPrimitives.TEXTURE)
 
 func ball_indicator() -> void:
 	if not is_instance_valid(game) or not game.camera or not game.ball:
@@ -829,29 +885,20 @@ func ball_indicator() -> void:
 	var cross:=direction.orthogonal()
 	draw_colored_polygon(PackedVector2Array([at+direction*10,at-direction*9+cross*6,at-direction*9-cross*6]),Color("#ffdd75"))
 
+func primitive_sprite(center:Vector2,extent:float,region:Rect2,tint:Color=Color.WHITE)->void:
+	draw_texture_rect_region(HudPrimitives.TEXTURE,HudPrimitives.centered(center,extent),region,tint)
+
 func draw_analog()->void:
 	var center:=analog_center()
 	var r:=110.0*hud_scale
-	draw_circle(center,r,Color(0.04,0.10,0.16,0.45),true,-1,true)
-	draw_arc(center,r,0,TAU,52,Color("#8496a96e"),1.5,true)
-	draw_circle(center,r*0.88,Color(0.27,0.39,0.47,0.20),true,-1,true)
-	draw_arc(center,r*0.88,0,TAU,52,Color("#a3bbc462"),1.5,true)
-	draw_arc(center,r,-PI*0.5,-PI*0.5+PI*0.5,22,Color("#79c9ec"),3.0*hud_scale,true)
-	for i in range(4):
-		var direction:=Vector2.UP.rotated(i*PI*0.5)
-		var tip:=center+direction*r*0.79
-		var base:=tip-direction*10.0*hud_scale
-		var side:=direction.orthogonal()*8.0*hud_scale
-		draw_colored_polygon(PackedVector2Array([tip,base+side,base-side]),Color(0.76,0.85,0.88,0.48))
-	var knob:=center+axis*r*0.43
-	draw_circle(knob,r*0.39,Color(0.44,0.65,0.72,0.39),true,-1,true)
-	draw_arc(knob,r*0.39,0,TAU,36,Color("#b8dbe4a0"),1.8,true)
-	draw_circle(knob,r*0.29,Color(0.39,0.53,0.60,0.18),true,-1,true)
+	primitive_sprite(center,r*1.04,HudPrimitives.ANALOG)
+	primitive_sprite(center+axis*r*0.43,r*0.45,HudPrimitives.KNOB)
 
 func circle_caption(key:String,action:String,active:bool)->String:
 	if key=="ORTA": return "ORTA"
 	var teammate:bool=not defensive() and is_instance_valid(game) and is_instance_valid(game.carrier) and game.carrier!=game.user and game.carrier.team==game.user.team
 	var caption:="İSTE" if key=="PAS" and teammate else action
+	if key=="PAS" and active and action=="PAS" and pass_finger!=-1: caption=held_pass_action()
 	if key=="ARA PAS" and teammate: caption="KOŞU İSTE"
 	if key=="ŞUT" and teammate: caption="İSTE"
 	if key=="ŞUT" and is_instance_valid(game) and game.has_method("can_request_header") and game.can_request_header(game.user): caption="KAFA"
@@ -865,30 +912,20 @@ func draw_circle_action(key:String)->void:
 	var center:Vector2=btns[key]*size
 	var feedback:=float(press_visual.get(key,1.0)) if feel_preset=="Akıcı" else (ControlPreferences.press_scale(feel_preset) if pressed else 1.0)
 	var r:=button_radius(key)*feedback
-	var opacity:=0.78 if broadcast_atmosphere()=="night" else (0.80 if broadcast_atmosphere()=="sunset" else 0.86)
-	var body:=Color(0.0588,0.0902,0.1647,opacity*0.87 if enabled else 0.48)
-	if pressed: body=Color(0.075,0.27,0.25,0.86)
-	draw_circle(center,r*0.96,body,true,-1,true)
-	draw_arc(center,r,0,TAU,44,Color("#a8c1cb53"),2,true)
-	draw_arc(center,r*0.89,0,TAU,44,Color("#b0c7da55"),1.4,true)
-	draw_circle(center,r*0.84,Color(0.20,0.31,0.40,0.16),true,-1,true)
+	primitive_sprite(center,r*1.16,HudPrimitives.body_region(broadcast_atmosphere(),enabled,pressed))
 	if key=="ŞUT" and not defensive():
 		var start:=-PI*0.5
 		var charge:=shot_hold if shot_finger!=-1 else 0.0
-		var colors:=[Color("#7ce0ce"),Color("#a9d382"),Color("#8986f3")]
-		# Reference's three-tone ring is a muted idle accent; its bright
-		# proportional length is the actual accepted charge, not invented power.
-		for i in range(3):
-			var a:=start+i*TAU/3.0
-			var b:=a+TAU/3.0-0.08
-			var tint:Color=colors[i]
-			tint.a=0.48 if enabled else 0.23
-			draw_arc(center,r*1.02,a,b,16,tint,3.0*hud_scale,true)
+		primitive_sprite(center,r*1.16,HudPrimitives.SHOT_RING,Color.WHITE if enabled else Color(1,1,1,0.48))
 		if shot_finger!=-1:
 			var tint:=power_color(charge,gesture_cancelled) if style=="" or gesture_cancelled else technique_color(style,charge)
 			draw_arc(center,r*1.07,start,start+maxf(0.01,charge)*TAU,38,tint,4.5*hud_scale,true)
 	elif key=="DEPAR":
-		draw_arc(center,r*1.01,-PI*0.5,0.4,24,Color("#b4d6e4a0") if enabled else Color("#7f8b8d50"),3.5*hud_scale,true)
+		primitive_sprite(center,r*1.16,HudPrimitives.SPRINT_RING,Color.WHITE if enabled else Color(1,1,1,0.48))
+	elif key=="PAS" and action=="PAS" and pass_finger!=-1 and not pass_request_at_press:
+		var progress:=clampf(pass_hold/HARD_PASS_SECONDS,0.0,1.0)
+		var tint:=Color("#ff7979") if pass_cancelled else (Color("#ffd063") if progress>=1.0 else MINT)
+		draw_arc(center,r*0.98,-PI*0.5,-PI*0.5+maxf(0.01,progress)*TAU,28,tint,3.0*hud_scale,true)
 	var caption:=circle_caption(key,action,pressed)
 	var icon_name:= "ORTA" if key=="ORTA" else (caption if ICONS.has(caption) else action)
 	var ink:=Color("#d3e3ea") if enabled else Color("#76909da0")

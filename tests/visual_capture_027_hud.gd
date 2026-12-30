@@ -81,9 +81,28 @@ func run()->void:
 	await capture("04_broadcast_sunset_incoming")
 	if m.has_method("apply_atmosphere"): m.apply_atmosphere("night")
 	await capture("05_broadcast_night_incoming")
+	# Extra visual verification of the real dynamic atlas-backed controls.
+	if m.has_method("apply_atmosphere"): m.apply_atmosphere("day")
+	m.intended_receiver=null
+	m.receive_window=0.0
+	m.carrier=m.players[11]
+	m.controls.clear_input()
+	await capture("06_broadcast_defense")
+	m.carrier=m.user
+	m.controls.touch(91,m.controls.btns["ŞUT"]*m.controls.size,true)
+	m.controls.shot_hold=0.65
+	m.controls.style="PLASE"
+	await capture("07_broadcast_held_shot")
+	m.controls.cancel_finger(91)
 	# The actual match renderer delivered both HUD and HUD-hidden counters.
 	if draws.has("01_hud_same_camera") and draws.has("02_hud_hidden_same_camera"):
-		print("VULKAN_HUD draw_call_delta=",int(draws["01_hud_same_camera"])-int(draws["02_hud_hidden_same_camera"]))
+		var delta:=int(draws["01_hud_same_camera"])-int(draws["02_hud_hidden_same_camera"])
+		print("VULKAN_HUD draw_call_delta=",delta," prior_01236_same_camera_delta=251")
+		# Real renderer regression gate: measure the actual HUD overhead
+		# in identical visible/hidden camera, not command-count estimates.
+		if delta>=251:
+			push_error("VULKAN_HUD overhead failed to improve prior same-camera 251-draw HUD")
+			failed=true
 	m.queue_free()
 	await process_frame
 	quit(1 if failed else 0)

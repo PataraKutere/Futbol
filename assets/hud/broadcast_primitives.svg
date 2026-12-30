@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<g transform="translate(0.0 0.0) scale(1.10344828 1.10344828) translate(116.0 116.0)">
+<circle cx="0" cy="0" r="96" fill="#0f172a" fill-opacity="0.7482"/>
+<circle cx="0" cy="0" r="100" fill="none" fill-opacity="1" stroke="#a8c1cb" stroke-width="3.1" stroke-opacity="0.3254901960784314"/>
+<circle cx="0" cy="0" r="89" fill="none" fill-opacity="1" stroke="#b0c7da" stroke-width="2.2" stroke-opacity="0.3333333333333333"/>
+<circle cx="0" cy="0" r="84" fill="#334f66" fill-opacity="0.16"/>
+</g>
+<g transform="translate(256.0 0.0) scale(1.10344828 1.10344828) translate(116.0 116.0)">
+<circle cx="0" cy="0" r="96" fill="#0f172a" fill-opacity="0.6960000000000001"/>
+<circle cx="0" cy="0" r="100" fill="none" fill-opacity="1" stroke="#a8c1cb" stroke-width="3.1" stroke-opacity="0.3254901960784314"/>
+<circle cx="0" cy="0" r="89" fill="none" fill-opacity="1" stroke="#b0c7da" stroke-width="2.2" stroke-opacity="0.3333333333333333"/>
+<circle cx="0" cy="0" r="84" fill="#334f66" fill-opacity="0.16"/>
+</g>
+<g transform="translate(512.0 0.0) scale(1.10344828 1.10344828) translate(116.0 116.0)">
+<circle cx="0" cy="0" r="96" fill="#0f172a" fill-opacity="0.6786"/>
+<circle cx="0" cy="0" r="100" fill="none" fill-opacity="1" stroke="#a8c1cb" stroke-width="3.1" stroke-opacity="0.3254901960784314"/>
+<circle cx="0" cy="0" r="89" fill="none" fill-opacity="1" stroke="#b0c7da" stroke-width="2.2" stroke-opacity="0.3333333333333333"/>
+<circle cx="0" cy="0" r="84" fill="#334f66" fill-opacity="0.16"/>
+</g>
+<g transform="translate(768.0 0.0) scale(1.10344828 1.10344828) translate(116.0 116.0)">
+<circle cx="0" cy="0" r="96" fill="#0f172a" fill-opacity="0.48"/>
+<circle cx="0" cy="0" r="100" fill="none" fill-opacity="1" stroke="#a8c1cb" stroke-width="3.1" stroke-opacity="0.3254901960784314"/>
+<circle cx="0" cy="0" r="89" fill="none" fill-opacity="1" stroke="#b0c7da" stroke-width="2.2" stroke-opacity="0.3333333333333333"/>
+<circle cx="0" cy="0" r="84" fill="#334f66" fill-opacity="0.16"/>
+</g>
+<g transform="translate(0.0 256.0) scale(1.10344828 1.10344828) translate(116.0 116.0)">
+<circle cx="0" cy="0" r="96" fill="#134540" fill-opacity="0.86"/>
+<circle cx="0" cy="0" r="100" fill="none" fill-opacity="1" stroke="#a8c1cb" stroke-width="3.1" stroke-opacity="0.3254901960784314"/>
+<circle cx="0" cy="0" r="89" fill="none" fill-opacity="1" stroke="#b0c7da" stroke-width="2.2" stroke-opacity="0.3333333333333333"/>
+<circle cx="0" cy="0" r="84" fill="#334f66" fill-opacity="0.16"/>
+</g>
+<g transform="translate(256.0 256.0) scale(284.44444444 284.44444444) translate(0.45 0.45)">
+<circle cx="0" cy="0" r="0.39" fill="#70a6b8" fill-opacity="0.39"/>
+<circle cx="0" cy="0" r="0.39" fill="none" fill-opacity="1" stroke="#b8dbe4" stroke-width="0.02" stroke-opacity="0.6274509803921569"/>
+<circle cx="0" cy="0" r="0.29" fill="#638799" fill-opacity="0.18"/>
+</g>
+<g transform="translate(512.0 256.0) scale(1.10344828 1.10344828) translate(116.0 116.0)">
+<path d="M0.000 -102.000 A102 102 0 0 1 92.128 43.778" fill="none" stroke="#7ce0ce" stroke-opacity="0.48" stroke-width="4.7"/>
+<path d="M88.335 51.000 A102 102 0 0 1 -83.976 57.896" fill="none" stroke="#a9d382" stroke-opacity="0.48" stroke-width="4.7"/>
+<path d="M-88.335 51.000 A102 102 0 0 1 -8.151 -101.674" fill="none" stroke="#8986f3" stroke-opacity="0.48" stroke-width="4.7"/>
+</g>
+<g transform="translate(768.0 256.0) scale(1.10344828 1.10344828) translate(116.0 116.0)">
+<path d="M0.000 -101.000 A101 101 0 0 1 93.027 39.331" fill="none" stroke="#b4d6e4" stroke-opacity="0.6274509803921569" stroke-width="4.9"/>
+</g>
+<g transform="translate(0.0 512.0) scale(2.46153846 2.46153846) translate(104.0 104.0)">
+<circle cx="0" cy="0" r="100" fill="#0a1929" fill-opacity="0.45"/>
+<circle cx="0" cy="0" r="100" fill="none" fill-opacity="1" stroke="#8496a9" stroke-width="1.5" stroke-opacity="0.43137254901960786"/>
+<circle cx="0" cy="0" r="88" fill="#456378" fill-opacity="0.2"/>
+<circle cx="0" cy="0" r="88" fill="none" fill-opacity="1" stroke="#a3bbc4" stroke-width="1.5" stroke-opacity="0.3843137254901961"/>
+<path d="M0.000 -100.000 A100 100 0 0 1 100.000 0.000" fill="none" stroke="#79c9ec" stroke-opacity="1" stroke-width="2.73"/>
+<polygon points="0.000,-79.000 7.273,-69.909 -7.273,-69.909" fill="#c2d9e0" fill-opacity=".48"/>
+<polygon points="79.000,0.000 69.909,7.273 69.909,-7.273" fill="#c2d9e0" fill-opacity=".48"/>
+<polygon points="0.000,79.000 -7.273,69.909 7.273,69.909" fill="#c2d9e0" fill-opacity=".48"/>
+<polygon points="-79.000,0.000 -69.909,-7.273 -69.909,7.273" fill="#c2d9e0" fill-opacity=".48"/>
+</g>
+<g transform="translate(516.0 516.0) scale(1.95348837 2.05479452) translate(2.0 2.0)">
+<g fill="none" stroke="#a1bfcc" stroke-opacity=".5" stroke-width="1.35">
+<rect x="0" y="0" width="254" height="142"/>
+<path d="M127 0 V142"/>
+<circle cx="127" cy="71" r="19.88"/>
+<rect x="0" y="29.82" width="39.37" height="82.36"/>
+<rect x="214.63" y="29.82" width="39.37" height="82.36"/>
+<rect x="0" y="46.86" width="16.51" height="48.28"/>
+<rect x="237.49" y="46.86" width="16.51" height="48.28"/>
+</g>
+</g>
+<g transform="translate(512.0 832.0) scale(2.66666667 2.66666667) translate(12.0 12.0)">
+<circle cx="0" cy="0" r="5.3" fill="#b7c8ef" fill-opacity="1"/>
+<circle cx="0" cy="0" r="4.2" fill="#397ffc" fill-opacity="1"/>
+</g>
+<g transform="translate(576.0 832.0) scale(2.66666667 2.66666667) translate(12.0 12.0)">
+<circle cx="0" cy="0" r="5.3" fill="#eaa49f" fill-opacity="1"/>
+<circle cx="0" cy="0" r="4.2" fill="#e14c46" fill-opacity="1"/>
+</g>
+<g transform="translate(640.0 832.0) scale(2.66666667 2.66666667) translate(12.0 12.0)">
+<circle cx="0" cy="0" r="9" fill="#ffffff" fill-opacity="0.1"/>
+<circle cx="0" cy="0" r="5.2" fill="#fdfcf4" fill-opacity="1"/>
+</g>
+<g transform="translate(704.0 832.0) scale(2.66666667 2.66666667) translate(12.0 12.0)">
+<polygon points="0.000,-9.000 2.328,-3.204 8.560,-2.781 3.766,1.224 5.290,7.281 0.000,3.960 -5.290,7.281 -3.766,1.224 -8.560,-2.781 -2.328,-3.204" fill="#ffce51" stroke="#263341" stroke-width="1.3" stroke-linejoin="round"/>
+</g>
+</svg>
