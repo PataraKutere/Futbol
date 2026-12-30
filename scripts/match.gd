@@ -467,7 +467,13 @@ func select_pass_receiver(p: CharacterBody3D, through: bool = false, intent: Vec
 		var target:=pass_aim(p,other,through)
 		var risk:=passing_risk(p,target,through)
 		var reception_space:=minf(5.0,clearance(target,p.team))
-		var value:=alignment*16.0-offset.length()*0.20+reception_space*0.75-risk*(13.0+pressure*8.0)+clampf(receiver_margin(p,other,target),-1.0,1.0)*2.0
+		var margin:=receiver_margin(p,other,target)
+		# Passing assistance chooses the safe nearby outlet in the requested
+		# direction. The ball still follows its original rigid-body trajectory.
+		var value:=alignment*16.0-offset.length()*0.31+reception_space*1.15-risk*(17.0+pressure*10.0)+clampf(margin,-1.0,1.0)*3.0
+		if not through and offset.length()<13.0 and risk<0.42 and alignment>0.30:
+			value+=2.5+pressure*2.0
+		value-=maxf(0.0,offset.length()-19.0)*0.18*(0.45+pressure)
 		# Respect the indicated direction; only fall back to a neighboring outlet
 		# when the requested corridor is physically interceptable.
 		if alignment>=0.60:
@@ -747,8 +753,13 @@ func receive_target(p:CharacterBody3D) -> Vector3:
 		var predicted:=origin+direction*travel
 		predicted.x=clampf(predicted.x,-33.7,33.7)
 		predicted.z=clampf(predicted.z,-52.0,52.0)
-		var distance:=flat(p.position-predicted).length()
-		var gap:=distance-run_speed*t
+		var offset:=predicted-flat(p.position)
+		var distance:=offset.length()
+		var approach_speed:=clampf(flat(p.velocity).dot(offset.normalized()),-run_speed,run_speed)
+		var accel:=maxf(7.0,14.0*p.skill("physical")*p.fatigue_acceleration())
+		var accelerate_time:=minf(t,maxf(0.0,(run_speed-approach_speed)/accel))
+		var reachable:=approach_speed*accelerate_time+0.5*accel*accelerate_time*accelerate_time+run_speed*(t-accelerate_time)
+		var gap:=distance-maxf(0.0,reachable)
 		if gap<best_gap:
 			best_gap=gap
 			best=predicted
@@ -1064,7 +1075,7 @@ func try_progressive_pass(p:CharacterBody3D,side:float) -> bool:
 			if not record_risk(p,risk): continue
 			var margin:=receiver_margin(p,q,candidate)
 			if margin< -0.28: continue
-			var value:=gain+minf(6.0,space)*1.4-distance*0.17-risk*8.5+clampf(margin,0.0,1.0)*1.2
+			var value:=gain+minf(6.0,space)*1.5-distance*0.27-risk*9.5+clampf(margin,0.0,1.0)*2.0
 			if absf(candidate.x)>24.0 and absf(candidate.x)-absf(p.position.x)>7.0 and space>3.4: value+=3.0
 			if value>best:
 				best=value
@@ -1108,10 +1119,10 @@ func distribute(p: CharacterBody3D, sign_z: float) -> void:
 			continue
 		var pressure:=1.0-smoothstep(1.5,4.0,clearance(p.position,p.team))
 		var margin:=receiver_margin(p,q,candidate)
-		var value := (candidate.z-p.position.z)*sign_z*0.93+minf(6,open)*1.2-candidate.distance_to(p.position)*0.12*float(policy.risk)-risk*(9.0+pressure*6.0)+clampf(margin,-1.0,1.0)*3.0
+		var value := (candidate.z-p.position.z)*sign_z*0.88+minf(6,open)*1.3-candidate.distance_to(p.position)*0.25*float(policy.risk)-risk*(10.0+pressure*7.0)+clampf(margin,-1.0,1.0)*3.7
 		if absf(candidate.x)>25.0 and absf(candidate.x)-absf(p.position.x)>7.0 and open>3.3: value+=5.5
-		if length<13.0 and open>2.8 and risk<0.45: value+=3.5*(0.4+pressure)
-		value-=maxf(0.0,length-15.0)*0.16*pressure
+		if length<14.0 and open>2.8 and risk<0.45: value+=4.2*(0.7+pressure)
+		value-=maxf(0.0,length-16.0)*(0.12+0.20*pressure)
 		if q==user:
 			if career_match:
 				value+=float(Career.current.get("trust",45))*0.035
