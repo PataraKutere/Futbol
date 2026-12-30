@@ -80,6 +80,7 @@ jobs:
           godot --headless --script res://tests/career_story.gd
           godot --headless --fixed-fps 60 --script res://tests/weekly_drill.gd
           godot --headless --fixed-fps 60 --script res://tests/weekly_training_modes.gd
+          godot --headless --fixed-fps 60 --script res://tests/device_match_probe.gd
           godot --headless --fixed-fps 60 --script res://tests/hud_next.gd
           godot --headless --fixed-fps 60 --script res://tests/gameplay_regression.gd
           godot --headless --fixed-fps 60 --script res://tests/hud_set_piece.gd
@@ -117,28 +118,28 @@ jobs:
       - name: Export signed ARM64 APK
         run: |
           set -euo pipefail
-          godot --headless --export-debug Android build/FUTBOL-0.12.24.apk
-          test -s build/FUTBOL-0.12.24.apk
+          godot --headless --export-debug Android build/FUTBOL-0.12.25.apk
+          test -s build/FUTBOL-0.12.25.apk
           signer="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
           curl -fsSL --retry 3 https://github.com/PataraKutere/Futbol/releases/download/v0.6.0/FUTBOL-0.6.0.apk -o /tmp/previous.apk
-          for apk in /tmp/previous.apk build/FUTBOL-0.12.24.apk; do
+          for apk in /tmp/previous.apk build/FUTBOL-0.12.25.apk; do
             "$signer" verify --print-certs "$apk" | grep 'certificate SHA-256 digest:' > "$apk.fingerprint"
             test -s "$apk.fingerprint"
           done
-          diff /tmp/previous.apk.fingerprint build/FUTBOL-0.12.24.apk.fingerprint
+          diff /tmp/previous.apk.fingerprint build/FUTBOL-0.12.25.apk.fingerprint
           echo "Signing certificate matches 0.6.0"
-          "$signer" verify --verbose build/FUTBOL-0.12.24.apk
-          unzip -l build/FUTBOL-0.12.24.apk | grep 'lib/arm64-v8a/libgodot_android.so'
+          "$signer" verify --verbose build/FUTBOL-0.12.25.apk
+          unzip -l build/FUTBOL-0.12.25.apk | grep 'lib/arm64-v8a/libgodot_android.so'
       - uses: actions/upload-artifact@v4
         with:
-          name: FUTBOL-0.12.24-ARM64
-          path: build/FUTBOL-0.12.24.apk
+          name: FUTBOL-0.12.25-ARM64
+          path: build/FUTBOL-0.12.25.apk
       - name: Publish test APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v0.12.24 >/dev/null 2>&1 || gh release create v0.12.24 --target "$GITHUB_SHA" --title "FUTBOL 0.12.24 Test" --notes "Kariyer: pas, şut, depar/denge fiziksel çalışmalar; 60 saniye sınırı, mevcut maç motoru ve kayıtlar korunur." --prerelease
-          gh release upload v0.12.24 build/FUTBOL-0.12.24.apk --clobber
+          gh release view v0.12.25 >/dev/null 2>&1 || gh release create v0.12.25 --target "$GITHUB_SHA" --title "FUTBOL 0.12.25 Test" --notes "Cihaz testi: iki maç FPS ve kare süreleri, uygulama aksiyon kuyruğu ölçümü; fizik ve kayıtlar korunur." --prerelease
+          gh release upload v0.12.25 build/FUTBOL-0.12.25.apk --clobber
       - name: Capture actual 1080p software Vulkan frames
         id: capture
         continue-on-error: true
@@ -147,15 +148,15 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq xvfb mesa-vulkan-drivers
           export XDG_DATA_HOME="$RUNNER_TEMP/futbol-visual-data"
-          mkdir -p "$XDG_DATA_HOME" build/visual-0.12.24
+          mkdir -p "$XDG_DATA_HOME" build/visual-0.12.25
           export VK_ICD_FILENAMES="$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' | head -n 1)"
           test -s "$VK_ICD_FILENAMES"
           timeout 150 xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1920x1080 --script res://tests/visual_capture_017.gd 2>&1 | tee /tmp/futbol-vulkan-017.log
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error' /tmp/futbol-vulkan-017.log
-          cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_017/"*.png build/visual-0.12.24/
-          test "$(find build/visual-0.12.24 -name '*.png' | wc -l)" -eq 6
+          cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_017/"*.png build/visual-0.12.25/
+          test "$(find build/visual-0.12.25 -name '*.png' | wc -l)" -eq 6
       - uses: actions/upload-artifact@v4
         if: steps.capture.outcome == 'success'
         with:
-          name: FUTBOL-0.12.24-actual-Vulkan-1080p
-          path: build/visual-0.12.24/
+          name: FUTBOL-0.12.25-actual-Vulkan-1080p
+          path: build/visual-0.12.25/

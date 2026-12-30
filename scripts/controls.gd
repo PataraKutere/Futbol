@@ -3,6 +3,7 @@ const Career=preload("res://scripts/career.gd")
 const League=preload("res://scripts/league.gd")
 const ControlPreferences=preload("res://scripts/control_preferences.gd")
 const MatchDuration=preload("res://scripts/match_duration.gd")
+const DeviceProbe=preload("res://scripts/device_match_probe.gd")
 const ICONS={
 	"ŞUT":preload("res://assets/hud/shot.svg"),
 	"PAS":preload("res://assets/hud/pass.svg"),
@@ -109,6 +110,9 @@ func _ready() -> void:
 	layout()
 	var banner:=create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	banner.tween_property(self,"banner_offset",0.0,0.32)
+	if DeviceProbe.session_opt_in:
+		telemetry_enabled=true
+		begin_device_match()
 
 # Mode is synchronized before input dispatch, rather than one frame later.
 # A finger held across a mode transition remains quarantined until RELEASE.
@@ -134,10 +138,7 @@ func _process(dt: float) -> void:
 		game.set_piece_power(set_piece_power)
 	update_presentation(dt)
 	if telemetry_enabled:
-		var now := Time.get_ticks_usec()
-		if telemetry_last_tick>0:
-			record_frame((now-telemetry_last_tick)/1000000.0)
-		telemetry_last_tick=now
+		device_process_frame()
 	if shot_finger != -1:
 		shot_hold = minf(1.0,shot_hold+dt/0.8)
 	if cross_id!=-1:
@@ -169,7 +170,7 @@ func _input(event: InputEvent) -> void:
 		if event.canceled:
 			cancel_finger(event.index)
 		else:
-			touch(event.index,event.position,event.pressed)
+			touch(event.index,event.position,event.pressed,Time.get_ticks_usec() if telemetry_enabled else 0)
 	elif event is InputEventScreenDrag:
 		if blocked_touch_ids.has(event.index): return
 		if is_piece:
@@ -204,7 +205,7 @@ func _input(event: InputEvent) -> void:
 			KEY_X: actions.append("KAY")
 			KEY_R: actions.append("RESET")
 
-func touch(id: int, pos: Vector2, pressed: bool) -> void:
+func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 	var is_piece:=sync_input_mode()
 	if pressed:
 		if blocked_touch_ids.has(id) or down_touch_ids.has(id):
@@ -220,13 +221,13 @@ func touch(id: int, pos: Vector2, pressed: bool) -> void:
 			cross_id=-1
 			if not gesture_cancelled:
 				cross_power=maxf(0.20,cross_hold)
-				actions.append("ORTA")
+				append_touch_action("ORTA",input_event_us)
 			gesture_cancelled=false
 		if id == shot_finger:
 			shot_power = maxf(0.20,shot_hold)
 			shot_finger = -1
 			if not gesture_cancelled:
-				actions.append("ŞUT")
+				append_touch_action("ŞUT",input_event_us)
 			gesture_cancelled=false
 		if id == stick_id:
 			stick_id = -1
@@ -283,7 +284,7 @@ func touch(id: int, pos: Vector2, pressed: bool) -> void:
 				shot_finger=id
 				shot_hold=0.0
 	elif action!="BASKI":
-		actions.append(action)
+		append_touch_action(action,input_event_us)
 
 func cancel_finger(id:int) -> void:
 	sync_input_mode()
@@ -324,6 +325,11 @@ var inset := 30.0
 var safe_top := 0.0
 var safe_bottom := 0.0
 var telemetry_enabled := false
+# Optional measurement, allocated only after explicit opt-in. Completed
+# results live in DeviceProbe RAM across two matches, never in career saves.
+var device_probe:DeviceProbe
+var device_focus_lost:=false
+var device_paused:=false
 const FRAME_WINDOW := 180
 var frame_ms := PackedFloat32Array()
 var frame_cursor := 0
@@ -343,12 +349,76 @@ func telemetry_button() -> Rect2:
 
 func toggle_telemetry() -> void:
 	telemetry_enabled = not telemetry_enabled
-	frame_ms.clear()
-	frame_cursor = 0
-	telemetry_elapsed = 0.0
-	telemetry_p95 = 0.0
-	telemetry_last_tick = 0
+	DeviceProbe.session_opt_in=telemetry_enabled
+	reset_telemetry_window()
+	if telemetry_enabled:
+		begin_device_match()
+	else:
+		device_probe=null
 	queue_redraw()
+
+func reset_telemetry_window()->void:
+	frame_ms.clear()
+	frame_cursor=0
+	telemetry_elapsed=0.0
+	telemetry_p95=0.0
+	telemetry_last_tick=0
+
+func begin_device_match()->void:
+	if not telemetry_enabled or not is_instance_valid(game) or game.finished: return
+	device_probe=DeviceProbe.new(game.clock,match_seconds())
+	reset_telemetry_window()
+
+func device_match_finished()->void:
+	if not telemetry_enabled or device_probe==null or device_probe.completed: return
+	if not is_instance_valid(game): return
+	device_probe.finalize(game.clock,game.score)
+	telemetry_last_tick=0
+	queue_redraw()
+
+func device_measurement_gap()->void:
+	telemetry_last_tick=0
+	if device_probe!=null: device_probe.note_gap()
+
+func device_process_frame()->void:
+	if not is_instance_valid(game) or device_focus_lost or device_paused: return
+	if game.finished:
+		device_match_finished()
+		return
+	if device_probe==null or device_probe.completed or game.clock+0.20<device_probe.last_clock:
+		begin_device_match()
+	if device_probe==null: return
+	var now:=Time.get_ticks_usec()
+	if telemetry_last_tick>0:
+		var interval:int=now-telemetry_last_tick
+		if interval>0:
+			record_frame(interval/1000000.0)
+			device_probe.frame_us(interval)
+	telemetry_last_tick=now
+	device_probe.last_clock=game.clock
+	if now>=device_probe.next_draw_us:
+		var draw_count:int=0
+		if DisplayServer.get_name()!="headless":
+			draw_count=RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+		device_probe.draw_counter(now,draw_count)
+
+func append_touch_action(action:String,input_event_us:int)->void:
+	if telemetry_enabled and device_probe!=null and input_event_us>0:
+		device_probe.queue_action(actions.size(),action,input_event_us)
+	actions.append(action)
+
+func device_action_read(index:int,action:String)->void:
+	# Called exactly on normal gameplay action dispatch, not on shot contact
+	# or display presentation. No wall timer reads unless a real touch token exists.
+	if device_probe!=null and device_probe.has_action(index):
+		device_probe.consume_action(index,action,Time.get_ticks_usec())
+
+func device_discard_actions()->void:
+	if device_probe!=null: device_probe.discard_actions()
+
+func clear_actions()->void:
+	actions.clear()
+	if telemetry_enabled: device_discard_actions()
 
 func record_frame(dt: float) -> void:
 	if frame_ms.size()<FRAME_WINDOW:
@@ -386,11 +456,15 @@ func telemetry_lines() -> PackedStringArray:
 		"Son şut sapması: "+shot])
 
 func draw_telemetry() -> void:
-	var rect := Rect2(size.x-inset-280,164+safe_top,280,84)
+	var rect := Rect2(size.x-inset-280,164+safe_top,280,109 if device_probe!=null else 84)
 	panel(rect,Color("081727ef"))
 	var lines := telemetry_lines()
 	for j in range(lines.size()):
 		label_at(lines[j],rect.position+Vector2(rect.size.x*0.5,16+j*25),16,Color("#c9f7f3"))
+	if device_probe!=null:
+		var message:="Maç ölçümü • %d kare"%device_probe.frames.samples
+		if device_probe.completed: message="Maç ölçümü tamamlandı"
+		label_at(message,rect.position+Vector2(rect.size.x*0.5,90),14,Color("#6df1ca"))
 
 func layout() -> void:
 	if OS.get_name()=="Android":
@@ -416,7 +490,7 @@ func clear_input() -> void:
 	style=""
 	cross_id=-1
 	fingers.clear()
-	actions.clear()
+	clear_actions()
 	axis=Vector2.ZERO
 	stick_id=-1
 	shot_finger=-1
@@ -427,9 +501,20 @@ func clear_input() -> void:
 
 func _notification(what:int) -> void:
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT or what==NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		if not device_focus_lost and not device_paused and telemetry_enabled: device_measurement_gap()
+		device_focus_lost=true
 		clear_input()
 		down_touch_ids.clear()
 		blocked_touch_ids.clear()
+	elif what==NOTIFICATION_APPLICATION_FOCUS_IN or what==NOTIFICATION_WM_WINDOW_FOCUS_IN:
+		device_focus_lost=false
+		telemetry_last_tick=0
+	elif what==NOTIFICATION_PAUSED:
+		if not device_paused and not device_focus_lost and telemetry_enabled: device_measurement_gap()
+		device_paused=true
+	elif what==NOTIFICATION_UNPAUSED:
+		device_paused=false
+		telemetry_last_tick=0
 
 func panel(rect:Rect2,c:Color) -> void:
 	if not panel_styles.has(c):
@@ -566,6 +651,51 @@ func _draw() -> void:
 		radar()
 	if not piece_active():
 		draw_shot_summary(mid)
+	if telemetry_enabled and is_instance_valid(game) and game.finished and device_probe!=null and device_probe.completed:
+		draw_device_match_summary()
+
+func device_summary_rect()->Rect2:
+	var available:=Vector2(maxf(80,size.x-inset*2-20),maxf(80,size.y-safe_top-safe_bottom-28))
+	var card_size:=Vector2(minf(850,available.x),minf(300,available.y))
+	return Rect2(Vector2(size.x*0.5,(safe_top+size.y-safe_bottom)*0.5)-card_size*0.5,card_size)
+
+func device_result_lines(report:Dictionary)->PackedStringArray:
+	var f:Dictionary=report.frames
+	var t:Dictionary=report.touch
+	var fps:="%.1f"%float(f.average_fps) if int(f.samples)>0 else "—"
+	var slow:="%%%0.1f"%float(f.slow_pct) if int(f.samples)>0 else "—"
+	var draw:="—" if int(report.draw_samples)<=0 else "%.0f / %d (%d)"%[float(report.draw_mean),int(report.draw_max),int(report.draw_samples)]
+	var text_touch:="— (aksiyon örneği yok)" if int(t.samples)==0 else "%s ms (%d)"%[DeviceProbe.percentile_text(float(t.p95_ms)),int(t.samples)]
+	return PackedStringArray([
+		"%d. MAÇ • %d-%d • %d dk"%[int(report.id),int(report.score[0]),int(report.score[1]),int(report.duration_s)/60],
+		"Ort. FPS %s • p95 %s ms"%[fps,DeviceProbe.percentile_text(float(f.p95_ms))],
+		"p99 %s ms • >20 ms %s"%[DeviceProbe.percentile_text(float(f.p99_ms)),slow],
+		"%d kare • %.1f sn ölçüm"%[int(f.samples),float(f.total_s)],
+		"Başlangıç %.1f sn • kapsam %%%.1f"%[float(report.start_clock),float(report.coverage_pct)],
+		"Dokunma olayı->fizik p95 "+text_touch,
+		"Çizim ort./maks. "+draw,
+		"Kesinti %d • ölçülmeyen aksiyon %d"%[int(report.gaps),int(report.dropped_touch_actions)] ])
+
+func draw_device_match_summary()->void:
+	var history:=DeviceProbe.history()
+	if history.is_empty(): return
+	var rect:=device_summary_rect()
+	panel(rect,Color("#071625f5"))
+	var scale:=minf(rect.size.x/850.0,rect.size.y/300.0)
+	var font_px:=maxi(9,roundi(17*clampf(scale,0.55,1.0)))
+	var line_h:=rect.size.y/12.0
+	var mint:=Color("#6df1ca")
+	label_at("CİHAZ TESTİ • MAÇ SONU",rect.position+Vector2(rect.size.x*0.5,line_h*0.8),roundi(font_px*1.28),mint)
+	var width:=rect.size.x/float(history.size())
+	for i in range(history.size()):
+		var x:=rect.position.x+width*(float(i)+0.5)
+		var lines:=device_result_lines(history[i])
+		if i>0: draw_line(Vector2(rect.position.x+width*i,rect.position.y+line_h*1.6),Vector2(rect.position.x+width*i,rect.position.y+line_h*9.2),Color("#43596c"),1)
+		for j in range(lines.size()):
+			label_at(lines[j],Vector2(x,rect.position.y+line_h*(2.0+j*0.92)),font_px,mint if j==0 else Color.WHITE)
+	var footer:=maxi(9,roundi(font_px*0.82))
+	label_at("Uygulama kare döngüsü / aksiyon olayı -> fizik okuması; ekran gecikmesi değil.",Vector2(rect.get_center().x,rect.position.y+line_h*10.0),footer,Color("#bfd3d6"))
+	label_at("Isı sensörü ölçülmedi: telefon ısısını elle bildir. Ekran görüntüsü al.",Vector2(rect.get_center().x,rect.position.y+line_h*11.0),footer,Color("#e5c78c"))
 
 ## Presentation-only response. "Dengeli" retains original immediate 0.94
 ## press transform; Akıcı smooths it, Sert has firmer immediate visual feedback.

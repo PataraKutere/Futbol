@@ -1,5 +1,9 @@
 # FUTBOL — Sıfırdan Efsaneye
 Android için çevrimdışı 3D futbolcu kariyer simülasyonu.
+## 0.12.25 — İsteğe bağlı gerçek cihaz ölçümü
+- Maç HUD'undaki Performans düğmesiyle ölçüm açılır; iki tamamlanan maç boyunca ortalama FPS, p95/p99 kare zamanı, 20 ms üzerinde kareler, örnek sayısı ve uygulamadaki gerçek dokunmatik aksiyon → fizik okuması süreleri izlenir. Sonuçlar RAM'de kalır, kariyer kayıtları değişmez.
+- Bu ölçüm mobil GPU sunum zamanlaması, donanım girişten ekrana gecikme veya sıcaklık sensörü yerine geçmez. Gerçek POCO X6 Pro sonucunu kullanıcı cihazında alır; uygulama sıcaklık değeri uydurmaz. Ölçüm açık değilse veri biriktirmez.
+- Motor ve denge referansı korunur. Kalıcı destek rolü adayının beş eşleştirilmiş tam maçta pas/kaleci ve çizgi olayları gerilediğinden ayrı dalda tutuldu (`docs/support_roles_01225_rejected.json`). 0.12.21 bulut headless referansı `docs/headless_budget_01221.json` telefon FPS ölçümü değildir.
 ## 0.12.24 — Üç oynanabilir antrenman modu
 - Haftalık kariyer çalışmasında gerçek pas hedefi, gerçek top fiziği ile şut hedefleri, gerçek oyuncu hız/yön/duruş kontrollü depar ve denge parkuru. Her çalışma en çok 60 aktif saniye, daha erken tamamlanabilir.
 - Tüm çalışmaların haftalık toplam XP tavanı 30; tamamlanmayan çalışma, zaman aşımı ve ödülsüz pratik tekrarları ek XP oluşturmaz. 0.12.23 kazanılmış hakları ve eski kariyer slotları korunur.

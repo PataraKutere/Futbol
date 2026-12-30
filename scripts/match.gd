@@ -1858,7 +1858,7 @@ func resume_play(dt:float) -> void:
 		taker.technique="GÜÇ" if piece_style=="GÜÇLÜ" else piece_style
 		taker.anim_bridge.technique=taker.technique
 	restart=""
-	controls.actions.clear()
+	controls.clear_actions()
 	reset_set_piece()
 
 func restart_plan(manual:bool=false) -> Dictionary:
@@ -2293,7 +2293,7 @@ func _physics_process(delta: float) -> void:
 		if career_match:
 			if controls.actions.has("PAS") or controls.actions.has("RESET"):
 				leave_match()
-			controls.actions.clear()
+			controls.clear_actions()
 			return
 		if controls.actions.has("RESET") or controls.actions.has("PAS"):
 			score = [0,0]
@@ -2304,7 +2304,7 @@ func _physics_process(delta: float) -> void:
 			half=false
 			finished = false
 			stop_play("Santra",0,Vector3.ZERO)
-		controls.actions.clear()
+		controls.clear_actions()
 		return
 	if restart!="":
 		sounds.set_stoppage(true)
@@ -2372,7 +2372,7 @@ func _physics_process(delta: float) -> void:
 				return
 	else:
 		sounds.stop_footsteps()
-		controls.actions.clear()
+		controls.clear_actions()
 	shot_charge = controls.shot_power
 	if carrier!=null:
 		for q in players:
@@ -2392,7 +2392,11 @@ func _physics_process(delta: float) -> void:
 		flagged.clear()
 	record_control(previous_carrier)
 	try_queued_kick(delta)
+	var device_action_index:=0
 	for action in controls.actions:
+		if controls.telemetry_enabled:
+			controls.device_action_read(device_action_index,action)
+			device_action_index+=1
 		match action:
 			"ŞUT","KURTAR":
 				if can_request_header(user):
@@ -2433,7 +2437,7 @@ func _physics_process(delta: float) -> void:
 					continue
 				begin_user_tackle(action=="KAY",Vector3(axis.x,0,axis.y))
 				if restart!="":
-					controls.actions.clear()
+					controls.clear_actions()
 					return
 			"PAS","ARA PAS","LOB","ORTA":
 				if carrier!=null and carrier!=user and carrier.team==0:
@@ -2446,7 +2450,7 @@ func _physics_process(delta: float) -> void:
 			"RESET":
 				if not career_match:
 					reset_ball(user.position+user.facing*1.2+Vector3.UP*0.12)
-	controls.actions.clear()
+	controls.clear_actions()
 	sounds.pressure(absf(ball.position.z)>36 and absf(ball.position.x)<20)
 	team_step(delta)
 	if on_field and restart=="": sounds.nearby_footsteps(players,user,delta)
@@ -2462,6 +2466,7 @@ func _physics_process(delta: float) -> void:
 	controls.possession = "Top sende" if carrier==user else ("Takımında" if is_instance_valid(carrier) and carrier.team==0 else ("Rakipte" if is_instance_valid(carrier) else "Boş top"))
 	if remaining==0:
 		finished = true
+		if controls.telemetry_enabled: controls.device_match_finished()
 		finish_shot_contact("interrupted")
 		update_match_atmosphere()
 		controls.status = "Maç bitti • PAS veya R: yeniden"

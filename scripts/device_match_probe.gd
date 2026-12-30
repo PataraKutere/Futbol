@@ -1,0 +1,132 @@
+extends RefCounted
+## Optional application-side measurement, kept only in RAM. This is NOT
+## hardware-to-photon latency, GPU present timing or a temperature sensor.
+const BIN_US:=500
+const BIN_LIMIT:=2000 # 0.5 ms bins through 1000 ms; final bin is open-ended
+const SLOW_US:=20000
+const SEVERE_US:=33333
+static var session_opt_in:=false
+static var completed_matches:Array[Dictionary]=[]
+static var match_serial:=0
+
+class Histogram extends RefCounted:
+	var bins:=PackedInt32Array()
+	var samples:=0
+	var total_us:=0
+	var max_us:=0
+	var slow:=0
+	var severe:=0
+	func _init()->void:
+		bins.resize(BIN_LIMIT+1)
+	func add_us(us:int,allow_zero:bool=false)->void:
+		if us<0 or (us==0 and not allow_zero): return
+		var index:=mini(BIN_LIMIT,ceili(float(us)/BIN_US))
+		bins[index]+=1
+		samples+=1
+		total_us+=us
+		max_us=maxi(max_us,us)
+		if us>SLOW_US: slow+=1
+		if us>SEVERE_US: severe+=1
+	func percentile_ms(q:float)->float:
+		if samples==0: return -1.0
+		var rank:=maxi(1,ceili(clampf(q,0,1)*samples))
+		var seen:=0
+		for i in range(bins.size()):
+			seen+=bins[i]
+			if seen>=rank: return float(i*BIN_US)/1000.0
+		return -1.0
+	func summary()->Dictionary:
+		return {"samples":samples,"total_s":float(total_us)/1000000.0,
+			"mean_ms":float(total_us)/float(samples)/1000.0 if samples>0 else -1.0,
+			"p95_ms":percentile_ms(0.95),"p99_ms":percentile_ms(0.99),
+			"max_ms":float(max_us)/1000.0 if samples>0 else -1.0,
+			"average_fps":float(samples)*1000000.0/float(total_us) if total_us>0 else -1.0,
+			"slow_pct":float(slow)*100.0/float(samples) if samples>0 else -1.0,
+			"severe_pct":float(severe)*100.0/float(samples) if samples>0 else -1.0}
+
+var frames:=Histogram.new()
+var touch_reads:=Histogram.new()
+var pending_actions:Dictionary={}
+var dropped_touch_actions:=0
+const MAX_PENDING_ACTIONS:=64
+var start_clock:=0.0
+var last_clock:=0.0
+var duration_s:=240
+var gaps:=0
+var completed:=false
+var result:Dictionary={}
+var draw_samples:=0
+var draw_sum:=0
+var draw_max:=0
+var next_draw_us:=0
+
+func _init(clock:float=0.0,duration:int=240)->void:
+	start_clock=maxf(clock,0.0)
+	last_clock=start_clock
+	duration_s=maxi(1,duration)
+
+func frame_us(us:int)->void:
+	if not completed: frames.add_us(us)
+
+func note_gap()->void:
+	if completed: return
+	gaps+=1
+	discard_actions()
+
+func queue_action(index:int,action:String,event_us:int)->void:
+	if completed or event_us<=0: return
+	if pending_actions.size()>=MAX_PENDING_ACTIONS and not pending_actions.has(index):
+		dropped_touch_actions+=1
+		return
+	# Index is captured from the same accepted app action array. No keyboard
+	# or gesture-start timestamps are interpreted as touch-to-action samples.
+	pending_actions[index]={"action":action,"at":event_us}
+
+func has_action(index:int)->bool:
+	return not completed and pending_actions.has(index)
+
+func consume_action(index:int,action:String,dispatch_us:int)->void:
+	if not has_action(index): return
+	var item:Dictionary=pending_actions[index]
+	pending_actions.erase(index)
+	if item.action!=action or dispatch_us<int(item.at):
+		dropped_touch_actions+=1
+		return
+	touch_reads.add_us(dispatch_us-int(item.at),true)
+
+func discard_actions()->void:
+	dropped_touch_actions+=pending_actions.size()
+	pending_actions.clear()
+
+func draw_counter(now_us:int,draw_calls:int)->void:
+	if completed or now_us<next_draw_us: return
+	next_draw_us=now_us+1000000
+	# A zero/unavailable renderer counter is not a measured draw-call count.
+	if draw_calls<=0: return
+	draw_samples+=1
+	draw_sum+=draw_calls
+	draw_max=maxi(draw_max,draw_calls)
+
+func finalize(clock:float,score:Array)->Dictionary:
+	if completed: return result
+	completed=true
+	discard_actions()
+	match_serial+=1
+	result={"id":match_serial,"score":score.duplicate(),"duration_s":duration_s,
+		"start_clock":start_clock,"end_clock":clock,
+		"coverage_pct":clampf((clock-start_clock)*100.0/duration_s,0.0,100.0),
+		"gaps":gaps,"frames":frames.summary(),"touch":touch_reads.summary(),
+		"dropped_touch_actions":dropped_touch_actions,"draw_samples":draw_samples,
+		"draw_mean":float(draw_sum)/float(draw_samples) if draw_samples>0 else -1.0,
+		"draw_max":draw_max if draw_samples>0 else -1}
+	completed_matches.append(result.duplicate(true))
+	while completed_matches.size()>2: completed_matches.pop_front()
+	return result
+
+static func percentile_text(ms:float)->String:
+	if ms<0.0: return "—"
+	if ms>=float(BIN_LIMIT*BIN_US)/1000.0: return "≥1000"
+	return "~%.1f"%ms
+
+static func history()->Array[Dictionary]:
+	return completed_matches

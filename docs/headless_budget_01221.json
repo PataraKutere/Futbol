@@ -1,0 +1,40 @@
+{
+  "source_commit": "2e745bbc52e2ab053817a05accbbb2f9c60bcc29",
+  "seed": 1415,
+  "measurements": [
+    {
+      "duration_s": 240,
+      "frame_wall_p95_ms": 18.408,
+      "frames": 16396,
+      "measured_frames": 16276,
+      "note": "Fixed 60Hz headless cloud simulation, render/device FPS not measured.",
+      "physical_phone": false,
+      "physics_monitor_p50_ms": 19.922,
+      "physics_monitor_p95_ms": 46.38,
+      "wall_elapsed_s": 108.401399
+    },
+    {
+      "duration_s": 360,
+      "frame_wall_p95_ms": 13.329,
+      "frames": 24186,
+      "measured_frames": 24066,
+      "note": "Fixed 60Hz headless cloud simulation, render/device FPS not measured.",
+      "physical_phone": false,
+      "physics_monitor_p50_ms": 16.116,
+      "physics_monitor_p95_ms": 47.413,
+      "wall_elapsed_s": 120.46203
+    },
+    {
+      "duration_s": 480,
+      "frame_wall_p95_ms": 5.088,
+      "frames": 31230,
+      "measured_frames": 31110,
+      "note": "Fixed 60Hz headless cloud simulation, render/device FPS not measured.",
+      "physical_phone": false,
+      "physics_monitor_p50_ms": 8.994,
+      "physics_monitor_p95_ms": 51.058,
+      "wall_elapsed_s": 117.527557
+    }
+  ],
+  "caution": "These are cloud headless fixed-step wall intervals and Godot physics monitor snapshots; other work was running, system load varied. Not directly comparable across modes or representative of phone, Vulkan render or thermal performance. Never infer phone FPS. A real 60 FPS render budget is 16.67ms per frame."
+}
