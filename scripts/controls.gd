@@ -617,8 +617,27 @@ func broadcast_atmosphere()->String:
 	var mode_name:String=str(game.get("atmosphere_mode")) if is_instance_valid(game) and "atmosphere_mode" in game else "day"
 	return mode_name if mode_name in ["day","sunset","night"] else "day"
 
+# StyleBoxFlat stores integer border widths. Scale only the daylight card,
+# compensating its size, corner radius and shadow in local coordinates.
+const DAY_PANEL_SCALE:=1.5
+var day_card:StyleBoxFlat
+
+func daylight_card()->StyleBoxFlat:
+	if day_card==null:
+		day_card=BroadcastTheme.get_stylebox("panel","BroadcastDay").duplicate()
+		day_card.set_corner_radius_all(6)
+		day_card.shadow_offset/=DAY_PANEL_SCALE
+		day_card.shadow_size=1
+		day_card.border_color=Color(0.64,0.74,0.84,0.66)
+	return day_card
+
 func broadcast_panel(rect:Rect2,active:bool=false)->void:
 	var weather:=broadcast_atmosphere()
+	if weather=="day" and not active:
+		draw_set_transform(rect.position,0.0,Vector2.ONE*DAY_PANEL_SCALE)
+		draw_style_box(daylight_card(),Rect2(Vector2.ZERO,rect.size/DAY_PANEL_SCALE))
+		draw_set_transform(Vector2.ZERO)
+		return
 	var panel_type:="BroadcastSelected" if active else ("BroadcastNight" if weather=="night" else ("BroadcastSunset" if weather=="sunset" else "BroadcastDay"))
 	draw_style_box(BroadcastTheme.get_stylebox("panel",panel_type),rect)
 

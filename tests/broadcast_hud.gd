@@ -55,7 +55,8 @@ func run()->void:
 	check(regular.has_char(0x0130) and regular.has_char(0x015E) and bold.has_char(0x0131) and bold.has_char(0x011E),"Turkish corpus glyphs retained")
 	var theme:Theme=load("res://assets/hud/broadcast_theme.tres")
 	check(is_equal_approx(theme.get_stylebox("panel","BroadcastDay").bg_color.a,0.86) and is_equal_approx(theme.get_stylebox("panel","BroadcastSunset").bg_color.a,0.80) and is_equal_approx(theme.get_stylebox("panel","BroadcastNight").bg_color.a,0.78),"shared broadcast alpha variants")
-	check(theme.get_stylebox("panel","BroadcastDay").border_width_top==1,"actual 1px theme outline")
+	check(theme.get_stylebox("panel","BroadcastDay").border_width_top==1,"1px base theme outline")
+	check(is_equal_approx(h.daylight_card().border_width_top*h.DAY_PANEL_SCALE,1.5) and h.daylight_card().border_color.a>theme.get_stylebox("panel","BroadcastDay").border_color.a,"daylight 1.5px contrast outline")
 	# Read actual ownership instead of fake status strings.
 	m.restart=""
 	m.carrier=m.user
