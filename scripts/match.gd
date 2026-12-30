@@ -1197,6 +1197,8 @@ func try_aerial_cushion()->bool:
 
 var route_receive_target:=Vector3.INF
 var route_receive_remaining:=0.0
+var loose_pass_runner:CharacterBody3D
+var loose_pass_runner_tick:=-100
 
 func update_carrier(delta: float) -> void:
 	route_receive_remaining=maxf(0.0,route_receive_remaining-delta)
@@ -1303,7 +1305,7 @@ func update_carrier(delta: float) -> void:
 			if absf(ball.position.x)>30.0 and ball.linear_velocity.x*signf(ball.position.x)>3.5 and incoming>10.5 and distance>0.64:
 				continue
 			var contact:=distance<=reach
-			if receiver and ground_pass_active and pass_awaited:
+			if ground_pass_active and pass_awaited and (receiver or p.team==last_pass_side and p!=release_player):
 				contact=contact and GroundPass.boot_contact(p.position,p.facing,p.velocity,ball.position,ball.linear_velocity,delta)
 			if contact and incoming<=max_incoming and ball.linear_velocity.y<2.0:
 				if not receiver and defer_central_shot_claim(p):
@@ -1314,7 +1316,7 @@ func update_carrier(delta: float) -> void:
 					carrier=p
 		if is_instance_valid(carrier):
 			var expected_receiver:bool=carrier==intended_receiver and receive_window>0.0
-			var measured_ground_contact:=ground_pass_active and pass_awaited and expected_receiver
+			var measured_ground_contact:bool=ground_pass_active and pass_awaited and (expected_receiver or carrier.team==last_pass_side and carrier!=release_player)
 			if pass_awaited and last_pass_side>=0:
 				if carrier.team==last_pass_side and carrier!=release_player:
 					match_pass_completed[carrier.team]+=1
@@ -2113,6 +2115,25 @@ func team_step(dt: float) -> void:
 		held_time=0
 	held_time+=dt
 	var pressers := [nearest(0),nearest(1)]
+	# Re-evaluate the support runner at 10 Hz, not every physics tick.
+	# Keep manual control and the original ball trajectory unchanged.
+	if carrier==null and ground_pass_active and pass_awaited and intended_receiver==null and is_instance_valid(release_player) and release_player==user:
+		if ai_tick-loose_pass_runner_tick>=6:
+			loose_pass_runner_tick=ai_tick
+			loose_pass_runner=null
+			var best_arrival:=INF
+			for candidate in players:
+				if candidate.team!=last_pass_side or candidate==user or candidate.is_keeper or not receive_eligible(candidate): continue
+				if flat(candidate.position-ball.position).length()>22.0: continue
+				var plan:=ground_receive_plan(candidate)
+				var score:float=float(plan.time)+maxf(0.0,float(plan.gap))*0.38
+				if score<best_arrival:
+					best_arrival=score
+					loose_pass_runner=candidate
+		if is_instance_valid(loose_pass_runner): pressers[last_pass_side]=loose_pass_runner
+	else:
+		loose_pass_runner=null
+		loose_pass_runner_tick=-100
 	var backup_receiver:CharacterBody3D=null
 	if carrier==null and ground_pass_active and pass_awaited and is_instance_valid(intended_receiver):
 		var nearest_mate:CharacterBody3D=pressers[intended_receiver.team]

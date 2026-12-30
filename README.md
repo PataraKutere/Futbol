@@ -1,5 +1,10 @@
 # FUTBOL — Sıfırdan Efsaneye
 Android için çevrimdışı 3D futbolcu kariyer simülasyonu.
+## 0.12.42 — Boşluğa pas ve fiziksel ilk temas
+- Kullanıcının boşluğa gönderdiği pasın yönüne müdahale edilmez. AI destek koşucusu tahmini fiziksel karşılaşma süresi ve erişilebilirlik ile 10 Hz seçilir. Kullanıcı hareketi AI tarafından sürülmez.
+- Gerçek ayak temasını yapan aynı takımın alternatif alıcısı da fiziksel ilk temas sönümlemesini ve kademeli kontrolü kullanır; daha büyük temas yarıçapı veya top ışınlama yoktur.
+- Yeni 5/5 boşluk/temas testi; önceki ilk temas, pas hissi, normal/sert pas ve 0.12.40 oynanış testleri yerel olarak geçer. -2090308372330762129 MATCH_FLOW regresyonu 9'dan 14 tamamlanan pasa çıktı (minimum 10); yeni birleşik çalışma 5 şut ve 3312/6030 sahiplik karesi. Sabit seed CI listesine eklendi. Telefon doğrulaması henüz yok.
+
 ## 0.12.41 — Fiziksel pas buluşması
 - PAS, SERT PAS ve ARA PAS alıcının hız vektörü, uygun aktif koşu rotası, gerçek yuvarlanma profili ve varış zamanıyla öngörülen buluşma noktasına yönelir. Joystick sektörü gelecekteki hedefe göre seçilir, uygun alıcı yoksa kullanıcı yönünde boşluğa pas verilir. Hazırlık sonunda hedef güncel hızla yeniden çözülür; ARA PAS kanatta ORTA'ya dönüşmez.
 - Godot 4.8 gerçek fizik: 240/240 (60 sabit, 180 hareketli; 5–30 m, üç pas, dört yön, dört hareket). En büyük eşzamanlı yatay sapma sabit hedefte 0,001 m altında, hareketlide 0,008 m altında; en büyük zaman farkı 0,054 s. Kontrollü, rakipsiz geçiş ölçümüdür; maç pas isabeti veya telefon performansı değildir. `docs/pass_interception_01241_report.json`.
