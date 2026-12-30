@@ -1,0 +1,1473 @@
+{
+  "base_commit": "f593cd2bbd2dcd2f63e6a5d33324f23ea11bca8d",
+  "policy": "Actual headless Godot 4.8 11v11 6-minute matches with one direction-test scripted player. Same exact source base/settings/seeds. No event scaling or synthetic goals. Not physical-phone or human play.",
+  "baseline": {
+    "matches": [
+      {
+        "seed": 1415,
+        "shots": 24,
+        "score": [
+          3,
+          3
+        ],
+        "passes": 103,
+        "completed": 78,
+        "possession_frames": [
+          7466,
+          6375,
+          7760
+        ],
+        "keeper_saves": 11,
+        "events": {
+          "Aut": 2,
+          "Korner": 1,
+          "Santra": 7,
+          "Serbest vuruş": 1,
+          "Taç": 11
+        },
+        "edge_screen_plan_updates": [
+          0,
+          0
+        ],
+        "aerial_body_blocks": [
+          0,
+          0
+        ],
+        "direction_gate": {
+          "invalid": 0,
+          "kickoff": 3,
+          "normal": 4,
+          "through": 5
+        }
+      },
+      {
+        "seed": 1425,
+        "shots": 22,
+        "score": [
+          2,
+          1
+        ],
+        "passes": 90,
+        "completed": 72,
+        "possession_frames": [
+          7987,
+          6437,
+          7177
+        ],
+        "keeper_saves": 12,
+        "events": {
+          "Santra": 4,
+          "Serbest vuruş": 2,
+          "Taç": 4
+        },
+        "edge_screen_plan_updates": [
+          0,
+          0
+        ],
+        "aerial_body_blocks": [
+          0,
+          0
+        ],
+        "direction_gate": {
+          "invalid": 0,
+          "kickoff": 1,
+          "normal": 2,
+          "through": 4
+        }
+      },
+      {
+        "seed": 1435,
+        "shots": 15,
+        "score": [
+          2,
+          0
+        ],
+        "passes": 96,
+        "completed": 69,
+        "possession_frames": [
+          8053,
+          5508,
+          8145
+        ],
+        "keeper_saves": 7,
+        "events": {
+          "Korner": 4,
+          "Ofsayt": 2,
+          "Santra": 3,
+          "Serbest vuruş": 4,
+          "Taç": 3
+        },
+        "edge_screen_plan_updates": [
+          0,
+          0
+        ],
+        "aerial_body_blocks": [
+          0,
+          0
+        ],
+        "direction_gate": {
+          "invalid": 0,
+          "kickoff": 0,
+          "normal": 3,
+          "through": 3
+        }
+      },
+      {
+        "seed": 1445,
+        "shots": 22,
+        "score": [
+          3,
+          2
+        ],
+        "passes": 80,
+        "completed": 62,
+        "possession_frames": [
+          7115,
+          7303,
+          7261
+        ],
+        "keeper_saves": 14,
+        "events": {
+          "Korner": 1,
+          "Santra": 6,
+          "Taç": 2
+        },
+        "edge_screen_plan_updates": [
+          0,
+          0
+        ],
+        "aerial_body_blocks": [
+          0,
+          0
+        ],
+        "direction_gate": {
+          "invalid": 0,
+          "kickoff": 2,
+          "normal": 2,
+          "through": 2
+        }
+      },
+      {
+        "seed": 1455,
+        "shots": 17,
+        "score": [
+          2,
+          3
+        ],
+        "passes": 92,
+        "completed": 66,
+        "possession_frames": [
+          7910,
+          6523,
+          7168
+        ],
+        "keeper_saves": 10,
+        "events": {
+          "Korner": 1,
+          "Penaltı": 1,
+          "Santra": 6,
+          "Serbest vuruş": 2,
+          "Taç": 5
+        },
+        "edge_screen_plan_updates": [
+          0,
+          0
+        ],
+        "aerial_body_blocks": [
+          0,
+          0
+        ],
+        "direction_gate": {
+          "invalid": 0,
+          "kickoff": 3,
+          "normal": 4,
+          "through": 3
+        }
+      }
+    ],
+    "totals": {
+      "games": 5,
+      "shots": 100,
+      "goals": 21,
+      "passes": 461,
+      "completed": 347,
+      "pass_pct": 75.27114967462039,
+      "loose_pct": 34.6720523533109,
+      "keeper_saves": 54,
+      "events": {
+        "Aut": 2,
+        "Korner": 7,
+        "Santra": 26,
+        "Serbest vuruş": 9,
+        "Taç": 25,
+        "Ofsayt": 2,
+        "Penaltı": 1
+      }
+    }
+  },
+  "candidate_a_keeper_contact": {
+    "accepted": false,
+    "reason": "Natural boundary events declined despite genuine projected lateral contact and unchanged speed retention; keeper focused tests 8/8 +17/17+198/198.",
+    "matches": [
+      {
+        "seed": 1415,
+        "shots": 21,
+        "score": [
+          1,
+          3
+        ],
+        "passes": 88,
+        "completed": 69,
+        "possession_frames": [
+          7410,
+          7228,
+          7012
+        ],
+        "keeper_saves": 12,
+        "events": {
+          "Aut": 1,
+          "Korner": 1,
+          "Santra": 5,
+          "Serbest vuruş": 2,
+          "Taç": 4
+        },
+        "edge_screen_plan_updates": [
+          0,
+          0
+        ],
+        "aerial_body_blocks": [
+          0,
+          0
+        ],
+        "direction_gate": {
+          "invalid": 0,
+          "kickoff": 3,
+          "normal": 3,
+          "through": 3
+        }
+      },
+      {
+        "seed": 1425,
+        "shots": 22,
+        "score": [
+          2,
+          1
+        ],
+        "passes": 90,
+        "completed": 72,
+        "possession_frames": [
+          7987,
+          6437,
+          7177
+        ],
+        "keeper_saves": 12,
+        "events": {
+          "Santra": 4,
+          "Serbest vuruş": 2,
+          "Taç": 4
+        },
+        "edge_screen_plan_updates": [
+          0,
+          0
+        ],
+        "aerial_body_blocks": [
+          0,
+          0
+        ],
+        "direction_gate": {
+          "invalid": 0,
+          "kickoff": 1,
+          "normal": 2,
+          "through": 4
+        }
+      },
+      {
+        "seed": 1435,
+        "shots": 15,
+        "score": [
+          2,
+          0
+        ],
+        "passes": 96,
+        "completed": 69,
+        "possession_frames": [
+          8053,
+          5508,
+          8145
+        ],
+        "keeper_saves": 7,
+        "events": {
+          "Korner": 4,
+          "Ofsayt": 2,
+          "Santra": 3,
+          "Serbest vuruş": 4,
+          "Taç": 3
+        },
+        "edge_screen_plan_updates": [
+          0,
+          0
+        ],
+        "aerial_body_blocks": [
+          0,
+          0
+        ],
+        "direction_gate": {
+          "invalid": 0,
+          "kickoff": 0,
+          "normal": 3,
+          "through": 3
+        }
+      },
+      {
+        "seed": 1445,
+        "shots": 22,
+        "score": [
+          2,
+          5
+        ],
+        "passes": 88,
+        "completed": 72,
+        "possession_frames": [
+          8164,
+          6093,
+          7344
+        ],
+        "keeper_saves": 14,
+        "events": {
+          "Ofsayt": 1,
+          "Santra": 8,
+          "Serbest vuruş": 4,
+          "Taç": 5
+        },
+        "edge_screen_plan_updates": [
+          0,
+          0
+        ],
+        "aerial_body_blocks": [
+          0,
+          0
+        ],
+        "direction_gate": {
+          "invalid": 0,
+          "kickoff": 5,
+          "normal": 5,
+          "through": 5
+        }
+      },
+      {
+        "seed": 1455,
+        "shots": 21,
+        "score": [
+          2,
+          4
+        ],
+        "passes": 92,
+        "completed": 71,
+        "possession_frames": [
+          7507,
+          6749,
+          7345
+        ],
+        "keeper_saves": 7,
+        "events": {
+          "Aut": 2,
+          "Korner": 1,
+          "Santra": 7,
+          "Taç": 5
+        },
+        "edge_screen_plan_updates": [
+          0,
+          0
+        ],
+        "aerial_body_blocks": [
+          0,
+          0
+        ],
+        "direction_gate": {
+          "invalid": 0,
+          "kickoff": 4,
+          "normal": 3,
+          "through": 2
+        }
+      }
+    ],
+    "totals": {
+      "games": 5,
+      "shots": 101,
+      "goals": 22,
+      "passes": 454,
+      "completed": 353,
+      "pass_pct": 77.7533039647577,
+      "loose_pct": 34.230161151637866,
+      "keeper_saves": 52,
+      "events": {
+        "Aut": 3,
+        "Korner": 6,
+        "Santra": 27,
+        "Serbest vuruş": 12,
+        "Taç": 21,
+        "Ofsayt": 3
+      }
+    }
+  },
+  "candidate_b_aerial_body": {
+    "accepted": false,
+    "reason": "Real swept low torso collision closes gap in foot-only boundary contact; focused 10/10 physical tests and 11 regression groups passed, but five direction matches identical with no new activation. Seed202 fixed gate failed, 23 repeated corners.",
+    "matches": [
+      {
+        "seed": 1415,
+        "shots": 24,
+        "score": [
+          3,
+          3
+        ],
+        "passes": 103,
+        "completed": 78,
+        "possession_frames": [
+          7466,
+          6375,
+          7760
+        ],
+        "keeper_saves": 11,
+        "events": {
+          "Aut": 2,
+          "Korner": 1,
+          "Santra": 7,
+          "Serbest vuruş": 1,
+          "Taç": 11
+        },
+        "edge_screen_plan_updates": [
+          0,
+          0
+        ],
+        "aerial_body_blocks": [
+          0,
+          0
+        ],
+        "direction_gate": {
+          "invalid": 0,
+          "kickoff": 3,
+          "normal": 4,
+          "through": 5
+        }
+      },
+      {
+        "seed": 1425,
+        "shots": 22,
+        "score": [
+          2,
+          1
+        ],
+        "passes": 90,
+        "completed": 72,
+        "possession_frames": [
+          7987,
+          6437,
+          7177
+        ],
+        "keeper_saves": 12,
+        "events": {
+          "Santra": 4,
+          "Serbest vuruş": 2,
+          "Taç": 4
+        },
+        "edge_screen_plan_updates": [
+          0,
+          0
+        ],
+        "aerial_body_blocks": [
+          0,
+          0
+        ],
+        "direction_gate": {
+          "invalid": 0,
+          "kickoff": 1,
+          "normal": 2,
+          "through": 4
+        }
+      },
+      {
+        "seed": 1435,
+        "shots": 15,
+        "score": [
+          2,
+          0
+        ],
+        "passes": 96,
+        "completed": 69,
+        "possession_frames": [
+          8053,
+          5508,
+          8145
+        ],
+        "keeper_saves": 7,
+        "events": {
+          "Korner": 4,
+          "Ofsayt": 2,
+          "Santra": 3,
+          "Serbest vuruş": 4,
+          "Taç": 3
+        },
+        "edge_screen_plan_updates": [
+          0,
+          0
+        ],
+        "aerial_body_blocks": [
+          0,
+          0
+        ],
+        "direction_gate": {
+          "invalid": 0,
+          "kickoff": 0,
+          "normal": 3,
+          "through": 3
+        }
+      },
+      {
+        "seed": 1445,
+        "shots": 22,
+        "score": [
+          3,
+          2
+        ],
+        "passes": 80,
+        "completed": 62,
+        "possession_frames": [
+          7115,
+          7303,
+          7261
+        ],
+        "keeper_saves": 14,
+        "events": {
+          "Korner": 1,
+          "Santra": 6,
+          "Taç": 2
+        },
+        "edge_screen_plan_updates": [
+          0,
+          0
+        ],
+        "aerial_body_blocks": [
+          0,
+          0
+        ],
+        "direction_gate": {
+          "invalid": 0,
+          "kickoff": 2,
+          "normal": 2,
+          "through": 2
+        }
+      },
+      {
+        "seed": 1455,
+        "shots": 17,
+        "score": [
+          2,
+          3
+        ],
+        "passes": 92,
+        "completed": 66,
+        "possession_frames": [
+          7910,
+          6523,
+          7168
+        ],
+        "keeper_saves": 10,
+        "events": {
+          "Korner": 1,
+          "Penaltı": 1,
+          "Santra": 6,
+          "Serbest vuruş": 2,
+          "Taç": 5
+        },
+        "edge_screen_plan_updates": [
+          0,
+          0
+        ],
+        "aerial_body_blocks": [
+          0,
+          0
+        ],
+        "direction_gate": {
+          "invalid": 0,
+          "kickoff": 3,
+          "normal": 4,
+          "through": 3
+        }
+      }
+    ],
+    "totals": {
+      "games": 5,
+      "shots": 100,
+      "goals": 21,
+      "passes": 461,
+      "completed": 347,
+      "pass_pct": 75.27114967462039,
+      "loose_pct": 34.6720523533109,
+      "keeper_saves": 54,
+      "events": {
+        "Aut": 2,
+        "Korner": 7,
+        "Santra": 26,
+        "Serbest vuruş": 9,
+        "Taç": 25,
+        "Ofsayt": 2,
+        "Penaltı": 1
+      }
+    },
+    "fixed_gate_logs": {
+      "1915830196031748777": "MATCH_FLOW frames=5947 clock=90.0166666666628 score=[0, 0] possession_changes=34 max_progress=[48.7408676147461, 39.8859672546387] ownership_frames=[1995, 1814, 2138] kicks=25 ai_passes=18 saves=2 shots=[3, 1] completed_passes=[7, 8] restarts={ \"Serbest vuruş\": 2, \"Taç\": 1 }",
+      "-2090308372330762129": "MATCH_FLOW frames=6028 clock=90.0166666666628 score=[1, 1] possession_changes=25 max_progress=[46.6606216430664, 50.2595024108887] ownership_frames=[1910, 1507, 2611] kicks=25 ai_passes=16 saves=2 shots=[2, 3] completed_passes=[7, 8] restarts={ \"Serbest vuruş\": 2, \"Santra\": 2 }",
+      "8443555966804531989": "MATCH_FLOW frames=6048 clock=90.0166666666628 score=[0, 2] possession_changes=27 max_progress=[35.311408996582, 49.3544540405273] ownership_frames=[972, 2110, 2966] kicks=28 ai_passes=17 saves=3 shots=[2, 5] completed_passes=[4, 13] restarts={ \"Serbest vuruş\": 2, \"Santra\": 2, \"Taç\": 1 }",
+      "808": "MATCH_FLOW frames=6046 clock=90.0166666666628 score=[0, 0] possession_changes=30 max_progress=[49.7922248840332, 43.2066421508789] ownership_frames=[1574, 1919, 2553] kicks=21 ai_passes=18 saves=3 shots=[2, 2] completed_passes=[5, 7] restarts={ \"Serbest vuruş\": 1, \"Penaltı\": 1 }",
+      "505": "MATCH_FLOW frames=5805 clock=90.0166666666628 score=[0, 0] possession_changes=26 max_progress=[45.5407333374023, 35.3538932800293] ownership_frames=[1989, 1547, 2269] kicks=20 ai_passes=16 saves=3 shots=[2, 2] completed_passes=[8, 7] restarts={ \"Serbest vuruş\": 1, \"Ofsayt\": 1 }",
+      "303": "MATCH_FLOW frames=5967 clock=90.0166666666628 score=[0, 2] possession_changes=35 max_progress=[35.3973083496094, 50.9328002929688] ownership_frames=[1154, 1973, 2840] kicks=25 ai_passes=17 saves=3 shots=[1, 6] completed_passes=[6, 11] restarts={ \"Serbest vuruş\": 1, \"Santra\": 2, \"Taç\": 1 }",
+      "202": "MATCH_FLOW frames=7500 clock=87.216666666663 score=[0, 0] possession_changes=15 max_progress=[43.5189094543457, 46.5656127929688] ownership_frames=[883, 1139, 5478] kicks=36 ai_passes=11 saves=0 shots=[0, 1] completed_passes=[4, 4] restarts={ \"Serbest vuruş\": 1, \"Taç\": 1, \"Korner\": 23 }",
+      "101": "MATCH_FLOW frames=6129 clock=90.0166666666628 score=[0, 0] possession_changes=36 max_progress=[31.5781116485596, 44.8615379333496] ownership_frames=[1764, 1623, 2742] kicks=31 ai_passes=22 saves=3 shots=[2, 2] completed_passes=[8, 11] restarts={ \"Serbest vuruş\": 1, \"Taç\": 4, \"Aut\": 1 }"
+    },
+    "retry": {
+      "accepted": false,
+      "reason": "After actual obstructed corner, selects alternative eligible receiver on clear predicted path. Loop resolves but controlled ownership 47.82%, existing threshold 50%; not accepted.",
+      "match_flow": "MATCH_FLOW frames=6271 clock=90.0166666666628 score=[0, 0] possession_changes=32 max_progress=[43.5189094543457, 46.5656127929688] ownership_frames=[1294, 1705, 3272] kicks=27 ai_passes=18 saves=1 shots=[1, 2] completed_passes=[8, 9] restarts={ \"Serbest vuruş\": 2, \"Taç\": 2, \"Korner\": 2, \"Aut\": 1 }"
+    }
+  },
+  "candidate_c_secondary_inward_screen": {
+    "accepted": false,
+    "reason": "Only reachable second presser covers real inward passing channel near line, never creates an extra presser or forced clearance. Focus 8/8; one paired seed initially, failed natural boundary benefit and stopped rather than spend four extra matches. Not a five-match generalization.",
+    "matches": [
+      {
+        "seed": 1425,
+        "shots": 26,
+        "score": [
+          3,
+          3
+        ],
+        "passes": 91,
+        "completed": 71,
+        "possession_frames": [
+          7491,
+          6737,
+          7498
+        ],
+        "keeper_saves": 14,
+        "events": {
+          "Penaltı": 1,
+          "Santra": 7,
+          "Serbest vuruş": 3,
+          "Taç": 2
+        },
+        "edge_screen_plan_updates": [
+          9,
+          5
+        ],
+        "aerial_body_blocks": [
+          0,
+          0
+        ],
+        "direction_gate": {
+          "invalid": 0,
+          "kickoff": 3,
+          "normal": 4,
+          "through": 4
+        }
+      }
+    ],
+    "baseline_same_seed": {
+      "seed": 1425,
+      "shots": 22,
+      "score": [
+        2,
+        1
+      ],
+      "passes": 90,
+      "completed": 72,
+      "possession_frames": [
+        7987,
+        6437,
+        7177
+      ],
+      "keeper_saves": 12,
+      "events": {
+        "Santra": 4,
+        "Serbest vuruş": 2,
+        "Taç": 4
+      },
+      "edge_screen_plan_updates": [
+        0,
+        0
+      ],
+      "aerial_body_blocks": [
+        0,
+        0
+      ],
+      "direction_gate": {
+        "invalid": 0,
+        "kickoff": 1,
+        "normal": 2,
+        "through": 4
+      }
+    },
+    "totals": {
+      "games": 1,
+      "shots": 26,
+      "goals": 6,
+      "passes": 91,
+      "completed": 71,
+      "pass_pct": 78.02197802197803,
+      "loose_pct": 34.511645033600296,
+      "keeper_saves": 14,
+      "events": {
+        "Penaltı": 1,
+        "Santra": 7,
+        "Serbest vuruş": 3,
+        "Taç": 2
+      }
+    }
+  },
+  "read_only_observations": [
+    "Earlier five-match boundary counter/last-touch rules are not the identified bottleneck.",
+    "First four baseline games: all six actual corners preceded real boundary_block contact; throws predominantly genuine pressure clearances.",
+    "No outward final-four-metre broad ghost receive found in inspected actual contact traces.",
+    "No safe-outlet veto on clearance ran in inspected first 220 s of1425; no real shallow excluded block with approach>2 m/s in inspected first 240 s of1435.",
+    "Base code always crosses AI corner at (0, ±45), 26 m/s lift7; repeated physical torso contact revealed deterministic repeat-delivery issue, not a reason to count those corners as balance improvement."
+  ],
+  "production_change": false,
+  "guide_control_read_only": {
+    "candidate_accepted": false,
+    "hypothesis": "The 1.55 continuous guide gain at gap>1.10m could cancel actual outward ball displacement following opponent collision. No change if no observed sequence.",
+    "earlier_actual_collider_5_matches": [
+      {
+        "seed": 1415,
+        "contact_records": 32,
+        "gap_over_1_10m": 0,
+        "max_carrier_ball_gap_m": 0.849205255508423
+      },
+      {
+        "seed": 1425,
+        "contact_records": 24,
+        "gap_over_1_10m": 0,
+        "max_carrier_ball_gap_m": 0.80159592628479
+      },
+      {
+        "seed": 1435,
+        "contact_records": 27,
+        "gap_over_1_10m": 0,
+        "max_carrier_ball_gap_m": 0.889653146266937
+      },
+      {
+        "seed": 1445,
+        "contact_records": 23,
+        "gap_over_1_10m": 0,
+        "max_carrier_ball_gap_m": 0.871949076652527
+      },
+      {
+        "seed": 1455,
+        "contact_records": 28,
+        "gap_over_1_10m": 0,
+        "max_carrier_ball_gap_m": 0.862305700778961
+      }
+    ],
+    "direct_near_boundary_guide_observations": [
+      {
+        "seed": 1415,
+        "complete": true,
+        "clock": 360.000000000001,
+        "contact_records": 5,
+        "gap_over_1_10m": 0,
+        "outside_boot": 0,
+        "outward_over_0_8ms": 0,
+        "observations": [
+          {
+            "away": 0.465435475111008,
+            "ball": [
+              31.49,
+              0.11,
+              -6.84
+            ],
+            "ball_v": [
+              -0.81,
+              0.0,
+              -6.42
+            ],
+            "boot": true,
+            "carrier": [
+              31.59,
+              0.0,
+              -6.09
+            ],
+            "carrier_v": [
+              -0.38,
+              0.0,
+              -6.0
+            ],
+            "clock": 103.449999999995,
+            "contacts": [
+              {
+                "id": 73165441494,
+                "incoming": "(3.410164, -2.0, -5.335974)",
+                "normal": "(-0.740236, 0.0, 0.672347)",
+                "other_v": "(-0.376511, 0.0, -6.009264)",
+                "outgoing": "(-1.114123, 0.0, -1.226619)"
+              },
+              {
+                "id": 73165441494,
+                "incoming": "(3.410164, -2.0, -5.335974)",
+                "normal": "(-0.741205, 0.0, 0.671279)",
+                "other_v": "(-0.376511, 0.0, -6.009264)",
+                "outgoing": "(-1.114123, 0.0, -1.226619)"
+              }
+            ],
+            "control": 1.0335015954551,
+            "correction_out": 0.236930847167969,
+            "gap": 0.7621950507164,
+            "out_rel": -0.42958065867424,
+            "out_v": -0.805397987365723,
+            "team": 0
+          },
+          {
+            "away": 2.50827574729919,
+            "ball": [
+              30.54,
+              0.11,
+              -13.49
+            ],
+            "ball_v": [
+              -2.63,
+              0.0,
+              -0.62
+            ],
+            "boot": true,
+            "carrier": [
+              30.83,
+              0.0,
+              -13.29
+            ],
+            "carrier_v": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "clock": 105.683333333329,
+            "contacts": [
+              {
+                "id": 81134619567,
+                "incoming": "(-0.424373, -2.0, -0.467286)",
+                "normal": "(0.26816, 0.0, 0.963374)",
+                "other_v": "(-1.434288, -0.000001, 2.33242)",
+                "outgoing": "(0.0, 0.0, 0.0)"
+              },
+              {
+                "id": 81134619567,
+                "incoming": "(-0.424373, -2.0, -0.467286)",
+                "normal": "(0.268407, 0.0, 0.963306)",
+                "other_v": "(-1.434288, -0.000001, 2.33242)",
+                "outgoing": "(0.0, 0.0, 0.0)"
+              }
+            ],
+            "control": 1.0,
+            "correction_out": 0.3847376704216,
+            "gap": 0.350739181041718,
+            "out_rel": -2.63408708572388,
+            "out_v": -2.63408708572388,
+            "team": 0
+          },
+          {
+            "away": 1.56524884700775,
+            "ball": [
+              30.5,
+              0.11,
+              -13.49
+            ],
+            "ball_v": [
+              -2.16,
+              0.0,
+              0.35
+            ],
+            "boot": true,
+            "carrier": [
+              30.82,
+              0.0,
+              -13.29
+            ],
+            "carrier_v": [
+              -0.19,
+              0.0,
+              0.14
+            ],
+            "clock": 105.699999999995,
+            "contacts": [
+              {
+                "id": 72225917342,
+                "incoming": "(-1.667518, -2.0, 2.33932)",
+                "normal": "(-0.268408, 0.0, -0.963305)",
+                "other_v": "(-0.648537, 0.000008, -0.714054)",
+                "outgoing": "(-2.152236, 0.0, 0.599682)"
+              },
+              {
+                "id": 72225917342,
+                "incoming": "(-1.667518, -2.0, 2.33932)",
+                "normal": "(-0.268408, 0.0, -0.963305)",
+                "other_v": "(-0.648537, 0.000008, -0.714054)",
+                "outgoing": "(-2.152236, 0.0, 0.599682)"
+              }
+            ],
+            "control": 1.0,
+            "correction_out": 0.241679325699806,
+            "gap": 0.376500278711319,
+            "out_rel": -1.97562348842621,
+            "out_v": -2.16348314285278,
+            "team": 0
+          },
+          {
+            "away": 1.76039218902588,
+            "ball": [
+              30.26,
+              0.11,
+              -13.02
+            ],
+            "ball_v": [
+              -2.07,
+              0.0,
+              2.68
+            ],
+            "boot": true,
+            "carrier": [
+              30.67,
+              0.0,
+              -13.18
+            ],
+            "carrier_v": [
+              -0.84,
+              0.0,
+              1.02
+            ],
+            "clock": 105.849999999995,
+            "contacts": [
+              {
+                "id": 81134619567,
+                "incoming": "(-1.495774, -2.0, 0.473868)",
+                "normal": "(0.771995, 0.0, 0.635629)",
+                "other_v": "(-2.426948, -0.000002, 2.619896)",
+                "outgoing": "(-0.836857, 0.0, 1.016393)"
+              }
+            ],
+            "control": 1.0,
+            "correction_out": 0.717125058174133,
+            "gap": 0.446304380893707,
+            "out_rel": -1.23711895942688,
+            "out_v": -2.0739758014679,
+            "team": 0
+          },
+          {
+            "away": -1.96385598182678,
+            "ball": [
+              28.21,
+              0.11,
+              49.65
+            ],
+            "ball_v": [
+              -6.87,
+              0.0,
+              -0.07
+            ],
+            "boot": true,
+            "carrier": [
+              28.22,
+              0.0,
+              48.91
+            ],
+            "carrier_v": [
+              -1.93,
+              0.0,
+              1.97
+            ],
+            "clock": 207.383333333391,
+            "contacts": [
+              {
+                "id": 73165441494,
+                "incoming": "(-4.657621, -2.0, 1.943909)",
+                "normal": "(0.932733, 0.0, 0.360567)",
+                "other_v": "(-1.995735, 0.000003, 2.275314)",
+                "outgoing": "(-1.259293, 0.0, 3.257603)"
+              }
+            ],
+            "control": 1.03211229535997,
+            "correction_out": -0.647563755512238,
+            "gap": 0.739253640174866,
+            "out_rel": -2.04006147384644,
+            "out_v": -0.0745388939976692,
+            "team": 0
+          }
+        ]
+      },
+      {
+        "seed": 1425,
+        "complete": true,
+        "clock": 360.000000000001,
+        "contact_records": 0,
+        "gap_over_1_10m": 0,
+        "outside_boot": 0,
+        "outward_over_0_8ms": 0,
+        "observations": []
+      }
+    ],
+    "conclusion": "Existing five-match actual body contact trace has 134 contact records, all carrier-ball gaps at most 0.89m. Direct trace at the actual guide call uses same/previous physics-tick slide collider plus ball, player, boot reach, outward velocity and exact projected guide correction. All observed near-boundary contacts remain within boot reach and none show outward high-gain recovery. Do not modify guide based on unsupported hypothesis."
+  },
+  "candidate_d_glancing_standing_contact": {
+    "accepted": false,
+    "reason": "Physical first swept contact measured and reproduced; focused 14/14 and legacy challenge33/33, existing 202/808 match flow both pass, direction gate passes. Actual paired 1415 throws11→3 and corners1→0, no boundary benefit. Reject for requested balance release; no further trial.",
+    "probe_seed": 1415,
+    "probe_full_match_complete": true,
+    "read_only_probe_exact_parity": true,
+    "probe_contacts": [
+      {
+        "ball": [
+          4.88,
+          0.11,
+          -33.65
+        ],
+        "ball_fraction": 0.17103630482192,
+        "ball_gap": 0.630176365375519,
+        "ball_height": 0.109295897185802,
+        "boot_offset": 0.385000020265579,
+        "clock": 15.4333333333337,
+        "foot_velocity": [
+          9.75,
+          0.0,
+          0.8
+        ],
+        "incoming": [
+          -0.77,
+          0.0,
+          4.62
+        ],
+        "kind": "swept_stand",
+        "normal": [
+          0.86,
+          0.0,
+          -0.51
+        ],
+        "now_distance": 0.249408721923828,
+        "old_distance": 0.431440651416779,
+        "radial": -11.0011043548584,
+        "speed": 11.1923484802246,
+        "tangential": 2.06018376350403,
+        "team": 0
+      },
+      {
+        "ball": [
+          29.51,
+          0.11,
+          -16.29
+        ],
+        "ball_fraction": 0.0,
+        "ball_gap": 0.43300786614418,
+        "ball_height": 0.106555193662643,
+        "boot_offset": 0.384999990463257,
+        "clock": 96.8333333333291,
+        "foot_velocity": [
+          2.49,
+          0.0,
+          9.4
+        ],
+        "incoming": [
+          -2.65,
+          0.0,
+          -4.87
+        ],
+        "kind": "swept_stand",
+        "normal": [
+          0.94,
+          0.0,
+          0.34
+        ],
+        "now_distance": 0.226725473999977,
+        "old_distance": 0.277948349714279,
+        "radial": -9.68936920166016,
+        "speed": 15.1658134460449,
+        "tangential": 11.6669616699219,
+        "team": 1
+      },
+      {
+        "ball": [
+          32.1,
+          0.11,
+          6.66
+        ],
+        "ball_fraction": 0.486950051101933,
+        "ball_gap": 0.901748597621918,
+        "ball_height": 0.10850977152586,
+        "boot_offset": 0.520000040531158,
+        "clock": 100.816666666662,
+        "foot_velocity": [
+          1.96,
+          0.0,
+          3.3
+        ],
+        "incoming": [
+          0.11,
+          0.0,
+          5.14
+        ],
+        "kind": "swept_stand",
+        "normal": [
+          0.96,
+          0.0,
+          0.29
+        ],
+        "now_distance": 0.390023231506348,
+        "old_distance": 0.410384267568588,
+        "radial": -1.23307514190674,
+        "speed": 2.61263275146484,
+        "tangential": 2.3033401966095,
+        "team": 0
+      },
+      {
+        "ball": [
+          30.95,
+          0.11,
+          -13.65
+        ],
+        "ball_fraction": 0.0,
+        "ball_gap": 0.539533495903015,
+        "ball_height": 0.108009397983551,
+        "boot_offset": 0.384999960660934,
+        "clock": 105.483333333329,
+        "foot_velocity": [
+          0.16,
+          0.0,
+          5.14
+        ],
+        "incoming": [
+          -2.72,
+          0.0,
+          -2.86
+        ],
+        "kind": "swept_stand",
+        "normal": [
+          0.28,
+          0.0,
+          0.96
+        ],
+        "now_distance": 0.15466234087944,
+        "old_distance": 0.296175092458725,
+        "radial": -8.48796939849854,
+        "speed": 8.50606822967529,
+        "tangential": 0.554588079452515,
+        "team": 1
+      },
+      {
+        "ball": [
+          0.0,
+          0.11,
+          -0.82
+        ],
+        "ball_fraction": 0.0,
+        "ball_gap": 0.44463324546814,
+        "ball_height": 0.108770556747913,
+        "boot_offset": 0.384999990463257,
+        "clock": 166.600000000025,
+        "foot_velocity": [
+          5.33,
+          0.0,
+          7.93
+        ],
+        "incoming": [
+          -3.12,
+          0.0,
+          -4.78
+        ],
+        "kind": "swept_stand",
+        "normal": [
+          0.23,
+          0.0,
+          0.97
+        ],
+        "now_distance": 0.111077971756458,
+        "old_distance": 0.307655096054077,
+        "radial": -14.3294982910156,
+        "speed": 15.2575407028198,
+        "tangential": 5.24004030227661,
+        "team": 1
+      },
+      {
+        "ball": [
+          2.05,
+          0.11,
+          21.05
+        ],
+        "ball_fraction": 0.0,
+        "ball_gap": 0.6789510846138,
+        "ball_height": 0.107769809663296,
+        "boot_offset": 0.384999990463257,
+        "clock": 185.65000000004,
+        "foot_velocity": [
+          -1.24,
+          0.0,
+          2.74
+        ],
+        "incoming": [
+          1.81,
+          0.0,
+          0.48
+        ],
+        "kind": "swept_stand",
+        "normal": [
+          -1.0,
+          0.0,
+          -0.1
+        ],
+        "now_distance": 0.308482557535172,
+        "old_distance": 0.352937132120132,
+        "radial": -2.82030701637268,
+        "speed": 3.79849457740784,
+        "tangential": 2.54449009895325,
+        "team": 0
+      },
+      {
+        "ball": [
+          23.14,
+          0.11,
+          29.58
+        ],
+        "ball_fraction": 0.601769888661442,
+        "ball_gap": 0.685993194580078,
+        "ball_height": 0.105353824794292,
+        "boot_offset": 0.384999960660934,
+        "clock": 199.000000000051,
+        "foot_velocity": [
+          -7.72,
+          0.0,
+          -6.7
+        ],
+        "incoming": [
+          -3.52,
+          0.0,
+          6.23
+        ],
+        "kind": "swept_stand",
+        "normal": [
+          -0.98,
+          0.0,
+          -0.21
+        ],
+        "now_distance": 0.363504528999329,
+        "old_distance": 0.482759416103363,
+        "radial": -6.79069137573242,
+        "speed": 13.5919570922852,
+        "tangential": 11.7740316390991,
+        "team": 0
+      },
+      {
+        "ball": [
+          28.9,
+          0.11,
+          49.3
+        ],
+        "ball_fraction": 0.870563700680371,
+        "ball_gap": 0.88324910402298,
+        "ball_height": 0.106354564428329,
+        "boot_offset": 0.5,
+        "clock": 207.250000000057,
+        "foot_velocity": [
+          -0.84,
+          0.0,
+          6.98
+        ],
+        "incoming": [
+          -5.23,
+          0.0,
+          3.5
+        ],
+        "kind": "swept_stand",
+        "normal": [
+          0.33,
+          0.0,
+          0.94
+        ],
+        "now_distance": 0.389868527650833,
+        "old_distance": 0.470553070306778,
+        "radial": -4.72741174697876,
+        "speed": 5.5979700088501,
+        "tangential": 2.99814033508301,
+        "team": 0
+      },
+      {
+        "ball": [
+          29.38,
+          0.1,
+          -11.97
+        ],
+        "ball_fraction": 0.158932212379333,
+        "ball_gap": 0.414455562829971,
+        "ball_height": 0.103508129715919,
+        "boot_offset": 0.384999960660934,
+        "clock": 244.600000000087,
+        "foot_velocity": [
+          8.71,
+          0.0,
+          -4.01
+        ],
+        "incoming": [
+          -17.41,
+          0.14,
+          -8.5
+        ],
+        "kind": "swept_stand",
+        "normal": [
+          0.99,
+          0.0,
+          0.13
+        ],
+        "now_distance": 0.0325930640101433,
+        "old_distance": 0.470214813947678,
+        "radial": -26.4824295043945,
+        "speed": 26.5062770843506,
+        "tangential": 1.12413728237152,
+        "team": 1
+      },
+      {
+        "ball": [
+          4.24,
+          0.11,
+          37.65
+        ],
+        "ball_fraction": 0.869323945232257,
+        "ball_gap": 0.91058361530304,
+        "ball_height": 0.109391838312149,
+        "boot_offset": 0.519999921321869,
+        "clock": 344.616666666682,
+        "foot_velocity": [
+          -6.13,
+          0.0,
+          -2.25
+        ],
+        "incoming": [
+          -4.99,
+          0.0,
+          -4.8
+        ],
+        "kind": "swept_stand",
+        "normal": [
+          -0.9,
+          0.0,
+          0.43
+        ],
+        "now_distance": 0.395385712385178,
+        "old_distance": 0.431636393070221,
+        "radial": -2.13564324378967,
+        "speed": 2.79310846328735,
+        "tangential": 1.80013418197632,
+        "team": 1
+      }
+    ],
+    "eligible_first_swept_high_tangent_contacts": 1,
+    "baseline": {
+      "score": [
+        3,
+        3
+      ],
+      "shots": [
+        10,
+        14
+      ],
+      "passes": [
+        57,
+        46
+      ],
+      "completed_passes": [
+        41,
+        37
+      ],
+      "restart_awarded": {
+        "Aut": [
+          0,
+          2
+        ],
+        "Korner": [
+          0,
+          1
+        ],
+        "Santra": [
+          3,
+          4
+        ],
+        "Serbest vuruş": [
+          1,
+          0
+        ],
+        "Taç": [
+          6,
+          5
+        ]
+      },
+      "possession_frames": [
+        7466,
+        6375,
+        7760
+      ],
+      "keeper_saves": [
+        8,
+        3
+      ],
+      "pass_accuracy_pct": 75.72815533980582,
+      "loose_pct": 35.9242627656127,
+      "glancing_stand_contacts": [
+        0,
+        0
+      ]
+    },
+    "candidate": {
+      "score": [
+        2,
+        4
+      ],
+      "shots": [
+        8,
+        16
+      ],
+      "passes": [
+        49,
+        37
+      ],
+      "completed_passes": [
+        38,
+        31
+      ],
+      "restart_awarded": {
+        "Santra": [
+          4,
+          3
+        ],
+        "Serbest vuruş": [
+          2,
+          0
+        ],
+        "Taç": [
+          1,
+          2
+        ]
+      },
+      "possession_frames": [
+        7434,
+        7069,
+        7098
+      ],
+      "keeper_saves": [
+        10,
+        3
+      ],
+      "pass_accuracy_pct": 80.23255813953489,
+      "loose_pct": 32.85958983380399,
+      "glancing_stand_contacts": [
+        1,
+        1
+      ]
+    },
+    "fixed_gates": {
+      "202": "MATCH_FLOW frames=5886 clock=90.0166666666628 score=[0, 0] possession_changes=27 max_progress=[43.5189094543457, 46.5656127929688] ownership_frames=[1593, 1977, 2316] kicks=24 ai_passes=19 saves=2 shots=[0, 4] completed_passes=[6, 6] restarts={ \"Serbest vuruş\": 1, \"Taç\": 1, \"Korner\": 1 }",
+      "808": "MATCH_FLOW frames=6127 clock=90.0166666666628 score=[0, 1] possession_changes=25 max_progress=[49.7922248840332, 43.2066421508789] ownership_frames=[1486, 1942, 2699] kicks=20 ai_passes=16 saves=3 shots=[3, 2] completed_passes=[5, 6] restarts={ \"Serbest vuruş\": 1, \"Penaltı\": 1, \"Santra\": 1 }"
+    },
+    "physical_fixture": "True glancing boot contact near touchline, energy bounded, no teleport; real loose ball crosses and normal boundary() assigns proper throw. Near miss/overlap/slow normal unchanged."
+  }
+}

@@ -396,6 +396,7 @@ func referee_report()->Dictionary:
 		"note":"Actual foul geometry determines cards. Team totals include second-yellow dismissals; no quotas." }
 
 var diagnostic_counts:Dictionary={
+	"foul_actual_impact":[0,0],
 	"ai_challenge_stand":[0,0],"ai_challenge_slide":[0,0],"ai_challenge_clean":[0,0],"ai_challenge_foul":[0,0],"ai_challenge_whiff":[0,0],"ai_challenge_unsafe_launch":[0,0],
 	"touchline_cross":[0,0],"goal_line_cross":[0,0],"throw_awarded":[0,0],"corner_awarded":[0,0],"goal_kick_awarded":[0,0],
 	"goals":[0,0],"keeper_attempts":[0,0],"keeper_misses":[0,0],"keeper_parries":[0,0],"keeper_collections":[0,0],"near_touchline_frames":0,"near_goal_line_frames":0,"min_touchline_gap":34.0,"min_goal_line_gap":52.5,
@@ -3865,14 +3866,14 @@ func restart_plan(manual:bool=false) -> Dictionary:
 		lift=6
 	return {"aim":aim,"power":power,"lift":lift,"kind":"shot" if restart=="Penaltı" or (manual and controls.actions.has("ŞUT")) else "pass"}
 
-func foul(victim:CharacterBody3D,offender:CharacterBody3D=null,contact_kind:String="unclassified",ball_first:bool=false,sliding:bool=false) -> void:
+func foul(victim:CharacterBody3D,offender:CharacterBody3D=null,contact_kind:String="unclassified",ball_first:bool=false,sliding:bool=false,impact:Dictionary={}) -> void:
 	var dz := -1 if victim.team==0 else 1
 	var penalty:bool=absf(victim.position.x)<=20.16 and victim.position.z*dz>=36
 	var card:=Discipline.NONE
 	if is_instance_valid(offender) and offender.team!=victim.team:
-		var body:=flat(offender.position-victim.position)
-		var relative:=flat(offender.velocity-victim.velocity)
-		var classification:=Discipline.classify(contact_kind,body.length(),flat(offender.position-ball.position).length(),relative.length(),-relative.dot(body.normalized()),body.normalized().dot(victim.facing),ball_first,sliding)
+		var body:=flat(Vector3(impact.get("body",offender.position-victim.position)))
+		var relative:=flat(Vector3(impact.get("actor_velocity",offender.velocity))-Vector3(impact.get("victim_velocity",victim.velocity)))
+		var classification:=Discipline.classify(contact_kind,body.length(),flat(Vector3(impact.get("actor_position",offender.position))-ball.position).length(),relative.length(),-relative.dot(body.normalized()),body.normalized().dot(Vector3(impact.get("victim_facing",victim.facing))),ball_first,sliding)
 		card=Discipline.resulting_card(classification,offender.discipline_yellows)
 	if diagnostics_enabled:
 		var cause:String=contact_kind if contact_kind in ["late_slide","rear_standing","reckless_rear"] else "unclassified"
@@ -3884,18 +3885,19 @@ func foul(victim:CharacterBody3D,offender:CharacterBody3D=null,contact_kind:Stri
 		if is_instance_valid(offender) and offender.team!=victim.team:
 			diag_inc("foul_offender",offender.team)
 			diag_inc("foul_"+cause,offender.team)
-			var body:=flat(offender.position-victim.position)
-			var relative:=flat(offender.velocity-victim.velocity)
+			var body:=flat(Vector3(impact.get("body",offender.position-victim.position)))
+			var relative:=flat(Vector3(impact.get("actor_velocity",offender.velocity))-Vector3(impact.get("victim_velocity",victim.velocity)))
 			row["offender"]=offender.jersey_number
 			row["offender_team"]=offender.team
 			row["body_gap_m"]=body.length()
-			row["ball_gap_m"]=flat(offender.position-ball.position).length()
+			row["ball_gap_m"]=flat(Vector3(impact.get("actor_position",offender.position))-ball.position).length()
 			row["relative_speed_mps"]=relative.length()
 			row["closing_speed_mps"]=-relative.dot(body.normalized())
-			row["rear_dot"]=body.normalized().dot(victim.facing)
-			row["offender_speed_mps"]=flat(offender.velocity).length()
+			row["rear_dot"]=body.normalized().dot(Vector3(impact.get("victim_facing",victim.facing)))
+			row["offender_speed_mps"]=flat(Vector3(impact.get("actor_velocity",offender.velocity))).length()
 		else:
 			diag_inc("foul_unclassified",1-victim.team)
+		if not impact.is_empty(): row["actual_preimpact"]=true
 		referee_event(row)
 	if card!=Discipline.NONE:
 		# Actual action is applied after logging physical geometry, before restart.
@@ -4455,6 +4457,35 @@ func leave_match() -> void:
 		SceneLoading.open.call_deferred(get_tree(),"res://entry.tscn" if experimental_first_touch else "res://creator.tscn")
 
 
+# Evaluate exactly the existing reckless-rear bands on a confirmed collider
+# impact. move_and_slide may already have removed most incoming speed, making
+# an actual hard rear collision look harmless by the next ordinary rule tick.
+func actual_rear_impact(aggressor:CharacterBody3D,victim:CharacterBody3D,ball_point:Vector3,impact:Dictionary)->bool:
+	if aggressor.team==victim.team or aggressor.slide_time>0 or impact.get("victim")!=victim: return false
+	var body:=flat(Vector3(impact.body))
+	var normal:=flat(Vector3(impact.normal))
+	var incoming:=flat(Vector3(impact.actor_velocity))
+	var relative:=incoming-flat(Vector3(impact.victim_velocity))
+	var facing:=flat(Vector3(impact.victim_facing)).normalized()
+	var ball_gap:=flat(Vector3(impact.actor_position)-ball_point).length()
+	return body.length()<Balance.FOUL_CONTACT_RADIUS and body.length()>0.01 and normal.dot(body.normalized())>0.50 and incoming.length()>Balance.FOUL_RUN_SPEED and -relative.dot(body.normalized())>Balance.FOUL_RELATIVE_CLOSING and ball_gap>Balance.FOUL_BALL_DISTANCE and incoming.normalized().dot(-body.normalized())>0.65 and body.normalized().dot(facing)<Balance.FOUL_REAR_DOT
+
+func resolve_actual_rear_impact()->bool:
+	if restart!="" or not is_instance_valid(carrier) or carrier.is_keeper or ball.freeze: return false
+	var victim:=carrier
+	var frame:=Engine.get_physics_frames()
+	for actor in active_roster:
+		if actor.team==victim.team or actor.is_keeper or actor.duel_motion_frame!=frame or actor.slide_time>0 or actor.tackle_time>0 or (not ai_challenge.is_empty() and ai_challenge.actor==actor): continue
+		for impact in actor.duel_body_contacts:
+			if not actual_rear_impact(actor,victim,ball.position,impact): continue
+			# No new reach, no new whistle bands, and no claim manipulation.
+			# One actual collision is processed, then stop_play ends this phase.
+			if career_match and actor==user: career_stats.fouls+=1
+			diag_inc("foul_actual_impact",actor.team)
+			foul(victim,actor,"reckless_rear",false,false,impact)
+			return true
+	return false
+
 func reckless_rear_contact(aggressor:CharacterBody3D,victim:CharacterBody3D,ball_point:Vector3)->bool:
 	return aggressor.team!=victim.team and aggressor.slide_time<=0 and flat(aggressor.position-victim.position).length()<Balance.FOUL_CONTACT_RADIUS and flat(aggressor.velocity).length()>Balance.FOUL_RUN_SPEED and flat(aggressor.velocity-victim.velocity).dot(victim.facing)>Balance.FOUL_RELATIVE_CLOSING and flat(aggressor.position-ball_point).length()>Balance.FOUL_BALL_DISTANCE and flat(aggressor.velocity).normalized().dot(victim.facing)>0.65 and flat(aggressor.position-victim.position).normalized().dot(victim.facing)<Balance.FOUL_REAR_DOT
 
@@ -4888,6 +4919,7 @@ func _physics_process(delta: float) -> void:
 	controls.clear_actions()
 	sounds.pressure(absf(ball.position.z)>36 and absf(ball.position.x)<20)
 	team_step(delta)
+	if resolve_actual_rear_impact(): return
 	if on_field and restart=="": sounds.nearby_footsteps(active_roster,user,delta)
 	boundary()
 	if restart!="":

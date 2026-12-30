@@ -1615,6 +1615,12 @@ func set_match_dismissed(value:bool)->void:
 	collision_mask=0 if value else 3
 	visible=not value
 
+# Current physics tick only: incoming motion before move_and_slide removes
+# the collision-normal component. Keep actual collider contacts, not proximity.
+var duel_pre_velocity:=Vector3.ZERO
+var duel_motion_frame:=-1
+var duel_body_contacts:Array[Dictionary]=[]
+
 func drive(direction: Vector3, sprint: bool, delta: float) -> void:
 	if discipline_dismissed: return
 	header_lock=maxf(0.0,header_lock-delta)
@@ -1653,7 +1659,19 @@ func drive(direction: Vector3, sprint: bool, delta: float) -> void:
 	horizontal = target if slide_time>0 else horizontal.move_toward(target,delta*accel)
 	velocity = Vector3(horizontal.x,-2.0,horizontal.z)
 	var movement_start:=position
+	duel_pre_velocity=velocity
+	duel_motion_frame=Engine.get_physics_frames()
+	duel_body_contacts.clear()
 	move_and_slide()
+	for contact_index in range(get_slide_collision_count()):
+		var collision:=get_slide_collision(contact_index)
+		var other=collision.get_collider()
+		if not other is CharacterBody3D or not "duel_pre_velocity" in other: continue
+		var other_incoming:Vector3=other.duel_pre_velocity if other.duel_motion_frame==duel_motion_frame else other.velocity
+		duel_body_contacts.append({"victim":other,"body":position-other.position,"normal":collision.get_normal(),
+			"actor_position":position,"victim_position":other.position,"victim_facing":other.facing,
+			"actor_velocity":duel_pre_velocity,"victim_velocity":other_incoming})
+
 	position.x = clampf(position.x,-34.5,34.5)
 	position.z = clampf(position.z,-53,53)
 	var look:=shield_axis if shield_axis!=Vector3.ZERO else d
