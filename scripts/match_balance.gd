@@ -33,3 +33,7 @@ const KEEPER_TRACK_TIME:=1.25
 const KEEPER_REACT_TIME:=0.48
 const KEEPER_MOVE_FACTOR:=3.7
 const KEEPER_BODY_REACH:=0.98
+
+# Avoid a speculative long shot when a real unpressured carry is available.
+const LONG_SHOT_MIN_DEPTH:=29.5
+const CARRY_TO_DEPTH:=35.0

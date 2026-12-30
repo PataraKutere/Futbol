@@ -1315,13 +1315,15 @@ func team_step(dt: float) -> void:
 				var shot_aim:=Vector3(-2.2 if keeper.position.x>=0 else 2.2,0,side*52.5)
 				var goal_open:bool=shot_depth>25.5 and absf(p.position.x)<15.0 and clear_shot_lane(p,shot_aim)
 				var long_shot_rest:float=clock-last_long_shot[p.team]
-				var edge_range:float=26.5 if match_shots[p.team]==0 else 30.0
-				var open_edge_shot:bool=shot_depth>edge_range and absf(p.position.x)<15 and held_time>0.68 and p.facing.dot(goal_direction)>0.60 and long_shot_rest>10.0 and ((danger and open_lane<3.5) or (goal_open and held_time>0.86) or held_time>2.2)
+				var edge_range:float=Balance.LONG_SHOT_MIN_DEPTH
+				var forward_space:float=clearance(p.position+goal_direction*5.0,p.team)
+				var should_carry:bool=shot_depth<Balance.CARRY_TO_DEPTH and not danger and forward_space>2.6
+				var open_edge_shot:bool=not should_carry and shot_depth>edge_range and absf(p.position.x)<15 and held_time>0.68 and p.facing.dot(goal_direction)>0.60 and long_shot_rest>10.0 and ((danger and open_lane<3.5) or (goal_open and held_time>0.86) or held_time>2.2)
 				if try_wide_delivery(p,side):
 					passes+=1
 				elif in_box and (clearance(p.position,p.team)>0.90 or shot_depth>40.0):
 					kick(p,shot_aim,Tuning.SHOT_AI_POWER,Tuning.SHOT_AI_LOFT,0,"shot")
-				elif open_edge_shot and goal_open and shot_depth>29.5 and clearance(p.position,p.team)>1.0:
+				elif open_edge_shot and goal_open and shot_depth>Balance.LONG_SHOT_MIN_DEPTH and clearance(p.position,p.team)>1.0:
 					if kick(p,shot_aim,Tuning.SHOT_AI_POWER,Tuning.SHOT_AI_LOFT,0,"shot"): last_long_shot[p.team]=clock
 				elif try_progressive_pass(p,side):
 					pass
