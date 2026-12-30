@@ -43,7 +43,10 @@ var set_piece_power:=0.2
 var piece_fire_id:=-1
 var piece_aim_id:=-1
 var piece_contact_id:=-1
-var piece_active_last:=false
+enum HUDState { ATTACK, DEFENSE, SET_PIECE }
+var last_state:=HUDState.ATTACK
+var piece_active_last:bool:
+	get: return last_state==HUDState.SET_PIECE
 var down_touch_ids:Dictionary={}
 var blocked_touch_ids:Dictionary={}
 var button_scale:=1.0
@@ -98,12 +101,18 @@ func swipe(offset:Vector2,crossing:bool) -> String:
 var shot_finger := -1
 var possession := ""
 # Buttons keep their touch positions while their labels/actions follow team possession.
+func hud_state() -> HUDState:
+	if is_instance_valid(game):
+		if game.has_method("set_piece_active") and game.set_piece_active():
+			return HUDState.SET_PIECE
+		if game.defense_active():
+			return HUDState.DEFENSE
+	return HUDState.ATTACK
+
 func defensive() -> bool:
-	return is_instance_valid(game) and game.defense_active()
+	return hud_state()==HUDState.DEFENSE
 
 func action_for(button: String) -> String:
-	if button=="ORTA":
-		return "ORTA" if is_instance_valid(game) and game.carrier==game.user and absf(game.user.position.x)>17 and game.user.position.z< -22 else "LOB"
 	if not defensive():
 		if button=="ARA PAS" and game and game.carrier==game.user and absf(game.user.position.x)>17 and game.user.position.z< -22: return "ORTA"
 		return button
@@ -152,10 +161,22 @@ func _ready() -> void:
 # Mode is synchronized before input dispatch, rather than one frame later.
 # A finger held across a mode transition remains quarantined until RELEASE.
 func sync_input_mode() -> bool:
-	var is_piece:=piece_active()
-	if is_piece!=piece_active_last:
-		clear_input()
-		piece_active_last=is_piece
+	var state:=hud_state()
+	var is_piece:=state==HUDState.SET_PIECE
+	if state!=last_state:
+		if is_piece or piece_active_last:
+			clear_input()
+		else:
+			# A turnover cancels pending kicks without releasing the stick or sprint.
+			for id in fingers.keys():
+				if fingers[id]!="DEPAR":
+					blocked_touch_ids[id]=true
+					fingers.erase(id)
+			cross_id=-1
+			shot_finger=-1
+			style=""
+			clear_actions()
+		last_state=state
 		if is_piece:
 			set_piece_style="PLASE"
 			set_piece_contact=Vector2.ZERO
@@ -563,7 +584,7 @@ func button_radius(key:String)->float:
 
 func circle_button_enabled(key:String)->bool:
 	if key=="ORTA":
-		return not defensive() and (not is_instance_valid(game) or game.carrier==game.user)
+		return hud_state()==HUDState.ATTACK and (not is_instance_valid(game) or game.carrier==game.user)
 	return true
 
 func action_at(pos:Vector2)->String:
@@ -1200,7 +1221,7 @@ func action_mark(action:String,c:Vector2,tint:Color,scale_factor:float=1.0) -> v
 	draw_texture_rect(texture,Rect2(c-icon_size/2.0,icon_size),false,tint)
 
 func piece_active() -> bool:
-	return is_instance_valid(game) and game.has_method("set_piece_active") and game.set_piece_active()
+	return hud_state()==HUDState.SET_PIECE
 
 func piece_contact_center() -> Vector2:
 	return Vector2(inset+112,size.y-safe_bottom-124)

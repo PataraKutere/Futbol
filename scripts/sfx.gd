@@ -38,7 +38,29 @@ var cue_cooldowns:Dictionary={}
 var cue_count:Dictionary={}
 var base_gains:Dictionary={"pass":-8.0,"shot":-8.0,"post":-8.0,"whistle":-15.0,"crowd":CROWD_NORMAL,"gasp":-8.0,"cheer":-8.0,"breath":-80.0}
 
+func setup_mix() -> void:
+	for label in ["Master","SFX","Crowd"]:
+		var index:=AudioServer.get_bus_index(label)
+		if index<0:
+			index=AudioServer.bus_count
+			AudioServer.add_bus()
+			AudioServer.set_bus_name(index,label)
+			AudioServer.set_bus_send(index,"Master")
+		var compressor:=false
+		var limiter:AudioEffectHardLimiter
+		for slot in AudioServer.get_bus_effect_count(index):
+			var effect:=AudioServer.get_bus_effect(index,slot)
+			if effect is AudioEffectCompressor: compressor=true
+			if effect is AudioEffectHardLimiter: limiter=effect
+		if not compressor:
+			AudioServer.add_bus_effect(index,AudioEffectCompressor.new(),0)
+		if limiter==null:
+			limiter=AudioEffectHardLimiter.new()
+			AudioServer.add_bus_effect(index,limiter)
+		limiter.ceiling_db=-1.5
+
 func _ready() -> void:
+	setup_mix()
 	var tracks:={"crowd":preload("res://assets/crowd.ogg"),"gasp":preload("res://assets/gasp.ogg"),"cheer":preload("res://assets/cheer.ogg")}
 	tracks.crowd.loop=true
 	samples.merge(tracks,true)
@@ -46,6 +68,8 @@ func _ready() -> void:
 		if not samples.has(key):
 			samples[key]=render_sound(key)
 		var voice:=AudioStreamPlayer.new()
+		voice.bus="Crowd" if key in ["crowd","gasp","cheer"] else "SFX"
+		voice.max_polyphony=1
 		voice.stream=samples[key]
 		voice.volume_db=-18 if key=="crowd" else (-15 if key=="whistle" else -8)
 		add_child(voice)
@@ -58,12 +82,14 @@ func _ready() -> void:
 			samples[key]=render_grass_step(variant)
 		step_clips.append(samples[key])
 	step_voice=AudioStreamPlayer.new()
+	step_voice.bus="SFX"
 	step_voice.max_polyphony=1
 	step_voice.volume_db=FOOTSTEP_VOLUME
 	add_child(step_voice)
 	voices["footstep"]=step_voice
 	for i in REMOTE_COUNT:
 		var voice:=AudioStreamPlayer3D.new()
+		voice.bus="SFX"
 		voice.max_polyphony=1
 		# Distance gain is calculated relative to the controlled athlete; stereo location
 		# still follows the real 3D camera listener, so the high broadcast camera cannot mute it.

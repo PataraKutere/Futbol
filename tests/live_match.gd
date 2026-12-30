@@ -113,9 +113,15 @@ func run() -> void:
 		m.cooldown=0
 		m.carrier=m.user
 		h.clear_input()
-		h.touch(43,h.btns["ORTA" if action=="LOB" else action]*h.size,true)
-		h.touch(43,Vector2.ZERO,false)
-		check(h.actions.has(action),"touch "+action)
+		if action=="LOB":
+			var lob_key:=InputEventKey.new()
+			lob_key.keycode=KEY_L
+			lob_key.pressed=true
+			h._input(lob_key)
+		else:
+			h.touch(43,h.btns[action]*h.size,true)
+			h.touch(43,Vector2.ZERO,false)
+		check(h.actions.has(action),"input "+action)
 		m.queue_user_kick(action,Vector3.FORWARD,h.shot_power)
 		peak=0
 		for j in range(150):

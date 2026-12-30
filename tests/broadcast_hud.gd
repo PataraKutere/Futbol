@@ -100,7 +100,14 @@ func run()->void:
 	m.user.position=Vector3(0,0.02,0)
 	h.touch(10,h.btns["ORTA"]*h.size,true)
 	h.touch(10,Vector2.ZERO,false)
-	check(h.actions.has("LOB"),"central combined ORTA button preserves physical lofted pass action")
+	check(h.actions==["ORTA"],"central ORTA emits only a cross")
+	m.ball.position=Vector3(0,0.15,-0.4)
+	m.cooldown=0
+	m.queue_user_kick(h.actions[0],Vector3.ZERO,h.cross_power)
+	await physics_frame
+	await physics_frame
+	check(m.carrier==null and absf(m.ball.spin)>0.1 and m.ball.linear_velocity.y>0,"central ORTA applies loft and spin")
+	m.carrier=m.user
 	h.clear_input()
 	m.user.position=Vector3(22,0.02,-30)
 	h.touch(11,h.btns["ORTA"]*h.size,true)

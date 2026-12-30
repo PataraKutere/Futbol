@@ -747,12 +747,15 @@ func try_queued_kick(dt:float) -> void:
 	elif queued_action=="ORTA":
 		var near_post:=queued_style=="SERT"
 		var high:=queued_style=="YÜKSEK"
-		var aim:=Vector3(signf(user.position.x)*(2.6 if near_post else (-3.0 if high else -1.5)),0,-46 if near_post else (-47 if high else -42))
+		var flank:=signf(user.position.x)
+		if absf(user.position.x)<1.0:
+			flank=signf(queued_direction.x) if absf(queued_direction.x)>0.15 else (1.0 if user.kick_leg==1 else -1.0)
+		var aim:=Vector3(flank*(2.6 if near_post else (-3.0 if high else -1.5)),0,-46 if near_post else (-47 if high else -42))
 		var dist:=flat(aim-ball.position).length()
 		var duration:=clampf(dist/16.0,1.0,2.1)+(0.42 if high else 0.0)
 		duration*=lerpf(1.15,0.85,clampf(queued_power,0.0,1.0))
 		var speed:float=(exp(Football.AIR_DRAG*dist)-1.0)/(Football.AIR_DRAG*duration)
-		var curve:=0.0 if near_post else signf(user.position.x)*(2.0 if high else 5.0)
+		var curve:=0.0 if near_post else flank*(2.0 if high else 5.0)
 		var path:=flat(aim-ball.position).rotated(Vector3.UP,-curve*0.022*duration)
 		accepted=kick(user,ball.position+path,lerpf(19.0,27.0,clampf(queued_power,0.0,1.0)) if near_post else speed,0.35 if near_post else duration*4.98,curve)
 	else:
