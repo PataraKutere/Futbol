@@ -331,7 +331,30 @@ func begin_tackle(direction: Vector3, sliding: bool) -> bool:
 		stamina=maxf(0.0,stamina-0.045*stamina_clock_scale)
 	return true
 
+func tackle_contact()->void:
+	if anim_bridge.active!=AnimBridge.Action.TACKLE or not anim_bridge.contact(): return
+	if slide_time>0:
+		legs[0].rotation.x=1.17
+		knees[0].rotation.x=-0.12
+	else:
+		legs[kick_leg].rotation.x=0.62
+		knees[kick_leg].rotation.x=-0.28
+	sync_skin()
+
+func lost_control()->void:
+	charge_pose=0.0
+	anim_bridge.possession_lost()
+
+func blocked_kick()->void:
+	if anim_bridge.active==AnimBridge.Action.SHOOT:
+		kick_time=0.0
+		anim_bridge.clear()
+
 func clear_tackle() -> void:
+	charge_pose=0.0
+	kick_time=0.0
+	technique=""
+	dive_time=0.0
 	slide_time=0
 	slide_recovery=0
 	tackle_time=0
@@ -367,6 +390,7 @@ func fatigue_acceleration() -> float:
 
 func begin_save(lateral:float) -> void:
 	if anim_bridge.trigger(AnimBridge.Action.SAVE,0.38,0.8,lateral) and is_keeper:
+		anim_bridge.contact()
 		# Physical glove/body contact drives a same-frame reaching arm pose.
 		var local_side:=lateral if team==0 else -lateral
 		var leading:=0 if local_side<0 else 1
@@ -381,6 +405,7 @@ func begin_receive(incoming:Vector3,softness:float) -> void:
 	var speed:=Vector3(incoming.x,0,incoming.z).length()
 	var side:=clampf(incoming.normalized().dot(facing.cross(Vector3.UP)),-1,1)
 	if anim_bridge.trigger(AnimBridge.Action.RECEIVE,0.26,clampf(speed/23.0,0.2,1.0)*(1.0-softness*0.3),side):
+		anim_bridge.contact()
 		pose_receive_contact(1.0)
 		sync_skin()
 
@@ -388,17 +413,18 @@ func begin_feint(direction:Vector3) -> void:
 	var side:=direction.dot(facing.cross(Vector3.UP))
 	anim_bridge.trigger(AnimBridge.Action.FEINT,0.24,0.8,side)
 
-func begin_kick(power: float, contact_distance:float=0.70,kind:String="shot",style:String="") -> void:
+func begin_kick(power: float, contact_distance:float=0.70,kind:String="shot",style:String="",cross:bool=false) -> void:
+	var length:=lerpf(0.20,0.28,power) if kind=="pass" else lerpf(0.27,0.42,power)
+	if cross: length=lerpf(0.30,0.38,power)
+	if not anim_bridge.trigger(AnimBridge.Action.PASS if kind=="pass" else AnimBridge.Action.SHOOT,length,power,0.0,style):
+		return
+	anim_bridge.cross=cross
+	anim_bridge.contact()
 	technique=style
-	kick_duration=lerpf(0.20,0.28,power) if kind=="pass" else lerpf(0.27,0.42,power)
-	kick_time=kick_duration
-	var accepted:=anim_bridge.trigger(AnimBridge.Action.PASS if kind=="pass" else AnimBridge.Action.SHOOT,kick_duration,power,0.0,style)
+	kick_duration=length
+	kick_time=length
 	kick_power=power
 	kick_contact_distance=clampf(contact_distance,0.35,1.40)
-	if not accepted:
-		# Do not interrupt the higher-priority tackle/save look. The actual
-		# impulse and existing gameplay kick timing have already occurred.
-		return
 	# Same frame as the impulse: support leg planted, striking boot reaches
 	# the low ball, followed by distinct swing-through and recovery.
 	pose_leg(1-kick_leg,0.05,0.0)
@@ -476,7 +502,7 @@ func animate(delta: float, pace: float) -> void:
 	var upper_target:=Vector3(-lerpf(0.025,0.17,run_blend)*motion+0.18*brake,0.15*gait_turn-0.10*sin(locomotion.phase*TAU)*motion,-0.20*gait_turn+0.025*sin(locomotion.phase*TAU)*motion)
 	if is_keeper: upper_target=Vector3.ZERO
 	upper_balance=upper_balance.lerp(upper_target,Locomotion.response(delta))
-	kick_time=maxf(0,kick_time-delta)
+	kick_time=anim_bridge.remaining if anim_bridge.active in [AnimBridge.Action.PASS,AnimBridge.Action.SHOOT] else 0.0
 	for j in range(2):
 		var foot:=locomotion.foot(j)
 		var swing:=foot.y*lerpf(0.06,0.22,run_blend)*motion
@@ -514,7 +540,10 @@ func animate(delta: float, pace: float) -> void:
 		var envelope:=minf(1.0,minf((0.46-slide_time)*16,slide_time*12))
 		rig.rotation.x=lerpf(rig.rotation.x,-1.05*envelope,minf(1,delta*18))
 		rig.position.y=-0.50*envelope
-		legs[0].rotation.x=0.95*envelope
+		var extension:=0.0
+		if anim_bridge.active==AnimBridge.Action.TACKLE and anim_bridge.impact_frame>=0:
+			extension=1.0-smoothstep(0.0,7.0,float(anim_bridge.frame_index()-anim_bridge.impact_frame))
+		legs[0].rotation.x=lerpf(0.95*envelope,1.17,extension)
 		legs[1].rotation.x=0.55*envelope
 		knees[0].rotation.x=-0.12
 		knees[1].rotation.x=-0.65*envelope
@@ -525,7 +554,7 @@ func animate(delta: float, pace: float) -> void:
 		legs[kick_leg].rotation.x=0.62*reach
 		knees[kick_leg].rotation.x=-0.28*reach
 	if kick_time>0 and anim_bridge.active in [AnimBridge.Action.PASS,AnimBridge.Action.SHOOT]:
-		var t:=1.0-kick_time/kick_duration
+		var t:=anim_bridge.progress()
 		var is_pass:=anim_bridge.active==AnimBridge.Action.PASS
 		rig.rotation.x+=0.035*kick_power*sin(TAU*t)
 		var follow:float=lerpf(0.45,0.83 if is_pass else 1.25,smoothstep(0.0,0.30,t))
@@ -538,7 +567,12 @@ func animate(delta: float, pace: float) -> void:
 		ankles[kick_leg].rotation.x=lerpf(ankles[kick_leg].rotation.x,-0.24-0.32*sin(PI*minf(t*3.0,1.0)),blend)
 		arms[1-kick_leg].rotation.x=lerpf(arms[1-kick_leg].rotation.x,-follow*0.62,blend)
 		var turn:float=(1 if kick_leg==1 else -1)*blend
-		if technique in ["PLASE","DIŞ"]:
+		if anim_bridge.cross:
+			var arc:=sin(PI*t)*blend
+			legs[kick_leg].rotation.z+=turn*0.34*arc
+			legs[kick_leg].rotation.x+=0.32*arc
+			arms[1-kick_leg].rotation.z=-turn*0.92*arc
+		elif technique in ["PLASE","DIŞ"]:
 			var angle:=turn*(0.72 if technique=="PLASE" else -0.56)
 			ankles[kick_leg].rotation.y=angle
 			legs[kick_leg].rotation.z+=angle*0.28

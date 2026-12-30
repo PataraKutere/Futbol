@@ -48,6 +48,7 @@ var jam_time:=0.0
 var carrier: CharacterBody3D:
 	set(value):
 		if value!=carrier:
+			if is_instance_valid(carrier): carrier.lost_control()
 			claim_lock=0.28 if value!=null else 0.0
 			carrier=value
 var touch_delay := 0.0
@@ -541,6 +542,7 @@ func resolve_header(p:CharacterBody3D) -> bool:
 		last_pass_side=p.team
 		last_pass_distance=impact_speed
 	p.header_resolved=true
+	if p.anim_bridge.active==p.AnimBridge.Action.HEADER: p.anim_bridge.contact()
 	release_player=p
 	intended_receiver=null
 	receive_window=0.0
@@ -560,7 +562,7 @@ func resolve_header(p:CharacterBody3D) -> bool:
 		notice_time=1.0
 	return true
 
-func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, curl: float = 0.0, kind:String="pass", receiver:CharacterBody3D=null) -> bool:
+func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, curl: float = 0.0, kind:String="pass", receiver:CharacterBody3D=null,cross:bool=false) -> bool:
 	var reach:=1.40 if carrier==p else 1.10
 	var volley:=kind=="shot" and p==user and carrier==null and ball.linear_velocity.y<0 and flat(p.position-ball.position).length()<0.94
 	if cooldown > 0 or flat(p.position-ball.position).length() > reach or ball.position.y > (1.15 if volley else 0.72):
@@ -604,7 +606,7 @@ func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, cur
 		# The recorded vector is the exact requested impulse velocity after the same
 		# engine speed/spin caps; no guessing from a power-slider percentage.
 		capture_shot(p,d*clampf(strength,Tuning.KICK_MIN_SPEED,Tuning.KICK_MAX_SPEED)+Vector3.UP*loft,curl,shot_style_for(p))
-	p.begin_kick(clampf(strength/Tuning.KICK_MAX_SPEED,0,1),flat(p.position-ball.position).length(),kind,queued_style if p==user else "")
+	p.begin_kick(clampf(strength/Tuning.KICK_MAX_SPEED,0,1),flat(p.position-ball.position).length(),kind,queued_style if p==user and not queued_action.is_empty() else "",cross)
 	sounds.play("shot" if kind=="shot" else "pass")
 	if p==user: impact=1.0 if kind=="shot" else 0.42
 	last_touch = p.team
@@ -757,11 +759,10 @@ func try_queued_kick(dt:float) -> void:
 		var speed:float=(exp(Football.AIR_DRAG*dist)-1.0)/(Football.AIR_DRAG*duration)
 		var curve:=0.0 if near_post else flank*(2.0 if high else 5.0)
 		var path:=flat(aim-ball.position).rotated(Vector3.UP,-curve*0.022*duration)
-		accepted=kick(user,ball.position+path,lerpf(19.0,27.0,clampf(queued_power,0.0,1.0)) if near_post else speed,0.35 if near_post else duration*4.98,curve)
+		accepted=kick(user,ball.position+path,lerpf(19.0,27.0,clampf(queued_power,0.0,1.0)) if near_post else speed,0.35 if near_post else duration*4.98,curve,"pass",null,true)
 	else:
 		accepted=play_pass(user,queued_action=="ARA PAS",queued_direction,queued_action=="LOB")
 	if accepted:
-		user.technique=queued_style
 		queued_action=""
 		queued_time=0
 
@@ -1067,6 +1068,7 @@ func resolve_user_tackle(sliding: bool, direction: Vector3) -> bool:
 	var reach:float=(1.12 if sliding else 0.90)*user.skill("defense")
 	var ball_first:bool=distance<=reach and ball.position.y<0.36 and alignment>0.30
 	if ball_first and (not from_behind or distance+0.28<body_distance):
+		user.tackle_contact()
 		if sliding:
 			user.slide_resolved=true
 			carrier=null
@@ -1346,7 +1348,7 @@ func try_wide_delivery(p:CharacterBody3D,side:float)->bool:
 	var flight_time:=clampf(travel/17.0,1.15,2.0)
 	var speed:=clampf((exp(Football.AIR_DRAG*travel)-1.0)/(Football.AIR_DRAG*flight_time),12.0,27.0)
 	# Use the existing physical lob solver rather than assigning possession.
-	if not kick(p,target,speed,4.95*flight_time,0.0,"pass",receiver): return false
+	if not kick(p,target,speed,4.95*flight_time,0.0,"pass",receiver,true): return false
 	diag_inc("wide_crosses",p.team)
 	if diagnostics_enabled:
 		trace_log().tag(clock,"wide_crosses",ball.position,ball.linear_velocity,p.team)
@@ -2164,6 +2166,7 @@ func shot_style_for(p:CharacterBody3D)->String:
 	return "NORMAL"
 
 func capture_shot(p:CharacterBody3D, velocity:Vector3, curl:float, style:String)->void:
+	shot_actor=p
 	shot_serial+=1
 	shot_post_contact=false
 	var direction:=Vector3.FORWARD if p.team==0 else Vector3.BACK
@@ -2178,8 +2181,10 @@ func capture_shot(p:CharacterBody3D, velocity:Vector3, curl:float, style:String)
 		"speed_kmh":velocity.limit_length(Football.MAX_SPEED).length()*3.6,
 		"spin":clampf(curl,-Tuning.BALL_SPIN_MAX,Tuning.BALL_SPIN_MAX),"style":style,"quality":quality}
 
+var shot_actor:CharacterBody3D
 func publish_shot_result(result:String, retire:bool=true)->void:
 	if active_shot.is_empty(): return
+	if result=="blocked" and is_instance_valid(shot_actor): shot_actor.blocked_kick()
 	shot_summary=active_shot.duplicate(true)
 	shot_summary["result"]=result
 	if retire:
@@ -2511,6 +2516,8 @@ func _physics_process(delta: float) -> void:
 	if on_field:
 		var manual := Vector3(axis.x,0,axis.y)
 		user.charge_pose=(maxf(0.85,controls.shot_hold) if controls.style=="GÜÇ" else controls.shot_hold) if controls.shot_finger!=-1 and carrier==user else 0.0
+		if controls.cross_id!=-1 and carrier==user:
+			user.charge_pose=maxf(0.18,controls.cross_hold)
 		var sprinting:bool=controls.sprint or Input.is_physical_key_pressed(KEY_SHIFT)
 		feint_cooldown=maxf(0.0,feint_cooldown-delta)
 		feint_time=maxf(0.0,feint_time-delta)

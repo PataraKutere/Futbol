@@ -91,8 +91,11 @@ func run() -> void:
 	m.reset_ball(Vector3(0,0.12,-0.65))
 	m.carrier=enemy
 	check(m.claim_lock>0.25,"new possession lock")
+	var before_slide:int=user.anim_bridge.contacts
 	check(m.begin_user_tackle(true,Vector3.FORWARD) and m.resolve_user_tackle(true,Vector3.FORWARD),"clean slide reaches ball first")
 	check(m.carrier==null and m.last_touch==user.team and user.slide_resolved and m.touch_delay>0.2,"clean slide clears possession with touch delay")
+	check(user.anim_bridge.contacts==before_slide+1 and user.anim_bridge.impact_frame>=0,"slide registers physical contact once")
+	check(not m.resolve_user_tackle(true,Vector3.FORWARD) and user.anim_bridge.contacts==before_slide+1,"no repeat slide contact")
 	user.clear_tackle()
 	user.stamina=1.0
 	user.position=Vector3(0,0.02,0)

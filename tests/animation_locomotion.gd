@@ -137,6 +137,9 @@ func run()->void:
 	for i in range(3): await physics_frame
 	print("KICK velocity=",m.ball.linear_velocity," prior_speed=",initial_speed)
 	check(m.ball.linear_velocity.length()>initial_speed+15.0,"existing real kick impulse remains")
+	check(shooter.anim_bridge.impact_frame==0,"shot impact aligned to impulse")
+	m.publish_shot_result("blocked")
+	check(shooter.anim_bridge.active==Bridge.Action.LOCOMOTION and shooter.kick_time==0,"block ends shooter follow-through")
 	var goalkeeper=m.players[21]
 	goalkeeper.save_height=2.0
 	goalkeeper.save_side=1.0
