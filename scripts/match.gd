@@ -88,7 +88,7 @@ var diagnostic_counts:Dictionary={
 	"offside_flagged_kicks":[0,0],"offside_flagged_players":[0,0],"offside_calls":[0,0],
 	"ai_lane_checks":[0,0],"ai_open_lanes":[0,0],"ai_blocked_lanes":[0,0],"ai_progressive":[0,0],"ai_distribution":[0,0],"ai_fallback":[0,0],
 	"ai_pass_attempts":[0,0],"ai_pass_completed":[0,0],"user_pass_attempts":[0,0],"user_pass_completed":[0,0],
-	"receiver_intended":[0,0],"receiver_other":[0,0],"receiver_intercepted":[0,0],"receiver_self":[0,0],"receiver_timeout":[0,0],"first_touch_clean":[0,0],"first_touch_pressured":[0,0],"first_touch_contested_fast":[0,0],"aerial_receive_frames":0,"wide_outlets":[0,0],"wide_crosses":[0,0],"boundary_clearances":[0,0],"boundary_blocks":[0,0],"keeper_angled_parries":[0,0]
+	"receiver_intended":[0,0],"receiver_other":[0,0],"receiver_intercepted":[0,0],"receiver_self":[0,0],"receiver_timeout":[0,0],"first_touch_clean":[0,0],"first_touch_pressured":[0,0],"first_touch_contested_fast":[0,0],"aerial_receive_frames":0,"wide_outlets":[0,0],"wide_crosses":[0,0],"boundary_clearances":[0,0],"boundary_blocks":[0,0],"keeper_angled_parries":[0,0],"role_assignments":[0,0],"role_batches_ended":[0,0],"role_duration_frames":[0,0],"role_active_frames":[0,0],"role_blocked":[0,0],"role_wide_receptions":[0,0],"role_depth_passes":[0,0],"role_depth_receptions":[0,0]
 }
 func diag_inc(key:String,team:int=-1,amount:int=1)->void:
 	if not diagnostics_enabled: return
@@ -115,6 +115,19 @@ var ai_targets:Dictionary={}
 var ai_tick:=0
 var ai_previous_carrier:CharacterBody3D
 var ai_previous_receiver:CharacterBody3D
+# Short-lived tactical ownership, separate from ball possession and saves.
+const ROLE_HOLD_SECONDS:=1.20
+var role_owner:CharacterBody3D
+var role_observed_carrier:CharacterBody3D
+var role_safety:CharacterBody3D
+var role_runner:CharacterBody3D
+var role_safety_target:=Vector3.INF
+var role_runner_target:=Vector3.INF
+var role_remaining:=0.0
+var role_frames:=0
+var role_retry:=0.0
+var role_pass_receiver:CharacterBody3D
+var role_pass_depth:=false
 
 func material(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -363,6 +376,11 @@ func _ready() -> void:
 	camera.look_at(user.position+Vector3(0,0,-3.5))
 
 func reset_ball(at: Vector3) -> void:
+	clear_support_roles()
+	role_observed_carrier=null
+	role_retry=0.0
+	role_pass_receiver=null
+	role_pass_depth=false
 	if diagnostics_enabled and boundary_trace!=null:
 		boundary_trace.reset(clock,ball.position,ball.linear_velocity,last_touch,"ball reset/restart before classified event")
 	active_shot.clear()
@@ -462,6 +480,8 @@ func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, cur
 		d = p.facing
 	record_kick(p,kind)
 	snapshot(p)
+	role_pass_receiver=null
+	role_pass_depth=false
 	intended_receiver=null
 	release_player=p
 	receive_window=0.0
@@ -484,6 +504,11 @@ func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, cur
 		pass_awaited=true
 		last_pass_side=p.team
 		last_pass_distance=flat(target-ball.position).length()
+		if diagnostics_enabled and p==role_owner and intended_receiver==role_runner and not flagged.has(intended_receiver):
+			role_pass_receiver=intended_receiver
+			var side:float=-1.0 if p.team==0 else 1.0
+			role_pass_depth=target.z*side>maxf(ball.position.z*side,offside_line(p.team))+0.05
+			if role_pass_depth: diag_inc("role_depth_passes",p.team)
 	elif kind=="shot":
 		match_shots[p.team]+=1
 	keeper_contact_latched.assign([false,false])
@@ -801,6 +826,9 @@ func update_carrier(delta: float) -> void:
 					match_pass_completed[carrier.team]+=1
 					diag_inc("user_pass_completed" if release_player==user else "ai_pass_completed",carrier.team)
 					diag_inc("receiver_intended" if carrier==intended_receiver else "receiver_other",carrier.team)
+					if carrier==role_pass_receiver and expected_receiver and not flagged.has(carrier):
+						if absf(ball.position.x)>=24.0: diag_inc("role_wide_receptions",carrier.team)
+						if role_pass_depth: diag_inc("role_depth_receptions",carrier.team)
 				elif carrier.team!=last_pass_side:
 					diag_inc("receiver_intercepted",last_pass_side)
 					if diagnostics_enabled:
@@ -808,6 +836,8 @@ func update_carrier(delta: float) -> void:
 				else:
 					diag_inc("receiver_self",last_pass_side)
 			pass_awaited=false
+			role_pass_receiver=null
+			role_pass_depth=false
 			intended_receiver=null
 			receive_window=0
 			# Cushion first touch via a physical impulse without teleporting the ball.
@@ -1486,6 +1516,103 @@ func support_space(p:CharacterBody3D) -> Vector3:
 			away+=separation.normalized()*(4.0-separation.length())
 	return away.limit_length(3.0)
 
+func clear_support_roles(blocked:bool=false)->void:
+	if is_instance_valid(role_owner) and role_frames>0:
+		diag_inc("role_batches_ended",role_owner.team)
+		diag_inc("role_duration_frames",role_owner.team,role_frames)
+		if blocked: diag_inc("role_blocked",role_owner.team)
+	role_owner=null
+	role_safety=null
+	role_runner=null
+	role_safety_target=Vector3.INF
+	role_runner_target=Vector3.INF
+	role_remaining=0.0
+	role_frames=0
+
+func support_role_target(p:CharacterBody3D)->Vector3:
+	return role_safety_target if p==role_safety else (role_runner_target if p==role_runner else Vector3.INF)
+
+func update_support_roles(dt:float)->void:
+	role_retry=maxf(0.0,role_retry-dt)
+	if not is_instance_valid(carrier) or restart!="":
+		clear_support_roles()
+		role_observed_carrier=null
+		role_retry=0.0
+		return
+	if role_observed_carrier!=carrier:
+		clear_support_roles()
+		role_observed_carrier=carrier
+		role_retry=0.0
+	elif role_remaining>0.0:
+		role_remaining=maxf(0.0,role_remaining-dt)
+		var side:float=-1.0 if carrier.team==0 else 1.0
+		var limit:=maxf(ball.position.z*side,offside_line(carrier.team))
+		# Runner can approach the real line, then existing physical through-pass
+		# receiving movement takes over after an actual onside release.
+		role_runner_target.z=side*minf(role_runner_target.z*side,limit-0.55)
+		var blocked:bool=clearance(role_safety_target,carrier.team)<1.8 or clearance(role_runner_target,carrier.team)<1.8 or flat(role_safety.position-carrier.position).length()>22.0 or flat(role_runner.position-carrier.position).length()>30.0
+		if not blocked and role_remaining>0:
+			role_frames+=1
+			diag_inc("role_active_frames",carrier.team)
+			return
+		clear_support_roles(blocked)
+		role_retry=0.18 if blocked else 0.0
+	if role_retry>0.0: return
+	role_retry=0.28
+	var side:float=-1.0 if carrier.team==0 else 1.0
+	var depth:=ball.position.z*side
+	if absf(ball.position.x)>20.0 or depth< -7.0 or depth>36.0 or held_time<0.12 or clearance(carrier.position,carrier.team)>4.5: return
+	var line:=maxf(ball.position.z*side,offside_line(carrier.team))
+	var safety:CharacterBody3D
+	var safety_aim:=Vector3.INF
+	var safety_score:float=-INF
+	for q in players:
+		if q==carrier or q==user or q.team!=carrier.team or q.is_keeper or q.slide_time>0: continue
+		if flat(q.position-carrier.position).length()>17.0: continue
+		var flank:=signf(q.position.x-ball.position.x)
+		if absf(q.position.x-ball.position.x)<0.1: flank=-1.0 if q.home.x<0.0 else 1.0
+		var candidate:=Vector3(clampf(ball.position.x+flank*6.0,-29.0,29.0),0,side*(depth-4.2))
+		var travel:=flat(candidate-q.position).length()
+		if travel>8.5 or clearance(candidate,q.team)<2.6: continue
+		var risk:=passing_risk(carrier,candidate)
+		if risk>0.48: continue
+		var value:=minf(6.0,clearance(candidate,q.team))*1.2-travel*0.7-risk*4.0
+		if value>safety_score:
+			safety=q
+			safety_aim=candidate
+			safety_score=value
+	if safety==null: return
+	var runner:CharacterBody3D
+	var runner_aim:=Vector3.INF
+	var runner_score:float=-INF
+	for q in players:
+		if q==carrier or q==safety or q==user or q.team!=carrier.team or q.is_keeper or q.slide_time>0 or q.stamina<0.35: continue
+		if absf(q.home.z)>=27.0 or flat(q.position-carrier.position).length()>24.0 or q.position.z*side>line+0.05: continue
+		var candidate:=Vector3(q.position.x,0,side*minf(depth+9.5,line-0.65))
+		if absf(q.home.x)>=Balance.WIDE_ROLE_X:
+			candidate.x=signf(q.home.x)*clampf(absf(q.position.x)+4.5,24.5,30.0)
+		elif absf(q.home.z)>=12.0: continue
+		var travel:=flat(candidate-q.position).length()
+		if travel<1.4 or travel>10.5 or (candidate.z-depth*side)*side<1.0 or clearance(candidate,q.team)<2.9: continue
+		var risk:=passing_risk(carrier,candidate)
+		if risk>0.40: continue
+		var value:=minf(6.0,clearance(candidate,q.team))*1.3-travel*0.5-risk*5.0
+		if absf(candidate.x)>=24.5: value+=2.0
+		if value>runner_score:
+			runner=q
+			runner_aim=candidate
+			runner_score=value
+	if runner==null: return
+	role_owner=carrier
+	role_safety=safety
+	role_runner=runner
+	role_safety_target=safety_aim
+	role_runner_target=runner_aim
+	role_remaining=ROLE_HOLD_SECONDS
+	role_frames=1
+	diag_inc("role_assignments",carrier.team)
+	diag_inc("role_active_frames",carrier.team)
+
 func team_step(dt: float) -> void:
 	if is_instance_valid(set_piece_runs): set_piece_runs.update_flight(ball,carrier,dt)
 	ai_tick+=1
@@ -1504,8 +1631,11 @@ func team_step(dt: float) -> void:
 	held_time+=dt
 	var pressers := [nearest(0),nearest(1)]
 	var support: Array[CharacterBody3D]=[null,null]
+	update_support_roles(dt)
 	var attack_help:Array[CharacterBody3D]=[]
-	if is_instance_valid(carrier) and clearance(carrier.position,carrier.team)<3.4:
+	if role_owner==carrier and is_instance_valid(role_owner):
+		attack_help.assign([role_safety,role_runner])
+	elif is_instance_valid(carrier) and clearance(carrier.position,carrier.team)<3.4:
 		# Two nearby angles of support while preserving the shape of the rest.
 		var contenders:Array[CharacterBody3D]=[]
 		for teammate in players:
@@ -1616,12 +1746,16 @@ func team_step(dt: float) -> void:
 			var alternate:=target+Vector3(-wing*4,0,-side*3)
 			if not wide_role and clearance(alternate,p.team)>clearance(target,p.team)+1.5:
 				target=alternate
-			if attack_help.has(p):
+			if role_owner==carrier and support_role_target(p).is_finite():
+				target=support_role_target(p)
+			elif attack_help.has(p):
 				var helper_index:int=attack_help.find(p)
 				var side_sign:float=-1.0 if helper_index==0 else 1.0
 				if absf(b.x)>24.0: side_sign=-signf(b.x)
 				target=b+Vector3(side_sign*(6.2 if helper_index==0 else 9.0),0,-side*(3.6 if helper_index==0 else 6.5))
 			target+=support_space(p)
+			if role_owner==carrier and p==role_runner:
+				target.z=side*minf(target.z*side,maxf(b.z*side,offside_line(p.team))-0.55)
 		elif press:
 			target=receive_target(p)
 			if is_instance_valid(carrier) and carrier.team!=p.team:
