@@ -1,0 +1,81 @@
+{
+  "schema": 1,
+  "origin": "CMU Graphics Lab Motion Capture Database",
+  "mirror": "https://huggingface.co/datasets/EntVista/metrixel-cmu-mocap-clean",
+  "mirror_revision": "6fb1a0e673f023f44684fd53aeb695e492aa36d5",
+  "acknowledgment": "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.",
+  "terms": "Free project use including commercial products; no resale of motion data even converted. EntVista processing under original terms.",
+  "order": [
+    "torso",
+    "thigh_L",
+    "shin_L",
+    "foot_L",
+    "upper_L",
+    "lower_L",
+    "thigh_R",
+    "shin_R",
+    "foot_R",
+    "upper_R",
+    "lower_R"
+  ],
+  "clips": {
+    "10_01": {
+      "file": "10_01__soccer-kick-ball__120fps.bvh",
+      "source_sha256": "f289f923522977710740991852b32e0abbf5c649cd353d958e6e904eca881d71",
+      "source_frames": 801,
+      "source_fps": 120.005,
+      "side": "R",
+      "peak_forward_speed_frame": 597,
+      "peak_forward_relative_mps": 9.201,
+      "strike_proxy_frame": 599,
+      "window_start": 577,
+      "window_end": 642,
+      "note": "phase proxy only; actual in-game contact remains the existing timed kick + IK"
+    },
+    "10_02": {
+      "file": "10_02__soccer-kick-ball__120fps.bvh",
+      "source_sha256": "19a5b3e64f33cfb8d413529cf132bbdf73488f12386ff0c46d23d667170c3043",
+      "source_frames": 590,
+      "source_fps": 120.005,
+      "side": "R",
+      "peak_forward_speed_frame": 350,
+      "peak_forward_relative_mps": 9.689,
+      "strike_proxy_frame": 352,
+      "window_start": 330,
+      "window_end": 395,
+      "note": "phase proxy only; actual in-game contact remains the existing timed kick + IK"
+    },
+    "10_03": {
+      "file": "10_03__soccer-kick-ball__120fps.bvh",
+      "source_sha256": "b92bab9fa36b316914ab89479c94a7bd02b8820cb33207150f11923fe1bc6726",
+      "source_frames": 362,
+      "source_fps": 120.005,
+      "side": "R",
+      "peak_forward_speed_frame": 136,
+      "peak_forward_relative_mps": 9.188,
+      "strike_proxy_frame": 138,
+      "window_start": 116,
+      "window_end": 181,
+      "note": "phase proxy only; actual in-game contact remains the existing timed kick + IK"
+    },
+    "run": {
+      "file": "111_24__run__120fps.bvh",
+      "source_sha256": "8a3a814656a762acb16e29101f787a4f1b9502c89218d5d7ee929e14d853f2f5",
+      "source_frames": 862,
+      "source_fps": 120.005,
+      "window_start": 334,
+      "window_end": 453,
+      "note": "true captured upper-body gait only; lower feet retain physics-stride IK"
+    },
+    "walk": {
+      "file": "82_08__stand-still-casual-walk-forward__120fps.bvh",
+      "source_sha256": "9e3cb933f7e318024a3150807bd392593f3ece5d4f1a8057ace456b0e33b1784",
+      "source_frames": 1699,
+      "source_fps": 120.005,
+      "window_start": 1218,
+      "window_end": 1381,
+      "note": "true captured upper-body gait only; lower feet retain physics-stride IK"
+    }
+  },
+  "generated_sha256": "3c306b45d8c8249382e9224de6584007eb5204e31663a534e6e03925d6f8d67e"
+}

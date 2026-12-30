@@ -5,6 +5,7 @@ const SHIN := 0.405
 const ATHLETE_SCENE = preload("res://assets/athlete.glb")
 const AnimBridge=preload("res://scripts/player_anim_bridge.gd")
 const Locomotion=preload("res://scripts/player_locomotion.gd")
+const CMUMotion=preload("res://scripts/cmu_motion.gd")
 const AthleteVisuals=preload("res://scripts/athlete_visuals.gd")
 const HIP_Y := 0.89
 static var material_cache: Dictionary = {}
@@ -324,6 +325,61 @@ func setup(side: int, start: Vector3, keeper: bool, number: int = 9, custom: Dic
 		for part in ["thigh_","shin_","foot_","upper_","lower_","hand_"]:
 			joint_bones.append(athlete_skeleton.find_bone(part+side_name))
 	sync_skin()
+
+# Presentation-only mocap selection, not a physical action or saved setting.
+var mocap_clip_id:=""
+var mocap_weight:=0.0
+var mocap_kick_frames:=0
+var mocap_gait_frames:=0
+
+func apply_cmu_motion(visual_pace:float)->void:
+	mocap_clip_id=""
+	mocap_weight=0.0
+	if is_keeper or discipline_dismissed or slide_phase()!=SlidePhase.NONE: return
+	if anim_bridge.active in [AnimBridge.Action.PASS,AnimBridge.Action.SHOOT] and not anim_bridge.cross and anim_bridge.technique in ["","NORMAL","GÜÇ","SERT"]:
+		var is_pass:=anim_bridge.active==AnimBridge.Action.PASS
+		var clip:=CMUMotion.RIGHT_KICK_C if is_pass else (CMUMotion.RIGHT_KICK_B if kick_power>0.72 else CMUMotion.RIGHT_KICK_A)
+		var winding:=anim_bridge.windup_ticks>0
+		var segment:="wind" if winding else "follow"
+		var t:=anim_bridge.windup_progress() if winding else anim_bridge.follow_progress()
+		# The recorded strike proxy is retimed onto the existing authoritative
+		# windup/contact/follow clock. Contact IK still owns the impact frame.
+		var weight:=smoothstep(0.0,0.38,t)*(1.0-smoothstep(0.76,1.0,t)) if winding else smoothstep(0.10,0.34,t)*(1.0-smoothstep(0.70,1.0,t))
+		weight*=0.46 if is_pass else 0.82
+		if weight<=0.0001: return
+		var mirror:=kick_leg==0
+		var kick_offset:=1+kick_leg*5
+		for j in range(2):
+			var base:=1+j*5
+			arms[j].rotation=CMUMotion.blend_pose(arms[j].rotation,CMUMotion.sample(clip,segment,t,base+3,mirror),weight)
+			elbows[j].rotation=CMUMotion.blend_pose(elbows[j].rotation,CMUMotion.sample(clip,segment,t,base+4,mirror),weight)
+		# Only the swinging leg is driven by capture. The support foot remains
+		# under the original contact/plant solver, preserving actual stride.
+		legs[kick_leg].rotation=CMUMotion.blend_pose(legs[kick_leg].rotation,CMUMotion.sample(clip,segment,t,kick_offset,mirror),weight)
+		knees[kick_leg].rotation=CMUMotion.blend_pose(knees[kick_leg].rotation,CMUMotion.sample(clip,segment,t,kick_offset+1,mirror),weight)
+		ankles[kick_leg].rotation=CMUMotion.blend_pose(ankles[kick_leg].rotation,CMUMotion.sample(clip,segment,t,kick_offset+2,mirror),weight)
+		upper_balance=CMUMotion.blend_pose(upper_balance,CMUMotion.sample(clip,segment,t,0,mirror),weight*0.40)
+		if winding and windup_anchor.is_finite(): solve_ankle(1-kick_leg,windup_anchor)
+		mocap_clip_id=clip
+		mocap_weight=weight
+		mocap_kick_frames+=1
+		return
+	# Actual captured gait supplies arm swing. Procedural foot-lock, turns,
+	# dribble phase, acceleration and pelvis weight transfer stay authoritative.
+	if anim_bridge.active!=AnimBridge.Action.LOCOMOTION or visual_pace<0.55 or header_time>0 or wall_time>0 or charge_pose>0.02 or shield_weight>0.01 or signal_time>0 or prepare_time>0: return
+	var weight:=smoothstep(0.55,2.0,visual_pace)*smoothstep(0.45,0.9,locomotion.direction.x)*(1.0-0.7*absf(locomotion.turn))*(1.0-0.75*locomotion.brake)
+	weight*=0.58
+	if weight<=0.01: return
+	var run:=locomotion.run_blend
+	for j in range(2):
+		var base:=1+j*5
+		var a:=CMUMotion.sample("walk","cycle",locomotion.phase,base+3).slerp(CMUMotion.sample("run","cycle",locomotion.phase,base+3),run)
+		var b:=CMUMotion.sample("walk","cycle",locomotion.phase,base+4).slerp(CMUMotion.sample("run","cycle",locomotion.phase,base+4),run)
+		arms[j].rotation=CMUMotion.blend_pose(arms[j].rotation,a,weight)
+		elbows[j].rotation=CMUMotion.blend_pose(elbows[j].rotation,b,weight)
+	mocap_clip_id="run" if run>0.5 else "walk"
+	mocap_weight=weight
+	mocap_gait_frames+=1
 
 func sync_skin() -> void:
 	# The imported glTF bones are aligned to the same local axes as the joint control nodes.
@@ -1155,6 +1211,7 @@ func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> vo
 			knees[leg].rotation.x=lerpf(knees[leg].rotation.x,-0.58,w)
 			upper_balance.z=lerpf(upper_balance.z,(2*leg-1)*0.16,w)
 			arms[1-leg].rotation.z=lerpf(arms[1-leg].rotation.z,(1-2*leg)*0.55,w)
+	apply_cmu_motion(visual_pace)
 	blend_contact_followthrough()
 	blend_secondary_pose(delta)
 	sync_skin()
