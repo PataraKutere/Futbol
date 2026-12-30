@@ -7,6 +7,7 @@ func run() -> void:
 	Engine.max_fps=0
 	var m=load("res://main.tscn").instantiate()
 	root.add_child(m)
+	print("REPLAY FUTBOL_MATCH_SEED=",m.match_rng.seed)
 	var frames:=0
 	var changes:=0
 	var max_progress:=[0.0,0.0]

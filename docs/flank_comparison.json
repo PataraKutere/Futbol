@@ -1,0 +1,516 @@
+{
+  "method": "Godot 4.8, 60 Hz fixed physics, tests/edge_probe.gd, 360 active seconds, abs(ball.x)>=30 while restart is empty. First three baseline runs use previous match physics. The two extra comparisons use f745e22 match physics. No resampling or seed exclusions.",
+  "sets": {
+    "base": {
+      "summary": {
+        "score": 22,
+        "shots": 102,
+        "completed_passes": 283,
+        "percent_edge": 1.564
+      },
+      "rows": [
+        {
+          "score": [
+            0,
+            1
+          ],
+          "shots": [
+            8,
+            11
+          ],
+          "completed_passes": [
+            30,
+            26
+          ],
+          "ownership_frames": [
+            8294,
+            7264,
+            6851
+          ],
+          "seed": 1415,
+          "edge": 290,
+          "live": 21601,
+          "restarts": {
+            "Taç": 2,
+            "Serbest vuruş": 3,
+            "Santra": 2
+          }
+        },
+        {
+          "score": [
+            1,
+            2
+          ],
+          "shots": [
+            7,
+            9
+          ],
+          "completed_passes": [
+            23,
+            27
+          ],
+          "ownership_frames": [
+            7671,
+            8262,
+            6879
+          ],
+          "seed": 1425,
+          "edge": 223,
+          "live": 21601,
+          "restarts": {
+            "Serbest vuruş": 4,
+            "Aut": 1,
+            "Santra": 4
+          }
+        },
+        {
+          "score": [
+            3,
+            3
+          ],
+          "shots": [
+            9,
+            15
+          ],
+          "completed_passes": [
+            30,
+            28
+          ],
+          "ownership_frames": [
+            7250,
+            7517,
+            8448
+          ],
+          "seed": 1435,
+          "edge": 462,
+          "live": 21601,
+          "restarts": {
+            "Santra": 7,
+            "Taç": 2,
+            "Korner": 1,
+            "Serbest vuruş": 1
+          }
+        },
+        {
+          "score": [
+            2,
+            5
+          ],
+          "shots": [
+            6,
+            16
+          ],
+          "completed_passes": [
+            27,
+            29
+          ],
+          "ownership_frames": [
+            6946,
+            7899,
+            10068
+          ],
+          "seed": 1445,
+          "edge": 406,
+          "live": 21601,
+          "restarts": {
+            "Serbest vuruş": 10,
+            "Korner": 2,
+            "Santra": 8,
+            "Aut": 1,
+            "Taç": 2
+          }
+        },
+        {
+          "score": [
+            3,
+            2
+          ],
+          "shots": [
+            11,
+            10
+          ],
+          "completed_passes": [
+            40,
+            23
+          ],
+          "ownership_frames": [
+            8460,
+            6913,
+            8552
+          ],
+          "seed": 1455,
+          "edge": 308,
+          "live": 21601,
+          "restarts": {
+            "Santra": 6,
+            "Serbest vuruş": 5,
+            "Taç": 2,
+            "Aut": 2,
+            "Korner": 1
+          }
+        }
+      ]
+    },
+    "alt": {
+      "summary": {
+        "score": 19,
+        "shots": 64,
+        "completed_passes": 156,
+        "percent_edge": 5.714
+      },
+      "rows": [
+        {
+          "score": [
+            1,
+            7
+          ],
+          "shots": [
+            14,
+            11
+          ],
+          "completed_passes": [
+            28,
+            24
+          ],
+          "ownership_frames": [
+            6883,
+            8336,
+            9649
+          ],
+          "seed": 1415,
+          "edge": 1368,
+          "live": 21601,
+          "restarts": {
+            "Santra": 9,
+            "Serbest vuruş": 5,
+            "Taç": 3,
+            "Korner": 1
+          }
+        },
+        {
+          "score": [
+            2,
+            6
+          ],
+          "shots": [
+            7,
+            12
+          ],
+          "completed_passes": [
+            20,
+            27
+          ],
+          "ownership_frames": [
+            7482,
+            8166,
+            9121
+          ],
+          "seed": 1425,
+          "edge": 1205,
+          "live": 21601,
+          "restarts": {
+            "Serbest vuruş": 7,
+            "Korner": 2,
+            "Santra": 9,
+            "Taç": 1
+          }
+        },
+        {
+          "score": [
+            0,
+            3
+          ],
+          "shots": [
+            5,
+            15
+          ],
+          "completed_passes": [
+            30,
+            27
+          ],
+          "ownership_frames": [
+            7264,
+            7957,
+            8278
+          ],
+          "seed": 1435,
+          "edge": 1130,
+          "live": 21601,
+          "restarts": {
+            "Santra": 4,
+            "Taç": 3,
+            "Korner": 2,
+            "Serbest vuruş": 4
+          }
+        }
+      ]
+    },
+    "sideC": {
+      "summary": {
+        "score": 9,
+        "shots": 48,
+        "completed_passes": 168,
+        "percent_edge": 5.301
+      },
+      "rows": [
+        {
+          "score": [
+            1,
+            4
+          ],
+          "shots": [
+            7,
+            11
+          ],
+          "completed_passes": [
+            29,
+            29
+          ],
+          "ownership_frames": [
+            7549,
+            8015,
+            7953
+          ],
+          "seed": 1415,
+          "edge": 400,
+          "live": 21601,
+          "restarts": {
+            "Serbest vuruş": 5,
+            "Santra": 6
+          }
+        },
+        {
+          "score": [
+            0,
+            0
+          ],
+          "shots": [
+            4,
+            8
+          ],
+          "completed_passes": [
+            27,
+            27
+          ],
+          "ownership_frames": [
+            8138,
+            7712,
+            6258
+          ],
+          "seed": 1425,
+          "edge": 657,
+          "live": 21601,
+          "restarts": {
+            "Serbest vuruş": 3,
+            "Santra": 1
+          }
+        },
+        {
+          "score": [
+            2,
+            2
+          ],
+          "shots": [
+            6,
+            12
+          ],
+          "completed_passes": [
+            27,
+            29
+          ],
+          "ownership_frames": [
+            6809,
+            7904,
+            9072
+          ],
+          "seed": 1435,
+          "edge": 2378,
+          "live": 21601,
+          "restarts": {
+            "Santra": 5,
+            "Taç": 6,
+            "Korner": 3,
+            "Serbest vuruş": 4
+          }
+        }
+      ]
+    },
+    "sideD": {
+      "summary": {
+        "score": 11,
+        "shots": 88,
+        "completed_passes": 291,
+        "percent_edge": 5.97
+      },
+      "rows": [
+        {
+          "score": [
+            1,
+            1
+          ],
+          "shots": [
+            7,
+            8
+          ],
+          "completed_passes": [
+            25,
+            33
+          ],
+          "ownership_frames": [
+            7357,
+            8253,
+            7346
+          ],
+          "seed": 1415,
+          "edge": 1695,
+          "live": 21601,
+          "restarts": {
+            "Serbest vuruş": 5,
+            "Santra": 3,
+            "Taç": 3,
+            "Korner": 2
+          }
+        },
+        {
+          "score": [
+            0,
+            0
+          ],
+          "shots": [
+            5,
+            8
+          ],
+          "completed_passes": [
+            24,
+            26
+          ],
+          "ownership_frames": [
+            8150,
+            7659,
+            6562
+          ],
+          "seed": 1425,
+          "edge": 1752,
+          "live": 21601,
+          "restarts": {
+            "Serbest vuruş": 6,
+            "Santra": 1,
+            "Korner": 1
+          }
+        },
+        {
+          "score": [
+            0,
+            5
+          ],
+          "shots": [
+            6,
+            14
+          ],
+          "completed_passes": [
+            32,
+            30
+          ],
+          "ownership_frames": [
+            6573,
+            8060,
+            9652
+          ],
+          "seed": 1435,
+          "edge": 872,
+          "live": 21601,
+          "restarts": {
+            "Santra": 6,
+            "Taç": 4,
+            "Korner": 2,
+            "Serbest vuruş": 4
+          }
+        },
+        {
+          "score": [
+            0,
+            2
+          ],
+          "shots": [
+            12,
+            10
+          ],
+          "completed_passes": [
+            28,
+            31
+          ],
+          "ownership_frames": [
+            7137,
+            8122,
+            7999
+          ],
+          "seed": 1445,
+          "edge": 870,
+          "live": 21601,
+          "restarts": {
+            "Serbest vuruş": 7,
+            "Korner": 1,
+            "Aut": 1,
+            "Santra": 3,
+            "Taç": 1
+          }
+        },
+        {
+          "score": [
+            1,
+            1
+          ],
+          "shots": [
+            10,
+            8
+          ],
+          "completed_passes": [
+            30,
+            32
+          ],
+          "ownership_frames": [
+            7482,
+            7919,
+            7898
+          ],
+          "seed": 1455,
+          "edge": 1259,
+          "live": 21601,
+          "restarts": {
+            "Santra": 3,
+            "Serbest vuruş": 4,
+            "Korner": 2,
+            "Aut": 2,
+            "Taç": 1
+          }
+        }
+      ]
+    }
+  },
+  "flow": {
+    "101": [
+      "REPLAY FUTBOL_MATCH_SEED=101",
+      "MATCH_FLOW frames=5805 clock=90.0166666666628 score=[1, 1] possession_changes=22 max_progress=[32.1206207275391, 40.7729835510254] ownership_frames=[1853, 1875, 2077] kicks=12 ai_passes=14 saves=3 shots=[2, 4] completed_passes=[8, 7] restarts={ \"Santra\": 2 }"
+    ],
+    "202": [
+      "REPLAY FUTBOL_MATCH_SEED=202",
+      "MATCH_FLOW frames=5402 clock=90.0166666666628 score=[0, 0] possession_changes=21 max_progress=[40.8095397949219, 43.0966720581055] ownership_frames=[1470, 2116, 1816] kicks=13 ai_passes=15 saves=2 shots=[1, 4] completed_passes=[6, 7] restarts={  }"
+    ],
+    "303": [
+      "REPLAY FUTBOL_MATCH_SEED=303",
+      "MATCH_FLOW frames=5544 clock=90.0166666666628 score=[0, 0] possession_changes=25 max_progress=[39.4126777648926, 43.4435539245605] ownership_frames=[1840, 1768, 1936] kicks=12 ai_passes=16 saves=1 shots=[3, 2] completed_passes=[8, 6] restarts={ \"Serbest vuruş\": 1 }"
+    ],
+    "505": [
+      "REPLAY FUTBOL_MATCH_SEED=505",
+      "MATCH_FLOW frames=5544 clock=90.0166666666628 score=[0, 0] possession_changes=25 max_progress=[38.7442283630371, 45.7956008911133] ownership_frames=[1526, 2332, 1686] kicks=14 ai_passes=17 saves=2 shots=[3, 1] completed_passes=[6, 7] restarts={ \"Serbest vuruş\": 1 }"
+    ],
+    "808": [
+      "REPLAY FUTBOL_MATCH_SEED=808",
+      "MATCH_FLOW frames=5949 clock=90.0166666666628 score=[0, 0] possession_changes=26 max_progress=[45.4114532470703, 48.0536460876465] ownership_frames=[1610, 2040, 2299] kicks=20 ai_passes=17 saves=0 shots=[3, 1] completed_passes=[6, 8] restarts={ \"Korner\": 1, \"Taç\": 4, \"Aut\": 1 }"
+    ],
+    "random": [
+      "REPLAY FUTBOL_MATCH_SEED=-6511489173678853370",
+      "MATCH_FLOW frames=6291 clock=90.0166666666628 score=[0, 1] possession_changes=32 max_progress=[26.0001049041748, 49.4320602416992] ownership_frames=[1490, 2118, 2683] kicks=23 ai_passes=15 saves=3 shots=[0, 5] completed_passes=[8, 10] restarts={ \"Serbest vuruş\": 3, \"Taç\": 4, \"Santra\": 1 }"
+    ]
+  }
+}

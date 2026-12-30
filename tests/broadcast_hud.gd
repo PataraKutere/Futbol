@@ -32,6 +32,9 @@ func run()->void:
 	h.safe_top=18
 	h.safe_bottom=12
 	h.layout()
+	for status in [true,false]:
+		var strip:Rect2=h.sky_label_rect(status)
+		check(inside(strip,h) and strip.end.y<h.profile_rect().position.y and not strip.intersects(h.score_rect(h.top_mid())),"sky label backing clears scoreboard and profile")
 	check(h.player_display_name()=="Berat Test" and Profile.rating(m.user.identity)==Profile.rating(Profile.current),"actual profile name/rating from game identity")
 	check(inside(h.profile_rect(),h) and inside(h.score_rect(h.top_mid()),h) and inside(h.radar_rect(),h),"20:9 profile/score/minimap safe bounds")
 	check(h.profile_rect().end.x<h.score_rect(h.top_mid()).position.x and h.score_rect(h.top_mid()).end.x<h.camera_button().position.x,"three broadcast header groups never overlap")

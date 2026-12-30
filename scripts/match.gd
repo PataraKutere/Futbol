@@ -1252,6 +1252,11 @@ func dribble_lane(p:CharacterBody3D,side:float) -> Vector3:
 		var depth:float=p.position.z*side
 		var width:=lerpf(Balance.WING_MIN_X,Balance.WING_MAX_X,smoothstep(4.0,36.0,depth))
 		goal.x=flank*width if depth<42.0 else p.position.x*0.78
+		# Once committed to the flank, attack free space outside the fullback.
+		if depth>4.0 and depth<38.0 and absf(p.position.x)>26.0 and absf(p.position.x)<31.0:
+			var outside:=Vector3(flank*31.8,0,p.position.z+side*5.5)
+			if clearance(outside,p.team)>3.0 and clearance(p.position.lerp(outside,0.5),p.team)>2.2:
+				goal=outside
 	var forward:=flat(goal-p.position).normalized()
 	var best:=goal
 	var best_score:float=-INF
@@ -1727,6 +1732,13 @@ func team_step(dt: float) -> void:
 			if wide_role:
 				var width:=lerpf(Balance.WING_MIN_X,Balance.WING_MAX_X,smoothstep(0.0,30.0,b.z*side))
 				target_x=wing*(width if role_depth<27.0 else (Balance.FLANK_BACK_X if signf(b.x)==wing else 25.0))
+				if signf(b.x)==wing and absf(b.x)>25.0 and b.z*side>14.0 and b.z*side<34.0:
+					if role_depth<27.0 and absf(b.x)<29.0:
+						target_x=wing*32.0
+					elif role_depth>=27.0:
+						# Stagger behind the winger for a return pass.
+						progress=b.z*side-6.0
+						target_x=wing*27.0
 			target=Vector3(target_x,0,side*progress)
 			var alternate:=target+Vector3(-wing*4,0,-side*3)
 			if not wide_role and clearance(alternate,p.team)>clearance(target,p.team)+1.5:

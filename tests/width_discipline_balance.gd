@@ -38,6 +38,15 @@ func run()->void:
 	m.held_time=1.0
 	var target:Vector3=m.dribble_lane(wing,-1.0)
 	check(target.x>wing.position.x and target.z<wing.position.z,"wide carrier advances toward available touchline grass")
+	var saved_opponent:Vector3=opponent.position
+	for flank in [-1.0,1.0]:
+		wing.position=Vector3(28.0*flank,0.02,-19)
+		var open:Vector3=m.dribble_lane(wing,-1.0)
+		check(open.x*flank>30.0 and open.z< -21.0,"advance into open outer four metres on flank "+str(flank))
+		opponent.position=Vector3(30.0*flank,0.02,-21.75)
+		var closed:Vector3=m.dribble_lane(wing,-1.0)
+		check(closed.x*flank<open.x*flank and closed.z< -19.0,"do not force a blocked touchline run "+str(flank))
+		opponent.position=saved_opponent
 	wing.position=Vector3(29,0.02,-39)
 	teammate.position=Vector3(1,0.02,-43)
 	m.players[21].position=Vector3(0,0.02,-50.5)

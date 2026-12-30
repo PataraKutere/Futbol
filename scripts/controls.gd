@@ -889,10 +889,16 @@ func draw_player_avatar(at:Vector2,r:float)->void:
 		draw_arc(at+Vector2(0,-r*0.19),r*0.36,PI,TAU,18,hair,r*0.16,true)
 	draw_arc(at,r,0,TAU,30,Color("#7d9db05b"),1,true)
 
+func sky_label_rect(status:bool)->Rect2:
+	var sc:=top_scale
+	var width:=(204.0 if status else 90.0)*sc
+	return Rect2(size.x-inset-width if status else inset,safe_top+29*sc,width,28*sc)
+
 func draw_profile_card()->void:
 	var rect:=profile_rect()
 	var sc:=top_scale
-	hud_text("FUTBOL",Vector2(rect.position.x+37*sc,safe_top+43*sc),hud_font_size(19,sc),CYAN,true)
+	broadcast_panel(sky_label_rect(false))
+	hud_text("FUTBOL",sky_label_rect(false).get_center(),hud_font_size(19,sc),CYAN,true)
 	broadcast_panel(rect)
 	var avatar:=rect.position+Vector2(32,33.5)*sc
 	draw_player_avatar(avatar,21*sc)
@@ -921,8 +927,10 @@ func draw_profile_card()->void:
 
 func draw_runtime_status()->void:
 	var sc:=top_scale
-	var right:=size.x-inset
-	var y:=safe_top+44*sc
+	var strip:=sky_label_rect(true)
+	broadcast_panel(strip)
+	var right:=strip.end.x-7*sc
+	var y:=strip.get_center().y
 	var fps:=Engine.get_frames_per_second()
 	var fps_text:="%d FPS"%fps if fps>0 else "— FPS"
 	var ms_text:="%.1f ms"%live_frame_ms if live_frame_ms>0.0 else "— ms"
