@@ -86,6 +86,40 @@ func defer_central_shot_claim(defender:CharacterBody3D)->bool:
 		diag_inc("central_shot_waits",defender.team)
 	return clock<=float(central_shot_deferrals[defender])
 
+# Only adjust a return headed at a nearby opponent. Retain speed, loft
+# and the separating half-plane of the real collision normal.
+func safer_rebound(outgoing:Vector3,normal:Vector3,team:int)->Vector3:
+	var planar:=flat(outgoing)
+	var speed:=planar.length()
+	if speed<2: return outgoing
+	var direction:=planar/speed
+	var danger:=false
+	for opponent in players:
+		if opponent.team==team: continue
+		var gap:=flat(opponent.position-ball.position)
+		var along:=gap.dot(direction)
+		if along>0 and along<minf(5.0,speed*0.55) and (gap-direction*along).length_squared()<0.75:
+			danger=true
+			break
+	if not danger: return outgoing
+	var best:=direction
+	var best_score:=-INF
+	for angle in [0.0,-0.38,0.38,-0.68,0.68]:
+		var candidate:=direction.rotated(Vector3.UP,angle)
+		if candidate.dot(flat(normal))<0: continue
+		var score_value:=absf(candidate.x)*0.42-absf(angle)*0.38
+		if absf(ball.position.x)>2: score_value+=candidate.x*signf(ball.position.x)*0.20
+		for opponent in players:
+			if opponent.team==team: continue
+			var gap:=flat(opponent.position-ball.position)
+			var along:=gap.dot(candidate)
+			if along>0 and along<minf(5.0,speed*0.55):
+				score_value-=maxf(0,1.15-(gap-candidate*along).length())
+		if score_value>best_score:
+			best_score=score_value
+			best=candidate
+	return best*speed+Vector3.UP*outgoing.y
+
 func try_central_shot_contact()->bool:
 	if active_shot.is_empty() or carrier!=null or not CentralShotGeometry.near_central(ball.position,int(active_shot.team)) or flat(ball.linear_velocity).length()<CentralShotGeometry.MIN_SPEED: return false
 	for defender in central_shot_deferrals:
@@ -95,6 +129,8 @@ func try_central_shot_contact()->bool:
 		var incoming:=ball.linear_velocity
 		var outgoing:=CentralShotGeometry.reflected_shot(incoming,sample.boot_velocity,defender.velocity,sample.boot_normal)
 		if outgoing.distance_squared_to(incoming)<0.04: continue
+		outgoing=safer_rebound(outgoing,sample.boot_normal,defender.team)
+		defender.block_contact(ball.position)
 		if diagnostics_enabled:
 			trace_log().event(clock,"central_boot_deflection",ball.position,incoming,defender.team,{"player":defender.jersey_number,"requested_v":BoundaryTrace.v3(outgoing)})
 		ball.strike(flat(outgoing),flat(outgoing).length(),outgoing.y)
@@ -824,6 +860,8 @@ func try_boundary_block(delta:float)->bool:
 		var normal:=BoundaryBalance.actual_contact(ball.position,v,defender.position,defender.velocity,delta)
 		if not BoundaryBalance.glancing(normal,flat(v-defender.velocity)): continue
 		var outgoing:=BoundaryBalance.reflected_velocity(v,defender.velocity,normal)
+		outgoing=safer_rebound(outgoing,normal,defender.team)
+		defender.block_contact(ball.position)
 		if diagnostics_enabled:
 			trace_log().event(clock,"boundary_block",ball.position,v,defender.team,{"player":defender.jersey_number,"requested_v":BoundaryTrace.v3(outgoing)})
 		ball.strike(flat(outgoing),flat(outgoing).length(),outgoing.y)
@@ -1098,6 +1136,8 @@ func press_direction(manual: Vector3) -> Vector3:
 		return (manual*0.72+assist*0.28).limit_length()
 	return assist
 
+var slide_target:CharacterBody3D
+
 func begin_user_tackle(sliding: bool, manual: Vector3) -> bool:
 	if not defense_active() or user.is_keeper:
 		return false
@@ -1105,12 +1145,23 @@ func begin_user_tackle(sliding: bool, manual: Vector3) -> bool:
 	var direction:=manual.normalized() if manual.length()>0.25 else toward.normalized()
 	if not user.begin_tackle(direction,sliding):
 		return false
+	slide_target=carrier if sliding else null
 	if not sliding:
 		resolve_user_tackle(false,direction)
 	return true
 
 func resolve_user_tackle(sliding: bool, direction: Vector3) -> bool:
-	if not defense_active() or (sliding and user.slide_resolved):
+	if sliding and (user.slide_resolved or user.slide_time<=0): return false
+	# The original opponent may already have passed. Require actual body
+	# proximity and forward motion during the same slide, before a new claim.
+	if sliding and on_field and not finished and restart=="" and carrier==null and not ball.freeze and is_instance_valid(slide_target) and release_player==slide_target:
+		var gap:=flat(slide_target.position-user.position)
+		if gap.length()<0.80 and gap.dot(direction)>0 and flat(user.velocity-slide_target.velocity).dot(gap)>0 and flat(ball.position-user.position).length()>1.12*user.skill("defense"):
+			user.slide_resolved=true
+			if career_match: career_stats.fouls+=1
+			foul(slide_target)
+			return true
+	if not defense_active():
 		return false
 	var victim:=carrier
 	var offset:=flat(ball.position-user.position)
@@ -1125,9 +1176,10 @@ func resolve_user_tackle(sliding: bool, direction: Vector3) -> bool:
 		if sliding:
 			user.slide_resolved=true
 			carrier=null
+			var clearance:=safer_rebound(direction.rotated(Vector3.UP,0.14 if user.kick_leg==1 else -0.14)*6.2+Vector3.UP*0.15,direction,user.team)
 			if diagnostics_enabled:
-				trace_log().event(clock,"slide_contact",ball.position,ball.linear_velocity,user.team,{"player":user.jersey_number,"requested_v":BoundaryTrace.v3(direction.rotated(Vector3.UP,0.14 if user.kick_leg==1 else -0.14)*6.2+Vector3.UP*0.15)})
-			ball.strike(direction.rotated(Vector3.UP,0.14 if user.kick_leg==1 else -0.14),6.2,0.15)
+				trace_log().event(clock,"slide_contact",ball.position,ball.linear_velocity,user.team,{"player":user.jersey_number,"requested_v":BoundaryTrace.v3(clearance)})
+			ball.strike(flat(clearance),6.2,0.15)
 			touch_delay=0.25
 			last_touch=user.team
 			# Count the successful defensive intervention, not an invented pass.

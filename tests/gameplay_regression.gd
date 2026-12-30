@@ -90,7 +90,15 @@ func run() -> void:
 	enemy.facing=Vector3.BACK
 	m.reset_ball(Vector3(0,0.12,-0.65))
 	m.carrier=enemy
+	var return_ball:=Vector3(0,0.15,-6.2)
+	var deflected:Vector3=m.safer_rebound(return_ball,Vector3.FORWARD,user.team)
+	check(absf(deflected.x)>1 and is_equal_approx(deflected.length(),return_ball.length()) and deflected.y==return_ball.y,"avoid attacker without adding energy")
+	check(m.safer_rebound(Vector3.RIGHT*7,Vector3.RIGHT,user.team)==Vector3.RIGHT*7,"open rebound unmodified")
 	check(m.claim_lock>0.25,"new possession lock")
+	var before_stand:int=user.anim_bridge.contacts
+	check(m.begin_user_tackle(false,Vector3.FORWARD) and m.carrier==user and user.anim_bridge.contacts==before_stand+1,"standing tackle wins cleanly once")
+	user.clear_tackle()
+	m.carrier=enemy
 	var before_slide:int=user.anim_bridge.contacts
 	check(m.begin_user_tackle(true,Vector3.FORWARD) and m.resolve_user_tackle(true,Vector3.FORWARD),"clean slide reaches ball first")
 	check(m.carrier==null and m.last_touch==user.team and user.slide_resolved and m.touch_delay>0.2,"clean slide clears possession with touch delay")
@@ -106,6 +114,19 @@ func run() -> void:
 	m.begin_user_tackle(true,Vector3.FORWARD)
 	m.resolve_user_tackle(true,Vector3.FORWARD)
 	check(m.restart=="Serbest vuruş" and m.ball.freeze and m.carrier==null,"rear body contact creates foul and possession stoppage")
+	isolate(m)
+	user.position=Vector3.ZERO
+	user.stamina=1
+	enemy.position=Vector3.FORWARD*0.65
+	m.reset_ball(Vector3.FORWARD*0.4+Vector3.UP*0.12)
+	m.carrier=enemy
+	m.begin_user_tackle(true,Vector3.FORWARD)
+	m.cooldown=0
+	check(m.kick(enemy,Vector3.FORWARD*12,16,0.12,0.0,"pass"),"pass released during slide")
+	await ticks(8)
+	check(m.ball.position.z< -1.2 and m.carrier==null,"ball beyond tackle reach")
+	user.velocity=Vector3.FORWARD*5
+	check(m.resolve_user_tackle(true,Vector3.FORWARD) and m.restart=="Serbest vuruş","late slide after release reaches referee")
 	isolate(m)
 	m.reset_ball(Vector3(0,0.12,0))
 	m.ball.strike(Vector3.FORWARD,15.0,5.5,2.0)

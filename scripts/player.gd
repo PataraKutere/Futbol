@@ -312,6 +312,31 @@ func sync_skin() -> void:
 			var pose:=Quaternion.from_euler(rotations[j])
 			athlete_skeleton.set_bone_pose_rotation(joint_bones[i*6+j],compensate*pose if j==0 else pose)
 
+enum SlidePhase { NONE, ENTRY, SCRAPE, GETUP }
+
+func slide_phase()->SlidePhase:
+	if slide_time>0.34: return SlidePhase.ENTRY
+	if slide_time>0: return SlidePhase.SCRAPE
+	if slide_recovery>0: return SlidePhase.GETUP
+	return SlidePhase.NONE
+
+var block_time:=0.0
+var block_leg:=0
+
+func block_contact(point:Vector3)->void:
+	if is_keeper or slide_phase()!=SlidePhase.NONE or anim_bridge.active!=AnimBridge.Action.LOCOMOTION: return
+	block_leg=1 if (point-position).dot(facing.cross(Vector3.UP))>0 else 0
+	block_time=0.20
+	pose_block(1.0)
+	sync_skin()
+
+func pose_block(weight:float)->void:
+	var side:=2*block_leg-1
+	legs[block_leg].rotation.x=lerpf(legs[block_leg].rotation.x,0.48,weight)
+	legs[block_leg].rotation.z=lerpf(legs[block_leg].rotation.z,side*0.42,weight)
+	knees[block_leg].rotation.x=lerpf(knees[block_leg].rotation.x,-0.36,weight)
+	upper_balance.z=-side*0.19*weight
+
 func begin_tackle(direction: Vector3, sliding: bool) -> bool:
 	if tackle_cooldown>0 or slide_time>0 or stamina<0.12:
 		return false
@@ -381,6 +406,7 @@ func blocked_kick()->void:
 
 func clear_tackle() -> void:
 	wall_time=0
+	block_time=0
 	rig.position.z=0
 	protect_from(null)
 	signal_time=0
@@ -615,23 +641,32 @@ func animate(delta: float, pace: float) -> void:
 		for j in range(2):
 			var spread:=0.11+0.24*brake+0.12*absf(gait_turn)
 			arms[j].rotation.z=lerpf(arms[j].rotation.z,(2*j-1)*spread,Locomotion.response(delta))
-	if slide_time>0:
-		var envelope:=minf(1.0,minf((0.46-slide_time)*16,slide_time*12))
-		rig.rotation.x=lerpf(rig.rotation.x,-1.05*envelope,minf(1,delta*18))
-		rig.position.y=-0.50*envelope
-		var extension:=0.0
+	var stage:=slide_phase()
+	if stage!=SlidePhase.NONE:
+		var down:=smoothstep(0.0,0.12,0.46-slide_time) if slide_time>0 else smoothstep(0.0,0.40,slide_recovery)
+		var push:=sin(PI*slide_recovery/0.40) if stage==SlidePhase.GETUP else 0.0
+		var contact:=0.0
 		if anim_bridge.active==AnimBridge.Action.TACKLE and anim_bridge.impact_frame>=0:
-			extension=1.0-smoothstep(0.0,7.0,float(anim_bridge.frame_index()-anim_bridge.impact_frame))
-		legs[0].rotation.x=lerpf(0.95*envelope,1.17,extension)
-		legs[1].rotation.x=0.55*envelope
-		knees[0].rotation.x=-0.12
-		knees[1].rotation.x=-0.65*envelope
-		arms[0].rotation.z=-0.85*envelope
-		arms[1].rotation.z=0.85*envelope
+			contact=1.0-smoothstep(0.0,7.0,float(anim_bridge.frame_index()-anim_bridge.impact_frame))
+		rig.rotation.x=0.46*down-0.38*push
+		rig.position.y=-0.53*down
+		legs[0].rotation.x=lerpf(0.95*down,1.17,contact)+0.32*push
+		legs[1].rotation.x=0.68*down+0.58*push
+		knees[0].rotation.x=-0.12*down-0.84*push
+		knees[1].rotation.x=-0.78*down-0.92*push
+		arms[0].rotation.z=-0.85*down
+		arms[1].rotation.z=0.85*down
+		arms[1].rotation.x=-0.55*push
 	elif tackle_time>0:
-		var reach:=sin(PI*clampf(tackle_time/0.25,0,1))
+		var reach:=smoothstep(0.0,0.22,tackle_time) if anim_bridge.impact_frame>=0 else sin(PI*clampf(tackle_time/0.25,0,1))
 		legs[kick_leg].rotation.x=0.62*reach
 		knees[kick_leg].rotation.x=-0.28*reach
+		upper_balance.x=-0.22*reach
+		arms[1-kick_leg].rotation.z=(1-2*kick_leg)*0.74*reach
+	if block_time>0:
+		block_time=maxf(0,block_time-delta)
+		if stage==SlidePhase.NONE and anim_bridge.active==AnimBridge.Action.LOCOMOTION:
+			pose_block(smoothstep(0,0.20,block_time))
 	if kick_time>0 and anim_bridge.active in [AnimBridge.Action.PASS,AnimBridge.Action.SHOOT]:
 		var t:=anim_bridge.progress()
 		var is_pass:=anim_bridge.active==AnimBridge.Action.PASS
@@ -736,6 +771,7 @@ func drive(direction: Vector3, sprint: bool, delta: float) -> void:
 		jump_height=maxf(0.0,JUMP_SPEED*jump_t-0.5*JUMP_GRAVITY*jump_t*jump_t) if header_time>0.0 else 0.0
 	tackle_cooldown=maxf(0,tackle_cooldown-delta)
 	tackle_time=maxf(0,tackle_time-delta)
+	var recovery_delta:=maxf(0.0,delta-slide_time)
 	slide_time=maxf(0,slide_time-delta)
 	var d := direction.limit_length(1.0)
 	var speed := 5.0*skill("speed")
@@ -744,7 +780,7 @@ func drive(direction: Vector3, sprint: bool, delta: float) -> void:
 		speed=lerpf(0.3,7.8,slide_time/0.46)*skill("physical")
 		sprint=false
 	elif slide_recovery>0:
-		slide_recovery=maxf(0,slide_recovery-delta)
+		slide_recovery=maxf(0,slide_recovery-recovery_delta)
 		speed*=0.45
 		sprint=false
 	if sprint and stamina > 0.08 and d.length()>0.15 and slide_time<=0 and slide_recovery<=0:
