@@ -1,0 +1,122 @@
+{
+  "schema": 1,
+  "origin": "CMU Graphics Lab Motion Capture Database",
+  "mirror": "https://huggingface.co/datasets/EntVista/metrixel-cmu-mocap-clean",
+  "mirror_revision": "6fb1a0e673f023f44684fd53aeb695e492aa36d5",
+  "license_url": "https://huggingface.co/datasets/EntVista/metrixel-cmu-mocap-clean/resolve/6fb1a0e673f023f44684fd53aeb695e492aa36d5/LICENSE.md",
+  "license_sha256": "1d5ea28c0f12fcf910cec44889ddb450f5c1c7713f26ad4f707aef99168f98c3",
+  "acknowledgment": "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.",
+  "terms": "Free project use including commercial products; no resale of motion data even converted. EntVista processing under original terms.",
+  "order": [
+    "torso",
+    "thigh_L",
+    "shin_L",
+    "foot_L",
+    "upper_L",
+    "lower_L",
+    "thigh_R",
+    "shin_R",
+    "foot_R",
+    "upper_R",
+    "lower_R"
+  ],
+  "clips": {
+    "turn_run": {
+      "file": "38_03__run-around-in-a-circle__120fps.bvh",
+      "source_sha256": "95b473a416ffcb82dca18bf2c8220aa8bd60a1faab36756999872f5d8b75e7c5",
+      "source_frames": 761,
+      "source_fps": 120.005,
+      "trial": "38_03",
+      "window_start": 218,
+      "window_end": 304,
+      "sample_count": 32,
+      "metrics": {
+        "start_speed_mps": 2.493,
+        "end_speed_mps": 2.31,
+        "mean_speed_mps": 1.827,
+        "source_turn_degrees": -46.2
+      },
+      "note": "Running in a circle; captured left-turn balance/arm/torso cycle, mirrored for right turns; feet remain physics-IK."
+    },
+    "careful_run": {
+      "file": "77_10__careful-run__60fps.bvh",
+      "source_sha256": "4e921c1451e55e14d355949baf2152da225a87273a484c37729e7081cd864635",
+      "source_frames": 690,
+      "source_fps": 59.999,
+      "trial": "77_10",
+      "window_start": 635,
+      "window_end": 681,
+      "sample_count": 28,
+      "metrics": {
+        "start_speed_mps": 2.895,
+        "end_speed_mps": 2.202,
+        "mean_speed_mps": 2.486
+      },
+      "note": "Careful running; captured upper-body balance reference for controlled dribbling, not recorded ball dribbling."
+    },
+    "jog_stop": {
+      "file": "104_10__jogstop__120fps.bvh",
+      "source_sha256": "931a1feb4d371b82d529872795c79071d5ef463914f723f8672d30fa2bd5451c",
+      "source_frames": 334,
+      "source_fps": 120.005,
+      "trial": "104_10",
+      "window_start": 145,
+      "window_end": 275,
+      "sample_count": 30,
+      "metrics": {
+        "start_speed_mps": 2.086,
+        "end_speed_mps": 0.226,
+        "mean_speed_mps": 1.2
+      },
+      "note": "Real jog-to-stop deceleration; only upper-body recovery, retimed to actual measured deceleration."
+    },
+    "run_leap": {
+      "file": "49_04__run-leap__120fps.bvh",
+      "source_sha256": "f382f1e3c2abf3620e1f6c5ad5ba7aa53edd9ed29b2267d322ca0fe83814542c",
+      "source_frames": 251,
+      "source_fps": 120.005,
+      "trial": "49_04",
+      "window_start": 151,
+      "window_end": 236,
+      "sample_count": 30,
+      "metrics": {
+        "start_speed_mps": 2.808,
+        "end_speed_mps": 2.679,
+        "mean_speed_mps": 3.068,
+        "hip_apex_frame": 187
+      },
+      "note": "Real running leap takeoff/apex/landing; upper-body reference for jumping headers, not a captured football header."
+    },
+    "high_reach": {
+      "file": "13_10__jump-up-to-grab-reach-for-tiptoe__120fps.bvh",
+      "source_sha256": "7a28a540e1a363003a1788e27585def7354159b11361fc44deed801e9ae25ef4",
+      "source_frames": 2396,
+      "source_fps": 120.005,
+      "trial": "13_10",
+      "window_start": 1210,
+      "window_end": 1270,
+      "sample_count": 24,
+      "metrics": {
+        "start_speed_mps": 0.114,
+        "end_speed_mps": 0.146,
+        "mean_speed_mps": 0.177
+      },
+      "note": "Real overhead grab/reach descent; upper-body reference after a high punch, not a recorded goalkeeper save."
+    },
+    "10_05": {
+      "file": "10_05__soccer-kick-ball__120fps.bvh",
+      "source_sha256": "45a09c15291cb02ccb5612c8b66d8feec4946336024eef7a0f69897aa5dc33d7",
+      "source_frames": 436,
+      "source_fps": 120.005,
+      "trial": "10_05",
+      "side": "R",
+      "peak_forward_speed_frame": 298,
+      "peak_forward_relative_mps": 8.857,
+      "strike_proxy_frame": 300,
+      "window_start": 278,
+      "window_end": 343,
+      "note": "Real soccer kick; additional normal-shot variation and upper-body reference for crosses. No actual ball data in BVH; timed kick and IK own contact."
+    }
+  },
+  "generated_sha256": "996ad4e6c1a0f2b8b2e76755b72ebd533940d45894dc3b27d2833f8c9f6507f4"
+}

@@ -372,42 +372,124 @@ var mocap_clip_id:=""
 var mocap_weight:=0.0
 var mocap_kick_frames:=0
 var mocap_gait_frames:=0
+var mocap_extra_frames:=0
+var mocap_brake_elapsed:=1.0
+var mocap_brake_strength:=0.0
+var mocap_brake_latched:=false
+var mocap_previous_pace:=0.0
 
-func apply_cmu_motion(visual_pace:float)->void:
+# Upper-body reference only: contact limbs, physical root and stride IK
+# remain authoritative. Captured non-football actions are explicitly
+# labeled reference motions in the source manifest.
+func blend_cmu_upper(clip:String,segment:String,t:float,weight:float,mirror:=false,torso_weight:=0.0)->void:
+	for j in range(2):
+		var base:=1+j*5
+		arms[j].rotation=CMUMotion.blend_pose(arms[j].rotation,CMUMotion.sample(clip,segment,t,base+3,mirror),weight)
+		elbows[j].rotation=CMUMotion.blend_pose(elbows[j].rotation,CMUMotion.sample(clip,segment,t,base+4,mirror),weight)
+	if torso_weight>0.0:
+		upper_balance=CMUMotion.blend_pose(upper_balance,CMUMotion.sample(clip,segment,t,0,mirror),weight*torso_weight)
+	mocap_clip_id=clip
+	mocap_weight=maxf(mocap_weight,weight)
+
+func apply_cmu_motion(visual_pace:float,delta:float)->void:
 	mocap_clip_id=""
 	mocap_weight=0.0
-	if is_keeper or discipline_dismissed or slide_phase()!=SlidePhase.NONE: return
-	if anim_bridge.active in [AnimBridge.Action.PASS,AnimBridge.Action.SHOOT] and not anim_bridge.cross and anim_bridge.technique in ["","NORMAL","GÜÇ","SERT"]:
-		var is_pass:=anim_bridge.active==AnimBridge.Action.PASS
-		var clip:=CMUMotion.RIGHT_KICK_C if is_pass else (CMUMotion.RIGHT_KICK_B if kick_power>0.72 else CMUMotion.RIGHT_KICK_A)
+	var previous_pace:=mocap_previous_pace
+	mocap_previous_pace=visual_pace
+	if anim_bridge.active!=AnimBridge.Action.LOCOMOTION or is_keeper or slide_phase()!=SlidePhase.NONE:
+		mocap_brake_elapsed=1.0
+		mocap_brake_latched=false
+	if discipline_dismissed or slide_phase()!=SlidePhase.NONE: return
+	if is_keeper:
+		# Real overhead grab reference only AFTER a high two-handed punch.
+		# The contact frame/glove reach and ball outcome stay untouched.
+		if anim_bridge.active==AnimBridge.Action.SAVE and save_form=="punch" and save_height>1.10 and not keeper_hands and save_time>0.0:
+			var t:=clampf(1.0-save_time/0.38,0.0,1.0)
+			var w:=0.52*smoothstep(0.20,0.38,t)*(1.0-smoothstep(0.68,0.95,t))
+			if w>0.01:
+				blend_cmu_upper("high_reach","motion",clampf((t-0.20)/0.75,0.0,1.0),w)
+				mocap_extra_frames+=1
+		return
+	if anim_bridge.active==AnimBridge.Action.HEADER and header_time>0.0 and header_form!="dive":
+		# A running leap supplies captured arm swing through takeoff and
+		# landing. Head angle, height and the real impact are not modified.
+		var t:=clampf(1.0-header_time/HEADER_DURATION,0.0,1.0)
+		var w:=0.55*smoothstep(0.04,0.22,t)*(1.0-smoothstep(0.74,0.98,t))
+		if w>0.01:
+			blend_cmu_upper("run_leap","motion",t,w,anim_bridge.side<0)
+			mocap_extra_frames+=1
+		return
+	if anim_bridge.active in [AnimBridge.Action.PASS,AnimBridge.Action.SHOOT] and anim_bridge.cross:
+		# The actual soccer capture is a generic kick, not a proven cross.
+		# Blend only arms/torso so the authored cross foot angle stays intact.
 		var winding:=anim_bridge.windup_ticks>0
 		var segment:="wind" if winding else "follow"
 		var t:=anim_bridge.windup_progress() if winding else anim_bridge.follow_progress()
-		# The recorded strike proxy is retimed onto the existing authoritative
-		# windup/contact/follow clock. Contact IK still owns the impact frame.
+		var w:=0.62*(smoothstep(0.0,0.38,t)*(1.0-smoothstep(0.76,1.0,t)) if winding else smoothstep(0.10,0.30,t)*(1.0-smoothstep(0.74,1.0,t)))
+		if w>0.01:
+			blend_cmu_upper(CMUMotion.RIGHT_KICK_D,segment,t,w,kick_leg==0,0.20)
+			mocap_extra_frames+=1
+			if winding and windup_anchor.is_finite(): solve_ankle(1-kick_leg,windup_anchor)
+		return
+	if anim_bridge.active in [AnimBridge.Action.PASS,AnimBridge.Action.SHOOT] and not anim_bridge.cross and anim_bridge.technique in ["","NORMAL","GÜÇ","SERT"]:
+		var is_pass:=anim_bridge.active==AnimBridge.Action.PASS
+		var clip:=CMUMotion.RIGHT_KICK_C if is_pass else (CMUMotion.RIGHT_KICK_B if kick_power>0.72 else (CMUMotion.RIGHT_KICK_D if kick_power>=0.35 and kick_power<=0.68 else CMUMotion.RIGHT_KICK_A))
+		var winding:=anim_bridge.windup_ticks>0
+		var segment:="wind" if winding else "follow"
+		var t:=anim_bridge.windup_progress() if winding else anim_bridge.follow_progress()
+		# Recorded strike proxy retimed onto authoritative kick clock;
+		# real contact IK still owns the impact frame.
 		var weight:=smoothstep(0.0,0.38,t)*(1.0-smoothstep(0.76,1.0,t)) if winding else smoothstep(0.10,0.34,t)*(1.0-smoothstep(0.70,1.0,t))
 		weight*=0.46 if is_pass else 0.82
 		if weight<=0.0001: return
 		var mirror:=kick_leg==0
 		var kick_offset:=1+kick_leg*5
-		for j in range(2):
-			var base:=1+j*5
-			arms[j].rotation=CMUMotion.blend_pose(arms[j].rotation,CMUMotion.sample(clip,segment,t,base+3,mirror),weight)
-			elbows[j].rotation=CMUMotion.blend_pose(elbows[j].rotation,CMUMotion.sample(clip,segment,t,base+4,mirror),weight)
-		# Only the swinging leg is driven by capture. The support foot remains
-		# under the original contact/plant solver, preserving actual stride.
+		blend_cmu_upper(clip,segment,t,weight,mirror,0.40)
+		# Only swinging leg driven by capture; the support foot solver
+		# remains responsible for stance and actual contact.
 		legs[kick_leg].rotation=CMUMotion.blend_pose(legs[kick_leg].rotation,CMUMotion.sample(clip,segment,t,kick_offset,mirror),weight)
 		knees[kick_leg].rotation=CMUMotion.blend_pose(knees[kick_leg].rotation,CMUMotion.sample(clip,segment,t,kick_offset+1,mirror),weight)
 		ankles[kick_leg].rotation=CMUMotion.blend_pose(ankles[kick_leg].rotation,CMUMotion.sample(clip,segment,t,kick_offset+2,mirror),weight)
-		upper_balance=CMUMotion.blend_pose(upper_balance,CMUMotion.sample(clip,segment,t,0,mirror),weight*0.40)
 		if winding and windup_anchor.is_finite(): solve_ankle(1-kick_leg,windup_anchor)
-		mocap_clip_id=clip
-		mocap_weight=weight
 		mocap_kick_frames+=1
+		if clip==CMUMotion.RIGHT_KICK_D: mocap_extra_frames+=1
 		return
-	# Actual captured gait supplies arm swing. Procedural foot-lock, turns,
-	# dribble phase, acceleration and pelvis weight transfer stay authoritative.
-	if anim_bridge.active!=AnimBridge.Action.LOCOMOTION or visual_pace<0.55 or header_time>0 or wall_time>0 or charge_pose>0.02 or shield_weight>0.01 or signal_time>0 or prepare_time>0: return
+	# Actual measured locomotion and eligible pose states only. Incoming
+	# touch preparation, wall, shielding and genuine action poses win.
+	if anim_bridge.active!=AnimBridge.Action.LOCOMOTION or header_time>0 or wall_time>0 or charge_pose>0.02 or shield_weight>0.01 or signal_time>0 or prepare_time>0 or block_time>0:
+		mocap_brake_elapsed=1.0
+		return
+	if visual_pace<0.18 or visual_pace>previous_pace+0.35:
+		mocap_brake_elapsed=1.0
+		mocap_brake_latched=false
+	if locomotion.brake<0.08: mocap_brake_latched=false
+	if not mocap_brake_latched and mocap_brake_elapsed>=1.0 and previous_pace>1.8 and visual_pace>0.18 and previous_pace-visual_pace>0.10 and locomotion.brake>0.12:
+		mocap_brake_elapsed=0.0
+		mocap_brake_latched=true
+		mocap_brake_strength=smoothstep(1.8,4.0,previous_pace)
+	if mocap_brake_elapsed<1.0:
+		mocap_brake_elapsed=minf(1.0,mocap_brake_elapsed+maxf(0.0,delta)/0.50)
+		var t:=mocap_brake_elapsed
+		var w:=0.74*mocap_brake_strength*smoothstep(0.0,0.15,t)*(1.0-smoothstep(0.68,1.0,t))*smoothstep(0.18,0.70,visual_pace)
+		if w>0.01:
+			blend_cmu_upper("jog_stop","motion",t,w,false,0.36)
+			mocap_extra_frames+=1
+			return
+	if visual_pace<0.55: return
+	var turn_weight:=0.76*smoothstep(0.10,0.60,absf(locomotion.turn))*smoothstep(0.65,2.1,visual_pace)*smoothstep(0.05,0.62,locomotion.direction.x)*(1.0-0.7*locomotion.brake)
+	if turn_weight>0.04:
+		# Recorded curve turns left. Sagittal mirror supplies right turns.
+		blend_cmu_upper("turn_run","cycle",locomotion.phase,turn_weight,locomotion.turn>0.0,0.34)
+		mocap_extra_frames+=1
+		mocap_gait_frames+=1
+		return
+	var careful_weight:=0.65*smoothstep(0.22,0.70,dribble_weight)*smoothstep(0.65,1.8,visual_pace)*(1.0-smoothstep(4.0,5.5,visual_pace))*smoothstep(0.35,0.85,locomotion.direction.x)*(1.0-locomotion.brake)
+	if careful_weight>0.04:
+		blend_cmu_upper("careful_run","cycle",locomotion.phase,careful_weight,false,0.27)
+		mocap_extra_frames+=1
+		mocap_gait_frames+=1
+		return
+	# Ordinary captured gait, existing phase and mode preserved.
 	var weight:=smoothstep(0.55,2.0,visual_pace)*smoothstep(0.45,0.9,locomotion.direction.x)*(1.0-0.7*absf(locomotion.turn))*(1.0-0.75*locomotion.brake)
 	weight*=0.58
 	if weight<=0.01: return
@@ -1328,7 +1410,7 @@ func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> vo
 			knees[leg].rotation.x=lerpf(knees[leg].rotation.x,-0.58,w)
 			upper_balance.z=lerpf(upper_balance.z,(2*leg-1)*0.16,w)
 			arms[1-leg].rotation.z=lerpf(arms[1-leg].rotation.z,(1-2*leg)*0.55,w)
-	apply_cmu_motion(visual_pace)
+	apply_cmu_motion(visual_pace,delta)
 	blend_contact_followthrough()
 	blend_secondary_pose(delta)
 	sync_skin()

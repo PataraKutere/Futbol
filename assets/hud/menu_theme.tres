@@ -1,0 +1,63 @@
+[gd_resource type="Theme" load_steps=6 format=3]
+[ext_resource type="FontFile" path="res://assets/hud/fonts/Inter-MenuRegular.ttf" id="1"]
+[sub_resource type="StyleBoxFlat" id="Day"]
+bg_color = Color(0.0588235, 0.0901961, 0.164706, 0.86)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.54, 0.64, 0.75, 0.53)
+corner_radius_top_left = 9
+corner_radius_top_right = 9
+corner_radius_bottom_left = 9
+corner_radius_bottom_right = 9
+shadow_color = Color(0, 0, 0, 0.25)
+shadow_size = 2
+shadow_offset = Vector2(0, 2)
+[sub_resource type="StyleBoxFlat" id="Sunset"]
+bg_color = Color(0.0588235, 0.0901961, 0.164706, 0.80)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.54, 0.64, 0.75, 0.57)
+corner_radius_top_left = 9
+corner_radius_top_right = 9
+corner_radius_bottom_left = 9
+corner_radius_bottom_right = 9
+shadow_color = Color(0, 0, 0, 0.25)
+shadow_size = 2
+shadow_offset = Vector2(0, 2)
+[sub_resource type="StyleBoxFlat" id="Night"]
+bg_color = Color(0.0588235, 0.0901961, 0.164706, 0.78)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.54, 0.64, 0.75, 0.66)
+corner_radius_top_left = 9
+corner_radius_top_right = 9
+corner_radius_bottom_left = 9
+corner_radius_bottom_right = 9
+shadow_color = Color(0, 0, 0, 0.25)
+shadow_size = 2
+shadow_offset = Vector2(0, 2)
+[sub_resource type="StyleBoxFlat" id="Selected"]
+bg_color = Color(0.08, 0.27, 0.28, 0.9)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.4, 0.87, 0.76, 0.75)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_left = 10
+corner_radius_bottom_right = 10
+[resource]
+default_font = ExtResource("1")
+default_font_size = 16
+BroadcastDay/styles/panel = SubResource("Day")
+BroadcastSunset/styles/panel = SubResource("Sunset")
+BroadcastNight/styles/panel = SubResource("Night")
+BroadcastSelected/styles/panel = SubResource("Selected")
+Panel/styles/panel = SubResource("Day")

@@ -43,6 +43,10 @@ func inspect(size_requested:Vector2i)->void:
 	var rating:=hub.find_child("CareerLastRating",true,false) as Label
 	var overall:=hub.find_child("CareerOverall",true,false) as Label
 	check(rating!=null and rating.text=="7.5" and overall!=null and overall.text=="75 GEN","real saved performance and profile")
+	var overall_font:=overall.get_theme_font("font") as FontFile
+	var button_font:=primary.get_theme_font("font") as FontFile
+	check(overall_font!=null and not overall_font.multichannel_signed_distance_field and not overall_font.generate_mipmaps and overall_font.oversampling>=1.5,"career headline uses raster glyphs")
+	check(button_font!=null and not button_font.multichannel_signed_distance_field and button_font.has_char(0x00c7),"career CTA uses same menu-only proper Turkish font")
 	var measured:=hub.find_child("CareerPositionResult",true,false) as Label
 	check(measured!=null and measured.text.contains("72/100"),"real role objective linked to position evidence")
 	var xp:=hub.find_child("CareerXPBar",true,false) as ProgressBar

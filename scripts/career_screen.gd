@@ -9,8 +9,8 @@ const ClubKits=preload("res://scripts/club_kits.gd")
 const Competitions=preload("res://scripts/competitions.gd")
 const Profile=preload("res://scripts/profile.gd")
 const Player=preload("res://scripts/player.gd")
-const UI_FONT=preload("res://assets/hud/fonts/Inter-Regular.ttf")
-const UI_BOLD=preload("res://assets/hud/fonts/Inter-Bold.ttf")
+const UI_FONT=preload("res://assets/hud/fonts/Inter-MenuRegular.ttf")
+const UI_BOLD=preload("res://assets/hud/fonts/Inter-MenuBold.ttf")
 const TEXT=Color("#eaf1fc")
 const MUTED=Color("#9bafc8")
 const MINT=Color("#63f1ad")
@@ -42,7 +42,8 @@ func _ready() -> void:
 		SceneLoading.open.call_deferred(get_tree(),"res://creator.tscn")
 		return
 	Career.ensure()
-	theme=preload("res://assets/hud/broadcast_theme.tres").duplicate()
+	theme=preload("res://assets/hud/menu_theme.tres").duplicate()
+	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	var bg:=ColorRect.new()
 	bg.name="CareerStadiumFallback"
 	bg.color=Color("#07121f")
@@ -540,12 +541,19 @@ func render() -> void:
 			var context_label:=label(fixture_card,match_context,14,MUTED)
 			context_label.name="CareerFixtureContext"
 			context_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+			var sports_context:Dictionary=fixture.get("context",{})
+			var match_hint:="Rezerv maçları teknik direktör güvenini etkiler." if is_reserve else ("Kaldığın maçtan devam et." if resume else "Sonuç doğrudan lig tablosuna işlenir.")
+			if not sports_context.is_empty() and not is_reserve and not resume:
+				var opponent_form:Dictionary=sports_context.get("opponent_form",{})
+				var form_results:Array=opponent_form.get("results",[])
+				var recent_text:String="Son maç yok" if form_results.is_empty() else " ".join(PackedStringArray(form_results))
+				match_hint=str(sports_context.get("stake","Lig maçı"))+" • Rakip formu: "+recent_text
 			var match_button:=button(middle,"REZERV MAÇINA ÇIK" if is_reserve and not resume else "MAÇA DEVAM ET",launch,true)
 			match_button.name="CareerMatchPrimary"
 			match_button.custom_minimum_size.y=49
 			match_button.add_theme_font_size_override("font_size",18)
 			match_button.disabled=not d.story_pending.is_empty() and not resume
-			label(middle,"Rezerv maçları teknik direktör güvenini etkiler." if is_reserve else ("Kaldığın maçtan devam et." if resume else "Sonuç doğrudan lig tablosuna işlenir."),13,MUTED)
+			label(middle,match_hint,13,MINT if not sports_context.is_empty() and not resume else MUTED).name="CareerFixtureStakes"
 			if d.story_pending.get("kind","")=="injury":
 				label(middle,"SAĞLIK KARARI: Hafif sakatlık",20,Color("#ffcf83"))
 				label(middle,"Dinlenirsen lig maçı sensiz simüle edilir. Oynarsan geçici olarak hız, fizik ve dayanıklılık düşer; risk artar.",16)
@@ -656,6 +664,9 @@ func render() -> void:
 			label(offer_panel,heading+" • "+club_data.name,21,Color("#72eac3"))
 			if offer.kind=="transfer" and int(offer.get("scout",{}).get("samples",0))>=3:
 				label(offer_panel,"Mevki performansın izleme barajını geçti.",16,Color("#72eac3"))
+			var expectation:=Career.Depth.expectation_text(offer)
+			if not expectation.is_empty():
+				label(offer_panel,expectation,16,MINT).name="CareerMarketExpectation_"+str(offer.id).replace(":","_")
 			label(offer_panel,"%d sezon • ₺%d / ay • ₺%d imza primi" % [offer.years,offer.salary,offer.bonus],17)
 			var delta:int=int(offer.salary)-int(d.contract.get("salary",0))
 			label(offer_panel,"Mevcut maaşa göre %+d ₺/ay • %s" % [delta,"Yeni kulüpte güven yeniden hesaplanır" if offer.kind=="transfer" else "Kulüp ve güven korunur"],16,Color("#adc5cd"))
@@ -675,6 +686,12 @@ func render() -> void:
 		var league_panel:=panel(content)
 		section_links["league"]=league_panel.get_parent()
 		label(league_panel,"LİG TABLOSU  •  %d. SEZON" % d.league.season,24)
+		var target:=Career.Depth.objective_text(d)
+		if not target.is_empty():
+			label(league_panel,"Sezon hedefi: "+target,17,MINT).name="CareerSeasonObjective"
+		var promise:=Career.Depth.promise_text(d.get("contract_promise",{}))
+		if not promise.is_empty():
+			label(league_panel,promise,16,MUTED).name="CareerContractPromise"
 		var table:=GridContainer.new()
 		table.columns=9
 		table.add_theme_constant_override("h_separation",12)
@@ -706,6 +723,15 @@ func render() -> void:
 	var journey:=panel(content)
 	section_links["journey"]=journey.get_parent()
 	label(journey,"KARİYER YOLCULUĞU",24)
+	var archived:Array=d.get("season_archive",[])
+	if not archived.is_empty():
+		var seasons:=panel(journey,1,12,true)
+		section(seasons,"SEZON GEÇMİŞİ")
+		for entry in archived.slice(-6):
+			var appearances_text:=" • %d kişisel maç" % int(entry.matches) if entry.get("appearances_known",false) else ""
+			var rating_text:=" • %.1f ort." % float(entry.average) if entry.get("average_known",false) else ""
+			var objective_text:String={"passed":" • Hedef başarılı","missed":" • Hedef kaçtı","insufficient":" • Katılım yetersiz"}.get(str(entry.get("objective","")),"")
+			label(seasons,"%d. sezon • %s • %d. sıra / %d puan%s%s%s" % [entry.season,Career.club(entry.club).get("name",entry.club),entry.rank,entry.points,appearances_text,rating_text,objective_text],16,TEXT).name="CareerArchivedSeason"+str(entry.season)
 	if not d.last.is_empty():
 		var full_review:=panel(journey,1,12,true)
 		section(full_review,"SON MAÇIN AYRINTILARI")
@@ -828,6 +854,9 @@ func review_market(id:String) -> void:
 		return
 	var current_salary:int=int(Career.current.contract.get("salary",0))
 	var terms:="%s\n%d sezon • ₺%d / ay (%+d ₺/ay)\nİmza primi: ₺%d\n%s\nOnay yeni sezonu başlatır." % [Career.club(offer.club).get("name",offer.club),offer.years,offer.salary,int(offer.salary)-current_salary,offer.bonus,"Yeni kulüpte teknik direktör güveni yeniden hesaplanır." if offer.kind=="transfer" else "Mevcut kulüpte kalırsın."]
+	var expectation:=Career.Depth.expectation_text(offer)
+	if not expectation.is_empty():
+		terms+="\n"+expectation
 	show_market_dialog("Sözleşmeyi onayla",terms,"İmzala",accept_market.bind(id))
 
 func review_rejection(id:String) -> void:

@@ -84,6 +84,12 @@ func run()->void:
 		check(name_line.text==fixture.profile.first+" "+fixture.profile.last and role.text.contains("%d GEN"%expect_gen) and role.text.contains("Seviye %d"%fixture.career.level),"slot "+str(slot)+" real saved name, role, effective rating and level")
 		check(club.text==Career.club(fixture.career.club).name and xp.value==float(fixture.career.xp) and xp.max_value==float(Career.xp_goal(fixture.career.level)) and xp_text.text.contains("%d / %d"%[fixture.career.xp,Career.xp_goal(fixture.career.level)]),"slot "+str(slot)+" real club and XP progress")
 		check(menu.find_child("CareerSlotReset%d"%slot,true,false)!=null and menu.find_child("CareerSlotPlay%d"%slot,true,false).text.begins_with("DEVAM ET"),"occupied slot has continue and reset")
+	var menu_heading:=menu.find_child("SlotName1",true,false) as Label
+	var heading_font:=menu_heading.get_theme_font("font") as FontFile
+	var ordinary_font: FontFile=preload("res://assets/hud/menu_theme.tres").default_font
+	check(heading_font!=null and not heading_font.multichannel_signed_distance_field and not heading_font.generate_mipmaps and heading_font.oversampling>=1.5,"menu heading uses oversampled raster glyphs without MSDF mip artifacts")
+	check(ordinary_font!=null and not ordinary_font.multichannel_signed_distance_field and not ordinary_font.generate_mipmaps and ordinary_font.has_char(0x0130) and ordinary_font.has_char(0x015e) and ordinary_font.has_char(0x011f),"menu font covers Turkish glyphs without system-font dependence")
+	check(preload("res://assets/hud/fonts/Inter-Regular.ttf").multichannel_signed_distance_field,"match HUD MSDF font remains unchanged")
 	var true_crest:=menu.find_child("SlotClubCrest1",true,false) as TextureRect
 	check(true_crest!=null and true_crest.texture==preload("res://scripts/club_identity.gd").texture_for("marmara"),"actual Altınordu crest on occupied slot")
 	var identity=preload("res://scripts/club_identity.gd")

@@ -8,6 +8,7 @@ const League=preload("res://scripts/league.gd")
 const Profile=preload("res://scripts/profile.gd")
 const Competitions=preload("res://scripts/competitions.gd")
 const RoleForm=preload("res://scripts/career_role.gd")
+const Depth=preload("res://scripts/career_depth.gd")
 const SKILL_KEYS:=["speed","shot","pass","dribble","defense","stamina","physical"]
 const CLUBS:=[
 	{"id":"marmara","name":"Altınordu","short":"ALT","level":"Yerel akademi","threshold":6.25,"salary":12500,"color":"#bd303b"},
@@ -43,7 +44,7 @@ const WEEKLY_DRILL_MAX_SECONDS:=60.0
 const WEEKLY_DRILL_XP_PER_HIT:=5
 
 static func fresh() -> Dictionary:
-	return {"save_version":SAVE_VERSION,"press_history":[],"story_pending":{},"story_history":[],"story_tactic":"","composure":50,"injury_risk":0.0,"injury_weeks":0,"rested_matches":0,"growth_window":[],"role_form":[],"season_role_form":{},"milestones":[],"coach_feedback":"","stage":"academy","club":"","trial_count":0,"trial_sum":0.0,"trial_engaged":0,"academy_matches":0,
+	return {"save_version":SAVE_VERSION,"press_history":[],"story_pending":{},"story_history":[],"story_tactic":"","composure":50,"injury_risk":0.0,"injury_weeks":0,"rested_matches":0,"growth_window":[],"role_form":[],"season_role_form":{},"season_objective":{},"contract_promise":{},"season_archive":[],"milestones":[],"coach_feedback":"","stage":"academy","club":"","trial_count":0,"trial_sum":0.0,"trial_engaged":0,"academy_matches":0,
 		"trust":45,"matches":0,"starts":0,"sub_apps":0,"goals":0,"assists":0,"rating_sum":0.0,
 		"contract":{},"last":{},"level":1,"xp":0,"skill_points":0,"training":{},"weekly_training_last":{},"league":{},"previous_season":{},"wallet":0,"earnings":0,"season_form":{},"negotiations":{},"transfers":[],"club_cup":{},"national":{},"national_caps":0,"national_goals":0,"national_assists":0,"trophies":[],"message":"Bir akademi seç ve sahada kendini göster."}
 
@@ -145,9 +146,12 @@ static func load_saved(path:String=FILE) -> Dictionary:
 	d.earnings=clampi(d.earnings,0,2000000000)
 	if d.stage=="professional":
 		d.league=League.restore(d.league,d.club)
+		d.season_objective=Depth.clean_objective(d.season_objective,d.club,int(d.league.season))
+		d.contract_promise=Depth.clean_promise(d.contract_promise,d.club,int(d.league.season))
 		var c:=club(d.club)
 		d.contract={"salary":clampi(int(d.contract.get("salary",c.salary)),1000,1000000),"seasons":clampi(int(d.contract.get("seasons",1)),1,4),"club":d.club}
 		normalize_competitions(d)
+	d.season_archive=Depth.clean_archive(d.season_archive)
 	update_milestones(d)
 	return d
 
@@ -601,7 +605,8 @@ static func story_choice(state:Dictionary,choice:String) -> Dictionary:
 				return {}
 			var home:String=next.club if fixture.home else fixture.opponent
 			var away:String=fixture.opponent if fixture.home else next.club
-			var score:=League.simulated_score(home,away,int(next.league.season),int(fixture.week)-1)
+			var club_power:int=Depth.CLUB_BASE_POWER.get(next.club,60)
+			var score:=League.simulated_fixture_score(next.league,home,away,club_power if fixture.home else 60,60 if fixture.home else club_power)
 			if not fixture.home:
 				score.reverse()
 			next.league=League.advance(next.league,next.club,score)
@@ -619,6 +624,7 @@ static func story_choice(state:Dictionary,choice:String) -> Dictionary:
 				if int(next.season_form.get("matches",0))>=10 and season_average(next)>=7.8:
 					trophy(next,"performance","Sezon performans ödülü",next.club)
 			next.message="Dinlendin. Takım sensiz %d-%d biten maçını simülasyonla oynadı; kişisel maç ve XP yazılmadı." % score
+			advance_depth(next,false,false,0.0,true)
 		else:
 			next.injury_weeks=maxi(1,int(next.injury_weeks))
 			next.injury_risk=clampf(float(next.injury_risk)+0.20,0.0,1.0)
@@ -784,8 +790,16 @@ static func add_match_microcard(before:Dictionary,after:Dictionary,kind:String,e
 	history.append(card)
 	after.press_history=history.slice(-MICROCARD_HISTORY)
 
+static func advance_depth(state:Dictionary,played:bool,started:bool,grade:float,injury_rest:bool=false)->void:
+	for line in [Depth.promise_result(state,played,started,grade,injury_rest),Depth.objective_result(state,played)]:
+		if not line.is_empty():
+			story_log(state,line)
+			state.message+=" • "+line
+
 static func apply_result(state:Dictionary,kind:String,e:Dictionary,role:String,score:Array) -> Dictionary:
 	var next:=state.duplicate(true)
+	if kind in ["starter","bench"] and state.stage=="professional" and state.get("league",{}).get("finished",false):
+		return next
 	if kind in ["club_cup","national"]:
 		var comp:Dictionary=state.get(kind,{})
 		var country:String=comp.get("country","")
@@ -866,6 +880,12 @@ static func apply_result(state:Dictionary,kind:String,e:Dictionary,role:String,s
 			next.league=League.advance(season,next.club,score)
 			if next.league.round>season.round:
 				var form:Dictionary=next.get("season_form",{})
+				# Pre-depth mid-season aggregate remains untouched in interpretation.
+				# Fresh seasons count actual appearances, not unused bench games.
+				if form.is_empty() or form.has("appearances"):
+					var appeared:bool=float(e.get("seconds",0.0))>=1.0
+					form.appearances=int(form.get("appearances",0))+(1 if appeared else 0)
+					form.appearance_rating_sum=float(form.get("appearance_rating_sum",0.0))+(grade if appeared else 0.0)
 				form.matches=int(form.get("matches",0))+1
 				form.rating_sum=float(form.get("rating_sum",0.0))+grade
 				form.goals=int(form.get("goals",0))+int(e.get("goals",0))
@@ -890,6 +910,13 @@ static func apply_result(state:Dictionary,kind:String,e:Dictionary,role:String,s
 				evaluate_growth(next,e,role)
 			if next.league.round>season.round:
 				update_story(next,e,grade,meaningful,score)
+				var trust_before_depth:=int(next.trust)
+				advance_depth(next,float(e.get("seconds",0.0))>=1.0,kind=="starter",grade)
+				next.last.trust_change=int(next.last.trust_change)+int(next.trust)-trust_before_depth
+				# Real table movement is mentioned only at sporting checkpoints.
+				var row:=League.row_for(next.league,next.club)
+				if not row.is_empty() and int(next.league.round) in [4,8,12,League.WEEKS]:
+					story_log(next,"%d. hafta: %d. sıra, %d puan." % [next.league.round,row.rank,row.points])
 	if kind!="national" and role_result.measured:
 		var league_played:bool=kind in ["starter","bench"] and next.stage=="professional" and int(next.league.get("round",0))>int(state.get("league",{}).get("round",0))
 		RoleForm.append_result(next,role_result,league_played)
@@ -919,6 +946,7 @@ static func sign_offer() -> bool:
 	next.stage="professional"
 	next.contract={"salary":c.salary,"seasons":1,"club":current.club}
 	next.league=League.fresh(current.club)
+	next.season_objective=Depth.new_objective(current.club,int(next.league.season))
 	normalize_competitions(next)
 	next.trust=clampi(next.trust,48,72)
 	next.message="İlk profesyonel sözleşmeni imzaladın. Forma rekabeti başladı."
@@ -933,6 +961,8 @@ static func market_value(base:Dictionary,state:Dictionary) -> int:
 
 static func season_average(state:Dictionary) -> float:
 	var form:Dictionary=state.get("season_form",{})
+	if form.has("appearances"):
+		return float(form.get("appearance_rating_sum",0.0))/maxi(1,int(form.get("appearances",0)))
 	if int(form.get("matches",0))>0:
 		return float(form.get("rating_sum",0))/int(form.matches)
 	return float(state.rating_sum)/maxi(1,int(state.matches))
@@ -968,7 +998,7 @@ static func offers(base:Dictionary,state:Dictionary) -> Array:
 			continue
 		if negotiation.get("accepted",false):
 			proposed+=roundi(proposed*0.10)
-		out.append({"id":offer_id,"club":c.id,"kind":"transfer","salary":proposed,"years":2 if state.trust>=65 else 1,"bonus":roundi(proposed*0.5),"negotiated":negotiation.get("attempted",false),"counter_accepted":negotiation.get("accepted",false),"scout":scout})
+		out.append({"id":offer_id,"club":c.id,"kind":"transfer","salary":proposed,"years":2 if state.trust>=65 else 1,"bonus":roundi(proposed*0.5),"negotiated":negotiation.get("attempted",false),"counter_accepted":negotiation.get("accepted",false),"scout":scout,"expectation":Depth.offer_role(gen,minimum_gen,average,int(state.trust),scout)})
 	return out
 
 static func negotiate(base:Dictionary,offer_id:String) -> bool:
@@ -1013,6 +1043,11 @@ static func accept_contract(base:Dictionary,offer_id:String) -> bool:
 		if rows[i].id==next.club:
 			next.previous_season={"season":next.league.season,"rank":i+1,"points":rows[i].points,"club":next.club}
 			break
+	var archive:=Depth.clean_archive(next.get("season_archive",[]))
+	var archived:=Depth.archive_result(next,season_average(next))
+	if not archived.is_empty():
+		archive.append(archived)
+		next.season_archive=archive.slice(-Depth.ARCHIVE_LIMIT)
 	var old_club:String=next.club
 	var new_club:String=selected.club
 	var new_year:int=int(next.league.season)+1
@@ -1020,16 +1055,23 @@ static func accept_contract(base:Dictionary,offer_id:String) -> bool:
 	next.contract={"salary":selected.salary,"seasons":selected.years,"club":new_club}
 	if new_club!=old_club:
 		next.transfers.append({"season":new_year,"from":old_club,"to":new_club,"salary":selected.salary,"years":selected.years})
-		next.trust=clampi(roundi(next.trust*0.72),40,68)
+		var expectation:Dictionary=selected.get("expectation",{})
+		next.trust=Depth.signing_trust(int(next.trust),str(expectation.get("role","development")))
 		next.role_form=[]
 	next.wallet=clampi(next.wallet+int(selected.bonus),0,2000000000)
 	next.earnings=clampi(next.earnings+int(selected.bonus),0,2000000000)
-	next.league=League.fresh(new_club,new_year)
+	next.league=League.rollover(next.league,new_club,new_year)
+	next.season_objective=Depth.new_objective(new_club,new_year)
+	next.contract_promise=Depth.new_promise(selected,new_club,new_year) if new_club!=old_club else {}
 	normalize_competitions(next)
 	next.season_form={}
 	next.season_role_form={}
 	next.negotiations={}
 	next.message="Yeni kulübüne transfer oldun!" if new_club!=old_club else "Sözleşme kararı tamamlandı, yeni sezon başladı."
+	if new_club!=old_club:
+		var contract_target:=Depth.expectation_text(selected)
+		if not contract_target.is_empty(): next.message+=" • "+contract_target
+	story_log(next,next.message)
 	return persist(next)
 
 static func new_season() -> bool:

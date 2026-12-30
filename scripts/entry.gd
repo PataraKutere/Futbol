@@ -6,8 +6,8 @@ const Identity=preload("res://scripts/club_identity.gd")
 const ControlPreferences=preload("res://scripts/control_preferences.gd")
 const MatchDuration=preload("res://scripts/match_duration.gd")
 const FirstTouchLab=preload("res://scripts/first_touch_lab.gd")
-const BroadcastTheme=preload("res://assets/hud/broadcast_theme.tres")
-const Bold=preload("res://assets/hud/fonts/Inter-Bold.ttf")
+const BroadcastTheme=preload("res://assets/hud/menu_theme.tres")
+const Bold=preload("res://assets/hud/fonts/Inter-MenuBold.ttf")
 const MENU_LOGO=preload("res://assets/hud/menu_logo.svg")
 const BACKDROP_PATH:="res://assets/hud/menu_stadium.webp"
 const TEXT:=Color("#e7f3ff")
@@ -137,6 +137,7 @@ func _ready()->void:
 	var bg:=ColorRect.new()
 	bg.color=Color("#071322")
 	bg.theme=BroadcastTheme
+	bg.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	add_child(bg)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	backdrop(bg)

@@ -1,13 +1,16 @@
 extends RefCounted
 ## Shared retargeted CMU mocap samples, no per-player decode or root motion.
 const Data=preload("res://scripts/cmu_motion_data.gd")
+const Extra=preload("res://scripts/cmu_motion_extra_data.gd")
 const RIGHT_KICK_A:="10_01"
 const RIGHT_KICK_B:="10_02"
 const RIGHT_KICK_C:="10_03"
+const RIGHT_KICK_D:="10_05"
 
 static func sample(clip:String,segment:String,phase:float,joint:int,mirror:bool=false)->Quaternion:
-	if not Data.CLIPS.has(clip) or not Data.CLIPS[clip].has(segment) or joint<0 or joint>=Data.JOINT_COUNT: return Quaternion.IDENTITY
-	var frames:Array=Data.CLIPS[clip][segment]
+	var bank:Dictionary=Data.CLIPS if Data.CLIPS.has(clip) else Extra.CLIPS
+	if not bank.has(clip) or not bank[clip].has(segment) or joint<0 or joint>=Data.JOINT_COUNT: return Quaternion.IDENTITY
+	var frames:Array=bank[clip][segment]
 	var t:=clampf(phase,0.0,1.0)*float(frames.size()-1)
 	var a:=floori(t)
 	var b:=mini(a+1,frames.size()-1)

@@ -45,18 +45,19 @@ static func fixtures(own:String,week:int) -> Array:
 		pairs.append({"home":a,"away":b})
 	return pairs
 
-static func fresh(own:String,season:int=1) -> Dictionary:
+static func fresh(own:String,season:int=1,strengths:Dictionary={}) -> Dictionary:
 	var rows: Dictionary={}
 	for id in clubs(own):
 		rows[id]={"played":0,"wins":0,"draws":0,"losses":0,"gf":0,"ga":0,"points":0}
-	return {"season":maxi(1,season),"round":0,"table":rows,"history":[],"finished":false}
+	return {"season":maxi(1,season),"round":0,"table":rows,"history":[],"finished":false,"strengths":clean_strengths(strengths)}
 
 static func next_fixture(state:Dictionary,own:String) -> Dictionary:
 	if state.get("finished",false):
 		return {}
 	for f in fixtures(own,int(state.get("round",0))):
 		if own in [f.home,f.away]:
-			return {"opponent":f.away if f.home==own else f.home,"home":f.home==own,"week":int(state.get("round",0))+1}
+			var enemy:String=f.away if f.home==own else f.home
+			return {"opponent":enemy,"home":f.home==own,"week":int(state.get("round",0))+1,"context":fixture_context(state,own,enemy),"opponent_strength":effective_strength(state,enemy)}
 	return {}
 
 static func record(table:Dictionary,home:String,away:String,hs:int,ascore:int) -> void:
@@ -102,7 +103,7 @@ static func advance(state:Dictionary,own:String,score:Array) -> Dictionary:
 		elif f.away==own:
 			goals=[clampi(int(score[1]),0,99),clampi(int(score[0]),0,99)]
 		else:
-			goals=simulated_score(f.home,f.away,out.season,week)
+			goals=simulated_fixture_score(out,f.home,f.away)
 		record(out.table,f.home,f.away,goals[0],goals[1])
 		games.append({"home":f.home,"away":f.away,"hs":goals[0],"as":goals[1]})
 	out.history.append(games)
@@ -112,7 +113,8 @@ static func advance(state:Dictionary,own:String,score:Array) -> Dictionary:
 
 # Restore only the validated, consecutive fixture history; table is derived from actual results.
 static func restore(raw:Dictionary,own:String) -> Dictionary:
-	var out:=fresh(own,clampi(int(raw.get("season",1)),1,999))
+	var raw_strengths=raw.get("strengths",{})
+	var out:=fresh(own,clampi(int(raw.get("season",1)),1,999),raw_strengths if raw_strengths is Dictionary else {})
 	var history=raw.get("history",[])
 	if not history is Array:
 		return out
@@ -133,9 +135,14 @@ static func restore(raw:Dictionary,own:String) -> Dictionary:
 					good=false
 		if not good:
 			break
+		var normalized:Array=[]
 		for g in games:
 			record(out.table,g.home,g.away,int(g.hs),int(g.as))
-		out.history.append(games.duplicate(true))
+			var entry:Dictionary=g.duplicate(true)
+			entry.hs=int(g.hs)
+			entry.as=int(g.as)
+			normalized.append(entry)
+		out.history.append(normalized)
 		out.round+=1
 	out.finished=out.round>=WEEKS
 	return out
@@ -155,3 +162,126 @@ static func standings(state:Dictionary) -> Array:
 		if a.gf!=b.gf: return a.gf>b.gf
 		return a.id<b.id)
 	return rows
+
+
+# The fixture ledger remains the source of truth for form. No synthetic
+# matches are inserted and no already-recorded score is ever rerolled.
+static func form(state:Dictionary,id:String,limit:int=5)->Dictionary:
+	var history:Array=state.get("history",[])
+	var streak:Array=[]
+	var goals_for:=0
+	var goals_against:=0
+	var points:=0
+	var n:=clampi(limit,1,14)
+	for i in range(history.size()-1,-1,-1):
+		var round_games=history[i]
+		if not round_games is Array: continue
+		for game in round_games:
+			if not game is Dictionary or id not in [game.get("home",""),game.get("away","")]: continue
+			var own_home:bool=game.home==id
+			var scored:int=int(game.get("hs" if own_home else "as",0))
+			var conceded:int=int(game.get("as" if own_home else "hs",0))
+			streak.push_front("G" if scored>conceded else ("B" if scored==conceded else "M"))
+			points+=3 if scored>conceded else (1 if scored==conceded else 0)
+			goals_for+=scored
+			goals_against+=conceded
+			break
+		if streak.size()>=n: break
+	return {"played":streak.size(),"results":streak,"points":points,"gf":goals_for,"ga":goals_against}
+
+static func row_for(state:Dictionary,id:String)->Dictionary:
+	var rows:=standings(state)
+	for i in range(rows.size()):
+		if rows[i].id==id:
+			var row:Dictionary=rows[i]
+			row.rank=i+1
+			return row
+	return {}
+
+static func clean_strengths(raw:Dictionary)->Dictionary:
+	var result:Dictionary={}
+	for c in OPPONENTS:
+		var value=raw.get(c.id,null)
+		if (value is int or value is float) and is_finite(float(value)):
+			result[c.id]=clampi(int(value),52,79)
+	return result
+
+static func base_strength(state:Dictionary,id:String,fallback:int=60)->int:
+	var original:Dictionary=opponent(id)
+	var baseline:int=int(original.get("power",fallback))
+	var strengths:Dictionary=state.get("strengths",{})
+	return clampi(int(strengths.get(id,baseline)),52,79)
+
+static func effective_strength(state:Dictionary,id:String,fallback:int=60)->int:
+	var recent:=form(state,id)
+	var shift:=0
+	if recent.played>=2:
+		shift=clampi(roundi((float(recent.points)/float(recent.played)-1.4)*2.8),-4,4)
+	return clampi(base_strength(state,id,fallback)+shift,52,79)
+
+static func fixture_context(state:Dictionary,own:String,enemy:String)->Dictionary:
+	var own_row:=row_for(state,own)
+	var rival:=row_for(state,enemy)
+	var rows:=standings(state)
+	var own_form:=form(state,own)
+	var opponent_form:=form(state,enemy)
+	var week:=int(state.get("round",0))+1
+	var leader_points:int=0 if rows.is_empty() else int(rows[0].points)
+	var own_points:=int(own_row.get("points",0))
+	var opponent_points:=int(rival.get("points",0))
+	var rank:=int(own_row.get("rank",0))
+	var rival_rank:=int(rival.get("rank",0))
+	var title_gap:=leader_points-own_points
+	var remaining:=maxi(0,WEEKS-week+1)
+	var stake:="Lig maçı"
+	if rows.size()>=2 and rank==1 and own_points>int(rows[1].points)+3*remaining:
+		stake="Şampiyonluk garantilendi"
+	elif week>=9 and rows.size()>=2 and rank==1 and own_points+3>int(rows[1].points)+3*remaining:
+		stake="Kazanırsan şampiyonluk kesin"
+	elif week>=9 and rank<=3 and rank>0 and title_gap<=remaining*3 and absi(own_points-opponent_points)<=6:
+		stake="Zirve mücadelesi"
+	elif week==WEEKS:
+		stake="Sezon kapanışı"
+	elif week>=5 and absi(rank-rival_rank)<=2 and absi(own_points-opponent_points)<=3:
+		stake="Sıralama mücadelesi"
+	elif opponent_form.played>=3 and int(opponent_form.points)>=int(opponent_form.played)*2:
+		stake="Formda rakip"
+	return {"rank":rank,"opponent_rank":rival_rank,"points":own_points,"opponent_points":opponent_points,"leader_gap":title_gap,"own_form":own_form,"opponent_form":opponent_form,"stake":stake}
+
+# Deterministic off-screen results respond to real prior results and a small
+# home advantage instead of drawing the same ability range every round.
+static func simulated_fixture_score(state:Dictionary,home:String,away:String,home_fallback:int=60,away_fallback:int=60)->Array:
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=hash("%s:%s:%d:%d" % [home,away,int(state.get("season",1)),int(state.get("round",0))])
+	var h:=float(effective_strength(state,home,home_fallback))/60.0
+	var a:=float(effective_strength(state,away,away_fallback))/60.0
+	var home_chance:=1.6*h/maxf(0.8,a)+0.15
+	var away_chance:=1.45*a/maxf(0.8,h)
+	# Six independent chances: score range remains 0-6, extreme ability
+	# differences cannot guarantee goals, and seed is reproducible.
+	var hs:=0
+	var ascore:=0
+	for i in range(6):
+		if rng.randf()<clampf(home_chance/6.0,0.10,0.48): hs+=1
+		if rng.randf()<clampf(away_chance/6.0,0.10,0.48): ascore+=1
+	return [hs,ascore]
+
+# Promotion/relegation is intentionally not implied: this custom league
+# keeps its same stable schedule/IDs. Clubs' *strength* evolves from their
+# completed season record, a bounded carryover of sporting performance.
+static func rollover(previous:Dictionary,new_club:String,season:int)->Dictionary:
+	var strengths:=clean_strengths(previous.get("strengths",{}))
+	if not previous.get("finished",false): return fresh(new_club,season,strengths)
+	for c in OPPONENTS:
+		var row:=row_for(previous,c.id)
+		var n:=int(row.get("played",0))
+		if n<1: continue
+		var original:=int(c.power)
+		var previous_strength:=base_strength(previous,c.id,original)
+		var expected_ppg:=1.38+(original-60)*0.025
+		var actual_ppg:=float(row.points)/float(n)
+		var goal_difference:=float(row.gf-row.ga)/float(n)
+		var improvement:=clampi(roundi((actual_ppg-expected_ppg)*3.2+goal_difference*.7),-4,4)
+		# Mean reversion avoids power drift beyond the club's known baseline.
+		strengths[c.id]=clampi(roundi(lerpf(previous_strength,original,0.3))+improvement,maxi(52,original-8),mini(79,original+8))
+	return fresh(new_club,season,strengths)

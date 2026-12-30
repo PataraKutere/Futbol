@@ -666,6 +666,12 @@ func _ready() -> void:
 		for i in range(11):
 			var p := Player.new()
 			p.setup(side,Vector3(positions[i].x,0.02,positions[i].y*(1 if side==0 else -1)),i==10,numbers[i] if side==0 else [9,7,11,8,10,6,3,4,5,2,1][i],profile if side==0 and i==user_slot else {},club_color if side==0 else enemy_color,own_kit if side==0 else enemy_kit)
+			if side==1 and career_match and match_kind in ["starter","bench"] and Career.session.has("opponent_strength"):
+				# Bounded opponent form affects real ability without changing art,
+				# physics, the controlled profile, or non-career fixtures.
+				var form_adjustment:=clampi(roundi((float(Career.session.opponent_strength)-60.0)*0.32),-3,4)
+				for key in ["pass","shot","defense","dribble"]:
+					p.identity[key]=60+form_adjustment
 			p.stamina_clock_scale=MatchDuration.reference_rate(match_duration_seconds)
 			add_child(p)
 			players.append(p)
@@ -1703,7 +1709,10 @@ func update_carrier(delta: float) -> void:
 			if absf(ball.position.x)>30.0 and ball.linear_velocity.x*signf(ball.position.x)>3.5 and incoming>10.5 and distance>0.64:
 				continue
 			var contact:=distance<=reach
-			if ground_pass_active and pass_awaited and (receiver or release_player==user and p.team==last_pass_side and p!=release_player):
+			# A defending outfield player must meet the same swept receiving-foot
+			# contact envelope as the intended ground recipient. No possession
+			# from broad body proximity alone; genuine legal cuts still work.
+			if ground_pass_active and pass_awaited and (receiver or (not p.is_keeper and p.team!=last_pass_side) or release_player==user and p.team==last_pass_side and p!=release_player):
 				contact=contact and GroundPass.boot_contact(p.position,p.facing,p.velocity,ball.position,ball.linear_velocity,delta)
 			if contact and incoming<=max_incoming and ball.linear_velocity.y<2.0:
 				if not receiver and defer_central_shot_claim(p):
