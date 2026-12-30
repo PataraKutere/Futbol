@@ -999,6 +999,8 @@ func update_carrier(delta: float) -> void:
 		var pace:=flat(carrier.velocity).length()
 		var heading:Vector3=flat(carrier.velocity).normalized() if pace>1.2 else carrier.facing
 		var offset:Vector3=carrier.dribble_offset(heading,pace)
+		if carrier==user and carrier.shield_weight>0:
+			offset=offset.lerp(carrier.shield_axis*0.66,carrier.shield_weight)
 		if carrier==user and feint_time>0:
 			offset=offset.lerp(feint_direction*0.62,clampf(feint_time/0.24,0.0,1.0))
 		# Let the rigid body coast between foot contacts at running speed.
@@ -2519,6 +2521,9 @@ func _physics_process(delta: float) -> void:
 	if restart!="":
 		sounds.set_stoppage(true)
 		sounds.stop_footsteps()
+		for resting in players:
+			if resting!=taker and not resting.is_keeper and resting.stamina<0.22:
+				resting.rest_pose()
 		piece_preview(delta)
 		resume_play(delta)
 		return
@@ -2577,6 +2582,17 @@ func _physics_process(delta: float) -> void:
 				feint_direction=manual.normalized()
 				user.begin_feint(feint_direction)
 		previous_manual=manual
+		var challenger:CharacterBody3D=null
+		if carrier==user and not sprinting and manual.length()<0.45 and flat(user.velocity).length()<2.4:
+			var nearest_sq:=2.25
+			for rival in players:
+				if rival.team==user.team: continue
+				var dist:=flat(rival.position-user.position).length_squared()
+				if dist<nearest_sq:
+					challenger=rival
+					nearest_sq=dist
+		user.protect_from(challenger)
+		if carrier==user or carrier==null or carrier.team!=user.team: user.signal_time=0
 		user.drive(press_direction(manual),sprinting,delta)
 		sounds.footsteps(user.position,user.is_on_floor() and user.jump_height<=0.035 and user.slide_time<=0 and user.dive_time<=0,delta)
 		resolve_header(user)
@@ -2646,6 +2662,7 @@ func _physics_process(delta: float) -> void:
 				elif carrier.team==0:
 					request=1.25
 					through_request=false
+					user.ask_ball(through_request)
 					notice="Pas istedin"
 					notice_time=1.0
 			"MÜDAHALE","KAY":
@@ -2660,6 +2677,7 @@ func _physics_process(delta: float) -> void:
 				if carrier!=null and carrier!=user and carrier.team==0:
 					request=1.25
 					through_request=action=="ARA PAS"
+					user.ask_ball(through_request)
 					notice="Pas istedin"
 					notice_time=1
 				elif not defense_active():

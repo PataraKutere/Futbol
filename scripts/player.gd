@@ -341,7 +341,36 @@ func tackle_contact()->void:
 		knees[kick_leg].rotation.x=-0.28
 	sync_skin()
 
+var shield_axis:=Vector3.ZERO
+var shield_weight:=0.0
+var signal_time:=0.0
+var signal_run:=false
+
+func protect_from(opponent:CharacterBody3D)->void:
+	shield_axis=Vector3.ZERO
+	shield_weight=0.0
+	if opponent==null or is_keeper or charge_pose>0 or anim_bridge.active!=AnimBridge.Action.LOCOMOTION: return
+	var away:=position-opponent.position
+	away.y=0
+	if away.length_squared()<0.01 or away.length_squared()>2.25: return
+	if facing.dot(away.normalized())< -0.35: return
+	shield_axis=away.normalized()
+	var advantage:float=skill("physical")-opponent.skill("physical")+rig.scale.y-opponent.rig.scale.y
+	shield_weight=clampf(0.68+advantage,0.35,1.0)*smoothstep(-0.1,0.85,facing.dot(shield_axis))
+
+func ask_ball(run:bool)->void:
+	signal_run=run
+	signal_time=0.68
+
+func rest_pose()->void:
+	upper_balance=Vector3(-0.61,0,0)
+	for j in range(2):
+		arms[j].rotation=Vector3(-0.42,0,(2*j-1)*0.12)
+		elbows[j].rotation.x=0.38
+	sync_skin()
+
 func lost_control()->void:
+	protect_from(null)
 	charge_pose=0.0
 	anim_bridge.possession_lost()
 
@@ -351,6 +380,8 @@ func blocked_kick()->void:
 		anim_bridge.clear()
 
 func clear_tackle() -> void:
+	protect_from(null)
+	signal_time=0
 	charge_pose=0.0
 	kick_time=0.0
 	technique=""
@@ -411,7 +442,10 @@ func begin_receive(incoming:Vector3,softness:float,technique_name:String="instep
 
 func begin_feint(direction:Vector3) -> void:
 	var side:=direction.dot(facing.cross(Vector3.UP))
-	anim_bridge.trigger(AnimBridge.Action.FEINT,0.24,0.8,side)
+	var kind:="body_feint"
+	if direction.dot(facing)<-0.35: kind="chop_cut"
+	elif velocity.length()>5.2: kind="step_over"
+	anim_bridge.trigger(AnimBridge.Action.FEINT,0.24,0.8,1.0 if side>=0 else -1.0,kind)
 
 func begin_kick(power: float, contact_distance:float=0.70,kind:String="shot",style:String="",cross:bool=false) -> void:
 	var length:=lerpf(0.20,0.28,power) if kind=="pass" else lerpf(0.27,0.42,power)
@@ -602,9 +636,18 @@ func animate(delta: float, pace: float) -> void:
 		pose_receive_contact((1.0-smoothstep(0.0,1.0,anim_bridge.progress()))*anim_bridge.blend)
 	elif anim_bridge.active==AnimBridge.Action.FEINT:
 		var w:=sin(anim_bridge.progress()*PI)
-		rig.rotation.z+=anim_bridge.side*0.19*w
-		legs[kick_leg].rotation.z+=anim_bridge.side*0.25*w
-		arms[1-kick_leg].rotation.z-=anim_bridge.side*0.45*w
+		var side:float=anim_bridge.side
+		var foot:=1 if side>0 else 0
+		match anim_bridge.technique:
+			"step_over":
+				pose_leg(foot,0.32*w,0.18*w,-side*0.26*sin(TAU*anim_bridge.progress()))
+			"chop_cut":
+				pose_leg(1-foot,0.21*w,0.09*w,side*0.24*w)
+				ankles[1-foot].rotation.y=side*0.88*w
+			_:
+				upper_balance.z=side*0.36*w
+				legs[foot].rotation.z+=side*0.25*w
+		arms[1-foot].rotation.z=-side*0.78*w
 	elif header_time>0.0 and not is_keeper and anim_bridge.active==AnimBridge.Action.HEADER:
 		var t:=HEADER_DURATION-header_time
 		var arc:=sin(PI*clampf(t/HEADER_DURATION,0.0,1.0))
@@ -620,6 +663,17 @@ func animate(delta: float, pace: float) -> void:
 	elif charge_pose>0.02 and not is_keeper and pace<3.5 and anim_bridge.active==AnimBridge.Action.LOCOMOTION:
 		legs[kick_leg].rotation.x=lerpf(legs[kick_leg].rotation.x,-0.52,charge_pose*0.8)
 		knees[kick_leg].rotation.x=lerpf(knees[kick_leg].rotation.x,-0.55,charge_pose)
+	signal_time=maxf(0,signal_time-delta)
+	if anim_bridge.active==AnimBridge.Action.LOCOMOTION and not is_keeper and charge_pose<=0.02:
+		if shield_weight>0:
+			var side:=1 if shield_axis.dot(facing.cross(Vector3.UP))>=-0.05 else -1
+			upper_balance=Vector3(-0.22,side*0.55,side*0.16)*shield_weight
+			arms[0 if side>0 else 1].rotation.z=-side*1.08*shield_weight
+		elif signal_time>0:
+			var w:=sin(PI*signal_time/0.68)
+			arms[1].rotation.x=lerpf(arms[1].rotation.x,1.52 if signal_run else 0.76,w)
+			arms[1].rotation.z=lerpf(arms[1].rotation.z,0.44 if signal_run else 1.12,w)
+			elbows[1].rotation.x=lerpf(elbows[1].rotation.x,0.08 if signal_run else 0.65,w)
 	sync_skin()
 
 func drive(direction: Vector3, sprint: bool, delta: float) -> void:
@@ -660,8 +714,9 @@ func drive(direction: Vector3, sprint: bool, delta: float) -> void:
 	move_and_slide()
 	position.x = clampf(position.x,-34.5,34.5)
 	position.z = clampf(position.z,-53,53)
-	if d.length() > 0.12:
-		var angle := atan2(-d.x,-d.z)
+	var look:=shield_axis if shield_axis!=Vector3.ZERO else d
+	if look.length() > 0.12:
+		var angle := atan2(-look.x,-look.z)
 		var turn:float=wrapf(angle-rig.rotation.y,-PI,PI)
 		turn_lean=lerpf(turn_lean,clampf(-turn*0.11,-0.18,0.18),minf(1,delta*9))
 		rig.rotation.y=rotate_toward(rig.rotation.y,angle,delta*(1.0-0.16*dribble_weight)*lerpf(13.0,8.5,clampf(horizontal.length()/7.4,0,1)))
