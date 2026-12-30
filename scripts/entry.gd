@@ -19,7 +19,7 @@ func _ready()->void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var list:=VBoxContainer.new()
 	center.add_child(list)
-	list.add_theme_constant_override("separation",16)
+	list.add_theme_constant_override("separation",12)
 	var title:=Label.new()
 	title.text="FUTBOL    /    Kariyer seç"
 	title.add_theme_font_size_override("font_size",32)
@@ -36,7 +36,7 @@ func _ready()->void:
 		list.add_child(row)
 		var data:=Profile.load_saved(slot_path(Profile.FILE,i))
 		var play:=Button.new()
-		play.custom_minimum_size=Vector2(470,68)
+		play.custom_minimum_size=Vector2(470,62)
 		play.add_theme_font_size_override("font_size",21)
 		play.text="%02d    %s"%[i,"Sıfırdan başla" if data.is_empty() else data.first+" "+data.last+"   •   Devam et"]
 		play.clip_text=true
@@ -77,6 +77,30 @@ func _ready()->void:
 			status.text="Kontrol ayarı kaydedilemedi."
 		else:
 			status.text=""
+	)
+	var feel_row:=HBoxContainer.new()
+	feel_row.add_theme_constant_override("separation",14)
+	list.add_child(feel_row)
+	var feel_title:=Label.new()
+	feel_title.text="Oynanış hissi"
+	feel_title.add_theme_font_size_override("font_size",18)
+	feel_row.add_child(feel_title)
+	var selected:=OptionButton.new()
+	selected.name="FeelPreset"
+	selected.custom_minimum_size=Vector2(190,40)
+	selected.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	for preset in ControlPreferences.PRESETS:
+		selected.add_item(preset)
+	selected.select(ControlPreferences.PRESETS.find(ControlPreferences.get_preset()))
+	feel_row.add_child(selected)
+	var explanation:=Label.new()
+	explanation.text="Kamera ve tuş geri bildirimi"
+	explanation.add_theme_color_override("font_color",Color("#a8d2d1"))
+	explanation.add_theme_font_size_override("font_size",14)
+	list.add_child(explanation)
+	selected.item_selected.connect(func(index:int):
+		var result:=ControlPreferences.set_preset(ControlPreferences.PRESETS[index])
+		status.text="Kontrol ayarı kaydedilemedi." if result!=OK else ""
 	)
 	list.add_child(status)
 

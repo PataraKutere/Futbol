@@ -50,6 +50,13 @@ var queued_action := ""
 var queued_time := 0.0
 var queued_power := 0.5
 var queued_direction := Vector3.ZERO
+# Cosmetic live-event metadata only; never used by physics, AI or career scoring.
+var shot_summary:Dictionary={}
+var active_shot:Dictionary={}
+var shot_serial:=0
+var shot_post_contact:=false
+var critical_atmosphere:=0.0
+var wear_update_at:=0.0
 var match_shots: Array[int]=[0,0]
 var last_long_shot:Array[float]=[-100.0,-100.0]
 var match_passes: Array[int]=[0,0]
@@ -234,7 +241,11 @@ func _ready() -> void:
 	ball.max_contacts_reported=4
 	ball.contact_monitor=true
 	ball.body_entered.connect(func(body:Node):
-		if body.is_in_group("goal_frame"): sounds.play("post")
+		if body.is_in_group("goal_frame"):
+			sounds.play("post")
+			if not active_shot.is_empty():
+				shot_post_contact=true
+				publish_shot_result("post",false)
 	)
 	referee=Player.new()
 	referee.setup(0,Vector3(7,0,0),false,0)
@@ -325,6 +336,8 @@ func _ready() -> void:
 	camera.look_at(user.position+Vector3(0,0,-3.5))
 
 func reset_ball(at: Vector3) -> void:
+	active_shot.clear()
+	shot_post_contact=false
 	keeper_contact_latched.assign([false,false])
 	jam_time=0
 	ball.position = at
@@ -394,6 +407,8 @@ func resolve_header(p:CharacterBody3D) -> bool:
 	receive_window=0.0
 	keeper_contact_latched.assign([false,false])
 	ball.strike(direction,impact_speed,lerpf(0.6,-1.5,contact_quality),0.0)
+	if shot:
+		capture_shot(p,direction*impact_speed+Vector3.UP*lerpf(0.6,-1.5,contact_quality),0.0,"KAFA")
 	last_touch=p.team
 	touch_delay=0.28
 	cooldown=0.25
@@ -442,6 +457,10 @@ func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, cur
 		match_shots[p.team]+=1
 	keeper_contact_latched.assign([false,false])
 	ball.strike(d,clampf(strength,Tuning.KICK_MIN_SPEED,Tuning.KICK_MAX_SPEED),loft,curl)
+	if kind=="shot":
+		# The recorded vector is the exact requested impulse velocity after the same
+		# engine speed/spin caps; no guessing from a power-slider percentage.
+		capture_shot(p,d*clampf(strength,Tuning.KICK_MIN_SPEED,Tuning.KICK_MAX_SPEED)+Vector3.UP*loft,curl,shot_style_for(p))
 	p.begin_kick(clampf(strength/Tuning.KICK_MAX_SPEED,0,1),flat(p.position-ball.position).length(),kind,queued_style if p==user else "")
 	sounds.play("shot" if kind=="shot" else "pass")
 	if p==user: impact=1.0 if kind=="shot" else 0.42
@@ -1233,6 +1252,8 @@ func keeper_step(p: CharacterBody3D, side: float, dt: float) -> void:
 			ball.strike(flat(outgoing),flat(outgoing).length(),outgoing.y)
 			diag_inc("keeper_parries",p.team)
 		last_touch=p.team
+		if not active_shot.is_empty() and int(active_shot.team)!=p.team:
+			publish_shot_result("save")
 		if career_match:
 			if user_shot_pending and absf(goal.x)<3.55 and goal.y<2.33:
 				career_stats.on_target+=1
@@ -1471,6 +1492,10 @@ func snapshot(p: CharacterBody3D) -> void:
 		diag_inc("offside_flagged_players",p.team,flagged.size())
 
 func stop_play(kind:String, team:int, location:Vector3) -> void:
+	# Goal/goal-line/keeper events are classified at their authoritative hooks.
+	# Any remaining shot at a whistle is interrupted, not falsely counted as a miss.
+	if not active_shot.is_empty():
+		finish_shot_contact("interrupted")
 	sounds.set_stoppage(true)
 	if kind in ["Ofsayt","Serbest vuruş","Santra","Penaltı"]: sounds.play("whistle")
 	if career_match:
@@ -1666,6 +1691,8 @@ func boundary() -> void:
 		diag_inc("goal_line_cross",last_touch)
 		var attack:=0 if b.z<0 else 1
 		if absf(b.x)<3.55 and b.y<2.33 and b.y>0:
+			if not active_shot.is_empty() and int(active_shot.team)==attack:
+				publish_shot_result("goal")
 			if career_match and attack==0 and on_field:
 				if user_shot_pending: career_stats.on_target+=1
 				if last_kicker==user:
@@ -1684,12 +1711,15 @@ func boundary() -> void:
 			stop_play("Santra",1-attack,Vector3.ZERO)
 			controls.status="GOL! • "+controls.status
 		elif last_touch!=attack:
+			finish_shot_contact("corner")
 			diag_inc("corner_awarded",attack)
 			stop_play("Korner",attack,Vector3(33.9 if b.x>=0 else -33.9,0,signf(b.z)*52.4))
 		else:
+			finish_shot_contact("miss")
 			diag_inc("goal_kick_awarded",1-attack)
 			stop_play("Aut",1-attack,Vector3(0,0,signf(b.z)*47))
 	elif absf(b.x)>HALF_X+Football.RADIUS:
+		finish_shot_contact("throw")
 		diag_inc("touchline_cross",last_touch)
 		diag_inc("throw_awarded",1-last_touch)
 		stop_play("Taç",1-last_touch,Vector3(signf(b.x)*34,0,clampf(b.z,-52,52)))
@@ -1776,6 +1806,54 @@ func enter_from_bench() -> void:
 	notice="Oyuna girdin! Kendini göster."
 	notice_time=4
 
+func shot_style_for(p:CharacterBody3D)->String:
+	if restart=="Penaltı": return "PENALTI"
+	if restart in ["Korner","Serbest vuruş","Ofsayt"] and piece_engaged: return piece_style
+	if p==user and queued_action=="ŞUT" and queued_style!="": return queued_style
+	return "NORMAL"
+
+func capture_shot(p:CharacterBody3D, velocity:Vector3, curl:float, style:String)->void:
+	shot_serial+=1
+	shot_post_contact=false
+	var direction:=Vector3.FORWARD if p.team==0 else Vector3.BACK
+	var goal_center:=Vector3(0,0,direction.z*HALF_Z)
+	var to_goal:=flat(goal_center-ball.position)
+	var distance:=to_goal.length()
+	var angle:=clampf(to_goal.normalized().dot(direction),0.0,1.0)
+	# Geometric, uncalibrated shot-quality indicator. Not a measured probability
+	# or external data model. Never feeds career XP, scores or ball behavior.
+	var quality:=clampf(0.62*exp(-distance/15.0)*angle*angle,0.005,0.70)
+	active_shot={"serial":shot_serial,"clock":clock,"team":p.team,"distance_m":distance,
+		"speed_kmh":velocity.limit_length(Football.MAX_SPEED).length()*3.6,
+		"spin":clampf(curl,-Tuning.BALL_SPIN_MAX,Tuning.BALL_SPIN_MAX),"style":style,"quality":quality}
+
+func publish_shot_result(result:String, retire:bool=true)->void:
+	if active_shot.is_empty(): return
+	shot_summary=active_shot.duplicate(true)
+	shot_summary["result"]=result
+	if retire:
+		active_shot.clear()
+		shot_post_contact=false
+
+func finish_shot_contact(result:String)->void:
+	if not active_shot.is_empty():
+		publish_shot_result("post" if shot_post_contact else result)
+
+func update_match_atmosphere()->void:
+	# 200s is the 75th in-game minute (90 min / 240 s compressed time).
+	# Gentle ramp, no extra emitters, camera shake or gameplay impact.
+	critical_atmosphere=0.0
+	if not finished and clock>=200.0 and absi(int(score[0])-int(score[1]))<=1:
+		critical_atmosphere=lerpf(0.30,0.85,smoothstep(200.0,240.0,clock))
+	sounds.set_critical(critical_atmosphere)
+
+func update_kit_wear()->void:
+	# Match duration and the actual athlete stamina determine moisture. The game
+	# currently has no weather state, so no synthetic rain claim or physics change.
+	for athlete in players:
+		if is_instance_valid(athlete):
+			athlete.set_match_wear(clock,athlete.stamina)
+
 func expected_goal(p:CharacterBody3D) -> float:
 	var delta:=flat(Vector3(0,0,-52.5)-p.position)
 	var distance:=delta.length()
@@ -1784,6 +1862,8 @@ func expected_goal(p:CharacterBody3D) -> float:
 	return clampf(0.62*exp(-distance/15.0)*center_angle*center_angle*(0.55+0.45*pressure),0.005,0.70)
 
 func record_kick(p:CharacterBody3D,kind:String) -> void:
+	# A new actual football contact ends the previous attempt.
+	finish_shot_contact("control")
 	if not career_match:
 		return
 	if pass_pending:
@@ -1813,6 +1893,8 @@ func record_kick(p:CharacterBody3D,kind:String) -> void:
 			if pressured_pending: career_stats.pressured_passes=int(career_stats.get("pressured_passes",0))+1
 
 func record_control(previous:CharacterBody3D) -> void:
+	if is_instance_valid(carrier) and carrier!=previous and not active_shot.is_empty():
+		finish_shot_contact("blocked" if carrier.team!=int(active_shot.team) and not carrier.is_keeper else "control")
 	if not career_match or not on_field or carrier==null or carrier==previous:
 		return
 	if pass_pending:
@@ -1941,6 +2023,8 @@ func restore_match() -> void:
 	for index in d.get("flagged",[]):
 		var player:=resume_player(int(index))
 		if player!=null: flagged.append(player)
+	update_kit_wear()
+	wear_update_at=clock+1.0
 	Career.session.erase("resume")
 
 func resume_player(index:int) -> CharacterBody3D:
@@ -1964,6 +2048,7 @@ func reckless_rear_contact(aggressor:CharacterBody3D,victim:CharacterBody3D,ball
 	return aggressor.team!=victim.team and aggressor.slide_time<=0 and flat(aggressor.position-victim.position).length()<Balance.FOUL_CONTACT_RADIUS and flat(aggressor.velocity).length()>Balance.FOUL_RUN_SPEED and flat(aggressor.velocity-victim.velocity).dot(victim.facing)>Balance.FOUL_RELATIVE_CLOSING and flat(aggressor.position-ball_point).length()>Balance.FOUL_BALL_DISTANCE and flat(aggressor.velocity).normalized().dot(victim.facing)>0.65 and flat(aggressor.position-victim.position).normalized().dot(victim.facing)<Balance.FOUL_REAR_DOT
 
 func _physics_process(delta: float) -> void:
+	update_match_atmosphere()
 	if finished:
 		sounds.set_stoppage(true)
 		sounds.stop_footsteps()
@@ -1975,6 +2060,9 @@ func _physics_process(delta: float) -> void:
 		if controls.actions.has("RESET") or controls.actions.has("PAS"):
 			score = [0,0]
 			clock = 0
+			shot_summary.clear()
+			active_shot.clear()
+			wear_update_at=0.0
 			half=false
 			finished = false
 			stop_play("Santra",0,Vector3.ZERO)
@@ -1988,6 +2076,11 @@ func _physics_process(delta: float) -> void:
 		return
 	sounds.set_stoppage(false)
 	clock += delta
+	if clock>=wear_update_at:
+		update_kit_wear()
+		wear_update_at=clock+1.0
+	if not active_shot.is_empty() and clock-float(active_shot.clock)>8.0:
+		finish_shot_contact("control")
 	if is_instance_valid(landing_indicator): landing_indicator.update_ball(ball,delta)
 	if career_match:
 		if not on_field and clock>=sub_at+clampf(float(score[0]-score[1])*8.0,-16.0,16.0):
@@ -2066,6 +2159,8 @@ func _physics_process(delta: float) -> void:
 					continue
 				if user.is_keeper and ball.position.y<2.3 and flat(ball.position-user.position).length()<1.6*user.skill("defense") and ball.linear_velocity.z>2.0:
 					ball.strike(Vector3(axis.x*0.4,0,-1),12,2.5)
+					if not active_shot.is_empty() and int(active_shot.team)!=user.team:
+						publish_shot_result("save")
 					user.save_height=ball.position.y
 					user.save_time=0.38
 					user.save_side=signf(ball.position.x-user.position.x)
@@ -2123,6 +2218,8 @@ func _physics_process(delta: float) -> void:
 	controls.possession = "Top sende" if carrier==user else ("Takımında" if is_instance_valid(carrier) and carrier.team==0 else ("Rakipte" if is_instance_valid(carrier) else "Boş top"))
 	if remaining==0:
 		finished = true
+		finish_shot_contact("interrupted")
+		update_match_atmosphere()
 		controls.status = "Maç bitti • PAS veya R: yeniden"
 		if career_match:
 			complete_career()
@@ -2161,7 +2258,7 @@ func camera_step(dt:float) -> void:
 		aim.y+=clampf(ball.position.y-0.15,0,6)*0.48
 	impact=move_toward(impact,0,dt*6.0)
 	camera.v_offset=0.045*impact*sin(impact*PI*2.0)
-	var blend:=1.0 if previous_mode!=mode else 1.0-exp(-dt*7)
+	var blend:=1.0 if previous_mode!=mode else 1.0-exp(-dt*controls.camera_response_rate)
 	previous_mode=mode
 	focus=focus.lerp(aim,blend)
 	camera.position=camera.position.lerp(center+offset,blend)

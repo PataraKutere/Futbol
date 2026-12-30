@@ -210,6 +210,12 @@ func render() -> void:
 			label(right,"Penaltılar (simüle): %d-%d" % [penalties[0],penalties[1]],16)
 		if int(d.last.get("wages",0))+int(d.last.get("bonus",0))>0:
 			label(right,"Maaş ₺%d • Prim ₺%d" % [d.last.get("wages",0),d.last.get("bonus",0)],16,Color("#72eac3"))
+		var microcard:Dictionary=d.last.get("microcard",{})
+		if not microcard.is_empty():
+			var reaction:=panel(right)
+			label(reaction,"MAÇ SONU • "+str(microcard.source),18,Color("#72eac3"))
+			label(reaction,str(microcard.context),15,Color("#adc5cd"))
+			label(reaction,str(microcard.text),16)
 	if d.stage=="professional":
 		var competitions:=panel(content)
 		label(competitions,"KUPALAR VE MİLLİ TAKIM",24)
@@ -296,6 +302,11 @@ func render() -> void:
 		label(journey,"Karar günlüğü",19)
 		for entry in d.story_history.slice(-4):
 			label(journey,str(entry.text),16,Color("#adc5cd"))
+	if d.press_history.size()>1:
+		label(journey,"Önceki maçlardan",19)
+		for entry in d.press_history.slice(maxi(0,d.press_history.size()-4),d.press_history.size()-1):
+			label(journey,str(entry.source)+" • "+str(entry.context),15,Color("#adc5cd"))
+			label(journey,str(entry.text),16)
 	var training_panel:=panel(content)
 	label(training_panel,"FUTBOLCU GELİŞİMİ   •   %d puan" % d.skill_points,24)
 	label(training_panel,"Maç performansından kazandığın puanları özelliklerine dağıt. Üç anlamlı maçtaki istikrarlı performans da özellik gelişimi sağlar.",17,Color("#adc5cd"))

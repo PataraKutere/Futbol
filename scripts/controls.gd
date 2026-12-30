@@ -27,6 +27,14 @@ var piece_active_last:=false
 var down_touch_ids:Dictionary={}
 var blocked_touch_ids:Dictionary={}
 var button_scale:=1.0
+var feel_preset:="Dengeli"
+var camera_response_rate:=7.0
+var press_visual:Dictionary={}
+var critical_visual:=0.0
+var last_summary:Dictionary={}
+var summary_title:=""
+var summary_age:=100.0
+
 
 var action_boxes:Dictionary={}
 
@@ -90,6 +98,8 @@ func pressing() -> bool:
 
 func _ready() -> void:
 	button_scale=ControlPreferences.button_scale()
+	feel_preset=ControlPreferences.get_preset()
+	camera_response_rate=ControlPreferences.camera_response(feel_preset)
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -121,6 +131,7 @@ func _process(dt: float) -> void:
 	if is_piece and piece_fire_id!=-1:
 		set_piece_power=minf(1.0,set_piece_power+dt*0.8)
 		game.set_piece_power(set_piece_power)
+	update_presentation(dt)
 	if telemetry_enabled:
 		var now := Time.get_ticks_usec()
 		if telemetry_last_tick>0:
@@ -474,6 +485,7 @@ func ball_indicator() -> void:
 	draw_colored_polygon(PackedVector2Array([at+direction*10,at-direction*9+cross*6,at-direction*9-cross*6]),Color("#ffdd75"))
 
 func _draw() -> void:
+	draw_critical_tint()
 	ball_indicator()
 	var mint:=Color("#6df1ca")
 	var navy:=Color("081727df")
@@ -490,7 +502,8 @@ func _draw() -> void:
 			var context_action := action_for(k)
 			var active:=fingers.values().has(context_action)
 			var strong:bool=k=="ŞUT"
-			var scale_factor:=button_scale*(0.94 if active else 1.0)
+			var press_factor:=float(press_visual.get(k,1.0)) if feel_preset=="Akıcı" else (ControlPreferences.press_scale(feel_preset) if active else 1.0)
+			var scale_factor:=button_scale*press_factor
 			var button_size:=Vector2(104,96)*scale_factor if strong else Vector2(94,90)*scale_factor
 			draw_glass(Rect2(center-button_size*0.5,button_size),active,strong)
 			if (strong and shot_finger!=-1) or (k=="ARA PAS" and cross_id!=-1):
@@ -550,6 +563,100 @@ func _draw() -> void:
 		label_at(toast_text.left(44),at,17)
 	if game and not piece_active():
 		radar()
+	if not piece_active():
+		draw_shot_summary(mid)
+
+## Presentation-only response. "Dengeli" retains original immediate 0.94
+## press transform; Akıcı smooths it, Sert has firmer immediate visual feedback.
+func update_presentation(dt:float)->void:
+	for k in btns:
+		var active:=fingers.values().has(action_for(k))
+		var target:=ControlPreferences.press_scale(feel_preset) if active else 1.0
+		if feel_preset=="Akıcı":
+			press_visual[k]=lerpf(float(press_visual.get(k,1.0)),target,1.0-exp(-dt*15.0))
+		else:
+			press_visual[k]=target
+	critical_visual=lerpf(critical_visual,critical_tint_strength(),1.0-exp(-dt*3.0))
+	summary_age+=dt
+	if is_instance_valid(game) and "shot_summary" in game:
+		var data:Variant=game.shot_summary
+		if data is Dictionary and not data.is_empty() and data.has("serial"):
+			var changed:bool=last_summary.is_empty() or data.get("serial")!=last_summary.get("serial") or data.get("result")!=last_summary.get("result")
+			if changed:
+				last_summary=data.duplicate(true)
+				summary_age=0.0
+				summary_title=shot_result_title(str(data.get("result","")))
+
+func critical_tint_strength()->float:
+	if not is_instance_valid(game) or not ("critical_atmosphere" in game):
+		return 0.0
+	if game.finished or game.clock<200.0 or absi(int(game.score[0])-int(game.score[1]))>1:
+		return 0.0
+	return clampf(float(game.critical_atmosphere),0.0,1.0)
+
+func draw_critical_tint()->void:
+	if critical_visual<0.005: return
+	# A subtle four-edge gradient; the central playable field stays untouched.
+	var strength:=Color(0.30,0.12,0.06,critical_visual*0.15)
+	var clear:=Color(0.30,0.12,0.06,0.0)
+	var w:=size.x
+	var h:=size.y
+	var d:=minf(30.0,h*0.05)
+	for quad in [
+		[Vector2(0,0),Vector2(w,0),Vector2(w,d),Vector2(0,d)],
+		[Vector2(w,h),Vector2(0,h),Vector2(0,h-d),Vector2(w,h-d)],
+		[Vector2(0,h),Vector2(0,0),Vector2(d,0),Vector2(d,h)],
+		[Vector2(w,0),Vector2(w,h),Vector2(w-d,h),Vector2(w-d,0)]
+	]:
+		draw_polygon(PackedVector2Array(quad),PackedColorArray([strength,strength,clear,clear]))
+
+func shot_result_title(result:String)->String:
+	# Turkish uppercase I/i conversion differs between system locales.
+	var key:=result.to_lower().replace("ı","i").replace("ş","s").replace("ü","u")
+	match key:
+		"goal","gol": return "GOL • ŞUT ÖZETİ"
+		"save","saved","kurtaris": return "KURTARIŞ • ŞUT ÖZETİ"
+		"post","direk": return "DİREK • ŞUT ÖZETİ"
+		"miss","off_target","out","aut","disari": return "AUT • ŞUT ÖZETİ"
+		"blocked","blok": return "BLOK • ŞUT ÖZETİ"
+		"control","top kontrolu": return "TOP KONTROLÜ • ŞUT ÖZETİ"
+		"corner": return "KORNER • ŞUT ÖZETİ"
+		"throw": return "TAÇ • ŞUT ÖZETİ"
+		"interrupted": return "OYUN DURDU • ŞUT ÖZETİ"
+	return "SON ŞUT • ÖZET"
+
+func summary_lines(data:Dictionary)->PackedStringArray:
+	if data.is_empty(): return PackedStringArray()
+	var speed:=maxf(0,float(data.get("speed_kmh",0)))
+	var distance:=maxf(0,float(data.get("distance_m",0)))
+	var spin:=float(data.get("spin",0))
+	var technique:=str(data.get("style","")).strip_edges()
+	if technique=="": technique="Normal"
+	var curve:="Falso yok" if absf(spin)<0.15 else "Falso %+.1f"%spin
+	var quality_text:="xG benzeri tahmin: —"
+	if data.has("quality") and (data.quality is float or data.quality is int):
+		quality_text="xG benzeri tahmin ≈ %.2f (geometri)"%clampf(float(data.quality),0.0,1.0)
+	var team:="Mavi" if int(data.get("team",0))==0 else "Kırmızı"
+	return PackedStringArray([
+		"%s • %.1f m • %.0f km/sa (%.0f mph)"%[team,distance,speed,speed/1.609344],
+		"%s • %s"%[technique.left(18),curve],
+		quality_text])
+
+func draw_shot_summary(mid:Vector2)->void:
+	if last_summary.is_empty(): return
+	var is_goal:=summary_title.begins_with("GOL")
+	var duration:=5.5 if is_goal else 3.8
+	if summary_age>=duration: return
+	var lines:=summary_lines(last_summary)
+	if lines.is_empty(): return
+	var at:=mid+Vector2(0,119)
+	var rect:=Rect2(at-Vector2(210,21),Vector2(420,97))
+	panel(rect,Color("#0b202ee8"))
+	var accent:=Color("#6df1ca") if int(last_summary.get("team",0))==0 else Color("#ff9d9d")
+	draw_rect(Rect2(rect.position,Vector2(4,rect.size.y)),accent)
+	label_at(summary_title,at,17,accent)
+	for i in range(lines.size()):
+		label_at(lines[i],at+Vector2(0,23+i*20),14 if i==2 else 16,Color("#d9ebe9") if i==2 else Color.WHITE)
 
 func power_color(power:float,cancelled:bool=false) -> Color:
 	if cancelled: return Color("#ff7979")

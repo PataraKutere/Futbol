@@ -33,6 +33,7 @@ var duck_now:=0.0
 var duck_hold:=0.0
 var stoppage:=false
 var crowd_level:=CROWD_NORMAL
+var critical_level:=0.0
 var cue_cooldowns:Dictionary={}
 var cue_count:Dictionary={}
 var base_gains:Dictionary={"pass":-8.0,"shot":-8.0,"post":-8.0,"whistle":-15.0,"crowd":CROWD_NORMAL,"gasp":-8.0,"cheer":-8.0,"breath":-80.0}
@@ -273,7 +274,7 @@ func update_mix(delta:float) -> void:
 	var target:=DUCK_DB if duck_hold>0.0 else 0.0
 	# Smooth attack and release, no sudden mutes or global master-volume changes.
 	duck_now=move_toward(duck_now,target,delta*(65.0 if target<duck_now else 12.0))
-	var crowd_target:=CROWD_STOPPED if stoppage else (CROWD_PRESSURE if loud else CROWD_NORMAL)
+	var crowd_target:=CROWD_STOPPED if stoppage else minf(-9.0,(CROWD_PRESSURE if loud else CROWD_NORMAL)+critical_level*2.8)
 	crowd_level=move_toward(crowd_level,crowd_target,delta*9.0)
 	for key in base_gains:
 		if not voices.has(key):
@@ -371,6 +372,9 @@ func fatigue(stamina:float,pace:float,dt:float) -> void:
 			breath_delay=lerpf(2.5,0.95,tired)*randf_range(0.85,1.15)
 			voices.breath.pitch_scale=randf_range(0.93,1.07)
 			play("breath")
+
+func set_critical(amount:float)->void:
+	critical_level=clampf(amount,0.0,1.0)
 
 var loud:=false
 func pressure(active:bool) -> void:

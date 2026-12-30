@@ -4,6 +4,8 @@ const FILE:="user://control_preferences.cfg"
 const MIN_PERCENT:=85
 const MAX_PERCENT:=115
 const DEFAULT_PERCENT:=100
+const PRESETS:Array[String]=["Akıcı","Dengeli","Sert"]
+const DEFAULT_PRESET:="Dengeli"
 
 static func get_percent(path:String=FILE)->int:
 	var options:=ConfigFile.new()
@@ -16,11 +18,40 @@ static func get_percent(path:String=FILE)->int:
 
 static func set_percent(value:int,path:String=FILE)->Error:
 	var options:=ConfigFile.new()
+	options.load(path)
 	options.set_value("touch","button_size_percent",clampi(value,MIN_PERCENT,MAX_PERCENT))
 	return options.save(path)
 
 static func button_scale(path:String=FILE)->float:
 	return float(get_percent(path))/100.0
+
+static func get_preset(path:String=FILE)->String:
+	var options:=ConfigFile.new()
+	if options.load(path)!=OK:
+		return DEFAULT_PRESET
+	var candidate:=str(options.get_value("presentation","feel",DEFAULT_PRESET))
+	return candidate if candidate in PRESETS else DEFAULT_PRESET
+
+static func set_preset(preset:String,path:String=FILE)->Error:
+	if preset not in PRESETS:
+		return ERR_INVALID_PARAMETER
+	var options:=ConfigFile.new()
+	options.load(path)
+	options.set_value("presentation","feel",preset)
+	return options.save(path)
+
+## Camera response only. Values intentionally do not touch any football physics.
+static func camera_response(preset:String=DEFAULT_PRESET)->float:
+	match preset:
+		"Akıcı": return 5.4
+		"Sert": return 9.4
+	return 7.0
+
+static func press_scale(preset:String=DEFAULT_PRESET)->float:
+	match preset:
+		"Akıcı": return 0.97
+		"Sert": return 0.91
+	return 0.94
 
 static func version_label()->String:
 	return "Sürüm "+str(ProjectSettings.get_setting("application/config/version",""))

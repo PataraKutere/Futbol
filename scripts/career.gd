@@ -3,6 +3,7 @@ extends RefCounted
 const FILE:="user://career_v1.json"
 const SAVE_VERSION:=3
 const GROWTH_MATCHES:=3
+const MICROCARD_HISTORY:=12
 const League=preload("res://scripts/league.gd")
 const Profile=preload("res://scripts/profile.gd")
 const Competitions=preload("res://scripts/competitions.gd")
@@ -22,7 +23,7 @@ static var session:Dictionary={}
 static var save_path:=FILE
 
 static func fresh() -> Dictionary:
-	return {"save_version":SAVE_VERSION,"story_pending":{},"story_history":[],"story_tactic":"","composure":50,"injury_risk":0.0,"injury_weeks":0,"rested_matches":0,"growth_window":[],"milestones":[],"coach_feedback":"","stage":"academy","club":"","trial_count":0,"trial_sum":0.0,"trial_engaged":0,"academy_matches":0,
+	return {"save_version":SAVE_VERSION,"press_history":[],"story_pending":{},"story_history":[],"story_tactic":"","composure":50,"injury_risk":0.0,"injury_weeks":0,"rested_matches":0,"growth_window":[],"milestones":[],"coach_feedback":"","stage":"academy","club":"","trial_count":0,"trial_sum":0.0,"trial_engaged":0,"academy_matches":0,
 		"trust":45,"matches":0,"starts":0,"sub_apps":0,"goals":0,"assists":0,"rating_sum":0.0,
 		"contract":{},"last":{},"level":1,"xp":0,"skill_points":0,"training":{},"league":{},"previous_season":{},"wallet":0,"earnings":0,"season_form":{},"negotiations":{},"transfers":[],"club_cup":{},"national":{},"national_caps":0,"national_goals":0,"national_assists":0,"trophies":[],"message":"Bir akademi seç ve sahada kendini göster."}
 
@@ -84,6 +85,13 @@ static func load_saved(path:String=FILE) -> Dictionary:
 		if entry is Dictionary and entry.get("text",null) is String:
 			story_entries.append(entry)
 	d.story_history=story_entries.slice(-24)
+	d.press_history=clean_microcards(d.press_history)
+	if d.last.has("microcard"):
+		var card:Dictionary=clean_microcard(d.last.microcard)
+		if card.is_empty():
+			d.last.erase("microcard")
+		else:
+			d.last.microcard=card
 	d.growth_window=clean_growth(d.growth_window)
 	var valid_milestones:Array=[]
 	for entry in d.milestones:
@@ -568,6 +576,111 @@ static func update_story(state:Dictionary,e:Dictionary,grade:float,meaningful:bo
 	if absi(int(score[0])-int(score[1]))<=1 and int(e.get("pressured_passes",0))>=2 and ((state.stage=="academy" and int(state.trial_count)==1) or (state.stage=="professional" and int(state.matches)>=2 and int(state.league.round)%3==2)):
 		state.story_pending={"kind":"tactics"}
 
+# Presentation only: fictional in-game press and dressing-room reactions grounded
+# in the completed match, not a second progression system or an invented event log.
+static func clean_microcard(raw:Variant) -> Dictionary:
+	if not raw is Dictionary:
+		return {}
+	for key in ["source","context","text","role","kind","club","opponent"]:
+		if not raw.get(key,null) is String:
+			return {}
+	return {"source":str(raw.source).left(80),"context":str(raw.context).left(180),"text":str(raw.text).left(260),"role":str(raw.role).left(8),"kind":str(raw.kind).left(16),"club":str(raw.club).left(80),"opponent":str(raw.opponent).left(80)}
+
+static func clean_microcards(raw:Array) -> Array:
+	var cards:Array=[]
+	for entry in raw:
+		var card:=clean_microcard(entry)
+		if not card.is_empty():
+			cards.append(card)
+	return cards.slice(-MICROCARD_HISTORY)
+
+static func match_microcard(before:Dictionary,after:Dictionary,kind:String,e:Dictionary,role:String,score:Array) -> Dictionary:
+	if score.size()!=2:
+		return {}
+	var own:String=club(str(before.get("club",""))).get("name","")
+	if own.is_empty():
+		return {}
+	var opponent:=""
+	var competition:="Seçme maçı" if kind=="trial" else ("Rezerv maçı" if kind=="reserve" else "Lig maçı")
+	if kind in ["national","club_cup"]:
+		var comp:Dictionary=before.get(kind,{})
+		var fixture:=Competitions.cup_fixture(comp,int(before.league.round),kind,before.club,str(comp.get("country","")))
+		if fixture.is_empty():
+			return {}
+		opponent=str(fixture.get("opponent_name",""))
+		competition=str(fixture.get("label","Kupa"))
+		if kind=="national":
+			own=str(fixture.get("country","Milli takım"))
+		competition=("Milli kupa" if kind=="national" else "Kulüp kupası")+" • "+competition
+	elif kind in ["starter","bench"]:
+		var fixture:=League.next_fixture(before.get("league",{}),before.club)
+		if fixture.is_empty() or int(after.get("league",{}).get("round",0))<=int(before.get("league",{}).get("round",0)):
+			return {}
+		opponent=str(League.opponent(str(fixture.opponent)).get("name",""))
+		competition="Lig • %d. hafta" % int(fixture.week)
+	var seconds:=maxf(0.0,float(e.get("seconds",0.0)))
+	var minutes:=clampi(roundi(seconds*90.0/240.0),0,90)
+	var duration:="Süre almadın" if seconds<1.0 else ("1 dk'dan az oynadın" if minutes==0 else "%d dk sahada" % minutes)
+	var context:=competition+" • "+own
+	if not opponent.is_empty():
+		context+=" - "+opponent
+	context+="  %d-%d • %s" % [int(score[0]),int(score[1]),duration]
+	var penalties:Array=after.get("last",{}).get("penalties",[])
+	var result:=signi(int(score[0])-int(score[1]))
+	if penalties.size()==2:
+		result=signi(int(penalties[0])-int(penalties[1]))
+		context+=" • Penaltılar (sim.): %d-%d" % [int(penalties[0]),int(penalties[1])]
+	var source:="Soyunma odası"
+	var message:=""
+	var goals:=maxi(0,int(e.get("goals",0)))
+	var assists:=maxi(0,int(e.get("assists",0)))
+	var saves:=maxi(0,int(e.get("saves",0)))
+	var rec:=maxi(0,int(e.get("recoveries",0)))
+	var losses:=maxi(0,int(e.get("losses",0)))
+	var fouls:=maxi(0,int(e.get("fouls",0)))
+	var key_passes:=maxi(0,int(e.get("key_passes",0)))
+	if seconds<1.0:
+		source="Yedek kulübesi"
+		message="Bu maçta süre alamadın. Bir sonraki fırsata hazırlan."
+	elif fouls>=2 or losses>=4:
+		source="Soyunma odası • Kaptan"
+		message="Kaptandan uyarı: %d top kaybı ve %d faul; topu daha kontrollü kullan." % [losses,fouls]
+	elif goals>0 or assists>0:
+		source="Tribünler" if result>0 else "Maç sonu basın"
+		message="%d gol, %d asistle skora katkı verdin. " % [goals,assists]
+		message+=("Bugün galibiyette payın var." if result>0 else ("Beraberlikte katkın dikkat çekti." if result==0 else "Bu katkı mağlubiyeti önlemeye yetmedi."))
+	elif role=="GK" and saves>=2:
+		source="Maç sonu basın"
+		message="Kalede %d kurtarış yaptın. " % saves
+		message+=("Galibiyette savunmanın payı var." if result>0 else "Kaleyi koruma çaban maç notlarına yansıdı.")
+	elif role in ["CB","LB","RB","DM"] and rec>=3:
+		source="Soyunma odası • Kaptan"
+		message="Savunmada %d top kazandın; doğru zamanda müdahaleye devam et." % rec
+	elif key_passes>=2:
+		source="Maç sonu basın"
+		message="%d kilit pasla hücuma seçenek hazırladın. Son paslarda aynı sakinliği koru." % key_passes
+	elif kind=="bench":
+		source="Yedek kulübesi"
+		message="Sonradan oyuna girip %d pas tamamladın. Her dakika ilk on bir için bir fırsat." % int(e.get("pass_completed",0))
+	elif result<0:
+		source="Soyunma odası • Kaptan"
+		message="Bu mağlubiyetin ardından birlikte toparlanmalıyız. Bir sonraki maçta daha etkili bağlantı kur."
+	elif result>0:
+		source="Tribünler"
+		message="Takım galibiyetini kutluyor. %d isabetli pasla oyunun içinde kaldın." % int(e.get("pass_completed",0))
+	else:
+		message="Beraberlikle kapanan maçtan sonra takım yeni fırsatlara odaklanıyor. Bir sonraki karşılaşmada daha fazla katkı hedefle."
+	return {"source":source,"context":context,"text":message,"role":role,"kind":kind,"club":own,"opponent":opponent}
+
+static func add_match_microcard(before:Dictionary,after:Dictionary,kind:String,e:Dictionary,role:String,score:Array) -> void:
+	var card:=match_microcard(before,after,kind,e,role,score)
+	if card.is_empty():
+		return
+	after.last.microcard=card
+	var history:=clean_microcards(after.get("press_history",[]))
+	history.append(card)
+	after.press_history=history.slice(-MICROCARD_HISTORY)
+
 static func apply_result(state:Dictionary,kind:String,e:Dictionary,role:String,score:Array) -> Dictionary:
 	var next:=state.duplicate(true)
 	if kind in ["club_cup","national"]:
@@ -672,6 +785,7 @@ static func apply_result(state:Dictionary,kind:String,e:Dictionary,role:String,s
 			if next.league.round>season.round:
 				update_story(next,e,grade,meaningful,score)
 	next.coach_feedback=coach_note(e,role,grade,meaningful)
+	add_match_microcard(state,next,kind,e,role,score)
 	update_milestones(next)
 	return next
 

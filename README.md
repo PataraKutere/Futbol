@@ -1,5 +1,9 @@
 # FUTBOL — Sıfırdan Efsaneye
 Android için çevrimdışı 3D futbolcu kariyer simülasyonu.
+## 0.12.17 — Maç dengesi ve yayın/kariyer sunumu
+- 0.12.16 sonrasında denge ve sunum, birbirinden ayrı commitlerde ele alınır. Çevrimdışı Godot Mobile Vulkan, ARM64, 60 FPS hedefi, kariyer ve eski APK test imzası korunur. Beş eşleşmiş maçın gerçek denge ölçümleri için `docs/balance_01217.json`.
+- Kariyer mikro olayları, kritik son bölüm atmosferi, gerçek şut verisine bağlı kısa pozisyon kartı, düşük maliyetli forma değişimi ve seçilebilir kamera/hissiyat profilleri eklenir.
+- Mobil hazırlık testi `tests/mobile_readiness.gd` gerçek ScreenTouch/ScreenDrag işleyicisine iki parmak gönderir; hareketin fizik adımıyla başlamasını, 22 futbolcuyu, iskelet ekleminin değişmesini ve giriş bırakma temizliğini kontrol eder. Performans menüsü gerçek cihaz FPS/p95 kare süresini gösterir. Headless fizik süresi ve software Vulkan görüntüsü fiziksel POCO X6 Pro FPS'si değildir.
 ## 0.12.16 — BALANCE (yalnızca maç dengesi)
 - Kanat ve bekler daha geniş destek koşuları yapar. Açık kanat ortası gerçek top fiziğiyle, sıkışan savunmacı topu çizgiye doğru fiziksel vuruşla uzaklaştırır; çizgi geçilmeden taç/korner verilmez.
 - Pas koridoru, topun seyahat süresine karşı savunmacının hızı/yönü ve alıcının varış süresiyle puanlanır. Baskı altında kısa güvenli seçeneğe ağırlık verilir. Topun hız/momentumu ve mevcut temas koşulları korunur; mıknatıslanma yoktur.

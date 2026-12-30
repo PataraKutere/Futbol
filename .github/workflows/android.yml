@@ -93,6 +93,11 @@ jobs:
           godot --headless --fixed-fps 60 --script res://tests/pass_balance.gd
           godot --headless --fixed-fps 60 --script res://tests/keeper_balance.gd
           godot --headless --fixed-fps 60 --script res://tests/width_discipline_balance.gd
+          godot --headless --fixed-fps 60 --script res://tests/mobile_readiness.gd
+          godot --headless --fixed-fps 60 --script res://tests/career_microcards.gd
+          godot --headless --fixed-fps 60 --script res://tests/hud_profiles.gd
+          godot --headless --fixed-fps 60 --script res://tests/kit_wear.gd
+          godot --headless --fixed-fps 60 --script res://tests/match_presentation.gd
           timeout 120 godot --headless --fixed-fps 60 --script res://tests/match_flow.gd
           for seed in 101 202 303 505 808; do
             FUTBOL_MATCH_SEED=$seed timeout 120 godot --headless --fixed-fps 60 --script res://tests/match_flow.gd
@@ -101,28 +106,28 @@ jobs:
       - name: Export signed ARM64 APK
         run: |
           set -euo pipefail
-          godot --headless --export-debug Android build/FUTBOL-0.12.16.apk
-          test -s build/FUTBOL-0.12.16.apk
+          godot --headless --export-debug Android build/FUTBOL-0.12.17.apk
+          test -s build/FUTBOL-0.12.17.apk
           signer="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
           curl -fsSL --retry 3 https://github.com/PataraKutere/Futbol/releases/download/v0.6.0/FUTBOL-0.6.0.apk -o /tmp/previous.apk
-          for apk in /tmp/previous.apk build/FUTBOL-0.12.16.apk; do
+          for apk in /tmp/previous.apk build/FUTBOL-0.12.17.apk; do
             "$signer" verify --print-certs "$apk" | grep 'certificate SHA-256 digest:' > "$apk.fingerprint"
             test -s "$apk.fingerprint"
           done
-          diff /tmp/previous.apk.fingerprint build/FUTBOL-0.12.16.apk.fingerprint
+          diff /tmp/previous.apk.fingerprint build/FUTBOL-0.12.17.apk.fingerprint
           echo "Signing certificate matches 0.6.0"
-          "$signer" verify --verbose build/FUTBOL-0.12.16.apk
-          unzip -l build/FUTBOL-0.12.16.apk | grep 'lib/arm64-v8a/libgodot_android.so'
+          "$signer" verify --verbose build/FUTBOL-0.12.17.apk
+          unzip -l build/FUTBOL-0.12.17.apk | grep 'lib/arm64-v8a/libgodot_android.so'
       - uses: actions/upload-artifact@v4
         with:
-          name: FUTBOL-0.12.16-ARM64
-          path: build/FUTBOL-0.12.16.apk
+          name: FUTBOL-0.12.17-ARM64
+          path: build/FUTBOL-0.12.17.apk
       - name: Publish test APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v0.12.16 >/dev/null 2>&1 || gh release create v0.12.16 --target "$GITHUB_SHA" --title "FUTBOL 0.12.16 Test" --notes "Yalnız BALANCE: kanat ve bek genişliği, fiziksel pas koridoru, kaleci çelmesi, faul ve ofsayt zamanlaması; önceki özellikler ve test imzası korunur." --prerelease
-          gh release upload v0.12.16 build/FUTBOL-0.12.16.apk --clobber
+          gh release view v0.12.17 >/dev/null 2>&1 || gh release create v0.12.17 --target "$GITHUB_SHA" --title "FUTBOL 0.12.17 Test" --notes "Denge ve yayın/kariyer sunumu ayrı değişikliklerle iyileştirildi; kayıtlar, Android ARM64 ve test imzası korunur." --prerelease
+          gh release upload v0.12.17 build/FUTBOL-0.12.17.apk --clobber
       - name: Capture actual 1080p software Vulkan frames
         id: capture
         continue-on-error: true
@@ -131,15 +136,15 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq xvfb mesa-vulkan-drivers
           export XDG_DATA_HOME="$RUNNER_TEMP/futbol-visual-data"
-          mkdir -p "$XDG_DATA_HOME" build/visual-0.12.16
+          mkdir -p "$XDG_DATA_HOME" build/visual-0.12.17
           export VK_ICD_FILENAMES="$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' | head -n 1)"
           test -s "$VK_ICD_FILENAMES"
-          timeout 150 xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1920x1080 --script res://tests/visual_capture_015.gd 2>&1 | tee /tmp/futbol-vulkan-015.log
-          ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error' /tmp/futbol-vulkan-015.log
-          cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_015/"*.png build/visual-0.12.16/
-          test "$(find build/visual-0.12.16 -name '*.png' | wc -l)" -eq 5
+          timeout 150 xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1920x1080 --script res://tests/visual_capture_017.gd 2>&1 | tee /tmp/futbol-vulkan-017.log
+          ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error' /tmp/futbol-vulkan-017.log
+          cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_017/"*.png build/visual-0.12.17/
+          test "$(find build/visual-0.12.17 -name '*.png' | wc -l)" -eq 6
       - uses: actions/upload-artifact@v4
         if: steps.capture.outcome == 'success'
         with:
-          name: FUTBOL-0.12.16-actual-Vulkan-1080p
-          path: build/visual-0.12.16/
+          name: FUTBOL-0.12.17-actual-Vulkan-1080p
+          path: build/visual-0.12.17/

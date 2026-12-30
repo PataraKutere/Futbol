@@ -59,6 +59,8 @@ var save_height:=1.0
 var dribble_weight:=0.0
 var pelvis_bob:=0.0
 var anim_bridge:=AnimBridge.new()
+# Cosmetic moisture only; one per-mesh instance value, never kit/material duplication.
+var match_wear:=0.0
 
 static var kits:Dictionary={}
 static var digit_sheet:ImageTexture
@@ -112,12 +114,20 @@ func kit(tint:Color) -> ShaderMaterial:
 		uniform int shirt_no;
 		uniform vec4 ink:source_color;
 		uniform vec4 team_color:source_color;
+		instance uniform float match_wear=0.0;
 		varying vec3 local;
 		void vertex(){local=VERTEX;}
 		void fragment(){
 			float band=smoothstep(0.42,0.52,abs(fract((local.x+local.y*0.18)*9.0)-0.5));
 			float trim=1.0-smoothstep(0.005,0.014,abs(local.y-1.02));
 			ALBEDO=mix(team_color.rgb*(0.88+0.20*band),vec3(0.88),trim*0.65);
+			// Subtle, broad sweat patches on upper torso and underarms; no
+			// procedural high-frequency noise or separate transparency passes.
+			float torso=smoothstep(1.12,1.27,local.y)*(1.0-smoothstep(1.45,1.55,local.y));
+			float center=1.0-smoothstep(0.05,0.21,abs(local.x));
+			float underarm=smoothstep(0.13,0.24,abs(local.x))*(1.0-smoothstep(0.27,0.34,abs(local.x)));
+			float damp=clamp(match_wear,0.0,1.0)*torso*clamp(0.86*center+0.72*underarm,0.0,1.0);
+			ALBEDO*=1.0-0.18*damp;
 			float count=shirt_no>=10 ? 2.0 : 1.0;
 			vec2 q=vec2(local.x/0.128+count*0.5,(1.395-local.y)/0.255);
 			float digit=float(q.x<1.0 && count>1.0 ? shirt_no/10 : shirt_no%10);
@@ -130,7 +140,7 @@ func kit(tint:Color) -> ShaderMaterial:
 			if(local.z>0.01 && q.x>=0.0 && q.x<count && q.y>0.0 && q.y<1.0){
 				ALBEDO=mix(ALBEDO,ink.rgb,mark);
 			}
-			ROUGHNESS=0.78;
+			ROUGHNESS=mix(0.78,0.69,damp);
 		}"""
 		fabric.shader=shirt_shader
 		fabric.set_shader_parameter("digits",digit_sheet)
@@ -139,6 +149,25 @@ func kit(tint:Color) -> ShaderMaterial:
 		fabric.set_shader_parameter("team_color",tint)
 		kits[key]=fabric
 	return kits[key]
+
+# Match elapsed seconds and actual stamina, not a synthetic weather clock.
+# Optional weather_wetness only consumes a real wetness value if supplied.
+static func wear_amount(elapsed_seconds:float, player_stamina:float, weather_wetness:float=0.0) -> float:
+	var time_factor:=smoothstep(12.0,185.0,maxf(elapsed_seconds,0.0))
+	var fatigue:=1.0-clampf(player_stamina,0.0,1.0)
+	var sweat:=time_factor*(0.16+0.84*smoothstep(0.10,0.80,fatigue))
+	return clampf(maxf(sweat,clampf(weather_wetness,0.0,1.0)*0.80),0.0,1.0)
+
+# Call at ~1 Hz from the match. Small threshold avoids redundant render
+# parameter writes; each athlete can have a different wear value while
+# all matching kits still use the same cached ShaderMaterial and atlas.
+func set_match_wear(elapsed_seconds:float, player_stamina:float, weather_wetness:float=0.0) -> void:
+	var amount:=wear_amount(elapsed_seconds,player_stamina,weather_wetness)
+	if absf(amount-match_wear)<0.006 and not (amount==0.0 and match_wear!=0.0):
+		return
+	match_wear=amount
+	if is_instance_valid(athlete_mesh):
+		athlete_mesh.set_instance_shader_parameter("match_wear",match_wear)
 
 func mat(color: Color) -> StandardMaterial3D:
 	if not material_cache.has(color):
@@ -225,6 +254,7 @@ func setup(side: int, start: Vector3, keeper: bool, number: int = 9, custom: Dic
 			"socks": athlete_mesh.set_surface_override_material(j,mat(shirt))
 			"shorts": athlete_mesh.set_surface_override_material(j,mat(shorts))
 			"boots": athlete_mesh.set_surface_override_material(j,mat(Color("#19242d")))
+	athlete_mesh.set_instance_shader_parameter("match_wear",match_wear)
 	var head_attachment:=BoneAttachment3D.new()
 	head_attachment.bone_name="head"
 	athlete_skeleton.add_child(head_attachment)
