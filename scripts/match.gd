@@ -9,6 +9,9 @@ const Football = preload("res://scripts/football.gd")
 const Tuning=preload("res://scripts/match_tuning.gd")
 const Balance=preload("res://scripts/match_balance.gd")
 const KeeperBalance=preload("res://scripts/keeper_balance.gd")
+const FirstTouch=preload("res://scripts/first_touch_balance.gd")
+const FirstTouchLab=preload("res://scripts/first_touch_lab.gd")
+var experimental_first_touch:=false
 const Landing=preload("res://scripts/landing_indicator.gd")
 const SetPieceTarget=preload("res://scripts/set_piece_target.gd")
 const SetPieceRuns=preload("res://scripts/set_piece_runs.gd")
@@ -71,7 +74,7 @@ var diagnostic_counts:Dictionary={
 	"offside_flagged_kicks":[0,0],"offside_flagged_players":[0,0],"offside_calls":[0,0],
 	"ai_lane_checks":[0,0],"ai_open_lanes":[0,0],"ai_blocked_lanes":[0,0],"ai_progressive":[0,0],"ai_distribution":[0,0],"ai_fallback":[0,0],
 	"ai_pass_attempts":[0,0],"ai_pass_completed":[0,0],"user_pass_attempts":[0,0],"user_pass_completed":[0,0],
-	"receiver_intended":[0,0],"receiver_other":[0,0],"receiver_intercepted":[0,0],"receiver_self":[0,0],"receiver_timeout":[0,0]
+	"receiver_intended":[0,0],"receiver_other":[0,0],"receiver_intercepted":[0,0],"receiver_self":[0,0],"receiver_timeout":[0,0],"first_touch_clean":[0,0],"first_touch_pressured":[0,0],"first_touch_contested_fast":[0,0],"aerial_receive_frames":0
 }
 func diag_inc(key:String,team:int=-1,amount:int=1)->void:
 	if not diagnostics_enabled: return
@@ -254,6 +257,8 @@ func _ready() -> void:
 	referee.official()
 	add_child(referee)
 	career_match=not Career.session.is_empty()
+	experimental_first_touch=FirstTouchLab.consume(career_match)
+	if experimental_first_touch: notice="Deneysel ilk dokunuş • Kayıtsız test maçı"
 	match_kind=str(Career.session.get("kind",""))
 	var club_color:=Color.TRANSPARENT
 	var enemy_color:=Color.TRANSPARENT
@@ -719,6 +724,7 @@ func update_carrier(delta: float) -> void:
 					closest=quality
 					carrier=p
 		if is_instance_valid(carrier):
+			var expected_receiver:bool=carrier==intended_receiver and receive_window>0.0
 			if pass_awaited and last_pass_side>=0:
 				if carrier.team==last_pass_side and carrier!=release_player:
 					match_pass_completed[carrier.team]+=1
@@ -737,7 +743,25 @@ func update_carrier(delta: float) -> void:
 			var first_touch_softness:=lerpf(0.98,0.92,smoothstep(6.0,35.0,last_pass_distance)) if carrier!=release_player else 0.96
 			var deflection:=clampf((incoming_planar.length()-11.0*touch_skill)*0.10*(1.0-first_touch_softness)*5.0,0,1.15)
 			var controlled_velocity: Vector3=flat(carrier.velocity)+carrier.facing*0.95+incoming_planar.normalized()*deflection
-			ball.apply_central_impulse((controlled_velocity-incoming_planar)*ball.mass*clampf(first_touch_softness*touch_skill,0.85,0.99))
+			var contact_impulse:Vector3=(controlled_velocity-incoming_planar)*ball.mass*clampf(first_touch_softness*touch_skill,0.85,0.99)
+			if experimental_first_touch and expected_receiver:
+				var pressure_gap:=20.0
+				var escape:=Vector3.ZERO
+				for q in players:
+					if q.team==carrier.team: continue
+					var separation:=flat(carrier.position-q.position)
+					if separation.length()<pressure_gap:
+						pressure_gap=separation.length()
+						escape=separation
+				# Only an actual fast incoming ball under close, genuine opponent
+				# pressure differs. Otherwise the established first touch is exact.
+				var relative_incoming:=flat(incoming_planar-carrier.velocity)
+				var residual:=FirstTouch.contested_residual(relative_incoming,escape,pressure_gap)
+				if residual.length_squared()>0.0:
+					contact_impulse+=residual*ball.mass
+					diag_inc("first_touch_contested_fast",carrier.team)
+				diag_inc("first_touch_clean" if pressure_gap>=FirstTouch.PRESSURE_FAR else "first_touch_pressured",carrier.team)
+			ball.apply_central_impulse(contact_impulse)
 			carrier.begin_receive(incoming_planar,first_touch_softness)
 	if is_instance_valid(carrier):
 		var pace:=flat(carrier.velocity).length()
@@ -752,6 +776,38 @@ func update_carrier(delta: float) -> void:
 			control=1.55
 		ball.guide(carrier.position+offset,flat(carrier.velocity),delta*control)
 		last_touch=carrier.team
+
+func intended_receive_target(p:CharacterBody3D) -> Vector3:
+	if not experimental_first_touch or ball.position.y<=0.55 or absf(ball.spin)>1.8:
+		return receive_target(p)
+	var origin:=flat(ball.position)
+	var velocity:=flat(ball.linear_velocity)
+	var speed:=velocity.length()
+	if speed<0.50: return origin
+	var direction:=velocity/speed
+	var run_speed:=maxf(4.0,7.4*p.skill("speed")*(0.78 if p.stamina<0.12 else 1.0))
+	var accel:=maxf(7.0,14.0*p.skill("physical")*p.fatigue_acceleration())
+	var best:=Vector3.INF
+	var best_gap:=INF
+	for k in range(1,19):
+		var time:=float(k)*0.11
+		var travel:=FirstTouch.travel_distance(speed,ball.linear_velocity.y,ball.position.y,time,Football.GROUND_DRAG,Football.AIR_DRAG,Football.RADIUS)
+		var predicted:=origin+direction*travel
+		if absf(predicted.x)>34.0 or absf(predicted.z)>52.5: break
+		# Waiting for a ball to reach actual playable height is part of a
+		# realistic run. No receiving through the air above the player's head.
+		var height:=ball.position.y+ball.linear_velocity.y*time-4.9*time*time
+		if height>2.25: continue
+		var offset:=predicted-flat(p.position)
+		var reachable:=FirstTouch.approach_distance(offset,p.velocity,run_speed,accel,time)
+		var gap:=offset.length()-reachable
+		if gap<best_gap:
+			best_gap=gap
+			best=predicted
+		if gap<=0.35: break
+	if not best.is_finite(): return receive_target(p)
+	diag_inc("aerial_receive_frames")
+	return best
 
 func receive_target(p:CharacterBody3D) -> Vector3:
 	# Find the first reachable point along the rolling pass, not the current
@@ -1388,7 +1444,7 @@ func team_step(dt: float) -> void:
 					distribute(p,side)
 					if carrier==p: try_touchline_clearance(p,side)
 		elif carrier==null and p==intended_receiver and receive_window>0:
-			target=receive_target(p)
+			target=intended_receive_target(p)
 		elif carrier!=null and carrier.team==p.team:
 			# Retain width and staggered supporting lines instead of collapsing all players onto the ball.
 			var role_depth:=absf(p.home.z)
@@ -2041,7 +2097,7 @@ func leave_match() -> void:
 			return
 		SceneLoading.open.call_deferred(get_tree(),"res://career.tscn")
 	else:
-		SceneLoading.open.call_deferred(get_tree(),"res://creator.tscn")
+		SceneLoading.open.call_deferred(get_tree(),"res://entry.tscn" if experimental_first_touch else "res://creator.tscn")
 
 
 func reckless_rear_contact(aggressor:CharacterBody3D,victim:CharacterBody3D,ball_point:Vector3)->bool:
@@ -2212,7 +2268,7 @@ func _physics_process(delta: float) -> void:
 	var remaining := maxi(0,240-int(clock))
 	var elapsed:int=clampi(int(clock*90.0/240.0*60.0),0,5400)
 	var opposition:=League.opponent(str(Career.session.get("opponent",""))) if career_match else {}
-	controls.hud = "%02d:%02d   %d - %d  %s" % [elapsed/60,elapsed%60,score[0],score[1],Career.session.get("short",opposition.get("short","")) if career_match else ""]
+	controls.hud = "%02d:%02d   %d - %d  %s" % [elapsed/60,elapsed%60,score[0],score[1],Career.session.get("short",opposition.get("short","")) if career_match else ("DENEYSEL" if experimental_first_touch else "")]
 	controls.status = notice if notice_time > 0 else ("Pas sana geliyor" if intended_receiver==user and receive_window>0 else "")
 	controls.stamina = user.stamina
 	controls.possession = "Top sende" if carrier==user else ("Takımında" if is_instance_valid(carrier) and carrier.team==0 else ("Rakipte" if is_instance_valid(carrier) else "Boş top"))

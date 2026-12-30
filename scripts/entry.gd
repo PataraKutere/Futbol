@@ -3,6 +3,7 @@ const SceneLoading=preload("res://scripts/scene_loading.gd")
 const Profile=preload("res://scripts/profile.gd")
 const Career=preload("res://scripts/career.gd")
 const ControlPreferences=preload("res://scripts/control_preferences.gd")
+const FirstTouchLab=preload("res://scripts/first_touch_lab.gd")
 var dialog:ConfirmationDialog
 var status:=Label.new()
 
@@ -102,9 +103,29 @@ func _ready()->void:
 		var result:=ControlPreferences.set_preset(ControlPreferences.PRESETS[index])
 		status.text="Kontrol ayarı kaydedilemedi." if result!=OK else ""
 	)
+	var laboratory:=Button.new()
+	laboratory.name="FirstTouchLab"
+	laboratory.text="İlk Dokunuş Laboratuvarı • Deneysel / Kayıtsız"
+	laboratory.custom_minimum_size=Vector2(470,40)
+	laboratory.add_theme_font_size_override("font_size",16)
+	laboratory.modulate=Color("#ffe4a0")
+	list.add_child(laboratory)
+	laboratory.pressed.connect(open_first_touch_lab)
 	list.add_child(status)
 
+func open_first_touch_lab()->void:
+	if get_tree().get_first_node_in_group("scene_loading_overlay")!=null: return
+	FirstTouchLab.arm()
+	# Never call slot save/create/finish; these are only in-memory match inputs.
+	Profile.current={}
+	Career.session={}
+	Career.current={}
+	if SceneLoading.open(get_tree(),"res://main.tscn")!=OK:
+		FirstTouchLab.clear()
+		status.text="Test maçı açılamadı."
+
 func open_slot(i:int)->void:
+	FirstTouchLab.clear()
 	Profile.save_path=slot_path(Profile.FILE,i)
 	Career.save_path=slot_path(Career.FILE,i)
 	Profile.current=Profile.load_saved(Profile.save_path)

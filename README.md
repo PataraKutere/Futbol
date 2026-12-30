@@ -1,5 +1,10 @@
 # FUTBOL — Sıfırdan Efsaneye
 Android için çevrimdışı 3D futbolcu kariyer simülasyonu.
+## 0.12.18 — İlk dokunuş ve pası karşılama
+- **Ana Menü → İlk Dokunuş Laboratuvarı** seçeneği bu deneysel profili kayıtsız test maçında açar; kariyer ve standart oynanışın 0.12.17 varsayılanı aynen korunur. Gerçek hava pası yörüngesinde sürüklenme ve alıcının ivme/momentumuna göre erişilebilir iniş noktası. Normal yerden pas alıcısı davranışı aynen korunur; top konumu yapay olarak taşınmaz.
+- İlk temas yalnızca hızlı top ve yakın rakip baskısı birleştiğinde sınırlı gerçek fiziksel itkiyle karşılanır. Temiz temas, destek pozisyonları, mevcut kaleci ve kenar davranışı korunur. Beş deneysel maçın pas isabeti gerilediğinden ana oyuna uygulanmadı; `docs/first_touch_01218.json` bütün adayları ve gerçek ölçümleri içerir.
+- `tests/first_touch.gd` gerçek temas, mesafe, rakip baskısı ve pas alıcısı koşusunu kontrol eder. `tools/compare_match_quality.py` sahipsiz sürenin bileşenlerini ayrı ölçer; eski sahipsiz tanımı ve maç regresyonu değiştirilmez.
+- Uzun vadeli profesyonel plan: `docs/roadmap_to_1_0.md`. Mobil 60 FPS hedefi ve kayıt uyumluluğu değişmedi.
 ## 0.12.17 — Maç dengesi ve yayın/kariyer sunumu
 - 0.12.16 sonrasında denge ve sunum, birbirinden ayrı commitlerde ele alınır. Çevrimdışı Godot Mobile Vulkan, ARM64, 60 FPS hedefi, kariyer ve eski APK test imzası korunur. Beş eşleşmiş maçın gerçek denge ölçümleri için `docs/balance_01217.json`.
 - Kariyer mikro olayları, kritik son bölüm atmosferi, gerçek şut verisine bağlı kısa pozisyon kartı, düşük maliyetli forma değişimi ve seçilebilir kamera/hissiyat profilleri eklenir.

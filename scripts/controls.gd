@@ -529,7 +529,7 @@ func _draw() -> void:
 	panel(camera_button(),navy)
 	label_at(modes[mode]+"   ⇄",camera_button().get_center(),18,mint)
 	panel(career_button(),navy)
-	label_at("Kariyerim" if game and game.career_match else "Futbolcum",career_button().get_center(),16)
+	label_at("Kariyerim" if game and game.career_match else ("Ana Menü" if game and game.experimental_first_touch else "Futbolcum"),career_button().get_center(),16)
 	panel(telemetry_button(),navy)
 	label_at("Performans ✓" if telemetry_enabled else "Performans",telemetry_button().get_center(),15,mint)
 	if telemetry_enabled:

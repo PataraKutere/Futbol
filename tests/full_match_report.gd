@@ -1,12 +1,14 @@
 extends SceneTree
 const Career=preload("res://scripts/career.gd")
 const Profile=preload("res://scripts/profile.gd")
+const Lab=preload("res://scripts/first_touch_lab.gd")
 func _initialize()->void:
 	call_deferred("run")
 func run()->void:
 	Engine.max_fps=0
 	Career.session={}
 	Profile.current={}
+	if "--experimental-first-touch" in OS.get_cmdline_user_args(): Lab.arm()
 	var m=load("res://main.tscn").instantiate()
 	m.diagnostics_enabled=true
 	root.add_child(m)
