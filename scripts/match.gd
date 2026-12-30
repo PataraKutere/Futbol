@@ -2097,6 +2097,31 @@ func dribble_lane(p:CharacterBody3D,side:float) -> Vector3:
 			best=endpoint
 	return best
 
+# Proximity alone cannot tell a sprinting attacker whether he is trapped.
+# A defender 1m behind at the same speed should not make an otherwise free
+# forward lane look blocked and trigger a premature speculative shot.
+func can_escape_rear_pressure(p:CharacterBody3D,target:Vector3,side:float)->bool:
+	var path:=flat(target-p.position)
+	if path.length()<3.0: return false
+	var heading:=path.normalized()
+	var pace:=flat(p.velocity).dot(heading)
+	if pace<4.0 or heading.z*side<0.70 or clearance(target,p.team)<=2.6: return false
+	var trailing:=false
+	for opponent in active_roster:
+		if opponent.team==p.team: continue
+		var relative:=flat(opponent.position-p.position)
+		if relative.length_squared()>64.0: continue
+		if relative.length()<2.9:
+			# Lateral or goal-side pressure still warrants the normal escape
+			# pass/shot choice. Only genuine trailing cover is relaxed.
+			if relative.dot(heading)>=-0.35: return false
+			trailing=true
+		for travel in [1.5,3.0,4.4]:
+			var waypoint:=flat(p.position)+heading*minf(float(travel),path.length())
+			if lane_intercept_time(opponent,waypoint)<=minf(float(travel),path.length())/pace+0.08:
+				return false
+	return trailing
+
 func try_wide_outlet(p:CharacterBody3D,side:float)->bool:
 	var depth:=p.position.z*side
 	if carrier!=p or absf(p.position.x)>17.0 or depth< -30.0 or depth>29.0 or held_time<BoundaryBalance.OUTLET_HOLD: return false
@@ -2694,7 +2719,7 @@ func team_step(dt: float) -> void:
 				var long_shot_rest:float=clock-last_long_shot[p.team]
 				var edge_range:float=Balance.LONG_SHOT_MIN_DEPTH
 				var forward_space:float=clearance(p.position+goal_direction*5.0,p.team)
-				var should_carry:bool=shot_depth<Balance.CARRY_TO_DEPTH and not danger and forward_space>2.6
+				var should_carry:bool=shot_depth<Balance.CARRY_TO_DEPTH and forward_space>2.6 and (not danger or (shot_depth>edge_range and can_escape_rear_pressure(p,target,side)))
 				var open_edge_shot:bool=not should_carry and shot_depth>edge_range and absf(p.position.x)<15 and held_time>0.68 and p.facing.dot(goal_direction)>0.60 and long_shot_rest>10.0 and ((danger and open_lane<3.5) or (goal_open and held_time>0.86) or held_time>2.2)
 				if try_wide_delivery(p,side):
 					pass

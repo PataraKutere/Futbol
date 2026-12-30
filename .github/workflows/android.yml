@@ -106,6 +106,7 @@ jobs:
           godot --headless --fixed-fps 60 --script res://tests/team_ai_0140.gd
           godot --headless --fixed-fps 60 --script res://tests/match_discipline.gd
           godot --headless --fixed-fps 60 --script res://tests/team_identity_0142.gd
+          godot --headless --fixed-fps 60 --script res://tests/progression_lane_0142.gd
           godot --headless --fixed-fps 60 --script res://tests/career_role_0142.gd
           godot --headless --fixed-fps 60 --script res://tests/match_replay_0142.gd
           for club in yildirim marti ova; do
@@ -145,7 +146,7 @@ jobs:
           godot --headless --fixed-fps 60 --script res://tests/match_presentation.gd
           (cd tools && python3 -m unittest -v test_compare_match_quality.py test_compare_boundary_quality.py)
           timeout 120 godot --headless --fixed-fps 60 --script res://tests/match_flow.gd
-          for seed in 101 202 303 505 808 8443555966804531989 -2090308372330762129; do
+          for seed in 101 202 303 505 808 8443555966804531989 -2090308372330762129 1915830196031748777; do
             FUTBOL_MATCH_SEED=$seed timeout 120 godot --headless --fixed-fps 60 --script res://tests/match_flow.gd
           done
           FUTBOL_MATCH_SEED=1415 timeout 180 godot --headless --fixed-fps 60 --script res://tests/full_match_report.gd
