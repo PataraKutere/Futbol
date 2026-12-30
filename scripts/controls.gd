@@ -301,6 +301,16 @@ func _process(dt: float) -> void:
 		queue_redraw()
 
 func _input(event: InputEvent) -> void:
+	if is_instance_valid(game) and game.has_method("replay_running") and game.replay_running():
+		if event is InputEventScreenTouch: touch(event.index,event.position,event.pressed)
+		elif event is InputEventKey and event.pressed and not event.echo:
+			game.skip_replay()
+			get_viewport().set_input_as_handled()
+		return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_T:
+		if is_instance_valid(game) and game.has_method("start_replay") and game.start_replay():
+			get_viewport().set_input_as_handled()
+			return
 	var is_piece:=sync_input_mode()
 	if event is InputEventScreenTouch:
 		if event.canceled:
@@ -413,6 +423,15 @@ func held_pass_action()->String:
 	return "SERT PAS" if pass_hold>=HARD_PASS_SECONDS else "PAS"
 
 func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
+	if is_instance_valid(game) and game.has_method("replay_running") and game.replay_running():
+		if pressed:
+			game.skip_replay()
+			down_touch_ids[id]=true
+			blocked_touch_ids[id]=true
+		else:
+			down_touch_ids.erase(id)
+			blocked_touch_ids.erase(id)
+		return
 	var is_piece:=sync_input_mode()
 	if pressed:
 		if blocked_touch_ids.has(id) or down_touch_ids.has(id):
@@ -459,6 +478,9 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 		fingers.erase(id)
 		sprint = fingers.values().has("DEPAR")
 		return
+	if is_instance_valid(game) and game.has_method("replay_available") and game.replay_available() and replay_button_rect().has_point(pos):
+		game.start_replay()
+		return
 	if telemetry_button().has_point(pos):
 		toggle_telemetry()
 		return
@@ -477,7 +499,7 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 	if is_piece:
 		piece_press(id,pos)
 		return
-	if game and game.career_match and not game.on_field:
+	if game and not game.on_field:
 		return
 	if pos.x>=inset and pos.x < size.x*0.45 and pos.y > size.y*0.35 and pos.y<=size.y-safe_bottom and stick_id == -1:
 		stick_id = id
@@ -693,7 +715,7 @@ func telemetry_lines() -> PackedStringArray:
 	if is_instance_valid(game):
 		ball_count=1 if is_instance_valid(game.ball) and not game.ball.freeze else 0
 		for p in game.players:
-			if is_instance_valid(p) and p!=game.user and game.is_physics_processing():
+			if is_instance_valid(p) and p!=game.user and not p.discipline_dismissed and game.is_physics_processing():
 				ai_count+=1
 		if is_instance_valid(game.sounds):
 			for player in game.sounds.voices.values():
@@ -848,6 +870,7 @@ func player_display_name()->String:
 func current_possession_label()->Array:
 	if not is_instance_valid(game) or not is_instance_valid(game.user): return ["BOŞ TOP",Color("#b7c6d3")]
 	if game.finished: return ["MAÇ SONU",Color("#b7c6d3")]
+	if game.user_dismissed: return ["OYUN DIŞI",Color("#ff8989")]
 	if game.career_match and not game.on_field: return ["YEDEK",Color("#b7c6d3")]
 	if not is_instance_valid(game.carrier): return ["BOŞ TOP",Color("#d6c576")]
 	if game.carrier==game.user: return ["TOP SENDE",Color("#54dfae")]
@@ -945,11 +968,12 @@ func radar() -> void:
 	# Sprite includes the SVG stroke's two-reference-unit antialias gutter.
 	radar_batch.quad(pitch_rect.grow(2.0*hud_scale),HudPrimitives.PITCH)
 	for p in game.players:
+		if p.discipline_dismissed: continue
 		var at:=radar_point_in_rect(p.position,pitch_rect)
 		radar_batch.quad(HudPrimitives.centered(at,12.0*hud_scale),HudPrimitives.BLUE if p.team==0 else HudPrimitives.RED)
 	var ball_at:=radar_point_in_rect(game.ball.position,pitch_rect)
 	radar_batch.quad(HudPrimitives.centered(ball_at,12.0*hud_scale),HudPrimitives.BALL)
-	if not game.career_match or game.on_field:
+	if game.on_field:
 		var star_at:=radar_point_in_rect(game.user.position,pitch_rect)
 		radar_batch.quad(HudPrimitives.centered(star_at,12.0*hud_scale),HudPrimitives.STAR)
 	draw_mesh(radar_batch.finish(),HudPrimitives.TEXTURE)
@@ -1148,11 +1172,16 @@ func draw_incoming_toast(mid:Vector2)->void:
 
 func live_notice(incoming:bool)->String:
 	var message:="PAS SANA GELİYOR" if incoming else (toast_text if toast_age<NOTICE_SECONDS else "")
-	if game.finished:
+	if game.finished and game.match_abandoned_by_discipline:
+		message="MAÇ TATİL EDİLDİ • 7 OYUNCU ALTI"
+	elif game.finished:
 		message="MAÇ SONU" if not game.career_match else ("SONUÇ KAYDEDİLDİ" if game.result_saved else "KAYIT BAŞARISIZ • TEKRAR DENE")
 	elif message=="" and show_defense_shortcuts() and defense_tip_age<2.6:
 		message=DEFENSE_HELP
 	return message
+
+var career_task_cache:Dictionary={}
+var career_task_cache_key:=""
 
 func draw_career_status(mid:Vector2)->void:
 	if not is_instance_valid(game) or not game.career_match: return
@@ -1160,13 +1189,27 @@ func draw_career_status(mid:Vector2)->void:
 	var grade:=Career.rating(game.career_stats,game.user.identity.get("role","ST"),signi(game.score[0]-game.score[1])) if game.on_field else 0.0
 	var sc:=top_scale
 	var e:Dictionary=game.career_stats
-	var r:=Rect2(profile_rect().position+Vector2(0,120)*sc,Vector2(235,54 if telemetry_enabled and game.on_field else 28)*sc)
+	var rows:int=1 if not game.on_field else (3 if telemetry_enabled else 2)
+	var h:float=28.0+24.0*(rows-1)
+	var r:=Rect2(profile_rect().position+Vector2(0,120)*sc,Vector2(275,h)*sc)
 	broadcast_panel(r)
 	var summary:="%d dk • %.1f puan"%[minutes,grade] if game.on_field else "YEDEK • Giriş %d. dk"%roundi(game.sub_at*90/match_seconds())
+	if not game.on_field and ("user_dismissed" in game) and game.user_dismissed:
+		summary="OYUN DIŞI • Kırmızı kart"
 	if Career.session.get("kind","")=="trial": summary+=" • Baraj %.2f"%float(Career.club(Career.session.club).get("threshold",6.25))
-	hud_text(summary,r.get_center()-Vector2(0,13*sc if telemetry_enabled and game.on_field else 0.0),hud_font_size(13,sc),MINT,false,r.size.x-12*sc)
+	hud_text(summary,r.position+Vector2(r.size.x*0.5,14*sc),hud_font_size(13,sc),MINT,false,r.size.x-12*sc)
+	if game.on_field:
+		var role:String=game.user.identity.get("role","ST")
+		var kind:String=game.match_kind
+		var key:=role+":"+kind
+		if key!=career_task_cache_key:
+			career_task_cache_key=key
+			career_task_cache=Career.RoleForm.assignment(role,kind)
+		var position:=Career.RoleForm.position_rating(e)
+		var position_text:="…" if position<0 else str(position)
+		hud_text("Konum %s • %s %d/%d"%[position_text,career_task_cache.short,Career.RoleForm.count(career_task_cache,e),career_task_cache.target],r.position+Vector2(r.size.x*0.5,38*sc),hud_font_size(12,sc),Color("#b9cad6"),false,r.size.x-12*sc)
 	if game.on_field and telemetry_enabled:
-		hud_text("PAS %d/%d • Kilit %d • İsabet %d • Ofs %d"%[e.pass_completed,e.pass_attempts,e.key_passes,e.on_target,e.offsides],r.get_center()+Vector2(0,12*sc),hud_font_size(12,sc),Color("#b9cad6"),false,r.size.x-8*sc)
+		hud_text("PAS %d/%d • Kilit %d • İsabet %d • Ofs %d"%[e.pass_completed,e.pass_attempts,e.key_passes,e.on_target,e.offsides],r.position+Vector2(r.size.x*0.5,62*sc),hud_font_size(12,sc),Color("#b9cad6"),false,r.size.x-8*sc)
 
 func finish_button()->Rect2:
 	var extent:=Vector2(minf(290*top_scale,size.x-2*inset),48*top_scale)
@@ -1179,7 +1222,26 @@ func draw_finish_button()->void:
 	if game.career_match: caption="KARİYERİME DÖN" if game.result_saved else "KAYDI TEKRAR DENE"
 	hud_text(caption,r.get_center(),hud_font_size(18,top_scale),MINT,true,r.size.x-12*top_scale)
 
+func replay_button_rect()->Rect2:
+	var extent:=Vector2(minf(170*top_scale,size.x-2*inset),34*top_scale)
+	return Rect2(Vector2(size.x*0.5,top_mid().y+118*top_scale)-extent*0.5,extent)
+
+func draw_replay_overlay()->void:
+	var sc:=top_scale
+	var r:=Rect2(Vector2(size.x*0.5-120*sc,safe_top+20*sc),Vector2(240,54)*sc)
+	broadcast_panel(r,true)
+	hud_text("TEKRAR • "+str(game.match_replay.clip_title),r.get_center()-Vector2(0,7*sc),hud_font_size(17,sc),MINT,true,r.size.x-12*sc)
+	var bar:=Rect2(r.position+Vector2(12,42)*sc,Vector2(216,4)*sc)
+	draw_rect(bar,Color("#263947"))
+	draw_rect(Rect2(bar.position,Vector2(bar.size.x*game.match_replay.progress(),bar.size.y)),MINT)
+	var skip:=Rect2(Vector2(size.x-inset-132*sc,safe_top+24*sc),Vector2(132,40)*sc)
+	broadcast_panel(skip,true)
+	hud_text("GEÇ  ▸",skip.get_center(),hud_font_size(16,sc),Color.WHITE,true)
+
 func _draw() -> void:
+	if is_instance_valid(game) and game.has_method("replay_running") and game.replay_running():
+		draw_replay_overlay()
+		return
 	draw_critical_tint()
 	var match_finished:bool=is_instance_valid(game) and game.finished
 	if not match_finished: ball_indicator()
@@ -1187,7 +1249,7 @@ func _draw() -> void:
 		draw_finish_button()
 	elif piece_active():
 		draw_set_piece()
-	elif not game or not game.career_match or game.on_field:
+	elif not game or game.on_field:
 		draw_analog()
 		for key in btns: draw_circle_action(key)
 		draw_defense_pills()
@@ -1197,6 +1259,10 @@ func _draw() -> void:
 	draw_runtime_status()
 	draw_incoming_toast(mid)
 	draw_career_status(mid)
+	if is_instance_valid(game) and game.has_method("replay_available") and game.replay_available():
+		var replay_rect:=replay_button_rect()
+		broadcast_panel(replay_rect,true)
+		hud_text("TEKRAR  ▸",replay_rect.get_center(),hud_font_size(15,top_scale),MINT,true)
 	if telemetry_enabled and not (is_instance_valid(game) and game.finished and device_probe!=null and device_probe.completed):
 		draw_telemetry()
 	if game and not piece_active() and not match_finished: radar()
@@ -1396,6 +1462,18 @@ func draw_broadcast(mid:Vector2) -> void:
 	hud_text(str(scores[1]),at+Vector2(260,28)*sc,hud_font_size(34,sc),score_color,true)
 	hud_text("%02d:%02d"%[elapsed/60,elapsed%60],at+Vector2(185,19)*sc,hud_font_size(23,sc),Color.WHITE,true)
 	hud_text(half_label,at+Vector2(185,41)*sc,hud_font_size(12,sc),Color("#c4d0df"),false)
+	if is_instance_valid(game):
+		for team in [0,1]:
+			var booked:int=game.discipline_yellow_totals[team]
+			var sent_off:int=game.discipline_red_totals[team]
+			if booked+sent_off==0: continue
+			var cards_at:=at+Vector2(4.0 if team==0 else 275.0,58)*sc
+			var cards_box:=Rect2(cards_at,Vector2(91,23)*sc)
+			broadcast_panel(cards_box)
+			draw_rect(Rect2(cards_at+Vector2(7,5)*sc,Vector2(8,13)*sc),Color("#f5ce62"))
+			hud_text(str(booked),cards_at+Vector2(27,11.5)*sc,hud_font_size(13,sc),Color.WHITE,true)
+			draw_rect(Rect2(cards_at+Vector2(46,5)*sc,Vector2(8,13)*sc),Color("#f15a62"))
+			hud_text(str(sent_off),cards_at+Vector2(68,11.5)*sc,hud_font_size(13,sc),Color.WHITE,true)
 	var poss_rect:=Rect2(at+Vector2(99,55)*sc,Vector2(172,29)*sc)
 	broadcast_panel(poss_rect)
 	var shares:=possession_share()

@@ -163,6 +163,10 @@ func render() -> void:
 	var state:=Career.selection(d)
 	var status:String={"trial":"Altyapı / seçme","offer":"Sözleşme teklifi","starter":"İlk 11","bench":"Yedek kulübesi","reserve":"Rezerv kadro"}[state]
 	label(left,status,20,Color("#72eac3"))
+	if d.stage=="professional":
+		var comp:=Career.RoleForm.competition(d,str(p.role))
+		label(left,"Forma rekabeti: %d / %d" % [comp.score,comp.required if comp.uses_form else 65],17,Color("#72eac3"))
+		label(left,"Son %d maç mevki formu: %d/100" % [comp.samples,comp.form] if comp.uses_form else "Yeni mevki formu: %d / 3 maç" % comp.samples,16,Color("#adc5cd"))
 	label(left,"Pro. maç %d  •  Gol %d  •  Asist %d" % [d.matches,d.goals,d.assists],16)
 	if d.stage=="professional":
 		label(left,"Soğukkanlılık %d / 100 • Sakatlık riski %d%%" % [d.composure,roundi(float(d.injury_risk)*100)],16)
@@ -199,7 +203,7 @@ func render() -> void:
 		button(middle,"Sözleşmeyi imzala",accept,true)
 	else:
 		label(middle,"Sözleşme: %d sezon • ₺%d / ay" % [d.contract.get("seasons",1),d.contract.get("salary",0)],17)
-		label(middle,"İlk 11 için güven ≥65.\n30–64: yedek • 0–29: rezerv.",17)
+		label(middle,"Kadro: güven + son beş mevki performansı; 3 ölçümlü maçtan sonra forma rekabeti devreye girer. 30 altı güven: rezerv.",17,Color("#adc5cd"))
 		if d.league.finished:
 			label(middle,"Sezon tamamlandı",22,Color("#72eac3"))
 			label(middle,"Transfer dönemi açıldı. Aşağıdaki sözleşme tekliflerinden birini seç.",17,Color("#72eac3"))
@@ -223,6 +227,11 @@ func render() -> void:
 				button(middle,"Güvenli pasla topu koru",decide_story.bind("safe"))
 			if not d.story_tactic.is_empty():
 				label(middle,"Maç hedefi: "+("Baskıda kilit pas" if d.story_tactic=="risk" else "En az 3 pas, %75 isabet ve en fazla 1 kayıp"),16,Color("#72eac3"))
+	if d.stage!="offer" and not c.is_empty() and (d.stage=="academy" or not d.league.get("finished",false)):
+		var task:=Career.RoleForm.assignment(str(p.role),state)
+		var coach_task:=label(middle,"TEKNİK DİREKTÖR • "+str(task.title),18,Color("#72eac3"))
+		coach_task.name="CareerRoleTask"
+		label(middle,"%s: %d • Pozisyon kalitesi: ≥%d/100" % [task.metric,task.target,task.zone],16,Color("#adc5cd"))
 	label(right,"Son değerlendirme",21)
 	if d.last.is_empty():
 		label(right,"Henüz tamamlanmış maç yok.",17,Color("#adc5cd"))
@@ -232,6 +241,11 @@ func render() -> void:
 		label(right,"%d dk • Gol %d • Asist %d" % [roundi(float(e.seconds)*90/240),e.goals,e.assists],17)
 		label(right,"Pas %d/%d • Şut %d" % [e.pass_completed,e.pass_attempts,e.shots],17)
 		label(right,"Top kazanma %d • Kayıp %d" % [e.recoveries,e.losses],17)
+		var role_result:Dictionary=d.last.get("role_objective",{})
+		if not role_result.is_empty() and bool(role_result.get("measured",false)):
+			var role_label:=label(right,"Pozisyon alma: %d/100 • %s" % [role_result.position,"Görev tamamlandı" if role_result.passed else "Görev gelişiyor"],17,Color("#72eac3"))
+			role_label.name="CareerPositionResult"
+			label(right,"%s: %d/%d • Forma puanı %d" % [role_result.metric,role_result.actual,role_result.target,role_result.points],16)
 		label(right,"Güven %+d" % d.last.trust_change,18)
 		label(right,"+%d XP • +%d gelişim puanı" % [d.last.get("xp",0),d.last.get("earned_points",0)],16,Color("#72eac3"))
 		label(right,"xG %.2f • Kilit pas %d" % [e.get("xg",0.0),e.get("key_passes",0)],16)
@@ -280,11 +294,16 @@ func render() -> void:
 		section_links["market"]=market.get_parent()
 		label(market,"TRANSFER VE SÖZLEŞME DÖNEMİ",24)
 		label(market,"Sezon ortalaman %.1f • güven %d • GEN %d" % [Career.season_average(d),d.trust,Profile.rating(p)],18,Color("#adc5cd"))
+		var scout:=Career.RoleForm.scouting(d)
+		if scout.samples>0:
+			label(market,"Mevki gözlemi: %d maç • %d/100 performans • %d görev" % [scout.samples,scout.points,scout.tasks],17,Color("#72eac3"))
 		for offer in Career.offers(Profile.current,d):
 			var offer_panel:=panel(market)
 			var club_data:=Career.club(offer.club)
 			var heading:String="Mevcut sözleşmeye devam" if offer.kind=="stay" else ("Sözleşmeni yenile" if offer.kind=="renew" else "Transfer teklifi")
 			label(offer_panel,heading+" • "+club_data.name,21,Color("#72eac3"))
+			if offer.kind=="transfer" and int(offer.get("scout",{}).get("samples",0))>=3:
+				label(offer_panel,"Mevki performansın izleme barajını geçti.",16,Color("#72eac3"))
 			label(offer_panel,"%d sezon • ₺%d / ay • ₺%d imza primi" % [offer.years,offer.salary,offer.bonus],17)
 			var delta:int=int(offer.salary)-int(d.contract.get("salary",0))
 			label(offer_panel,"Mevcut maaşa göre %+d ₺/ay • %s" % [delta,"Yeni kulüpte güven yeniden hesaplanır" if offer.kind=="transfer" else "Kulüp ve güven korunur"],16,Color("#adc5cd"))

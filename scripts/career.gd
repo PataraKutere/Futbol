@@ -7,6 +7,7 @@ const MICROCARD_HISTORY:=12
 const League=preload("res://scripts/league.gd")
 const Profile=preload("res://scripts/profile.gd")
 const Competitions=preload("res://scripts/competitions.gd")
+const RoleForm=preload("res://scripts/career_role.gd")
 const SKILL_KEYS:=["speed","shot","pass","dribble","defense","stamina","physical"]
 const CLUBS:=[
 	{"id":"marmara","name":"Marmara Yıldızları","level":"Yerel akademi","threshold":6.25,"salary":12500,"color":"#277bad"},
@@ -28,7 +29,7 @@ const WEEKLY_DRILL_MAX_SECONDS:=60.0
 const WEEKLY_DRILL_XP_PER_HIT:=5
 
 static func fresh() -> Dictionary:
-	return {"save_version":SAVE_VERSION,"press_history":[],"story_pending":{},"story_history":[],"story_tactic":"","composure":50,"injury_risk":0.0,"injury_weeks":0,"rested_matches":0,"growth_window":[],"milestones":[],"coach_feedback":"","stage":"academy","club":"","trial_count":0,"trial_sum":0.0,"trial_engaged":0,"academy_matches":0,
+	return {"save_version":SAVE_VERSION,"press_history":[],"story_pending":{},"story_history":[],"story_tactic":"","composure":50,"injury_risk":0.0,"injury_weeks":0,"rested_matches":0,"growth_window":[],"role_form":[],"season_role_form":{},"milestones":[],"coach_feedback":"","stage":"academy","club":"","trial_count":0,"trial_sum":0.0,"trial_engaged":0,"academy_matches":0,
 		"trust":45,"matches":0,"starts":0,"sub_apps":0,"goals":0,"assists":0,"rating_sum":0.0,
 		"contract":{},"last":{},"level":1,"xp":0,"skill_points":0,"training":{},"weekly_training_last":{},"league":{},"previous_season":{},"wallet":0,"earnings":0,"season_form":{},"negotiations":{},"transfers":[],"club_cup":{},"national":{},"national_caps":0,"national_goals":0,"national_assists":0,"trophies":[],"message":"Bir akademi seç ve sahada kendini göster."}
 
@@ -98,6 +99,16 @@ static func load_saved(path:String=FILE) -> Dictionary:
 		else:
 			d.last.microcard=card
 	d.growth_window=clean_growth(d.growth_window)
+	d.role_form=RoleForm.clean_form(d.role_form)
+	d.season_role_form=RoleForm.clean_season(d.season_role_form)
+	if d.last.has("role_objective"):
+		var old_role_result=d.last.role_objective
+		if not old_role_result is Dictionary or not str(old_role_result.get("role","")) in Profile.ROLES or not d.last.get("stats",{}) is Dictionary:
+			d.last.erase("role_objective")
+		else:
+			var objective:=RoleForm.evaluation(d.last.stats,str(old_role_result.role),str(d.last.get("kind","starter")),float(d.last.get("rating",0)))
+			if objective.measured: d.last.role_objective=objective
+			else: d.last.erase("role_objective")
 	var valid_milestones:Array=[]
 	for entry in d.milestones:
 		if entry is Dictionary and entry.get("id","") is String and entry.get("title","") is String:
@@ -255,7 +266,7 @@ static func selection(state:Dictionary) -> String:
 		return "trial"
 	if state.stage=="offer":
 		return "offer"
-	if state.trust>=65:
+	if RoleForm.starter(state,str(Profile.current.get("role",""))):
 		return "starter"
 	if state.trust>=30:
 		return "bench"
@@ -315,7 +326,7 @@ static func trophy(state:Dictionary,kind:String,title:String,subject:String) -> 
 
 static func events() -> Dictionary:
 	return {"seconds":0.0,"goals":0,"assists":0,"shots":0,"pass_attempts":0,"pass_completed":0,"recoveries":0,
-		"key_passes":0,"xg":0.0,"pressured_passes":0,"pressured_completed":0,"stamina_sum":0.0,"stamina_samples":0,"on_target":0,"offsides":0,"losses":0,"saves":0,"fouls":0,"distance":0.0}
+		"key_passes":0,"xg":0.0,"pressured_passes":0,"pressured_completed":0,"stamina_sum":0.0,"stamina_samples":0,"on_target":0,"offsides":0,"losses":0,"saves":0,"fouls":0,"distance":0.0,"position_seconds":0.0,"position_score_sum":0.0}
 
 static func involved(e:Dictionary) -> int:
 	return int(e.get("pass_completed",0))+int(e.get("recoveries",0))+int(e.get("shots",0))+int(e.get("saves",0))
@@ -338,6 +349,9 @@ static func rating(e:Dictionary,role:String,result:int) -> float:
 	grade+=minf(0.35,int(e.get("shots",0))*0.08)
 	grade-=minf(1.6,int(e.get("losses",0))*0.12+int(e.get("fouls",0))*0.3)
 	grade+=0.12*result if involved(e)>0 else -0.25
+	var positional:=RoleForm.position_rating(e)
+	if positional>=0 and duration>=25.0 and involved(e)>=2:
+		grade+=clampf((positional-65.0)/100.0,-0.35,0.35)
 	return snappedf(clampf(grade,3.0,10.0),0.1)
 
 static func xp_goal(level:int) -> int:
@@ -761,10 +775,13 @@ static func apply_result(state:Dictionary,kind:String,e:Dictionary,role:String,s
 	var grade:=rating(e,role,result)
 	var engagement:=involved(e)
 	var meaningful:=float(e.get("seconds",0))>=25 and engagement>=2
-	var delta:=clampi(roundi((grade-6.3)*9),-12,14) if meaningful else -6
+	var role_result:=RoleForm.evaluation(e,role,kind,grade)
+	var delta:=clampi(roundi((grade-6.3)*9)+(2 if meaningful and role_result.passed else 0),-12,14) if meaningful else -6
 	var xp:=awarded_xp(e,grade) if int(next.get("level",1))<99 else 0
 	var points:=apply_xp(next,xp)
 	next.last={"rating":grade,"score":score.duplicate(),"stats":e.duplicate(true),"kind":kind,"trust_change":delta,"xp":xp,"earned_points":points}
+	if role_result.measured:
+		next.last["role_objective"]=role_result
 	if kind=="trial":
 		next.academy_matches+=1
 		next.trial_count+=1
@@ -853,7 +870,12 @@ static func apply_result(state:Dictionary,kind:String,e:Dictionary,role:String,s
 				evaluate_growth(next,e,role)
 			if next.league.round>season.round:
 				update_story(next,e,grade,meaningful,score)
+	if kind!="national" and role_result.measured:
+		var league_played:bool=kind in ["starter","bench"] and next.stage=="professional" and int(next.league.get("round",0))>int(state.get("league",{}).get("round",0))
+		RoleForm.append_result(next,role_result,league_played)
 	next.coach_feedback=coach_note(e,role,grade,meaningful)
+	if role_result.measured:
+		next.coach_feedback+=" • Mevki görevi: "+("tamamlandı." if role_result.passed else "geliştirilmeli.")
 	add_match_microcard(state,next,kind,e,role,score)
 	update_milestones(next)
 	return next
@@ -915,16 +937,18 @@ static func offers(base:Dictionary,state:Dictionary) -> Array:
 		var minimum_gen:int=int(c.get("min_gen",50))
 		var minimum_trust:int=int(c.get("min_trust",38))
 		var grade_requirement:=6.6 if c.id in ["birlik","zirve"] else 5.8
-		if gen<minimum_gen or int(state.trust)<minimum_trust or average<grade_requirement:
+		if gen<minimum_gen or int(state.trust)<minimum_trust or average<grade_requirement or not RoleForm.market_fit(state,c.id):
 			continue
-		var proposed:=roundi(float(c.salary)*(1.0+clampf((average-6.0)*0.11,0,0.35)))
+		var scout:=RoleForm.scouting(state)
+		var scout_bonus:=clampf((float(scout.points)-63.0)*0.003,0.0,0.10) if scout.samples>=3 else 0.0
+		var proposed:=roundi(float(c.salary)*(1.0+clampf((average-6.0)*0.11,0,0.35)+scout_bonus))
 		var offer_id:String="%s:%d" % [c.id,season]
 		var negotiation:Dictionary=state.negotiations.get(offer_id,{})
 		if negotiation.get("declined",false):
 			continue
 		if negotiation.get("accepted",false):
 			proposed+=roundi(proposed*0.10)
-		out.append({"id":offer_id,"club":c.id,"kind":"transfer","salary":proposed,"years":2 if state.trust>=65 else 1,"bonus":roundi(proposed*0.5),"negotiated":negotiation.get("attempted",false),"counter_accepted":negotiation.get("accepted",false)})
+		out.append({"id":offer_id,"club":c.id,"kind":"transfer","salary":proposed,"years":2 if state.trust>=65 else 1,"bonus":roundi(proposed*0.5),"negotiated":negotiation.get("attempted",false),"counter_accepted":negotiation.get("accepted",false),"scout":scout})
 	return out
 
 static func negotiate(base:Dictionary,offer_id:String) -> bool:
@@ -977,11 +1001,13 @@ static func accept_contract(base:Dictionary,offer_id:String) -> bool:
 	if new_club!=old_club:
 		next.transfers.append({"season":new_year,"from":old_club,"to":new_club,"salary":selected.salary,"years":selected.years})
 		next.trust=clampi(roundi(next.trust*0.72),40,68)
+		next.role_form=[]
 	next.wallet=clampi(next.wallet+int(selected.bonus),0,2000000000)
 	next.earnings=clampi(next.earnings+int(selected.bonus),0,2000000000)
 	next.league=League.fresh(new_club,new_year)
 	normalize_competitions(next)
 	next.season_form={}
+	next.season_role_form={}
 	next.negotiations={}
 	next.message="Yeni kulübüne transfer oldun!" if new_club!=old_club else "Sözleşme kararı tamamlandı, yeni sezon başladı."
 	return persist(next)

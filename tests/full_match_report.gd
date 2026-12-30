@@ -14,7 +14,14 @@ func run()->void:
 	var selected_minutes:=4
 	var direction_test:bool="--direction-test" in OS.get_cmdline_user_args()
 	var manual_pass_sequence:=0
+	var team_styles:=PackedStringArray()
 	for option in OS.get_cmdline_user_args():
+		if option.begins_with("--team-styles="):
+			team_styles=option.trim_prefix("--team-styles=").split(",")
+			if team_styles.size()!=2 or team_styles[0] not in ["BALANCED","PRESS","COUNTER","SHORT_PASS"] or team_styles[1] not in ["BALANCED","PRESS","COUNTER","SHORT_PASS"]:
+				push_error("Invalid --team-styles (two tactical profiles)")
+				quit(2)
+				return
 		if option.begins_with("--match-minutes="):
 			var value:=option.trim_prefix("--match-minutes=")
 			if value not in ["4","6","8"]:
@@ -30,6 +37,8 @@ func run()->void:
 	var m=load("res://main.tscn").instantiate()
 	m.diagnostics_enabled=true
 	root.add_child(m)
+	if team_styles.size()==2:
+		m.tactic_profiles.assign([team_styles[0],team_styles[1]])
 	var frames:=0
 	var frame_limit:=maxi(26000,roundi(float(m.match_duration_seconds)*60.0*1.8))
 	var owners:=[0,0,0]
@@ -140,7 +149,7 @@ func run()->void:
 			m.controls.sprint=gap.length()>7.0 and m.user.stamina>0.38
 			if m.carrier!=null and m.carrier.team!=0 and gap.length()<1.0 and m.cooldown<=0 and m.defense_active():
 				m.controls.actions.append("MÜDAHALE")
-	print("REPORT ",JSON.stringify({"complete":m.finished,"match_duration_seconds":m.match_duration_seconds,"clock":m.clock,"frames":frames,"score":m.score,"shots":m.match_shots,"passes":m.match_passes,"completed_passes":m.match_pass_completed,"keeper_saves":keeper_saves,"restart_awarded":events,"possession_frames":owners,"user_distance_m":user_distance,"user_possession_frames":user_possession_ticks,"user_active_frames":user_ticks,"user_stamina":m.user.stamina,"diagnostics":m.diagnostic_counts,"boundary_trace":m.boundary_trace_report(),"loose_breakdown":loose,"receiver_frames":receiver_frames,"receiver_mean_distance":receiver_distance_sum/maxi(1,receiver_frames),"receiver_closing_frames":receiver_closing_frames}))
+	print("REPORT ",JSON.stringify({"complete":m.finished,"match_duration_seconds":m.match_duration_seconds,"clock":m.clock,"frames":frames,"score":m.score,"shots":m.match_shots,"passes":m.match_passes,"completed_passes":m.match_pass_completed,"keeper_saves":keeper_saves,"restart_awarded":events,"possession_frames":owners,"user_distance_m":user_distance,"user_possession_frames":user_possession_ticks,"user_active_frames":user_ticks,"user_stamina":m.user.stamina,"diagnostics":m.diagnostic_counts,"boundary_trace":m.boundary_trace_report(),"referee_report":m.referee_report(),"tactic_profiles":m.tactic_profiles.duplicate(),"loose_breakdown":loose,"receiver_frames":receiver_frames,"receiver_mean_distance":receiver_distance_sum/maxi(1,receiver_frames),"receiver_closing_frames":receiver_closing_frames}))
 	var complete:bool=m.finished
 	if direction_test:
 		var normal:=0

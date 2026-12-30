@@ -89,3 +89,60 @@ static func support_target(base:Vector3,p:CharacterBody3D,carrier:CharacterBody3
 			best_score=value
 			best=candidate
 	return best
+
+# A club's tactical identity is data, not match RNG or the user's coach
+# relationship. This gives the same club an identifiable style next season.
+const CLUB_IDENTITY:Dictionary={
+	"marmara":"BALANCED","bogaz":"SHORT_PASS","liman":"PRESS",
+	"anadolu":"SHORT_PASS","birlik":"COUNTER","zirve":"PRESS",
+	"yildirim":"PRESS","marti":"COUNTER","hisar":"LOW_BLOCK",
+	"ova":"SHORT_PASS","sahil":"WIDE","tepe":"PRESS","demir":"COUNTER",
+	"Türkiye":"BALANCED","Almanya":"PRESS","Fransa":"COUNTER",
+	"İngiltere":"PRESS","İspanya":"SHORT_PASS","İtalya":"LOW_BLOCK",
+	"Portekiz":"COUNTER","Hollanda":"WIDE","Brezilya":"SHORT_PASS","Arjantin":"COUNTER"
+}
+
+static func identity_for(club:String)->String:
+	return str(CLUB_IDENTITY.get(club,"BALANCED"))
+
+static func identity_label(identity:String)->String:
+	match identity:
+		"PRESS": return "Yüksek pres"
+		"COUNTER": return "Kontra atak"
+		"SHORT_PASS": return "Kısa pas"
+		"LOW_BLOCK": return "Alçak blok"
+		"WIDE": return "Geniş oyun"
+		_: return "Dengeli"
+
+# These are preference terms, never exemptions to legal/risk/arrival gates.
+static func passing_preference(identity:String,distance:float,gain:float,risk:float,transition:bool)->float:
+	match identity:
+		"SHORT_PASS":
+			return (3.8 if distance>=4.0 and distance<=14.0 and risk<0.45 else -maxf(0.0,distance-16.0)*0.22)+(0.65 if gain>1.0 else 0.0)
+		"COUNTER":
+			return clampf(gain,-5.0,17.0)*(0.50 if transition else 0.14) if risk<0.62 else 0.0
+		"PRESS":
+			return 1.25 if gain>=3.0 and risk<0.48 else 0.0
+		_: return 0.0
+
+# A give-and-go runner creates a new forward angle; he cannot be steered
+# behind an illegal release line. Only a normal drive command uses this.
+static func wall_run_target(runner:CharacterBody3D,partner:CharacterBody3D,players:Array[CharacterBody3D],line:float,side:float)->Vector3:
+	var origin:=flat(runner.position)
+	var legal:=maxf(0.0,line)-0.45
+	var separation:=flat(runner.position-partner.position)
+	var flank:=signf(separation.x) if absf(separation.x)>0.3 else signf(runner.home.x)
+	if absf(flank)<0.1: flank=1.0
+	var best:=origin
+	var score:float=-INF
+	for offset in [Vector3(flank*2.7,0,side*5.0),Vector3(-flank*1.7,0,side*4.0),Vector3(flank*4.0,0,side*2.5)]:
+		var candidate:Vector3=origin+offset
+		candidate.x=clampf(candidate.x,-32.5,32.5)
+		candidate.z=side*minf(candidate.z*side,legal)
+		var travel:=flat(candidate-origin)
+		if travel.dot(Vector3(0,0,side))<=0.4: continue
+		var value:=lane_score(candidate,runner,partner,players)+travel.z*side*0.25
+		if value>score:
+			best=candidate
+			score=value
+	return best
