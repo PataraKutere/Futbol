@@ -38,6 +38,7 @@ func run()->void:
  for i in range(4): m.advance_kick_windup()
  await physics_frame
  check(m.intended_receiver==null and absf(m.ball.linear_velocity.x)<0.1 and m.ball.linear_velocity.z<0,"free direction never redirected to a teammate")
+ var ball_start:Vector3=m.ball.position
  var original:Vector3=runner.position
  var manual:Vector3=m.user.position
  for i in range(12):
@@ -45,6 +46,12 @@ func run()->void:
   await physics_frame
  check(runner.position.distance_to(original)>0.2 and runner.velocity.length()>1.0,"off-ball supporting player really runs")
  check(m.user.position.is_equal_approx(manual),"AI does not drive manual athlete")
+ # Let the real free-space pass coast, with no possession or ball correction.
+ for i in range(300):
+  await physics_frame
+  if m.flat(m.ball.linear_velocity).length()<0.20: break
+ var travel:float=m.flat(m.ball.position-ball_start).length()
+ check(travel>5.0 and travel<16.0,"unreceived normal pass stops within recoverable distance")
  # An unintended teammate can control an actual boot contact, but not from afar.
  m.reset_ball(Vector3(0,0.12,-8))
  m.ball.freeze=false

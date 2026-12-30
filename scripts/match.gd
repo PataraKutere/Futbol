@@ -980,6 +980,12 @@ func play_pass(p: CharacterBody3D, through: bool, intent: Vector3 = Vector3.ZERO
 		if absf(ray.z)>0.001: reach=minf(reach,((51.0 if ray.z>0 else -51.0)-origin.z)/ray.z)
 		aim=origin+ray*maxf(0.7,reach)
 	var speed:=ground_speed_to(aim,p.skill("pass"),through,driven)
+	if p==user and not lob and not is_instance_valid(receiver) and flat(intent).length()>0.12:
+		# Without an intended receiver there is no boot to stop the ball.
+		# Pace the pass for a recoverable space, rather than a 9 m aim
+		# rolling 30+ m past its target. Selected passes keep their profile.
+		var residual:=4.5 if through else (4.0 if driven else 2.5)
+		speed=minf(speed,maxf(GroundPass.MIN_SPEED,GroundPass.edge_speed(flat(aim-ball.position).length(),residual)))
 	if lob:
 		var dist:=flat(aim-ball.position).length()
 		var duration:=clampf(0.65+dist*0.038,0.65,2.35)
@@ -1305,7 +1311,7 @@ func update_carrier(delta: float) -> void:
 			if absf(ball.position.x)>30.0 and ball.linear_velocity.x*signf(ball.position.x)>3.5 and incoming>10.5 and distance>0.64:
 				continue
 			var contact:=distance<=reach
-			if ground_pass_active and pass_awaited and (receiver or p.team==last_pass_side and p!=release_player):
+			if ground_pass_active and pass_awaited and (receiver or release_player==user and p.team==last_pass_side and p!=release_player):
 				contact=contact and GroundPass.boot_contact(p.position,p.facing,p.velocity,ball.position,ball.linear_velocity,delta)
 			if contact and incoming<=max_incoming and ball.linear_velocity.y<2.0:
 				if not receiver and defer_central_shot_claim(p):
@@ -1316,7 +1322,7 @@ func update_carrier(delta: float) -> void:
 					carrier=p
 		if is_instance_valid(carrier):
 			var expected_receiver:bool=carrier==intended_receiver and receive_window>0.0
-			var measured_ground_contact:bool=ground_pass_active and pass_awaited and (expected_receiver or carrier.team==last_pass_side and carrier!=release_player)
+			var measured_ground_contact:bool=ground_pass_active and pass_awaited and (expected_receiver or release_player==user and carrier.team==last_pass_side and carrier!=release_player)
 			if pass_awaited and last_pass_side>=0:
 				if carrier.team==last_pass_side and carrier!=release_player:
 					match_pass_completed[carrier.team]+=1
@@ -2117,7 +2123,7 @@ func team_step(dt: float) -> void:
 	var pressers := [nearest(0),nearest(1)]
 	# Re-evaluate the support runner at 10 Hz, not every physics tick.
 	# Keep manual control and the original ball trajectory unchanged.
-	if carrier==null and ground_pass_active and pass_awaited and intended_receiver==null and is_instance_valid(release_player) and release_player==user:
+	if carrier==null and ground_pass_active and pass_awaited and intended_receiver==null and is_instance_valid(release_player) and release_player==user and pressers[last_pass_side]==user:
 		if ai_tick-loose_pass_runner_tick>=6:
 			loose_pass_runner_tick=ai_tick
 			loose_pass_runner=null
@@ -2126,6 +2132,9 @@ func team_step(dt: float) -> void:
 				if candidate.team!=last_pass_side or candidate==user or candidate.is_keeper or not receive_eligible(candidate): continue
 				if flat(candidate.position-ball.position).length()>22.0: continue
 				var plan:=ground_receive_plan(candidate)
+				# Do not drag a midfielder 15 metres out of position after an
+				# impossible pass. A nearby support can close a small residual gap.
+				if float(plan.gap)>2.5: continue
 				var score:float=float(plan.time)+maxf(0.0,float(plan.gap))*0.38
 				if score<best_arrival:
 					best_arrival=score

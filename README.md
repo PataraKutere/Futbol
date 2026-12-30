@@ -6,6 +6,10 @@ Android için çevrimdışı 3D futbolcu kariyer simülasyonu.
 - 24/24 mevcut iskelet hareket testi, 5/5 yeni gerçek sürüş/engel/pivot testi ve animasyon köprüsü/temas testleri yerel olarak geçer. Bu aşama ölçümlü prosedürel animasyon revizyonudur; tüm hareketlerin klip tabanlı yeniden üretimi ve cihaz görsel doğrulaması değildir.
 - Yol haritası: 0.14.0 takım yapay zekâsı, 0.15.0 şut ve mücadele, 0.16.0 grafik, 0.17.0 mobil performans, 0.18.0 kariyer, 0.19.0 futbol dünyası, 0.20.0 bütünleşik test, 1.0.0 tam sürüm.
 
+### 0.13.0 derleme regresyon düzeltmesi
+- İlk 0.13.0 CI denemesinde seed 202 ilerleme kapısı başarısız oldu. Destek koşucusu yalnızca manuel oyuncu en yakın takipçi kaldığında ve öngörülen erişim açığı en çok 2,5 m olduğunda seçilir. Alıcısız normal/sert/ara pasın artık hızı, hedeflenen boşluğa uygun gerçek yuvarlanma kaybıyla sınırlandırılır. Seçili alıcılı pas profili değişmez.
+- Yerel son kodla seed 202: 11 pas, 6 şut, 43,88 m ilerleme; -2090308372330762129: 15 pas, 4 şut, 47,86 m ilerleme. İki mevcut MATCH_FLOW kapısı geçti. Yeni boşluğa pas testinde 6/6; gerçek alıcısız normal pas 5–16 m aralığında durur. CI tüm eşiklerle yeniden çalışır.
+
 ## 0.12.42 — Boşluğa pas ve fiziksel ilk temas
 - Kullanıcının boşluğa gönderdiği pasın yönüne müdahale edilmez. AI destek koşucusu tahmini fiziksel karşılaşma süresi ve erişilebilirlik ile 10 Hz seçilir. Kullanıcı hareketi AI tarafından sürülmez.
 - Gerçek ayak temasını yapan aynı takımın alternatif alıcısı da fiziksel ilk temas sönümlemesini ve kademeli kontrolü kullanır; daha büyük temas yarıçapı veya top ışınlama yoktur.
