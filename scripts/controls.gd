@@ -99,6 +99,10 @@ var cross_power:=0.5
 var pass_power:=0.5
 var kick_input_axis:=Vector2.ZERO
 var kick_input_captured:=false
+var kick_world_axis:=Vector3.ZERO
+var kick_world_captured:=false
+var kick_world_actions:Dictionary={}
+var last_cross_axis:=Vector2.ZERO
 var touch_deadzone:=0.10
 var swipe_cancel_radius:=155.0
 var gesture_cancelled:=false
@@ -273,6 +277,8 @@ func _process(dt: float) -> void:
 		shot_hold = minf(1.0,shot_hold+dt/0.8)
 	if cross_id!=-1:
 		cross_hold=minf(1.0,cross_hold+dt/0.8)
+		var cross_axis:=movement()
+		if cross_axis.length()>0.12: last_cross_axis=cross_axis
 	update_pass_hold(dt)
 	if status!=last_status:
 		last_status=status
@@ -328,17 +334,52 @@ func _input(event: InputEvent) -> void:
 				shot_power = 0.55
 				actions.append("ŞUT")
 			KEY_L:
-				if not defensive(): actions.append("LOB")
+				if not defensive():
+					kick_input_axis=movement()
+					capture_kick_axis()
+					actions.append("LOB")
 			KEY_C: mode=(mode+1)%3
 			KEY_F3: toggle_telemetry()
-			KEY_E: actions.append("MÜDAHALE" if defensive() else "PAS")
-			KEY_Q: actions.append("KAY" if defensive() else "ARA PAS")
+			KEY_E:
+				if not defensive():
+					kick_input_axis=movement()
+					capture_kick_axis()
+				actions.append("MÜDAHALE" if defensive() else "PAS")
+			KEY_Q:
+				if not defensive():
+					kick_input_axis=movement()
+					capture_kick_axis()
+					actions.append("KAY" if defensive() else "ARA PAS")
 			KEY_F: actions.append("MÜDAHALE")
 			KEY_X: actions.append("KAY")
 			KEY_R: actions.append("RESET")
 
 # PAS releases exactly once; contextual teammate requests and defensive
 # pressure retain their meanings, and cannot turn into a driven pass.
+# Screen down follows the camera's backward axis on the pitch, not a
+# fixed world Z or player yaw. Preserve analog magnitude for movement.
+func camera_pitch_axis(screen_axis:Vector2)->Vector3:
+	if screen_axis.length_squared()<0.000001: return Vector3.ZERO
+	if not is_instance_valid(game) or not ("camera" in game) or not is_instance_valid(game.camera):
+		return Vector3(screen_axis.x,0,screen_axis.y)
+	var basis:Basis=game.camera.global_transform.basis
+	var right:=Vector3(basis.x.x,0,basis.x.z).normalized()
+	if right.length_squared()<0.1: right=Vector3.RIGHT
+	var back:=right.cross(Vector3.UP).normalized()
+	if back.dot(basis.z)<0.0: back=-back
+	return (right*screen_axis.x+back*screen_axis.y).limit_length(1.0)
+
+func capture_kick_axis()->void:
+	kick_input_captured=true
+	kick_world_axis=camera_pitch_axis(kick_input_axis)
+	kick_world_captured=true
+	kick_world_actions[actions.size()]=kick_world_axis
+
+func kick_heading(action_index:int=-1)->Vector3:
+	if action_index>=0 and kick_world_actions.has(action_index): return kick_world_actions[action_index]
+	if action_index<0 and kick_world_captured: return kick_world_axis
+	return camera_pitch_axis(kick_input_axis if action_index<0 and kick_input_captured else movement())
+
 func requesting_pass()->bool:
 	return is_instance_valid(game) and is_instance_valid(game.carrier) and game.carrier!=game.user and game.carrier.team==game.user.team
 
@@ -349,6 +390,7 @@ func reset_pass_hold()->void:
 	pass_cancelled=false
 	pass_request_at_press=false
 	pass_haptic_sent=false
+	last_pass_axis=Vector2.ZERO
 
 func update_pass_hold(dt:float)->void:
 	if pass_finger==-1: return
@@ -389,7 +431,7 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 				pass_power=clampf(maxf(pass_hold,float(Time.get_ticks_usec()-pass_pressed_us)*0.000001)/0.8,0.20,1.0)
 				kick_input_axis=movement()
 				if kick_input_axis.length()<=0.12: kick_input_axis=last_pass_axis
-				kick_input_captured=true
+				capture_kick_axis()
 				append_touch_action("SERT PAS" if held_pass_action()=="SERT PAS" else "PAS",input_event_us)
 			reset_pass_hold()
 		if id==cross_id:
@@ -397,7 +439,8 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 			if not gesture_cancelled:
 				cross_power=maxf(0.20,cross_hold)
 				kick_input_axis=movement()
-				kick_input_captured=true
+				if kick_input_axis.length()<=0.12: kick_input_axis=last_cross_axis
+				capture_kick_axis()
 				append_touch_action("ORTA",input_event_us)
 			gesture_cancelled=false
 		if id == shot_finger:
@@ -410,6 +453,7 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 			# Preserve the final directed sample even when both fingers lift
 			# within one rendering/physics frame.
 			if pass_finger!=-1 and movement().length()>0.12: last_pass_axis=movement()
+			if cross_id!=-1 and movement().length()>0.12: last_cross_axis=movement()
 			stick_id = -1
 			axis = Vector2.ZERO
 		fingers.erase(id)
@@ -465,6 +509,7 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 			if action=="ORTA":
 				cross_id=id
 				cross_hold=0.0
+				last_cross_axis=movement()
 			else:
 				shot_finger=id
 				shot_hold=0.0
@@ -473,7 +518,7 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 	elif action not in ["BASKI","TOPA KOŞ"]:
 		if action=="ARA PAS":
 			kick_input_axis=movement()
-			kick_input_captured=true
+			capture_kick_axis()
 		append_touch_action(action,input_event_us)
 
 func cancel_finger(id:int) -> void:
@@ -621,6 +666,10 @@ func device_discard_actions()->void:
 func clear_actions()->void:
 	actions.clear()
 	kick_input_captured=false
+	kick_input_axis=Vector2.ZERO
+	kick_world_captured=false
+	kick_world_axis=Vector3.ZERO
+	kick_world_actions.clear()
 	if telemetry_enabled: device_discard_actions()
 
 func record_frame(dt: float) -> void:
@@ -837,6 +886,7 @@ func clear_input() -> void:
 	sprint=false
 	shot_hold=0
 	cross_hold=0.0
+	last_cross_axis=Vector2.ZERO
 	gesture_cancelled=false
 
 func _notification(what:int) -> void:

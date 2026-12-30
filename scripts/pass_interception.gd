@@ -13,7 +13,7 @@ static func point_at(start:Vector3,velocity:Vector3,seconds:float,route:Vector3=
 		var remaining:float=(route-start).dot(velocity.normalized())
 		if remaining>=0.0: offset=offset.limit_length(remaining)
 	var point:=start+offset
-	return Vector3(clampf(point.x,-33.0,33.0),0.0,clampf(point.z,-51.0,51.0))
+	return Vector3(clampf(point.x,-32.5,32.5),0.0,clampf(point.z,-51.0,51.0))
 
 static func solve(origin:Vector3,start:Vector3,velocity:Vector3,speed_at:Callable,route:Vector3=Vector3.INF)->Dictionary:
 	# Solve distance(receiver(t),origin) = rolling_distance(speed(t),t).

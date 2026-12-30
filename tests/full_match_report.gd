@@ -12,6 +12,8 @@ func run()->void:
 	Profile.current={}
 	var previous_minutes:=Preferences.get_match_minutes()
 	var selected_minutes:=4
+	var direction_test:bool="--direction-test" in OS.get_cmdline_user_args()
+	var manual_pass_sequence:=0
 	for option in OS.get_cmdline_user_args():
 		if option.begins_with("--match-minutes="):
 			var value:=option.trim_prefix("--match-minutes=")
@@ -109,8 +111,30 @@ func run()->void:
 			if m.cooldown<=0 and m.user.position.z<-28:
 				m.controls.shot_power=0.62
 				m.controls.actions.append("ŞUT")
-			elif m.cooldown<=0 and m.clearance(m.user.position,0)<1.7:
-				m.controls.actions.append("PAS")
+			elif m.cooldown<=0 and (m.clearance(m.user.position,0)<1.7 or (direction_test and m.held_time>1.05)) and (not direction_test or m.pending_kick.is_empty()):
+				if direction_test:
+					# Scripted one-athlete policy picks a visible teammate and
+					# points the actual joystick there. No forced score or contact.
+					var mate:CharacterBody3D=null
+					var cost:=INF
+					for candidate in m.players:
+						if candidate==m.user or candidate.team!=m.user.team or candidate.is_keeper: continue
+						var mate_offset:Vector3=m.flat(candidate.position-m.ball.position)
+						if mate_offset.length()<4.0 or mate_offset.length()>30.0: continue
+						var rank:float=absf(mate_offset.length()-13.0)+maxf(0.0,2.0-m.clearance(candidate.position,0))*3.0
+						if rank<cost:
+							cost=rank
+							mate=candidate
+					if is_instance_valid(mate):
+						var heading:Vector3=m.flat(mate.position-m.ball.position).normalized()
+						m.controls.axis=Vector2(heading.dot(m.controls.camera_pitch_axis(Vector2.RIGHT)),heading.dot(m.controls.camera_pitch_axis(Vector2.DOWN)))
+					var action: String="PAS" if manual_pass_sequence%2==0 else "ARA PAS"
+					manual_pass_sequence+=1
+					m.controls.kick_input_axis=m.controls.movement()
+					m.controls.capture_kick_axis()
+					m.controls.actions.append(action)
+				else:
+					m.controls.actions.append("PAS")
 		else:
 			m.controls.axis=gap.normalized() if gap.length()>0.75 else Vector2.ZERO
 			m.controls.sprint=gap.length()>7.0 and m.user.stamina>0.38
@@ -118,6 +142,19 @@ func run()->void:
 				m.controls.actions.append("MÜDAHALE")
 	print("REPORT ",JSON.stringify({"complete":m.finished,"match_duration_seconds":m.match_duration_seconds,"clock":m.clock,"frames":frames,"score":m.score,"shots":m.match_shots,"passes":m.match_passes,"completed_passes":m.match_pass_completed,"keeper_saves":keeper_saves,"restart_awarded":events,"possession_frames":owners,"user_distance_m":user_distance,"user_possession_frames":user_possession_ticks,"user_active_frames":user_ticks,"user_stamina":m.user.stamina,"diagnostics":m.diagnostic_counts,"boundary_trace":m.boundary_trace_report(),"loose_breakdown":loose,"receiver_frames":receiver_frames,"receiver_mean_distance":receiver_distance_sum/maxi(1,receiver_frames),"receiver_closing_frames":receiver_closing_frames}))
 	var complete:bool=m.finished
+	if direction_test:
+		var normal:=0
+		var through:=0
+		var kickoff:=0
+		var invalid:=0
+		for row in m.pass_intent_log:
+			if not row.user or row.override_reason=="fallback_nearest": continue
+			if row.action=="PAS": normal+=1
+			elif row.action=="ARA PAS": through+=1
+			elif row.action=="SANTRA": kickoff+=1
+			if row.angle_deg>(10.1 if row.action=="SANTRA" else 32.1): invalid+=1
+		print("DIRECTION_MATCH_GATE ",JSON.stringify({"normal":normal,"through":through,"kickoff":kickoff,"invalid":invalid}))
+		complete=complete and invalid==0 and normal>0 and through>0
 	m.queue_free()
 	await process_frame
 	Preferences.set_match_minutes(previous_minutes)
