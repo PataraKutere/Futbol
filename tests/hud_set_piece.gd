@@ -42,7 +42,7 @@ func run()->void:
 	var valid_icons:=true
 	for tex in hud.ICONS.values():
 		valid_icons=valid_icons and tex.get_size()==Vector2(128,128)
-	check(valid_icons and hud.ICONS.size()==12,"12 imported 128x128 original icons")
+	check(valid_icons and hud.ICONS.size()==15 and hud.ICONS["TOPA KOŞ"]!=hud.ICONS["DEPAR"] and hud.ICONS["İPTAL"]!=hud.ICONS["TOPA KOŞ"] and hud.ICONS["ORTA İSTE"]==hud.ICONS["ORTA"],"12 original plus 2 new 128x128 icons, one cross request alias")
 	for i in range(4):
 		var point:Vector2=hud.piece_style_rect(i).get_center()
 		hud.touch(20+i,point,true)

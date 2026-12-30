@@ -22,9 +22,9 @@ func run()->void:
 	h._process(0.4)
 	var drag:=InputEventScreenDrag.new()
 	drag.index=9
-	drag.position=h.gesture_origin+Vector2(0,-170)
+	drag.position=h.shot_cancel_center
 	h._input(drag)
-	check(h.gesture_cancelled,"long swipe warns cancellation")
+	check(h.gesture_cancelled,"visible target swipe latches cancellation")
 	h.touch(9,drag.position,false)
 	check(not h.actions.has("ŞUT"),"cancelled gesture never kicks")
 	h.touch(10,h.btns["ŞUT"]*h.size,true)

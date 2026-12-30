@@ -54,6 +54,8 @@ func run()->void:
 	var loose:Dictionary={"intended_pass":0,"pass_no_intended":0,"after_shot":0,"keeper_clear":0,"other_loose":0}
 	var last_release_type:="other_loose"
 	var last_shots:=0
+	var last_offside_flags:=0
+	var offside_audit:Dictionary={"shot_flags":0,"pass_intended_flagged":0,"pass_other_flagged":0,"unclassified":0,"observations":[]}
 	var receiver_distance_sum:=0.0
 	var receiver_frames:=0
 	var receiver_closing_frames:=0
@@ -71,6 +73,14 @@ func run()->void:
 			events[m.restart][m.taker.team]+=1
 		last_restart=m.restart
 		var shots_total:int=m.match_shots[0]+m.match_shots[1]
+		var flag_total:int=m.diagnostic_counts.offside_flagged_kicks[0]+m.diagnostic_counts.offside_flagged_kicks[1]
+		if flag_total>last_offside_flags:
+			var has_receiver:=is_instance_valid(m.intended_receiver)
+			var type: String="shot_flags" if shots_total>last_shots else ("pass_intended_flagged" if has_receiver and m.flagged.has(m.intended_receiver) else ("pass_other_flagged" if m.pass_awaited else "unclassified"))
+			offside_audit[type]+=flag_total-last_offside_flags
+			if offside_audit.observations.size()<64:
+				offside_audit.observations.append({"clock":m.clock,"type":type,"flagged_slots":m.flagged.map(func(p):return m.players.find(p)),"receiver_slot":m.players.find(m.intended_receiver) if has_receiver else -1})
+			last_offside_flags=flag_total
 		if shots_total>last_shots:
 			last_release_type="after_shot"
 			last_shots=shots_total
@@ -149,7 +159,7 @@ func run()->void:
 			m.controls.sprint=gap.length()>7.0 and m.user.stamina>0.38
 			if m.carrier!=null and m.carrier.team!=0 and gap.length()<1.0 and m.cooldown<=0 and m.defense_active():
 				m.controls.actions.append("MÜDAHALE")
-	print("REPORT ",JSON.stringify({"complete":m.finished,"match_duration_seconds":m.match_duration_seconds,"clock":m.clock,"frames":frames,"score":m.score,"shots":m.match_shots,"passes":m.match_passes,"completed_passes":m.match_pass_completed,"keeper_saves":keeper_saves,"restart_awarded":events,"possession_frames":owners,"user_distance_m":user_distance,"user_possession_frames":user_possession_ticks,"user_active_frames":user_ticks,"user_stamina":m.user.stamina,"diagnostics":m.diagnostic_counts,"boundary_trace":m.boundary_trace_report(),"referee_report":m.referee_report(),"tactic_profiles":m.tactic_profiles.duplicate(),"loose_breakdown":loose,"receiver_frames":receiver_frames,"receiver_mean_distance":receiver_distance_sum/maxi(1,receiver_frames),"receiver_closing_frames":receiver_closing_frames}))
+	print("REPORT ",JSON.stringify({"complete":m.finished,"match_duration_seconds":m.match_duration_seconds,"clock":m.clock,"frames":frames,"score":m.score,"shots":m.match_shots,"passes":m.match_passes,"completed_passes":m.match_pass_completed,"keeper_saves":keeper_saves,"restart_awarded":events,"possession_frames":owners,"user_distance_m":user_distance,"user_possession_frames":user_possession_ticks,"user_active_frames":user_ticks,"user_stamina":m.user.stamina,"diagnostics":m.diagnostic_counts,"boundary_trace":m.boundary_trace_report(),"referee_report":m.referee_report(),"tactic_profiles":m.tactic_profiles.duplicate(),"loose_breakdown":loose,"receiver_frames":receiver_frames,"receiver_mean_distance":receiver_distance_sum/maxi(1,receiver_frames),"receiver_closing_frames":receiver_closing_frames,"offside_audit":offside_audit}))
 	var complete:bool=m.finished
 	if direction_test:
 		var normal:=0

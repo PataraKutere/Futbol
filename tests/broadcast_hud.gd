@@ -44,7 +44,7 @@ func run()->void:
 		var center:Vector2=h.btns[key]*h.size
 		var radius:float=h.button_radius(key)
 		check(inside(Rect2(center-Vector2.ONE*radius,Vector2.ONE*radius*2.0),h),"actual drawn/touch circle inside safe area "+key)
-	check(inside(h.chase_button,h),"dedicated chase pill inside safe area")
+	check(inside(h.chase_button,h),"dedicated round chase inside safe area")
 	check(h.btns["ŞUT"].y<h.btns["DEPAR"].y and h.btns["ARA PAS"].y<h.btns["PAS"].y and h.btns["ORTA"].x<h.btns["PAS"].x,"reference relative control geometry")
 	check(h.chase_button.end.x<h.btns["ARA PAS"].x*h.size.x-h.button_radius("ARA PAS"),"dedicated chase left of actual slide circle, no duplicate mini pills")
 	var analog:Vector2=h.analog_center()

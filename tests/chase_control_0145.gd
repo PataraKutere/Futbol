@@ -89,7 +89,7 @@ func run()->void:
 	m.carrier=mate
 	pointer(2,center,true)
 	check(h.chasing_ball() and h.actions.is_empty() and m.chase_direction(Vector3.ZERO).z< -0.9,"team owner: dedicated button pursues actual ball")
-	check(h.action_for("ORTA")=="İSTE","separate pass request remains")
+	check(h.action_for("ORTA")=="ORTA İSTE","separate cross request remains")
 	opponent.position=Vector3(0,0.02,-7.5)
 	m.carrier=opponent
 	check(h.chasing_ball() and h.actions.is_empty() and m.chase_direction(Vector3.ZERO).z< -0.9,"turnover keeps held chase active, no defense action")

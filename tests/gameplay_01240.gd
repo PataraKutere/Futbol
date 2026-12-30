@@ -188,7 +188,7 @@ func run()->void:
 	m.carrier=m.user
 	check(h.action_for("ORTA")=="ORTA","owner restores cross")
 	m.carrier=m.players[3]
-	check(h.action_for("ORTA")=="İSTE","team owner shows pass request")
+	check(h.action_for("ORTA")=="ORTA İSTE","team owner shows distinct cross request")
 	# A real held input brings the user into normal boot contact: no fake claim.
 	setup()
 	m.carrier=null

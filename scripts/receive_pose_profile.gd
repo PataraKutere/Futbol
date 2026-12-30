@@ -1,0 +1,49 @@
+extends RefCounted
+## Presentation-only first-touch choices from observed contact geometry.
+## None of these profiles expands physical reach, claims possession, or writes
+## ball velocity. Authored contact poses, not motion-capture recordings.
+static func flat(v:Vector3)->Vector3:
+	return Vector3(v.x,0.0,v.z)
+
+static func pressure_weight(gap:float)->float:
+	return 1.0-smoothstep(0.9,2.8,gap)
+
+static func ground_style(incoming:Vector3,player_velocity:Vector3,facing:Vector3,offset:Vector3,pressure_gap:float,desired:Vector3=Vector3.ZERO)->String:
+	var relative:=flat(incoming-player_velocity)
+	var ahead:=flat(facing).normalized()
+	var right:=ahead.cross(Vector3.UP)
+	var speed:=relative.length()
+	var contact:=flat(offset)
+	var lateral:=contact.dot(right)
+	var front:=contact.dot(ahead)
+	var side_speed:=relative.normalized().dot(right) if speed>0.1 else 0.0
+	# A real closing opponent and fast incoming ball call for knee flex and
+	# a compact shoulder brace. The physical cushion coefficients are unchanged.
+	if pressure_gap<1.5 and speed>9.0:
+		return "pressure_cushion"
+	if front< -0.10 or (desired.length()>0.22 and flat(desired).normalized().dot(ahead)<0.15):
+		return "turn_cushion"
+	if absf(lateral)>0.17:
+		return "outside_cushion" if signf(lateral)*side_speed>0.32 else "inside_cushion"
+	return "instep_cushion"
+
+static func aerial_style(height:float)->String:
+	return "chest_trap" if height>=1.06 else "thigh_control"
+
+static func anticipate(origin:Vector3,ball_world:Vector3,incoming:Vector3,player_velocity:Vector3)->Dictionary:
+	var offset:=flat(ball_world-origin)
+	var relative:=flat(incoming-player_velocity)
+	var t:=clampf(-offset.dot(relative)/maxf(relative.length_squared(),0.01),0.0,0.20) if relative.length()>0.5 else 0.0
+	var predicted:=ball_world
+	if ball_world.y-origin.y>0.55 and incoming.y< -0.25:
+		predicted+=incoming*t+Vector3.DOWN*4.9*t*t
+		# Prediction decides a visual preparation only. Actual body contact
+		# still uses the engine's current ball height and existing gates.
+		if predicted.y-origin.y>=0.62:
+			return {"point":predicted,"style":aerial_style(predicted.y-origin.y)}
+	return {"point":ball_world,"style":"instep_cushion"}
+
+static func bounded_arc(rest:Vector3,target:Vector3,minimum:Vector3,maximum:Vector3)->Vector3:
+	if rest.length_squared()<0.0001 or target.length_squared()<0.0001: return Vector3.ZERO
+	var angle:=Quaternion(rest.normalized(),target.normalized()).get_euler()
+	return Vector3(clampf(angle.x,minimum.x,maximum.x),clampf(angle.y,minimum.y,maximum.y),clampf(angle.z,minimum.z,maximum.z))

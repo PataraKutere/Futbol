@@ -6,6 +6,7 @@ const ATHLETE_SCENE = preload("res://assets/athlete.glb")
 const AnimBridge=preload("res://scripts/player_anim_bridge.gd")
 const Locomotion=preload("res://scripts/player_locomotion.gd")
 const CMUMotion=preload("res://scripts/cmu_motion.gd")
+const ReceivePose=preload("res://scripts/receive_pose_profile.gd")
 const AthleteVisuals=preload("res://scripts/athlete_visuals.gd")
 const HIP_Y := 0.89
 static var material_cache: Dictionary = {}
@@ -81,7 +82,9 @@ var plant_forward:Array[Vector3]=[Vector3.FORWARD,Vector3.FORWARD]
 var plant_previous:=Vector3.INF
 var prepare_time:=0.0
 var prepare_world:=Vector3.INF
-var prepare_kind:=0 # 1=kick, 2=receive; visual only
+var prepare_kind:=0 # 1=kick, 2=foot, 3=chest, 4=thigh; visual only
+var prepare_pressure:=0.0
+var prepare_style:="instep_cushion"
 var prepare_weight:=0.0
 var pose_from:Array[Vector3]=[]
 var pose_blend_time:=0.0
@@ -89,6 +92,15 @@ var pose_blend_total:=0.10
 var impact_foot:=Vector3.INF
 var impact_target:=Vector3.INF
 var receive_leg_override:=-1
+var receive_pressure:=0.0
+var receive_intensity:=0.0
+var receive_body_rest:=Vector3.ZERO
+var receive_body_bone:=-1
+var receive_body_impact:=Vector3.ZERO
+var receive_body_target:=Vector3.INF
+var receive_style_side:=0.0
+var redirect_pose_leg:=-1
+var redirect_visual_yaw:=0.0
 var impact_leg:=-1
 var windup_anchor:=Vector3.INF
 var impact_pose:Array[Vector3]=[]
@@ -611,6 +623,7 @@ func lost_control()->void:
 	protect_from(null)
 	charge_pose=0.0
 	anim_bridge.possession_lost()
+	if anim_bridge.active!=AnimBridge.Action.PASS or technique!="one_touch_redirect": clear_receive_visual()
 
 func blocked_kick()->void:
 	if anim_bridge.active==AnimBridge.Action.SHOOT:
@@ -706,6 +719,7 @@ func cancel_celebration()->void:
 	celebration_elapsed=0.0
 
 func clear_tackle() -> void:
+	clear_receive_visual()
 	cancel_kick_windup()
 	clear_preparation()
 	clear_foot_anchors()
@@ -880,22 +894,86 @@ func release_pose(style:String,w:float)->void:
 	upper_balance=Vector3(-0.52 if roll else -0.12,(2*kick_leg-1)*0.32,0)*w
 	if roll: knees[1-kick_leg].rotation.x=-0.62*w
 
-func begin_receive(incoming:Vector3,softness:float,technique_name:String="instep_cushion",contact_world:Vector3=Vector3.INF) -> void:
-	var speed:=Vector3(incoming.x,0,incoming.z).length()
-	var side:=clampf(incoming.normalized().dot(facing.cross(Vector3.UP)),-1,1)
-	if anim_bridge.trigger(AnimBridge.Action.RECEIVE,0.26,clampf(speed/23.0,0.2,1.0)*(1.0-softness*0.3),side,technique_name):
+func clear_receive_visual()->void:
+	receive_leg_override=-1
+	receive_pressure=0.0
+	receive_intensity=0.0
+	receive_body_rest=Vector3.ZERO
+	receive_body_bone=-1
+	receive_body_impact=Vector3.ZERO
+	receive_body_target=Vector3.INF
+	receive_style_side=0.0
+	redirect_pose_leg=-1
+	redirect_visual_yaw=0.0
+
+func begin_receive(incoming:Vector3,softness:float,technique_name:String="instep_cushion",contact_world:Vector3=Vector3.INF,pressure_gap:float=INF,desired:Vector3=Vector3.ZERO) -> void:
+	var relative:=ReceivePose.flat(incoming-velocity)
+	var speed:=relative.length()
+	var side:=clampf(relative.normalized().dot(facing.cross(Vector3.UP)),-1,1)
+	var chosen:=technique_name
+	if chosen=="auto_ground":
+		chosen=ReceivePose.ground_style(incoming,velocity,facing,contact_world-position if contact_world.is_finite() else facing,pressure_gap,desired)
+	var duration:=0.26
+	match chosen:
+		"chest_trap": duration=0.34
+		"thigh_control": duration=0.32
+		"pressure_cushion": duration=0.30
+		"turn_cushion","inside_cushion","outside_cushion": duration=0.28
+	if anim_bridge.trigger(AnimBridge.Action.RECEIVE,duration,clampf(speed/23.0,0.2,1.0)*(1.0-softness*0.3),side,chosen):
 		start_pose_transition()
 		clear_preparation()
 		clear_foot_anchors()
+		clear_receive_visual()
 		anim_bridge.contact()
-		receive_leg_override=-1
+		receive_pressure=ReceivePose.pressure_weight(pressure_gap)
+		receive_intensity=smoothstep(5.0,23.0,speed)
+		receive_style_side=side
 		if contact_world.is_finite():
 			var local:=rig.to_local(contact_world)
 			receive_leg_override=0 if local.x< -0.08 else (1 if local.x>0.08 else kick_leg)
+			if absf(local.x)>0.06: receive_style_side=signf(local.x)
+			if chosen=="turn_cushion" and desired.length()>0.22:
+				var turn_side:=desired.dot(facing.cross(Vector3.UP))
+				if absf(turn_side)>0.12: receive_style_side=signf(turn_side)
+			if chosen in ["chest_trap","thigh_control"]:
+				fit_body_receive(chosen,contact_world,receive_leg_override)
 		pose_receive_contact(1.0)
-		if contact_world.is_finite() and technique_name=="instep_cushion":
-			solve_ball_contact(receive_leg_override,contact_world)
+		if contact_world.is_finite() and chosen not in ["chest_trap","thigh_control"]:
+			var yaw_offset:=0.0
+			if chosen=="inside_cushion": yaw_offset=float(2*receive_leg_override-1)*0.22
+			elif chosen=="outside_cushion": yaw_offset=float(1-2*receive_leg_override)*0.22
+			solve_ball_contact(receive_leg_override,contact_world,yaw_offset)
 		sync_skin()
+
+# Fit an anatomical surface point to the accepted contact on this same tick.
+# The point is a bounded local proxy on the actual skinned torso/thigh bone;
+# visual fitting never moves the physical athlete or ball, and distant/unfit
+# contact remains measurable instead of pulling the ball onto a bone.
+func fit_body_receive(style:String,contact_world:Vector3,index:int)->void:
+	var local:=rig.to_local(contact_world)
+	var hip:=Vector3(0,HIP_Y,0)
+	if style=="thigh_control": hip+=Quaternion.from_euler(upper_balance)*Vector3(legs[index].position.x,0,0)
+	var hip_world:=rig.to_global(hip)
+	var toward:=contact_world-hip_world
+	if toward.length_squared()<0.001: return
+	var desired:=rig.to_local(contact_world-toward.normalized()*0.11)-hip
+	receive_body_target=contact_world
+	if style=="chest_trap":
+		var lateral:=clampf(desired.x,-0.13,0.13)
+		var height:=clampf(sqrt(maxf(0.04,desired.length_squared()-lateral*lateral-0.135*0.135)),0.23,0.56)
+		receive_body_rest=Vector3(lateral,height,-0.135)
+		receive_body_bone=torso_bone
+		receive_body_impact=ReceivePose.bounded_arc(receive_body_rest,desired,Vector3(-0.52,-0.55,-0.36),Vector3(0.30,0.55,0.36))
+	else:
+		var along:=clampf(sqrt(maxf(0.025,desired.length_squared()-0.065*0.065)),0.16,0.36)
+		receive_body_rest=Vector3(0,-along,-0.065)
+		receive_body_bone=joint_bones[index*6]
+		receive_body_impact=ReceivePose.bounded_arc(receive_body_rest,desired,Vector3(0.0,-0.40,-0.52),Vector3(1.68,0.40,0.52))
+
+func receive_surface_world()->Vector3:
+	if receive_body_bone<0 or not receive_body_target.is_finite(): return Vector3.INF
+	athlete_skeleton.force_update_all_bone_transforms()
+	return athlete_skeleton.to_global(athlete_skeleton.get_bone_global_pose(receive_body_bone)*receive_body_rest)
 
 func begin_feint(direction:Vector3) -> void:
 	var side:=direction.dot(facing.cross(Vector3.UP))
@@ -957,7 +1035,7 @@ func windup_pose()->void:
 	if windup_anchor.is_finite():
 		solve_ankle(1-kick_leg,windup_anchor)
 
-func begin_kick(power: float, contact_distance:float=0.70,kind:String="shot",style:String="",cross:bool=false,contact_world:Vector3=Vector3.INF) -> void:
+func begin_kick(power: float, contact_distance:float=0.70,kind:String="shot",style:String="",cross:bool=false,contact_world:Vector3=Vector3.INF,outgoing_world:Vector3=Vector3.ZERO) -> void:
 	var length:=kick_follow_time(power,kind,style,cross)
 	var action:=AnimBridge.Action.PASS if kind=="pass" else AnimBridge.Action.SHOOT
 	var timed:=anim_bridge.windup_total>0 and anim_bridge.windup_ticks==0 and anim_bridge.impact_frame<0 and anim_bridge.active==action
@@ -968,6 +1046,7 @@ func begin_kick(power: float, contact_distance:float=0.70,kind:String="shot",sty
 		anim_bridge.power=power
 	windup_anchor=Vector3.INF
 	start_pose_transition()
+	clear_receive_visual()
 	clear_preparation()
 	clear_foot_anchors()
 	rig.position.z=0
@@ -980,6 +1059,19 @@ func begin_kick(power: float, contact_distance:float=0.70,kind:String="shot",sty
 	kick_contact_distance=clampf(contact_distance,0.35,1.40)
 	if is_keeper and style in ["roll_short","throw_out"]:
 		release_pose(style,1)
+		sync_skin()
+		return
+	# A redirect is one actual contact, not a trap followed by a new kick.
+	# Use nearest visual foot and the real outgoing heading without changing
+	# the player's permanent preferred kicking foot or the physical pass.
+	if style=="one_touch_redirect":
+		var local:=rig.to_local(contact_world) if contact_world.is_finite() else Vector3.ZERO
+		redirect_pose_leg=0 if local.x< -0.08 else (1 if local.x>0.08 else kick_leg)
+		if outgoing_world.length_squared()>0.01:
+			var outgoing_local:=rig.global_basis.inverse()*outgoing_world.normalized()
+			redirect_visual_yaw=clampf(atan2(-outgoing_local.x,-outgoing_local.z),-0.65,0.65)
+		pose_one_touch(0.0,1.0)
+		if contact_world.is_finite(): solve_ball_contact(redirect_pose_leg,contact_world,redirect_visual_yaw*0.28)
 		sync_skin()
 		return
 	# Same frame as the impulse: support leg planted, striking boot reaches
@@ -1012,43 +1104,105 @@ func pose_leg(index: int, forward: float, lift: float, lateral:float=0.0) -> voi
 	ankles[index].rotation.z=-roll
 
 func pose_receive_contact(weight:float)->void:
-	# Choose the receiving foot on the actual incoming side. Fast passes
-	# need additional knee flex and arm counterbalance; blend from base gait.
 	var receive_leg:int=receive_leg_override if receive_leg_override>=0 else (0 if anim_bridge.side< -0.12 else (1 if anim_bridge.side>0.12 else kick_leg))
+	var t:=anim_bridge.progress()
+	var absorb:=smoothstep(0.0,0.52,t)
+	var recover:=smoothstep(0.47,1.0,t)
+	var intensity:=maxf(anim_bridge.power,receive_intensity)
+	var pressure:=receive_pressure
 	if anim_bridge.technique=="chest_trap":
-		var settle:=sin(PI*anim_bridge.progress())
-		upper_balance.x=lerpf(upper_balance.x,0.26-0.42*settle,weight)
-		upper_balance.y=lerpf(upper_balance.y,anim_bridge.side*0.28,weight)
+		# Fit the front of the chest at impact, then retract to absorb the
+		# descending ball. Arm bracing and stance recover with real clock.
+		var start:=receive_body_impact if receive_body_bone>=0 else Vector3(-0.28,anim_bridge.side*0.24,0.0)
+		var recoil:=Vector3(0.19+0.07*pressure,receive_style_side*0.10,receive_style_side*0.08*pressure)
+		upper_balance=upper_balance.lerp(start.lerp(recoil,absorb).lerp(Vector3.ZERO,recover),weight)
 		for j in 2:
 			var hip_before:Vector3=legs[j].rotation
 			var knee_before:Vector3=knees[j].rotation
 			var ankle_before:Vector3=ankles[j].rotation
-			pose_leg(j,-0.03,0.0,(2*j-1)*0.06)
+			pose_leg(j,lerpf(-0.03,0.08,absorb),0.0,(2*j-1)*(0.08+0.06*pressure))
 			legs[j].rotation=hip_before.lerp(legs[j].rotation,weight)
 			knees[j].rotation=knee_before.lerp(knees[j].rotation,weight)
 			ankles[j].rotation=ankle_before.lerp(ankles[j].rotation,weight)
-			arms[j].rotation.z=lerpf(arms[j].rotation.z,(2*j-1)*(0.94-0.32*settle),weight)
-			arms[j].rotation.x=lerpf(arms[j].rotation.x,-0.22+0.30*settle,weight)
-			elbows[j].rotation.x=lerpf(elbows[j].rotation.x,0.64,weight)
+			arms[j].rotation.z=lerpf(arms[j].rotation.z,(2*j-1)*(0.92-0.35*absorb+0.14*pressure),weight)
+			arms[j].rotation.x=lerpf(arms[j].rotation.x,-0.26+0.58*absorb,weight)
+			elbows[j].rotation.x=lerpf(elbows[j].rotation.x,0.46+0.36*absorb+0.12*pressure,weight)
 		return
 	if anim_bridge.technique=="thigh_control":
-		var settle:=smoothstep(0.0,0.78,anim_bridge.progress())
-		legs[receive_leg].rotation.x=lerpf(legs[receive_leg].rotation.x,lerpf(1.35,0.45,settle),weight)
-		knees[receive_leg].rotation.x=lerpf(knees[receive_leg].rotation.x,lerpf(-1.26,-0.50,settle),weight)
-		upper_balance.x=lerpf(upper_balance.x,0.13-0.26*settle,weight)
-		arms[receive_leg].rotation.x=lerpf(arms[receive_leg].rotation.x,-0.52,weight)
-		arms[1-receive_leg].rotation.z=lerpf(arms[1-receive_leg].rotation.z,(1-2*receive_leg)*0.75,weight)
+		var target:=receive_body_impact if receive_body_bone>=0 else Vector3(1.35,0.0,receive_style_side*0.18)
+		var lower:=Vector3(0.37,0.0,receive_style_side*0.08)
+		legs[receive_leg].rotation=legs[receive_leg].rotation.lerp(target.lerp(lower,absorb),weight)
+		knees[receive_leg].rotation.x=lerpf(knees[receive_leg].rotation.x,lerpf(-1.24,-0.38,absorb),weight)
+		ankles[receive_leg].rotation.x=lerpf(ankles[receive_leg].rotation.x,lerpf(-0.12,0.13,absorb),weight)
+		var support:=1-receive_leg
+		var old_leg:Vector3=legs[support].rotation
+		var old_knee:Vector3=knees[support].rotation
+		var old_ankle:Vector3=ankles[support].rotation
+		pose_leg(support,0.02,0.0,(2*support-1)*(0.06+pressure*0.05))
+		legs[support].rotation=old_leg.lerp(legs[support].rotation,weight)
+		knees[support].rotation=old_knee.lerp(knees[support].rotation,weight)
+		ankles[support].rotation=old_ankle.lerp(ankles[support].rotation,weight)
+		upper_balance.x=lerpf(upper_balance.x,lerpf(0.0,-0.19-pressure*0.04,absorb),weight)
+		arms[receive_leg].rotation.x=lerpf(arms[receive_leg].rotation.x,-0.52+0.46*absorb,weight)
+		arms[support].rotation.z=lerpf(arms[support].rotation.z,(2*support-1)*(0.77+0.14*pressure-0.35*absorb),weight)
+		elbows[support].rotation.x=lerpf(elbows[support].rotation.x,0.62+0.20*pressure,weight)
 		return
+	# Foot at real contact is solved afterwards by the existing two-link IK.
+	# Follow-through differentiates soft inside/outside, pressure and turns.
+	var style:=anim_bridge.technique
+	var outside:=style=="outside_cushion"
+	var inside:=style=="inside_cushion"
+	var turning:=style=="turn_cushion"
+	var braced:=style=="pressure_cushion"
+	var lateral:=receive_style_side
 	var old_hip:Vector3=legs[receive_leg].rotation
 	var old_knee:Vector3=knees[receive_leg].rotation
 	var old_ankle:Vector3=ankles[receive_leg].rotation
-	pose_leg(receive_leg,0.20+0.13*anim_bridge.power,0.045+0.045*anim_bridge.power,anim_bridge.side*0.10)
-	ankles[receive_leg].rotation.y=(1-2*receive_leg)*0.42
+	var forward:=lerpf(0.20+0.18*intensity,0.08,absorb)
+	var lift:=lerpf(0.045+0.045*intensity,0.02,absorb)
+	var spread:=0.10*lateral
+	if outside: spread=lateral*lerpf(0.20,0.29,absorb)
+	elif inside: spread=lateral*lerpf(0.14,-0.05,absorb)
+	elif braced: forward+=0.06*intensity*(1.0-absorb)
+	elif turning: spread=lateral*0.18*absorb
+	pose_leg(receive_leg,forward,lift,spread)
+	var yaw:=float(1-2*receive_leg)*0.42
+	if outside: yaw=-yaw
+	if turning: yaw=clampf(yaw+lateral*0.42*absorb,-0.72,0.72)
+	ankles[receive_leg].rotation.y=yaw
 	legs[receive_leg].rotation=old_hip.lerp(legs[receive_leg].rotation,weight)
 	knees[receive_leg].rotation=old_knee.lerp(knees[receive_leg].rotation,weight)
 	ankles[receive_leg].rotation=old_ankle.lerp(ankles[receive_leg].rotation,weight)
-	arms[1-receive_leg].rotation.z=lerpf(arms[1-receive_leg].rotation.z,(2*(1-receive_leg)-1)*0.46,weight)
-	upper_balance.x=lerpf(upper_balance.x,-0.05*anim_bridge.power,weight)
+	var support:=1-receive_leg
+	arms[support].rotation.z=lerpf(arms[support].rotation.z,(2*support-1)*(0.43+0.25*pressure+0.13*intensity),weight)
+	arms[receive_leg].rotation.x=lerpf(arms[receive_leg].rotation.x,lerpf(-0.32,0.30,absorb),weight)
+	elbows[support].rotation.x=lerpf(elbows[support].rotation.x,0.50+0.48*pressure,weight)
+	var lean_x:float=lerpf(-0.06*intensity,0.13*intensity,absorb)
+	if braced: lean_x-=0.18*pressure
+	upper_balance.x=lerpf(upper_balance.x,lean_x,weight)
+	if turning or outside or inside:
+		var twist:=lateral*(0.45 if turning else (0.19 if outside else -0.18))*absorb
+		upper_balance.y=lerpf(upper_balance.y,twist,weight)
+		upper_balance.z=lerpf(upper_balance.z,-lateral*0.13*intensity,weight)
+
+func pose_one_touch(t:float,w:float)->void:
+	var foot:=redirect_pose_leg if redirect_pose_leg>=0 else kick_leg
+	var support:=1-foot
+	var sign_side:=float(2*foot-1)
+	var travel:=smoothstep(0.0,0.55,t)
+	pose_leg(support,0.02,0.0,sign_side*-0.08)
+	var hip:Vector3=legs[foot].rotation
+	var knee:Vector3=knees[foot].rotation
+	var ankle:Vector3=ankles[foot].rotation
+	pose_leg(foot,lerpf(0.23,0.43,travel),lerpf(0.03,0.09,travel),sign_side*0.12)
+	ankles[foot].rotation.y=clampf(sign_side*0.32+redirect_visual_yaw*0.5,-0.65,0.65)
+	legs[foot].rotation=hip.lerp(legs[foot].rotation,w)
+	knees[foot].rotation=knee.lerp(knees[foot].rotation,w)
+	ankles[foot].rotation=ankle.lerp(ankles[foot].rotation,w)
+	upper_balance.y=lerpf(upper_balance.y,redirect_visual_yaw*0.44*travel,w)
+	upper_balance.x=lerpf(upper_balance.x,-0.07,w)
+	arms[support].rotation.z=lerpf(arms[support].rotation.z,-sign_side*0.60,w)
+	arms[foot].rotation.x=lerpf(arms[foot].rotation.x,lerpf(-0.20,0.46,travel),w)
 
 # Three-dimensional, bounded two-bone IK. The weighted skeleton uses the
 # same thigh/shin lengths and torso counterrotation as the control nodes.
@@ -1120,6 +1274,8 @@ func clear_preparation()->void:
 	prepare_world=Vector3.INF
 	prepare_kind=0
 	prepare_weight=0.0
+	prepare_style="instep_cushion"
+	prepare_pressure=0.0
 
 func prepare_kick_pose(contact_world:Vector3,weight:float=0.65)->void:
 	if contact_world.is_finite() and anim_bridge.active==AnimBridge.Action.LOCOMOTION and slide_time<=0:
@@ -1128,11 +1284,14 @@ func prepare_kick_pose(contact_world:Vector3,weight:float=0.65)->void:
 		prepare_time=0.12
 		prepare_weight=clampf(weight,0,1)
 
-func prepare_receive_pose(contact_world:Vector3,weight:float=0.45)->void:
-	if contact_world.is_finite() and anim_bridge.active==AnimBridge.Action.LOCOMOTION and slide_time<=0:
-		prepare_world=contact_world
-		prepare_kind=2
+func prepare_receive_pose(contact_world:Vector3,weight:float=0.45,incoming:Vector3=Vector3.ZERO,pressure_gap:float=INF)->void:
+	if contact_world.is_finite() and anim_bridge.active==AnimBridge.Action.LOCOMOTION and slide_time<=0 and header_time<=0 and not is_keeper:
+		var plan:=ReceivePose.anticipate(position,contact_world,incoming,velocity)
+		prepare_world=plan.point
+		prepare_style=plan.style
+		prepare_kind=3 if prepare_style=="chest_trap" else (4 if prepare_style=="thigh_control" else 2)
 		prepare_time=0.12
+		prepare_pressure=ReceivePose.pressure_weight(pressure_gap)
 		prepare_weight=clampf(weight,0,1)
 
 func start_pose_transition()->void:
@@ -1167,12 +1326,12 @@ func blend_secondary_pose(delta:float)->void:
 		elbows[j].rotation=Quaternion.from_euler(pose_from[j*5+4]).slerp(Quaternion.from_euler(elbows[j].rotation),t).get_euler()
 	if pose_blend_time<=0: pose_from.clear()
 
-func solve_ball_contact(index:int,contact_world:Vector3)->void:
+func solve_ball_contact(index:int,contact_world:Vector3,yaw_offset:float=0.0)->void:
 	# The ball-surface point is approximated by the toe and a small radius.
 	# Only the render rig moves; an unreachable contact stays measurable.
 	var local:=rig.to_local(contact_world)
 	var boot_yaw:=atan2(-local.x,-local.z)
-	var yaw:=clampf(boot_yaw,-0.65,0.65)
+	var yaw:=clampf(boot_yaw+yaw_offset,-0.65,0.65)
 	var sole:=Vector3(0,-0.025,-0.14)
 	var approach:=Vector3(contact_world.x-position.x,0,contact_world.z-position.z).normalized()
 	var surface:=contact_world-approach*0.11
@@ -1287,6 +1446,8 @@ func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> vo
 		release_pose(technique,anim_bridge.blend)
 	elif anim_bridge.windup_ticks>0:
 		windup_pose()
+	elif kick_time>0 and technique=="one_touch_redirect" and anim_bridge.active==AnimBridge.Action.PASS:
+		pose_one_touch(anim_bridge.follow_progress(),anim_bridge.blend)
 	elif kick_time>0 and anim_bridge.active in [AnimBridge.Action.PASS,AnimBridge.Action.SHOOT]:
 		var t:=anim_bridge.follow_progress()
 		var is_pass:=anim_bridge.active==AnimBridge.Action.PASS
@@ -1404,12 +1565,23 @@ func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> vo
 		prepare_time=maxf(0.0,prepare_time-delta)
 		var local:=rig.to_local(prepare_world)
 		if local.length()<1.8:
-			var w:=prepare_weight
+			var w:=prepare_weight if prepare_kind==1 else prepare_weight*smoothstep(0.0,0.09,prepare_time)
 			var leg:=kick_leg if prepare_kind==1 else (0 if local.x<0 else 1)
-			legs[leg].rotation.x=lerpf(legs[leg].rotation.x,-0.38 if prepare_kind==1 else 0.26,w)
-			knees[leg].rotation.x=lerpf(knees[leg].rotation.x,-0.58,w)
-			upper_balance.z=lerpf(upper_balance.z,(2*leg-1)*0.16,w)
-			arms[1-leg].rotation.z=lerpf(arms[1-leg].rotation.z,(1-2*leg)*0.55,w)
+			if prepare_kind==3:
+				# Chest preparation opens shoulders before the physical arrival.
+				upper_balance.x=lerpf(upper_balance.x,-0.22,w)
+				for j in 2:
+					arms[j].rotation.z=lerpf(arms[j].rotation.z,(2*j-1)*(0.72+0.18*prepare_pressure),w)
+					elbows[j].rotation.x=lerpf(elbows[j].rotation.x,0.58,w)
+			elif prepare_kind==4:
+				legs[leg].rotation.x=lerpf(legs[leg].rotation.x,0.85,w)
+				knees[leg].rotation.x=lerpf(knees[leg].rotation.x,-0.95,w)
+				arms[1-leg].rotation.z=lerpf(arms[1-leg].rotation.z,(1-2*leg)*0.74,w)
+			else:
+				legs[leg].rotation.x=lerpf(legs[leg].rotation.x,-0.38 if prepare_kind==1 else 0.26,w)
+				knees[leg].rotation.x=lerpf(knees[leg].rotation.x,-0.58,w)
+				upper_balance.z=lerpf(upper_balance.z,(2*leg-1)*0.16,w)
+				arms[1-leg].rotation.z=lerpf(arms[1-leg].rotation.z,(1-2*leg)*(0.55+0.12*prepare_pressure),w)
 	apply_cmu_motion(visual_pace,delta)
 	blend_contact_followthrough()
 	blend_secondary_pose(delta)

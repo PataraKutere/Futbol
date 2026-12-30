@@ -1,0 +1,5110 @@
+{
+  "base_commit": "22e2ec1",
+  "integrated_commit": "bb79324",
+  "status": "5/5 complete directed match gates (invalid0 each). Combined goal-side priority and timed AI challenge acceptable as limited defensive behavior correction when integrated fixed/focused tests pass. Boundary event volume still low; do not claim global balance.",
+  "base": [
+    {
+      "seed": 1415,
+      "complete": true,
+      "score": [
+        1,
+        1
+      ],
+      "shots": [
+        8,
+        11
+      ],
+      "completed": [
+        35,
+        28
+      ],
+      "passes": [
+        45,
+        36
+      ],
+      "keepers": [
+        8,
+        5
+      ],
+      "ownership": [
+        8347,
+        6448,
+        6806
+      ],
+      "events": {
+        "Aut": [
+          0,
+          2
+        ],
+        "Korner": [
+          1,
+          1
+        ],
+        "Santra": [
+          1,
+          2
+        ],
+        "Taç": [
+          2,
+          2
+        ]
+      },
+      "diagnostics": {
+        "aerial_receive_frames": 0,
+        "ai_air_shots": [
+          3,
+          5
+        ],
+        "ai_blocked_lanes": [
+          92,
+          59
+        ],
+        "ai_counter_passes": [
+          0,
+          0
+        ],
+        "ai_counter_regains": [
+          0,
+          0
+        ],
+        "ai_distribution": [
+          23,
+          17
+        ],
+        "ai_fallback": [
+          0,
+          1
+        ],
+        "ai_header_shots": [
+          0,
+          1
+        ],
+        "ai_lane_checks": [
+          207,
+          158
+        ],
+        "ai_open_lanes": [
+          115,
+          99
+        ],
+        "ai_pass_attempts": [
+          41,
+          36
+        ],
+        "ai_pass_completed": [
+          32,
+          28
+        ],
+        "ai_progressive": [
+          0,
+          2
+        ],
+        "ai_short_passes": [
+          0,
+          0
+        ],
+        "ai_support_calls": [
+          0,
+          0
+        ],
+        "ai_volleys": [
+          0,
+          1
+        ],
+        "ai_wall_completions": [
+          0,
+          0
+        ],
+        "ai_wall_returns": [
+          0,
+          0
+        ],
+        "boundary_blocks": [
+          3,
+          2
+        ],
+        "boundary_clearances": [
+          1,
+          1
+        ],
+        "central_shot_deflections": [
+          0,
+          0
+        ],
+        "central_shot_waits": [
+          0,
+          0
+        ],
+        "corner_awarded": [
+          1,
+          1
+        ],
+        "first_touch_clean": [
+          0,
+          0
+        ],
+        "first_touch_contested_fast": [
+          0,
+          0
+        ],
+        "first_touch_pressured": [
+          0,
+          0
+        ],
+        "foul_awarded": [
+          0,
+          0
+        ],
+        "foul_late_slide": [
+          0,
+          0
+        ],
+        "foul_offender": [
+          0,
+          0
+        ],
+        "foul_rear_standing": [
+          0,
+          0
+        ],
+        "foul_reckless_rear": [
+          0,
+          0
+        ],
+        "foul_unclassified": [
+          0,
+          0
+        ],
+        "goal_kick_awarded": [
+          0,
+          2
+        ],
+        "goal_line_cross": [
+          4,
+          2
+        ],
+        "goals": [
+          1,
+          1
+        ],
+        "keeper_angled_parries": [
+          0,
+          0
+        ],
+        "keeper_attempts": [
+          8,
+          5
+        ],
+        "keeper_collections": [
+          0,
+          0
+        ],
+        "keeper_misses": [
+          0,
+          0
+        ],
+        "keeper_parries": [
+          8,
+          5
+        ],
+        "min_goal_line_gap": -0.307907104492188,
+        "min_touchline_gap": -0.153087615966797,
+        "near_goal_line_frames": 1506,
+        "near_touchline_frames": 3236,
+        "offside_calls": [
+          0,
+          0
+        ],
+        "offside_flagged_kicks": [
+          1,
+          1
+        ],
+        "offside_flagged_players": [
+          1,
+          1
+        ],
+        "receiver_intended": [
+          34,
+          25
+        ],
+        "receiver_intercepted": [
+          7,
+          3
+        ],
+        "receiver_other": [
+          1,
+          3
+        ],
+        "receiver_self": [
+          0,
+          0
+        ],
+        "receiver_timeout": [
+          0,
+          1
+        ],
+        "throw_awarded": [
+          2,
+          2
+        ],
+        "touchline_cross": [
+          2,
+          2
+        ],
+        "user_pass_attempts": [
+          4,
+          0
+        ],
+        "user_pass_completed": [
+          3,
+          0
+        ],
+        "wide_crosses": [
+          7,
+          3
+        ],
+        "wide_outlets": [
+          7,
+          6
+        ]
+      },
+      "referee": {
+        "cards_supported": true,
+        "dropped": 0,
+        "events": [
+          {
+            "clock": 21.4500000000001,
+            "event": "restart",
+            "kind": "Taç",
+            "position": [
+              34.0,
+              0.0,
+              -3.24
+            ],
+            "team": 0
+          },
+          {
+            "clock": 71.1999999999972,
+            "event": "restart",
+            "kind": "Korner",
+            "position": [
+              33.9,
+              0.0,
+              -52.4
+            ],
+            "team": 0
+          },
+          {
+            "clock": 73.0499999999971,
+            "event": "restart",
+            "kind": "Aut",
+            "position": [
+              0.0,
+              0.0,
+              -47.0
+            ],
+            "team": 1
+          },
+          {
+            "clock": 132.333333333331,
+            "event": "restart",
+            "kind": "Taç",
+            "position": [
+              -34.0,
+              0.0,
+              -3.01
+            ],
+            "team": 1
+          },
+          {
+            "clock": 141.516666666671,
+            "event": "restart",
+            "kind": "Korner",
+            "position": [
+              -33.9,
+              0.0,
+              52.4
+            ],
+            "team": 1
+          },
+          {
+            "clock": 162.216666666688,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 1
+          },
+          {
+            "clock": 169.400000000027,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 0
+          },
+          {
+            "clock": 180.000000000035,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 1
+          },
+          {
+            "clock": 244.88333333342,
+            "event": "restart",
+            "kind": "Aut",
+            "position": [
+              0.0,
+              0.0,
+              -47.0
+            ],
+            "team": 1
+          },
+          {
+            "clock": 329.933333333362,
+            "event": "restart",
+            "kind": "Taç",
+            "position": [
+              34.0,
+              0.0,
+              -8.03
+            ],
+            "team": 1
+          },
+          {
+            "clock": 353.98333333334,
+            "event": "restart",
+            "kind": "Taç",
+            "position": [
+              34.0,
+              0.0,
+              -37.58
+            ],
+            "team": 0
+          }
+        ],
+        "note": "Actual foul geometry determines cards. Team totals include second-yellow dismissals; no quotas.",
+        "red_cards": [
+          0,
+          0
+        ],
+        "schema": 1,
+        "yellow_cards": [
+          0,
+          0
+        ]
+      },
+      "direction_gate": {
+        "invalid": 0,
+        "kickoff": 1,
+        "normal": 2,
+        "through": 1
+      }
+    },
+    {
+      "seed": 1425,
+      "complete": true,
+      "score": [
+        1,
+        1
+      ],
+      "shots": [
+        9,
+        11
+      ],
+      "completed": [
+        33,
+        40
+      ],
+      "passes": [
+        46,
+        48
+      ],
+      "keepers": [
+        7,
+        1
+      ],
+      "ownership": [
+        7648,
+        6933,
+        7020
+      ],
+      "events": {
+        "Aut": [
+          0,
+          3
+        ],
+        "Korner": [
+          1,
+          0
+        ],
+        "Santra": [
+          1,
+          2
+        ],
+        "Serbest vuruş": [
+          0,
+          1
+        ],
+        "Taç": [
+          2,
+          2
+        ]
+      },
+      "diagnostics": {
+        "aerial_receive_frames": 0,
+        "ai_air_shots": [
+          0,
+          3
+        ],
+        "ai_blocked_lanes": [
+          248,
+          77
+        ],
+        "ai_counter_passes": [
+          0,
+          0
+        ],
+        "ai_counter_regains": [
+          0,
+          0
+        ],
+        "ai_distribution": [
+          19,
+          15
+        ],
+        "ai_fallback": [
+          1,
+          1
+        ],
+        "ai_header_shots": [
+          1,
+          0
+        ],
+        "ai_lane_checks": [
+          359,
+          158
+        ],
+        "ai_open_lanes": [
+          111,
+          81
+        ],
+        "ai_pass_attempts": [
+          42,
+          48
+        ],
+        "ai_pass_completed": [
+          29,
+          40
+        ],
+        "ai_progressive": [
+          8,
+          8
+        ],
+        "ai_short_passes": [
+          0,
+          0
+        ],
+        "ai_support_calls": [
+          0,
+          0
+        ],
+        "ai_volleys": [
+          0,
+          0
+        ],
+        "ai_wall_completions": [
+          0,
+          0
+        ],
+        "ai_wall_returns": [
+          0,
+          0
+        ],
+        "boundary_blocks": [
+          1,
+          3
+        ],
+        "boundary_clearances": [
+          0,
+          0
+        ],
+        "central_shot_deflections": [
+          0,
+          1
+        ],
+        "central_shot_waits": [
+          0,
+          1
+        ],
+        "corner_awarded": [
+          1,
+          0
+        ],
+        "first_touch_clean": [
+          0,
+          0
+        ],
+        "first_touch_contested_fast": [
+          0,
+          0
+        ],
+        "first_touch_pressured": [
+          0,
+          0
+        ],
+        "foul_awarded": [
+          0,
+          1
+        ],
+        "foul_late_slide": [
+          0,
+          0
+        ],
+        "foul_offender": [
+          1,
+          0
+        ],
+        "foul_rear_standing": [
+          0,
+          0
+        ],
+        "foul_reckless_rear": [
+          1,
+          0
+        ],
+        "foul_unclassified": [
+          0,
+          0
+        ],
+        "goal_kick_awarded": [
+          0,
+          3
+        ],
+        "goal_line_cross": [
+          4,
+          2
+        ],
+        "goals": [
+          1,
+          1
+        ],
+        "keeper_angled_parries": [
+          0,
+          0
+        ],
+        "keeper_attempts": [
+          7,
+          3
+        ],
+        "keeper_collections": [
+          1,
+          0
+        ],
+        "keeper_misses": [
+          0,
+          2
+        ],
+        "keeper_parries": [
+          6,
+          1
+        ],
+        "min_goal_line_gap": -0.280941009521484,
+        "min_touchline_gap": -0.246360778808594,
+        "near_goal_line_frames": 762,
+        "near_touchline_frames": 2560,
+        "offside_calls": [
+          0,
+          0
+        ],
+        "offside_flagged_kicks": [
+          2,
+          0
+        ],
+        "offside_flagged_players": [
+          2,
+          0
+        ],
+        "receiver_intended": [
+          29,
+          35
+        ],
+        "receiver_intercepted": [
+          6,
+          6
+        ],
+        "receiver_other": [
+          4,
+          5
+        ],
+        "receiver_self": [
+          0,
+          0
+        ],
+        "receiver_timeout": [
+          1,
+          0
+        ],
+        "throw_awarded": [
+          2,
+          2
+        ],
+        "touchline_cross": [
+          2,
+          2
+        ],
+        "user_pass_attempts": [
+          4,
+          0
+        ],
+        "user_pass_completed": [
+          4,
+          0
+        ],
+        "wide_crosses": [
+          5,
+          5
+        ],
+        "wide_outlets": [
+          8,
+          11
+        ]
+      },
+      "referee": {
+        "cards_supported": true,
+        "dropped": 0,
+        "events": [
+          {
+            "clock": 11.4666666666668,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 1
+          },
+          {
+            "awarded_team": 1,
+            "ball": [
+              -6.41,
+              0.11,
+              31.07
+            ],
+            "ball_first": false,
+            "ball_gap_m": 1.38007652759552,
+            "body_gap_m": 0.633256673812866,
+            "card": "none",
+            "cause": "reckless_rear",
+            "clock": 73.2999999999971,
+            "closing_speed_mps": 2.10599851608276,
+            "event": "foul",
+            "offender": 6,
+            "offender_speed_mps": 7.40000009536743,
+            "offender_team": 0,
+            "position": [
+              -6.4,
+              0.0,
+              30.27
+            ],
+            "rear_dot": -0.815087556838989,
+            "relative_speed_mps": 2.35954523086548,
+            "restart": "Serbest vuruş",
+            "sliding": false,
+            "victim": 7
+          },
+          {
+            "clock": 73.2999999999971,
+            "event": "restart",
+            "kind": "Serbest vuruş",
+            "position": [
+              -6.4,
+              0.0,
+              30.27
+            ],
+            "team": 1
+          },
+          {
+            "clock": 73.2999999999971,
+            "event": "restart_kick",
+            "kind": "pass",
+            "lift": 0.12,
+            "mode": "ground_pass",
+            "power": 15.5099705634413,
+            "receiver": 14,
+            "target": [
+              1.93,
+              0.0,
+              40.38
+            ],
+            "team": 1
+          },
+          {
+            "clock": 97.2166666666624,
+            "event": "restart",
+            "kind": "Taç",
+            "position": [
+              34.0,
+              0.0,
+              -30.79
+            ],
+            "team": 0
+          },
+          {
+            "clock": 98.9166666666623,
+            "event": "restart",
+            "kind": "Aut",
+            "position": [
+              0.0,
+              0.0,
+              -47.0
+            ],
+            "team": 1
+          },
+          {
+            "clock": 134.683333333333,
+            "event": "restart",
+            "kind": "Aut",
+            "position": [
+              0.0,
+              0.0,
+              -47.0
+            ],
+            "team": 1
+          },
+          {
+            "clock": 150.816666666679,
+            "event": "restart",
+            "kind": "Taç",
+            "position": [
+              -34.0,
+              0.0,
+              28.56
+            ],
+            "team": 1
+          },
+          {
+            "clock": 158.533333333352,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 0
+          },
+          {
+            "clock": 169.883333333361,
+            "event": "restart",
+            "kind": "Korner",
+            "position": [
+              33.9,
+              0.0,
+              -52.4
+            ],
+            "team": 0
+          },
+          {
+            "clock": 171.616666666695,
+            "event": "restart",
+            "kind": "Aut",
+            "position": [
+              0.0,
+              0.0,
+              -47.0
+            ],
+            "team": 1
+          },
+          {
+            "clock": 180.000000000035,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 1
+          },
+          {
+            "clock": 323.383333333368,
+            "event": "restart",
+            "kind": "Taç",
+            "position": [
+              34.0,
+              0.0,
+              -0.65
+            ],
+            "team": 1
+          },
+          {
+            "clock": 335.31666666669,
+            "event": "restart",
+            "kind": "Taç",
+            "position": [
+              34.0,
+              0.0,
+              -6.34
+            ],
+            "team": 0
+          }
+        ],
+        "note": "Actual foul geometry determines cards. Team totals include second-yellow dismissals; no quotas.",
+        "red_cards": [
+          0,
+          0
+        ],
+        "schema": 1,
+        "yellow_cards": [
+          0,
+          0
+        ]
+      },
+      "direction_gate": {
+        "invalid": 0,
+        "kickoff": 1,
+        "normal": 1,
+        "through": 1
+      }
+    },
+    {
+      "seed": 1435,
+      "complete": true,
+      "score": [
+        0,
+        6
+      ],
+      "shots": [
+        7,
+        14
+      ],
+      "completed": [
+        37,
+        31
+      ],
+      "passes": [
+        48,
+        37
+      ],
+      "keepers": [
+        7,
+        4
+      ],
+      "ownership": [
+        7226,
+        7189,
+        7186
+      ],
+      "events": {
+        "Korner": [
+          1,
+          0
+        ],
+        "Santra": [
+          6,
+          1
+        ],
+        "Serbest vuruş": [
+          0,
+          3
+        ],
+        "Taç": [
+          1,
+          1
+        ]
+      },
+      "diagnostics": {
+        "aerial_receive_frames": 0,
+        "ai_air_shots": [
+          2,
+          4
+        ],
+        "ai_blocked_lanes": [
+          130,
+          126
+        ],
+        "ai_counter_passes": [
+          0,
+          0
+        ],
+        "ai_counter_regains": [
+          0,
+          0
+        ],
+        "ai_distribution": [
+          19,
+          17
+        ],
+        "ai_fallback": [
+          0,
+          0
+        ],
+        "ai_header_shots": [
+          2,
+          1
+        ],
+        "ai_lane_checks": [
+          231,
+          240
+        ],
+        "ai_open_lanes": [
+          101,
+          114
+        ],
+        "ai_pass_attempts": [
+          40,
+          37
+        ],
+        "ai_pass_completed": [
+          30,
+          31
+        ],
+        "ai_progressive": [
+          5,
+          5
+        ],
+        "ai_short_passes": [
+          0,
+          0
+        ],
+        "ai_support_calls": [
+          0,
+          0
+        ],
+        "ai_volleys": [
+          0,
+          0
+        ],
+        "ai_wall_completions": [
+          0,
+          0
+        ],
+        "ai_wall_returns": [
+          0,
+          0
+        ],
+        "boundary_blocks": [
+          1,
+          3
+        ],
+        "boundary_clearances": [
+          2,
+          1
+        ],
+        "central_shot_deflections": [
+          0,
+          2
+        ],
+        "central_shot_waits": [
+          0,
+          2
+        ],
+        "corner_awarded": [
+          1,
+          0
+        ],
+        "first_touch_clean": [
+          0,
+          0
+        ],
+        "first_touch_contested_fast": [
+          0,
+          0
+        ],
+        "first_touch_pressured": [
+          0,
+          0
+        ],
+        "foul_awarded": [
+          0,
+          3
+        ],
+        "foul_late_slide": [
+          0,
+          0
+        ],
+        "foul_offender": [
+          3,
+          0
+        ],
+        "foul_rear_standing": [
+          0,
+          0
+        ],
+        "foul_reckless_rear": [
+          3,
+          0
+        ],
+        "foul_unclassified": [
+          0,
+          0
+        ],
+        "goal_kick_awarded": [
+          0,
+          0
+        ],
+        "goal_line_cross": [
+          0,
+          7
+        ],
+        "goals": [
+          0,
+          6
+        ],
+        "keeper_angled_parries": [
+          1,
+          0
+        ],
+        "keeper_attempts": [
+          7,
+          4
+        ],
+        "keeper_collections": [
+          1,
+          2
+        ],
+        "keeper_misses": [
+          0,
+          0
+        ],
+        "keeper_parries": [
+          6,
+          2
+        ],
+        "min_goal_line_gap": -0.332500457763672,
+        "min_touchline_gap": -0.186969757080078,
+        "near_goal_line_frames": 1010,
+        "near_touchline_frames": 1849,
+        "offside_calls": [
+          0,
+          0
+        ],
+        "offside_flagged_kicks": [
+          1,
+          0
+        ],
+        "offside_flagged_players": [
+          1,
+          0
+        ],
+        "receiver_intended": [
+          30,
+          30
+        ],
+        "receiver_intercepted": [
+          5,
+          4
+        ],
+        "receiver_other": [
+          7,
+          1
+        ],
+        "receiver_self": [
+          0,
+          0
+        ],
+        "receiver_timeout": [
+          0,
+          0
+        ],
+        "throw_awarded": [
+          1,
+          1
+        ],
+        "touchline_cross": [
+          1,
+          1
+        ],
+        "user_pass_attempts": [
+          8,
+          0
+        ],
+        "user_pass_completed": [
+          7,
+          0
+        ],
+        "wide_crosses": [
+          5,
+          2
+        ],
+        "wide_outlets": [
+          7,
+          8
+        ]
+      },
+      "referee": {
+        "cards_supported": true,
+        "dropped": 0,
+        "events": [
+          {
+            "awarded_team": 1,
+            "ball": [
+              3.07,
+              0.11,
+              -31.85
+            ],
+            "ball_first": false,
+            "ball_gap_m": 1.19855070114136,
+            "body_gap_m": 0.604343950748444,
+            "card": "none",
+            "cause": "reckless_rear",
+            "clock": 18.7166666666669,
+            "closing_speed_mps": 2.3661630153656,
+            "event": "foul",
+            "offender": 10,
+            "offender_speed_mps": 7.40000057220459,
+            "offender_team": 0,
+            "position": [
+              3.47,
+              0.0,
+              -32.3
+            ],
+            "rear_dot": -0.580449163913727,
+            "relative_speed_mps": 3.49531555175781,
+            "restart": "Serbest vuruş",
+            "sliding": false,
+            "victim": 7
+          },
+          {
+            "clock": 18.7166666666669,
+            "event": "restart",
+            "kind": "Serbest vuruş",
+            "position": [
+              3.47,
+              0.0,
+              -32.3
+            ],
+            "team": 1
+          },
+          {
+            "clock": 18.7166666666669,
+            "event": "restart_kick",
+            "kind": "pass",
+            "lift": 0.12,
+            "mode": "ground_pass",
+            "power": 15.8001495088878,
+            "receiver": 15,
+            "target": [
+              9.38,
+              0.0,
+              -19.84
+            ],
+            "team": 1
+          },
+          {
+            "awarded_team": 1,
+            "ball": [
+              -5.21,
+              0.11,
+              -14.96
+            ],
+            "ball_first": false,
+            "ball_gap_m": 1.7958447933197,
+            "body_gap_m": 0.6234130859375,
+            "card": "yellow",
+            "cause": "reckless_rear",
+            "clock": 51.0166666666651,
+            "closing_speed_mps": 6.38916683197021,
+            "event": "foul",
+            "offender": 8,
+            "offender_speed_mps": 7.32386112213135,
+            "offender_team": 0,
+            "position": [
+              -5.13,
+              0.0,
+              -16.14
+            ],
+            "rear_dot": -0.975929856300354,
+            "relative_speed_mps": 6.40086078643799,
+            "restart": "Serbest vuruş",
+            "sliding": false,
+            "victim": 8
+          },
+          {
+            "card": "yellow",
+            "clock": 51.0166666666651,
+            "event": "card",
+            "offender": 8,
+            "team": 0
+          },
+          {
+            "clock": 51.0166666666651,
+            "event": "restart",
+            "kind": "Serbest vuruş",
+            "position": [
+              -5.13,
+              0.0,
+              -16.14
+            ],
+            "team": 1
+          },
+          {
+            "clock": 51.0166666666651,
+            "event": "restart_kick",
+            "kind": "pass",
+            "lift": 0.12,
+            "mode": "ground_pass",
+            "power": 15.9868226861351,
+            "receiver": 11,
+            "target": [
+              -8.01,
+              0.0,
+              -2.19
+            ],
+            "team": 1
+          },
+          {
+            "clock": 66.4499999999975,
+            "event": "restart",
+            "kind": "Korner",
+            "position": [
+              -33.9,
+              0.0,
+              -52.4
+            ],
+            "team": 0
+          },
+          {
+            "clock": 92.5333333333294,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 0
+          },
+          {
+            "clock": 117.399999999995,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 0
+          },
+          {
+            "clock": 134.733333333333,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 0
+          },
+          {
+            "awarded_team": 1,
+            "ball": [
+              -8.3,
+              0.11,
+              30.11
+            ],
+            "ball_first": false,
+            "ball_gap_m": 1.35080683231354,
+            "body_gap_m": 0.585857093334198,
+            "card": "none",
+            "cause": "reckless_rear",
+            "clock": 149.533333333344,
+            "closing_speed_mps": 1.1893550157547,
+            "event": "foul",
+            "offender": 6,
+            "offender_speed_mps": 7.40000009536743,
+            "offender_team": 0,
+            "position": [
+              -8.31,
+              -0.03,
+              29.31
+            ],
+            "rear_dot": -0.895417213439941,
+            "relative_speed_mps": 1.5698903799057,
+            "restart": "Serbest vuruş",
+            "sliding": false,
+            "victim": 9
+          },
+          {
+            "clock": 149.533333333344,
+            "event": "restart",
+            "kind": "Serbest vuruş",
+            "position": [
+              -8.31,
+              -0.03,
+              29.31
+            ],
+            "team": 1
+          },
+          {
+            "clock": 149.533333333344,
+            "event": "restart_kick",
+            "kind": "shot",
+            "lift": 7.52303769105637,
+            "mode": "direct_shot",
+            "power": 25.5,
+            "receiver": -1,
+            "target": [
+              2.45,
+              0.0,
+              52.5
+            ],
+            "team": 1
+          },
+          {
+            "clock": 150.800000000012,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 0
+          },
+          {
+            "clock": 167.966666666692,
+            "event": "restart",
+            "kind": "Taç",
+            "position": [
+              34.0,
+              0.0,
+              -2.46
+            ],
+            "team": 0
+          },
+          {
+            "clock": 180.000000000035,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 1
+          },
+          {
+            "clock": 225.850000000072,
+            "event": "restart",
+            "kind": "Taç",
+            "position": [
+              -34.0,
+              0.0,
+              -3.48
+            ],
+            "team": 1
+          },
+          {
+            "clock": 264.900000000088,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 0
+          },
+          {
+            "clock": 350.60000000001,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 0
+          }
+        ],
+        "note": "Actual foul geometry determines cards. Team totals include second-yellow dismissals; no quotas.",
+        "red_cards": [
+          0,
+          0
+        ],
+        "schema": 1,
+        "yellow_cards": [
+          1,
+          0
+        ]
+      },
+      "direction_gate": {
+        "invalid": 0,
+        "kickoff": 6,
+        "normal": 1,
+        "through": 1
+      }
+    },
+    {
+      "seed": 1445,
+      "complete": true,
+      "score": [
+        1,
+        4
+      ],
+      "shots": [
+        12,
+        14
+      ],
+      "completed": [
+        39,
+        30
+      ],
+      "passes": [
+        47,
+        39
+      ],
+      "keepers": [
+        9,
+        7
+      ],
+      "ownership": [
+        7103,
+        7056,
+        7442
+      ],
+      "events": {
+        "Aut": [
+          0,
+          1
+        ],
+        "Korner": [
+          1,
+          0
+        ],
+        "Santra": [
+          4,
+          2
+        ],
+        "Taç": [
+          1,
+          3
+        ]
+      },
+      "diagnostics": {
+        "aerial_receive_frames": 0,
+        "ai_air_shots": [
+          4,
+          5
+        ],
+        "ai_blocked_lanes": [
+          150,
+          38
+        ],
+        "ai_counter_passes": [
+          0,
+          0
+        ],
+        "ai_counter_regains": [
+          0,
+          0
+        ],
+        "ai_distribution": [
+          23,
+          14
+        ],
+        "ai_fallback": [
+          1,
+          0
+        ],
+        "ai_header_shots": [
+          0,
+          2
+        ],
+        "ai_lane_checks": [
+          280,
+          135
+        ],
+        "ai_open_lanes": [
+          130,
+          97
+        ],
+        "ai_pass_attempts": [
+          39,
+          39
+        ],
+        "ai_pass_completed": [
+          32,
+          30
+        ],
+        "ai_progressive": [
+          7,
+          6
+        ],
+        "ai_short_passes": [
+          0,
+          0
+        ],
+        "ai_support_calls": [
+          0,
+          0
+        ],
+        "ai_volleys": [
+          0,
+          0
+        ],
+        "ai_wall_completions": [
+          0,
+          0
+        ],
+        "ai_wall_returns": [
+          0,
+          0
+        ],
+        "boundary_blocks": [
+          0,
+          4
+        ],
+        "boundary_clearances": [
+          2,
+          1
+        ],
+        "central_shot_deflections": [
+          0,
+          0
+        ],
+        "central_shot_waits": [
+          0,
+          0
+        ],
+        "corner_awarded": [
+          1,
+          0
+        ],
+        "first_touch_clean": [
+          0,
+          0
+        ],
+        "first_touch_contested_fast": [
+          0,
+          0
+        ],
+        "first_touch_pressured": [
+          0,
+          0
+        ],
+        "foul_awarded": [
+          0,
+          0
+        ],
+        "foul_late_slide": [
+          0,
+          0
+        ],
+        "foul_offender": [
+          0,
+          0
+        ],
+        "foul_rear_standing": [
+          0,
+          0
+        ],
+        "foul_reckless_rear": [
+          0,
+          0
+        ],
+        "foul_unclassified": [
+          0,
+          0
+        ],
+        "goal_kick_awarded": [
+          0,
+          1
+        ],
+        "goal_line_cross": [
+          2,
+          5
+        ],
+        "goals": [
+          1,
+          4
+        ],
+        "keeper_angled_parries": [
+          1,
+          0
+        ],
+        "keeper_attempts": [
+          10,
+          7
+        ],
+        "keeper_collections": [
+          3,
+          0
+        ],
+        "keeper_misses": [
+          1,
+          0
+        ],
+        "keeper_parries": [
+          6,
+          7
+        ],
+        "min_goal_line_gap": -0.344738006591797,
+        "min_touchline_gap": -0.177169799804688,
+        "near_goal_line_frames": 1292,
+        "near_touchline_frames": 1599,
+        "offside_calls": [
+          0,
+          0
+        ],
+        "offside_flagged_kicks": [
+          0,
+          1
+        ],
+        "offside_flagged_players": [
+          0,
+          1
+        ],
+        "receiver_intended": [
+          33,
+          29
+        ],
+        "receiver_intercepted": [
+          4,
+          6
+        ],
+        "receiver_other": [
+          6,
+          1
+        ],
+        "receiver_self": [
+          0,
+          0
+        ],
+        "receiver_timeout": [
+          0,
+          0
+        ],
+        "throw_awarded": [
+          1,
+          3
+        ],
+        "touchline_cross": [
+          3,
+          1
+        ],
+        "user_pass_attempts": [
+          8,
+          0
+        ],
+        "user_pass_completed": [
+          7,
+          0
+        ],
+        "wide_crosses": [
+          1,
+          4
+        ],
+        "wide_outlets": [
+          4,
+          8
+        ]
+      },
+      "referee": {
+        "cards_supported": true,
+        "dropped": 0,
+        "events": [
+          {
+            "clock": 84.6666666666631,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 0
+          },
+          {
+            "clock": 97.9333333333291,
+            "event": "restart",
+            "kind": "Korner",
+            "position": [
+              -33.9,
+              0.0,
+              -52.4
+            ],
+            "team": 0
+          },
+          {
+            "clock": 133.849999999999,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 1
+          },
+          {
+            "clock": 162.966666666688,
+            "event": "restart",
+            "kind": "Taç",
+            "position": [
+              -34.0,
+              0.0,
+              13.92
+            ],
+            "team": 1
+          },
+          {
+            "clock": 174.233333333364,
+            "event": "restart",
+            "kind": "Taç",
+            "position": [
+              -34.0,
+              0.0,
+              27.13
+            ],
+            "team": 1
+          },
+          {
+            "clock": 180.000000000035,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 1
+          },
+          {
+            "clock": 268.450000000085,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 0
+          },
+          {
+            "clock": 283.650000000071,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 0
+          },
+          {
+            "clock": 296.716666666725,
+            "event": "restart",
+            "kind": "Aut",
+            "position": [
+              0.0,
+              0.0,
+              -47.0
+            ],
+            "team": 1
+          },
+          {
+            "clock": 303.400000000053,
+            "event": "restart",
+            "kind": "Taç",
+            "position": [
+              34.0,
+              0.0,
+              4.46
+            ],
+            "team": 0
+          },
+          {
+            "clock": 306.133333333384,
+            "event": "restart",
+            "kind": "Taç",
+            "position": [
+              34.0,
+              0.0,
+              7.61
+            ],
+            "team": 1
+          },
+          {
+            "clock": 359.700000000002,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 0
+          }
+        ],
+        "note": "Actual foul geometry determines cards. Team totals include second-yellow dismissals; no quotas.",
+        "red_cards": [
+          0,
+          0
+        ],
+        "schema": 1,
+        "yellow_cards": [
+          0,
+          0
+        ]
+      },
+      "direction_gate": {
+        "invalid": 0,
+        "kickoff": 4,
+        "normal": 2,
+        "through": 2
+      }
+    },
+    {
+      "seed": 1455,
+      "complete": true,
+      "score": [
+        1,
+        1
+      ],
+      "shots": [
+        13,
+        9
+      ],
+      "completed": [
+        40,
+        28
+      ],
+      "passes": [
+        50,
+        38
+      ],
+      "keepers": [
+        7,
+        6
+      ],
+      "ownership": [
+        7262,
+        6700,
+        7639
+      ],
+      "events": {
+        "Aut": [
+          0,
+          2
+        ],
+        "Korner": [
+          3,
+          0
+        ],
+        "Santra": [
+          1,
+          2
+        ],
+        "Taç": [
+          5,
+          1
+        ]
+      },
+      "diagnostics": {
+        "aerial_receive_frames": 0,
+        "ai_air_shots": [
+          5,
+          4
+        ],
+        "ai_blocked_lanes": [
+          85,
+          65
+        ],
+        "ai_counter_passes": [
+          0,
+          0
+        ],
+        "ai_counter_regains": [
+          0,
+          0
+        ],
+        "ai_distribution": [
+          20,
+          15
+        ],
+        "ai_fallback": [
+          0,
+          0
+        ],
+        "ai_header_shots": [
+          2,
+          2
+        ],
+        "ai_lane_checks": [
+          185,
+          157
+        ],
+        "ai_open_lanes": [
+          100,
+          92
+        ],
+        "ai_pass_attempts": [
+          41,
+          38
+        ],
+        "ai_pass_completed": [
+          32,
+          28
+        ],
+        "ai_progressive": [
+          2,
+          5
+        ],
+        "ai_short_passes": [
+          0,
+          0
+        ],
+        "ai_support_calls": [
+          0,
+          0
+        ],
+        "ai_volleys": [
+          0,
+          0
+        ],
+        "ai_wall_completions": [
+          0,
+          0
+        ],
+        "ai_wall_returns": [
+          0,
+          0
+        ],
+        "boundary_blocks": [
+          0,
+          5
+        ],
+        "boundary_clearances": [
+          0,
+          3
+        ],
+        "central_shot_deflections": [
+          0,
+          0
+        ],
+        "central_shot_waits": [
+          0,
+          0
+        ],
+        "corner_awarded": [
+          3,
+          0
+        ],
+        "first_touch_clean": [
+          0,
+          0
+        ],
+        "first_touch_contested_fast": [
+          0,
+          0
+        ],
+        "first_touch_pressured": [
+          0,
+          0
+        ],
+        "foul_awarded": [
+          0,
+          0
+        ],
+        "foul_late_slide": [
+          0,
+          0
+        ],
+        "foul_offender": [
+          0,
+          0
+        ],
+        "foul_rear_standing": [
+          0,
+          0
+        ],
+        "foul_reckless_rear": [
+          0,
+          0
+        ],
+        "foul_unclassified": [
+          0,
+          0
+        ],
+        "goal_kick_awarded": [
+          0,
+          2
+        ],
+        "goal_line_cross": [
+          3,
+          4
+        ],
+        "goals": [
+          1,
+          1
+        ],
+        "keeper_angled_parries": [
+          0,
+          0
+        ],
+        "keeper_attempts": [
+          8,
+          6
+        ],
+        "keeper_collections": [
+          1,
+          1
+        ],
+        "keeper_misses": [
+          1,
+          0
+        ],
+        "keeper_parries": [
+          6,
+          5
+        ],
+        "min_goal_line_gap": -0.357929229736328,
+        "min_touchline_gap": -0.248302459716797,
+        "near_goal_line_frames": 1357,
+        "near_touchline_frames": 2576,
+        "offside_calls": [
+          0,
+          0
+        ],
+        "offside_flagged_kicks": [
+          2,
+          1
+        ],
+        "offside_flagged_players": [
+          2,
+          1
+        ],
+        "receiver_intended": [
+          38,
+          27
+        ],
+        "receiver_intercepted": [
+          5,
+          5
+        ],
+        "receiver_other": [
+          2,
+          1
+        ],
+        "receiver_self": [
+          0,
+          0
+        ],
+        "receiver_timeout": [
+          0,
+          1
+        ],
+        "throw_awarded": [
+          5,
+          1
+        ],
+        "touchline_cross": [
+          1,
+          5
+        ],
+        "user_pass_attempts": [
+          9,
+          0
+        ],
+        "user_pass_completed": [
+          8,
+          0
+        ],
+        "wide_crosses": [
+          4,
+          4
+        ],
+        "wide_outlets": [
+          8,
+          6
+        ]
+      },
+      "referee": {
+        "cards_supported": true,
+        "dropped": 0,
+        "events": [
+          {
+            "clock": 40.549999999999,
+            "event": "restart",
+            "kind": "Taç",
+            "position": [
+              34.0,
+              0.0,
+              25.59
+            ],
+            "team": 1
+          },
+          {
+            "clock": 60.5999999999978,
+            "event": "restart",
+            "kind": "Taç",
+            "position": [
+              34.0,
+              0.0,
+              -7.6
+            ],
+            "team": 0
+          },
+          {
+            "clock": 63.783333333331,
+            "event": "restart",
+            "kind": "Korner",
+            "position": [
+              33.9,
+              0.0,
+              -52.4
+            ],
+            "team": 0
+          },
+          {
+            "clock": 69.816666666664,
+            "event": "restart",
+            "kind": "Taç",
+            "position": [
+              34.0,
+              0.0,
+              -24.82
+            ],
+            "team": 0
+          },
+          {
+            "clock": 80.9666666666634,
+            "event": "restart",
+            "kind": "Taç",
+            "position": [
+              -34.0,
+              0.0,
+              1.81
+            ],
+            "team": 0
+          },
+          {
+            "clock": 152.91666666668,
+            "event": "restart",
+            "kind": "Korner",
+            "position": [
+              -33.9,
+              0.0,
+              -52.4
+            ],
+            "team": 0
+          },
+          {
+            "clock": 167.250000000025,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 0
+          },
+          {
+            "clock": 180.000000000035,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 1
+          },
+          {
+            "clock": 231.050000000076,
+            "event": "restart",
+            "kind": "Korner",
+            "position": [
+              33.9,
+              0.0,
+              -52.4
+            ],
+            "team": 0
+          },
+          {
+            "clock": 232.833333333411,
+            "event": "restart",
+            "kind": "Aut",
+            "position": [
+              0.0,
+              0.0,
+              -47.0
+            ],
+            "team": 1
+          },
+          {
+            "clock": 295.883333333393,
+            "event": "restart",
+            "kind": "Taç",
+            "position": [
+              -34.0,
+              0.0,
+              -40.94
+            ],
+            "team": 0
+          },
+          {
+            "clock": 297.083333333392,
+            "event": "restart",
+            "kind": "Aut",
+            "position": [
+              0.0,
+              0.0,
+              -47.0
+            ],
+            "team": 1
+          },
+          {
+            "clock": 303.550000000053,
+            "event": "restart",
+            "kind": "Taç",
+            "position": [
+              34.0,
+              0.0,
+              2.78
+            ],
+            "team": 0
+          },
+          {
+            "clock": 345.700000000014,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 1
+          }
+        ],
+        "note": "Actual foul geometry determines cards. Team totals include second-yellow dismissals; no quotas.",
+        "red_cards": [
+          0,
+          0
+        ],
+        "schema": 1,
+        "yellow_cards": [
+          0,
+          0
+        ]
+      },
+      "direction_gate": {
+        "invalid": 0,
+        "kickoff": 1,
+        "normal": 4,
+        "through": 3
+      }
+    }
+  ],
+  "integrated": [
+    {
+      "seed": 1415,
+      "complete": true,
+      "score": [
+        1,
+        6
+      ],
+      "shots": [
+        8,
+        18
+      ],
+      "completed": [
+        37,
+        30
+      ],
+      "passes": [
+        50,
+        36
+      ],
+      "keepers": [
+        9,
+        4
+      ],
+      "ownership": [
+        7291,
+        6715,
+        7595
+      ],
+      "events": {
+        "Korner": [
+          1,
+          0
+        ],
+        "Santra": [
+          6,
+          2
+        ],
+        "Serbest vuruş": [
+          0,
+          1
+        ],
+        "Taç": [
+          1,
+          3
+        ]
+      },
+      "diagnostics": {
+        "aerial_receive_frames": 0,
+        "ai_air_shots": [
+          0,
+          7
+        ],
+        "ai_blocked_lanes": [
+          117,
+          197
+        ],
+        "ai_challenge_clean": [
+          4,
+          3
+        ],
+        "ai_challenge_foul": [
+          0,
+          0
+        ],
+        "ai_challenge_slide": [
+          0,
+          1
+        ],
+        "ai_challenge_stand": [
+          4,
+          2
+        ],
+        "ai_challenge_unsafe_launch": [
+          50,
+          129
+        ],
+        "ai_challenge_whiff": [
+          0,
+          0
+        ],
+        "ai_counter_passes": [
+          0,
+          0
+        ],
+        "ai_counter_regains": [
+          0,
+          0
+        ],
+        "ai_distribution": [
+          20,
+          14
+        ],
+        "ai_fallback": [
+          0,
+          0
+        ],
+        "ai_header_shots": [
+          0,
+          1
+        ],
+        "ai_lane_checks": [
+          236,
+          281
+        ],
+        "ai_open_lanes": [
+          119,
+          84
+        ],
+        "ai_pass_attempts": [
+          38,
+          36
+        ],
+        "ai_pass_completed": [
+          27,
+          30
+        ],
+        "ai_progressive": [
+          4,
+          5
+        ],
+        "ai_short_passes": [
+          0,
+          0
+        ],
+        "ai_support_calls": [
+          0,
+          0
+        ],
+        "ai_volleys": [
+          0,
+          0
+        ],
+        "ai_wall_completions": [
+          0,
+          0
+        ],
+        "ai_wall_returns": [
+          0,
+          0
+        ],
+        "boundary_blocks": [
+          0,
+          4
+        ],
+        "boundary_clearances": [
+          4,
+          0
+        ],
+        "central_shot_deflections": [
+          0,
+          0
+        ],
+        "central_shot_waits": [
+          0,
+          0
+        ],
+        "corner_awarded": [
+          1,
+          0
+        ],
+        "first_touch_clean": [
+          0,
+          0
+        ],
+        "first_touch_contested_fast": [
+          0,
+          0
+        ],
+        "first_touch_pressured": [
+          0,
+          0
+        ],
+        "foul_awarded": [
+          0,
+          1
+        ],
+        "foul_late_slide": [
+          0,
+          0
+        ],
+        "foul_offender": [
+          1,
+          0
+        ],
+        "foul_rear_standing": [
+          0,
+          0
+        ],
+        "foul_reckless_rear": [
+          1,
+          0
+        ],
+        "foul_unclassified": [
+          0,
+          0
+        ],
+        "goal_kick_awarded": [
+          0,
+          0
+        ],
+        "goal_line_cross": [
+          1,
+          7
+        ],
+        "goals": [
+          1,
+          6
+        ],
+        "keeper_angled_parries": [
+          1,
+          0
+        ],
+        "keeper_attempts": [
+          11,
+          4
+        ],
+        "keeper_collections": [
+          0,
+          1
+        ],
+        "keeper_misses": [
+          2,
+          0
+        ],
+        "keeper_parries": [
+          9,
+          3
+        ],
+        "min_goal_line_gap": -0.265239715576172,
+        "min_touchline_gap": -0.209110260009766,
+        "near_goal_line_frames": 1303,
+        "near_touchline_frames": 2241,
+        "offside_calls": [
+          0,
+          0
+        ],
+        "offside_flagged_kicks": [
+          0,
+          0
+        ],
+        "offside_flagged_players": [
+          0,
+          0
+        ],
+        "receiver_intended": [
+          30,
+          29
+        ],
+        "receiver_intercepted": [
+          6,
+          4
+        ],
+        "receiver_other": [
+          7,
+          1
+        ],
+        "receiver_self": [
+          0,
+          0
+        ],
+        "receiver_timeout": [
+          0,
+          0
+        ],
+        "throw_awarded": [
+          1,
+          3
+        ],
+        "touchline_cross": [
+          3,
+          1
+        ],
+        "user_pass_attempts": [
+          12,
+          0
+        ],
+        "user_pass_completed": [
+          10,
+          0
+        ],
+        "wide_crosses": [
+          4,
+          4
+        ],
+        "wide_outlets": [
+          4,
+          7
+        ]
+      },
+      "referee": {
+        "cards_supported": true,
+        "dropped": 0,
+        "events": [
+          {
+            "clock": 17.466666666667,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 1
+          },
+          {
+            "clock": 24.7666666666665,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 0
+          },
+          {
+            "clock": 35.0333333333326,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 0
+          },
+          {
+            "clock": 65.4666666666642,
+            "event": "restart",
+            "kind": "Taç",
+            "position": [
+              -34.0,
+              0.0,
+              31.38
+            ],
+            "team": 1
+          },
+          {
+            "clock": 77.5333333333302,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 0
+          },
+          {
+            "clock": 131.03333333333,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 0
+          },
+          {
+            "awarded_team": 1,
+            "ball": [
+              5.86,
+              0.11,
+              -37.87
+            ],
+            "ball_first": false,
+            "ball_gap_m": 1.19707679748535,
+            "body_gap_m": 0.606404483318329,
+            "card": "none",
+            "cause": "reckless_rear",
+            "clock": 161.550000000021,
+            "closing_speed_mps": 2.8734769821167,
+            "event": "foul",
+            "offender": 10,
+            "offender_speed_mps": 6.90395164489746,
+            "offender_team": 0,
+            "position": [
+              5.93,
+              0.0,
+              -38.51
+            ],
+            "rear_dot": -0.764121294021606,
+            "relative_speed_mps": 2.8739025592804,
+            "restart": "Serbest vuruş",
+            "sliding": false,
+            "victim": 5
+          },
+          {
+            "clock": 161.550000000021,
+            "event": "restart",
+            "kind": "Serbest vuruş",
+            "position": [
+              5.93,
+              0.0,
+              -38.51
+            ],
+            "team": 1
+          },
+          {
+            "clock": 161.550000000021,
+            "event": "restart_kick",
+            "kind": "pass",
+            "lift": 0.12,
+            "mode": "ground_pass",
+            "power": 16.8053517793122,
+            "receiver": 15,
+            "target": [
+              9.89,
+              0.0,
+              -22.56
+            ],
+            "team": 1
+          },
+          {
+            "clock": 174.883333333365,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 0
+          },
+          {
+            "clock": 180.000000000035,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 1
+          },
+          {
+            "clock": 197.783333333383,
+            "event": "restart",
+            "kind": "Taç",
+            "position": [
+              -34.0,
+              0.0,
+              -0.74
+            ],
+            "team": 1
+          },
+          {
+            "clock": 227.583333333407,
+            "event": "restart",
+            "kind": "Taç",
+            "position": [
+              -34.0,
+              0.0,
+              1.77
+            ],
+            "team": 1
+          },
+          {
+            "clock": 266.516666666753,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 0
+          },
+          {
+            "clock": 277.166666666743,
+            "event": "restart",
+            "kind": "Korner",
+            "position": [
+              -33.9,
+              0.0,
+              -52.4
+            ],
+            "team": 0
+          },
+          {
+            "clock": 353.016666666674,
+            "event": "restart",
+            "kind": "Taç",
+            "position": [
+              -34.0,
+              0.0,
+              -10.33
+            ],
+            "team": 0
+          }
+        ],
+        "note": "Actual foul geometry determines cards. Team totals include second-yellow dismissals; no quotas.",
+        "red_cards": [
+          0,
+          0
+        ],
+        "schema": 1,
+        "yellow_cards": [
+          0,
+          0
+        ]
+      },
+      "direction_gate": {
+        "invalid": 0,
+        "kickoff": 6,
+        "normal": 3,
+        "through": 3
+      }
+    },
+    {
+      "seed": 1425,
+      "complete": true,
+      "score": [
+        3,
+        1
+      ],
+      "shots": [
+        8,
+        11
+      ],
+      "completed": [
+        30,
+        33
+      ],
+      "passes": [
+        41,
+        44
+      ],
+      "keepers": [
+        7,
+        2
+      ],
+      "ownership": [
+        8173,
+        6436,
+        6992
+      ],
+      "events": {
+        "Korner": [
+          2,
+          0
+        ],
+        "Ofsayt": [
+          0,
+          1
+        ],
+        "Santra": [
+          1,
+          4
+        ],
+        "Taç": [
+          1,
+          1
+        ]
+      },
+      "diagnostics": {
+        "aerial_receive_frames": 0,
+        "ai_air_shots": [
+          2,
+          4
+        ],
+        "ai_blocked_lanes": [
+          88,
+          157
+        ],
+        "ai_challenge_clean": [
+          4,
+          2
+        ],
+        "ai_challenge_foul": [
+          0,
+          0
+        ],
+        "ai_challenge_slide": [
+          0,
+          1
+        ],
+        "ai_challenge_stand": [
+          4,
+          1
+        ],
+        "ai_challenge_unsafe_launch": [
+          50,
+          189
+        ],
+        "ai_challenge_whiff": [
+          0,
+          0
+        ],
+        "ai_counter_passes": [
+          0,
+          0
+        ],
+        "ai_counter_regains": [
+          0,
+          0
+        ],
+        "ai_distribution": [
+          17,
+          17
+        ],
+        "ai_fallback": [
+          0,
+          0
+        ],
+        "ai_header_shots": [
+          0,
+          2
+        ],
+        "ai_lane_checks": [
+          195,
+          270
+        ],
+        "ai_open_lanes": [
+          107,
+          113
+        ],
+        "ai_pass_attempts": [
+          37,
+          44
+        ],
+        "ai_pass_completed": [
+          27,
+          33
+        ],
+        "ai_progressive": [
+          6,
+          5
+        ],
+        "ai_short_passes": [
+          0,
+          0
+        ],
+        "ai_support_calls": [
+          0,
+          0
+        ],
+        "ai_volleys": [
+          0,
+          0
+        ],
+        "ai_wall_completions": [
+          0,
+          0
+        ],
+        "ai_wall_returns": [
+          0,
+          0
+        ],
+        "boundary_blocks": [
+          2,
+          4
+        ],
+        "boundary_clearances": [
+          1,
+          2
+        ],
+        "central_shot_deflections": [
+          0,
+          0
+        ],
+        "central_shot_waits": [
+          0,
+          0
+        ],
+        "corner_awarded": [
+          2,
+          0
+        ],
+        "first_touch_clean": [
+          0,
+          0
+        ],
+        "first_touch_contested_fast": [
+          0,
+          0
+        ],
+        "first_touch_pressured": [
+          0,
+          0
+        ],
+        "foul_awarded": [
+          0,
+          0
+        ],
+        "foul_late_slide": [
+          0,
+          0
+        ],
+        "foul_offender": [
+          0,
+          0
+        ],
+        "foul_rear_standing": [
+          0,
+          0
+        ],
+        "foul_reckless_rear": [
+          0,
+          0
+        ],
+        "foul_unclassified": [
+          0,
+          0
+        ],
+        "goal_kick_awarded": [
+          0,
+          0
+        ],
+        "goal_line_cross": [
+          3,
+          3
+        ],
+        "goals": [
+          3,
+          1
+        ],
+        "keeper_angled_parries": [
+          1,
+          0
+        ],
+        "keeper_attempts": [
+          8,
+          4
+        ],
+        "keeper_collections": [
+          0,
+          1
+        ],
+        "keeper_misses": [
+          1,
+          2
+        ],
+        "keeper_parries": [
+          7,
+          1
+        ],
+        "min_goal_line_gap": -0.2720947265625,
+        "min_touchline_gap": -0.194900512695312,
+        "near_goal_line_frames": 1279,
+        "near_touchline_frames": 2376,
+        "offside_calls": [
+          1,
+          0
+        ],
+        "offside_flagged_kicks": [
+          1,
+          0
+        ],
+        "offside_flagged_players": [
+          2,
+          0
+        ],
+        "receiver_intended": [
+          28,
+          30
+        ],
+        "receiver_intercepted": [
+          6,
+          5
+        ],
+        "receiver_other": [
+          2,
+          3
+        ],
+        "receiver_self": [
+          0,
+          0
+        ],
+        "receiver_timeout": [
+          0,
+          0
+        ],
+        "throw_awarded": [
+          1,
+          1
+        ],
+        "touchline_cross": [
+          1,
+          1
+        ],
+        "user_pass_attempts": [
+          4,
+          0
+        ],
+        "user_pass_completed": [
+          3,
+          0
+        ],
+        "wide_crosses": [
+          4,
+          5
+        ],
+        "wide_outlets": [
+          6,
+          9
+        ]
+      },
+      "referee": {
+        "cards_supported": true,
+        "dropped": 0,
+        "events": [
+          {
+            "clock": 11.0666666666668,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 1
+          },
+          {
+            "clock": 47.3833333333319,
+            "event": "restart",
+            "kind": "Taç",
+            "position": [
+              34.0,
+              0.0,
+              25.1
+            ],
+            "team": 1
+          },
+          {
+            "clock": 83.3333333333299,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 0
+          },
+          {
+            "clock": 174.800000000031,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 1
+          },
+          {
+            "clock": 180.000000000035,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 1
+          },
+          {
+            "clock": 195.966666666715,
+            "event": "restart",
+            "kind": "Korner",
+            "position": [
+              -33.9,
+              0.0,
+              -52.4
+            ],
+            "team": 0
+          },
+          {
+            "clock": 203.266666666721,
+            "event": "offside",
+            "offender": 7,
+            "position": [
+              -27.52,
+              0.0,
+              -17.27
+            ],
+            "team": 0
+          },
+          {
+            "clock": 203.266666666721,
+            "event": "restart",
+            "kind": "Ofsayt",
+            "position": [
+              -27.52,
+              0.0,
+              -17.27
+            ],
+            "team": 1
+          },
+          {
+            "clock": 203.266666666721,
+            "event": "restart_kick",
+            "kind": "pass",
+            "lift": 0.12,
+            "mode": "ground_pass",
+            "power": 19.0098180126197,
+            "receiver": 11,
+            "target": [
+              -8.66,
+              0.0,
+              -2.65
+            ],
+            "team": 1
+          },
+          {
+            "clock": 226.500000000072,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 1
+          },
+          {
+            "clock": 278.616666666742,
+            "event": "restart",
+            "kind": "Taç",
+            "position": [
+              34.0,
+              0.0,
+              -0.7
+            ],
+            "team": 0
+          },
+          {
+            "clock": 337.483333333355,
+            "event": "restart",
+            "kind": "Korner",
+            "position": [
+              -33.9,
+              0.0,
+              -52.4
+            ],
+            "team": 0
+          }
+        ],
+        "note": "Actual foul geometry determines cards. Team totals include second-yellow dismissals; no quotas.",
+        "red_cards": [
+          0,
+          0
+        ],
+        "schema": 1,
+        "yellow_cards": [
+          0,
+          0
+        ]
+      },
+      "direction_gate": {
+        "invalid": 0,
+        "kickoff": 1,
+        "normal": 2,
+        "through": 1
+      }
+    },
+    {
+      "seed": 1435,
+      "complete": true,
+      "score": [
+        2,
+        0
+      ],
+      "shots": [
+        7,
+        10
+      ],
+      "completed": [
+        35,
+        33
+      ],
+      "passes": [
+        45,
+        42
+      ],
+      "keepers": [
+        7,
+        2
+      ],
+      "ownership": [
+        8203,
+        6102,
+        7296
+      ],
+      "events": {
+        "Aut": [
+          0,
+          1
+        ],
+        "Korner": [
+          1,
+          0
+        ],
+        "Ofsayt": [
+          0,
+          1
+        ],
+        "Santra": [
+          0,
+          3
+        ],
+        "Serbest vuruş": [
+          0,
+          2
+        ],
+        "Taç": [
+          2,
+          2
+        ]
+      },
+      "diagnostics": {
+        "aerial_receive_frames": 0,
+        "ai_air_shots": [
+          2,
+          3
+        ],
+        "ai_blocked_lanes": [
+          93,
+          269
+        ],
+        "ai_challenge_clean": [
+          1,
+          5
+        ],
+        "ai_challenge_foul": [
+          0,
+          0
+        ],
+        "ai_challenge_slide": [
+          0,
+          1
+        ],
+        "ai_challenge_stand": [
+          2,
+          4
+        ],
+        "ai_challenge_unsafe_launch": [
+          53,
+          63
+        ],
+        "ai_challenge_whiff": [
+          1,
+          0
+        ],
+        "ai_counter_passes": [
+          0,
+          0
+        ],
+        "ai_counter_regains": [
+          0,
+          0
+        ],
+        "ai_distribution": [
+          19,
+          12
+        ],
+        "ai_fallback": [
+          0,
+          0
+        ],
+        "ai_header_shots": [
+          0,
+          1
+        ],
+        "ai_lane_checks": [
+          178,
+          340
+        ],
+        "ai_open_lanes": [
+          85,
+          71
+        ],
+        "ai_pass_attempts": [
+          41,
+          42
+        ],
+        "ai_pass_completed": [
+          32,
+          33
+        ],
+        "ai_progressive": [
+          2,
+          6
+        ],
+        "ai_short_passes": [
+          0,
+          0
+        ],
+        "ai_support_calls": [
+          0,
+          0
+        ],
+        "ai_volleys": [
+          0,
+          0
+        ],
+        "ai_wall_completions": [
+          0,
+          0
+        ],
+        "ai_wall_returns": [
+          0,
+          0
+        ],
+        "boundary_blocks": [
+          0,
+          2
+        ],
+        "boundary_clearances": [
+          2,
+          2
+        ],
+        "central_shot_deflections": [
+          0,
+          0
+        ],
+        "central_shot_waits": [
+          0,
+          0
+        ],
+        "corner_awarded": [
+          1,
+          0
+        ],
+        "first_touch_clean": [
+          0,
+          0
+        ],
+        "first_touch_contested_fast": [
+          0,
+          0
+        ],
+        "first_touch_pressured": [
+          0,
+          0
+        ],
+        "foul_awarded": [
+          0,
+          2
+        ],
+        "foul_late_slide": [
+          0,
+          0
+        ],
+        "foul_offender": [
+          2,
+          0
+        ],
+        "foul_rear_standing": [
+          0,
+          0
+        ],
+        "foul_reckless_rear": [
+          2,
+          0
+        ],
+        "foul_unclassified": [
+          0,
+          0
+        ],
+        "goal_kick_awarded": [
+          0,
+          1
+        ],
+        "goal_line_cross": [
+          3,
+          1
+        ],
+        "goals": [
+          2,
+          0
+        ],
+        "keeper_angled_parries": [
+          1,
+          0
+        ],
+        "keeper_attempts": [
+          8,
+          2
+        ],
+        "keeper_collections": [
+          0,
+          0
+        ],
+        "keeper_misses": [
+          1,
+          0
+        ],
+        "keeper_parries": [
+          7,
+          2
+        ],
+        "min_goal_line_gap": -0.195995330810547,
+        "min_touchline_gap": -0.197837829589844,
+        "near_goal_line_frames": 1279,
+        "near_touchline_frames": 2744,
+        "offside_calls": [
+          1,
+          0
+        ],
+        "offside_flagged_kicks": [
+          1,
+          0
+        ],
+        "offside_flagged_players": [
+          2,
+          0
+        ],
+        "receiver_intended": [
+          33,
+          30
+        ],
+        "receiver_intercepted": [
+          6,
+          6
+        ],
+        "receiver_other": [
+          2,
+          3
+        ],
+        "receiver_self": [
+          0,
+          0
+        ],
+        "receiver_timeout": [
+          0,
+          2
+        ],
+        "throw_awarded": [
+          2,
+          2
+        ],
+        "touchline_cross": [
+          2,
+          2
+        ],
+        "user_pass_attempts": [
+          4,
+          0
+        ],
+        "user_pass_completed": [
+          3,
+          0
+        ],
+        "wide_crosses": [
+          5,
+          4
+        ],
+        "wide_outlets": [
+          10,
+          9
+        ]
+      },
+      "referee": {
+        "cards_supported": true,
+        "dropped": 0,
+        "events": [
+          {
+            "clock": 11.1166666666668,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 1
+          },
+          {
+            "clock": 37.3333333333325,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 1
+          },
+          {
+            "clock": 55.1499999999982,
+            "event": "restart",
+            "kind": "Taç",
+            "position": [
+              -34.0,
+              0.0,
+              -3.07
+            ],
+            "team": 1
+          },
+          {
+            "clock": 136.200000000001,
+            "event": "restart",
+            "kind": "Taç",
+            "position": [
+              34.0,
+              0.0,
+              -35.88
+            ],
+            "team": 0
+          },
+          {
+            "clock": 137.633333333335,
+            "event": "restart",
+            "kind": "Aut",
+            "position": [
+              0.0,
+              0.0,
+              -47.0
+            ],
+            "team": 1
+          },
+          {
+            "clock": 156.33333333335,
+            "event": "restart",
+            "kind": "Taç",
+            "position": [
+              34.0,
+              0.0,
+              24.69
+            ],
+            "team": 1
+          },
+          {
+            "clock": 180.000000000035,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 1
+          },
+          {
+            "clock": 220.116666666734,
+            "event": "restart",
+            "kind": "Taç",
+            "position": [
+              -34.0,
+              0.0,
+              -10.14
+            ],
+            "team": 0
+          },
+          {
+            "awarded_team": 1,
+            "ball": [
+              -19.37,
+              0.11,
+              -12.79
+            ],
+            "ball_first": false,
+            "ball_gap_m": 1.26853454113007,
+            "body_gap_m": 0.613954603672028,
+            "card": "none",
+            "cause": "reckless_rear",
+            "clock": 228.000000000074,
+            "closing_speed_mps": 2.26287984848022,
+            "event": "foul",
+            "offender": 8,
+            "offender_speed_mps": 6.96545171737671,
+            "offender_team": 0,
+            "position": [
+              -19.55,
+              0.0,
+              -13.45
+            ],
+            "rear_dot": -0.88486909866333,
+            "relative_speed_mps": 2.29460000991821,
+            "restart": "Serbest vuruş",
+            "sliding": false,
+            "victim": 11
+          },
+          {
+            "clock": 228.000000000074,
+            "event": "restart",
+            "kind": "Serbest vuruş",
+            "position": [
+              -19.55,
+              0.0,
+              -13.45
+            ],
+            "team": 1
+          },
+          {
+            "clock": 228.000000000074,
+            "event": "restart_kick",
+            "kind": "pass",
+            "lift": 0.12,
+            "mode": "ground_pass",
+            "power": 17.2059608509424,
+            "receiver": 11,
+            "target": [
+              -7.1,
+              0.0,
+              -0.99
+            ],
+            "team": 1
+          },
+          {
+            "awarded_team": 1,
+            "ball": [
+              4.17,
+              0.11,
+              -15.15
+            ],
+            "ball_first": false,
+            "ball_gap_m": 1.31280481815338,
+            "body_gap_m": 0.596115171909332,
+            "card": "yellow",
+            "cause": "reckless_rear",
+            "clock": 251.350000000092,
+            "closing_speed_mps": 3.35481095314026,
+            "event": "foul",
+            "offender": 10,
+            "offender_speed_mps": 6.5482873916626,
+            "offender_team": 0,
+            "position": [
+              4.61,
+              0.0,
+              -15.73
+            ],
+            "rear_dot": -0.887607276439667,
+            "relative_speed_mps": 3.72816395759583,
+            "restart": "Serbest vuruş",
+            "sliding": false,
+            "victim": 10
+          },
+          {
+            "card": "yellow",
+            "clock": 251.350000000092,
+            "event": "card",
+            "offender": 10,
+            "team": 0
+          },
+          {
+            "clock": 251.350000000092,
+            "event": "restart",
+            "kind": "Serbest vuruş",
+            "position": [
+              4.61,
+              0.0,
+              -15.73
+            ],
+            "team": 1
+          },
+          {
+            "clock": 251.350000000092,
+            "event": "restart_kick",
+            "kind": "pass",
+            "lift": 0.12,
+            "mode": "ground_pass",
+            "power": 15.9333804932059,
+            "receiver": 12,
+            "target": [
+              7.91,
+              0.0,
+              -2.01
+            ],
+            "team": 1
+          },
+          {
+            "clock": 329.166666666696,
+            "event": "restart",
+            "kind": "Korner",
+            "position": [
+              -33.9,
+              0.0,
+              -52.4
+            ],
+            "team": 0
+          },
+          {
+            "clock": 336.633333333356,
+            "event": "offside",
+            "offender": 7,
+            "position": [
+              -28.2,
+              0.0,
+              -16.13
+            ],
+            "team": 0
+          },
+          {
+            "clock": 336.633333333356,
+            "event": "restart",
+            "kind": "Ofsayt",
+            "position": [
+              -28.2,
+              0.0,
+              -16.13
+            ],
+            "team": 1
+          },
+          {
+            "clock": 336.633333333356,
+            "event": "restart_kick",
+            "kind": "pass",
+            "lift": 0.12,
+            "mode": "ground_pass",
+            "power": 19.0239591685153,
+            "receiver": 11,
+            "target": [
+              -8.79,
+              0.0,
+              -2.15
+            ],
+            "team": 1
+          }
+        ],
+        "note": "Actual foul geometry determines cards. Team totals include second-yellow dismissals; no quotas.",
+        "red_cards": [
+          0,
+          0
+        ],
+        "schema": 1,
+        "yellow_cards": [
+          1,
+          0
+        ]
+      },
+      "direction_gate": {
+        "invalid": 0,
+        "kickoff": 0,
+        "normal": 2,
+        "through": 2
+      }
+    },
+    {
+      "seed": 1445,
+      "complete": true,
+      "score": [
+        2,
+        3
+      ],
+      "shots": [
+        10,
+        10
+      ],
+      "completed": [
+        37,
+        28
+      ],
+      "passes": [
+        48,
+        35
+      ],
+      "keepers": [
+        7,
+        7
+      ],
+      "ownership": [
+        8030,
+        6357,
+        7214
+      ],
+      "events": {
+        "Korner": [
+          1,
+          0
+        ],
+        "Ofsayt": [
+          0,
+          1
+        ],
+        "Santra": [
+          3,
+          3
+        ],
+        "Serbest vuruş": [
+          1,
+          0
+        ],
+        "Taç": [
+          1,
+          2
+        ]
+      },
+      "diagnostics": {
+        "aerial_receive_frames": 0,
+        "ai_air_shots": [
+          3,
+          4
+        ],
+        "ai_blocked_lanes": [
+          63,
+          96
+        ],
+        "ai_challenge_clean": [
+          3,
+          1
+        ],
+        "ai_challenge_foul": [
+          0,
+          1
+        ],
+        "ai_challenge_slide": [
+          1,
+          0
+        ],
+        "ai_challenge_stand": [
+          3,
+          2
+        ],
+        "ai_challenge_unsafe_launch": [
+          37,
+          50
+        ],
+        "ai_challenge_whiff": [
+          1,
+          0
+        ],
+        "ai_counter_passes": [
+          0,
+          0
+        ],
+        "ai_counter_regains": [
+          0,
+          0
+        ],
+        "ai_distribution": [
+          14,
+          14
+        ],
+        "ai_fallback": [
+          0,
+          0
+        ],
+        "ai_header_shots": [
+          1,
+          0
+        ],
+        "ai_lane_checks": [
+          141,
+          188
+        ],
+        "ai_open_lanes": [
+          78,
+          92
+        ],
+        "ai_pass_attempts": [
+          42,
+          35
+        ],
+        "ai_pass_completed": [
+          31,
+          28
+        ],
+        "ai_progressive": [
+          7,
+          7
+        ],
+        "ai_short_passes": [
+          0,
+          0
+        ],
+        "ai_support_calls": [
+          0,
+          0
+        ],
+        "ai_volleys": [
+          0,
+          0
+        ],
+        "ai_wall_completions": [
+          0,
+          0
+        ],
+        "ai_wall_returns": [
+          0,
+          0
+        ],
+        "boundary_blocks": [
+          0,
+          3
+        ],
+        "boundary_clearances": [
+          3,
+          1
+        ],
+        "central_shot_deflections": [
+          0,
+          0
+        ],
+        "central_shot_waits": [
+          0,
+          0
+        ],
+        "corner_awarded": [
+          1,
+          0
+        ],
+        "first_touch_clean": [
+          0,
+          0
+        ],
+        "first_touch_contested_fast": [
+          0,
+          0
+        ],
+        "first_touch_pressured": [
+          0,
+          0
+        ],
+        "foul_awarded": [
+          1,
+          0
+        ],
+        "foul_late_slide": [
+          0,
+          0
+        ],
+        "foul_offender": [
+          0,
+          1
+        ],
+        "foul_rear_standing": [
+          0,
+          1
+        ],
+        "foul_reckless_rear": [
+          0,
+          0
+        ],
+        "foul_unclassified": [
+          0,
+          0
+        ],
+        "goal_kick_awarded": [
+          0,
+          0
+        ],
+        "goal_line_cross": [
+          2,
+          4
+        ],
+        "goals": [
+          2,
+          3
+        ],
+        "keeper_angled_parries": [
+          0,
+          0
+        ],
+        "keeper_attempts": [
+          7,
+          7
+        ],
+        "keeper_collections": [
+          0,
+          0
+        ],
+        "keeper_misses": [
+          0,
+          0
+        ],
+        "keeper_parries": [
+          7,
+          7
+        ],
+        "min_goal_line_gap": -0.327995300292969,
+        "min_touchline_gap": -0.200351715087891,
+        "near_goal_line_frames": 1195,
+        "near_touchline_frames": 2153,
+        "offside_calls": [
+          1,
+          0
+        ],
+        "offside_flagged_kicks": [
+          2,
+          0
+        ],
+        "offside_flagged_players": [
+          2,
+          0
+        ],
+        "receiver_intended": [
+          33,
+          28
+        ],
+        "receiver_intercepted": [
+          6,
+          6
+        ],
+        "receiver_other": [
+          4,
+          0
+        ],
+        "receiver_self": [
+          0,
+          0
+        ],
+        "receiver_timeout": [
+          0,
+          0
+        ],
+        "throw_awarded": [
+          1,
+          2
+        ],
+        "touchline_cross": [
+          2,
+          1
+        ],
+        "user_pass_attempts": [
+          6,
+          0
+        ],
+        "user_pass_completed": [
+          6,
+          0
+        ],
+        "wide_crosses": [
+          5,
+          2
+        ],
+        "wide_outlets": [
+          10,
+          5
+        ]
+      },
+      "referee": {
+        "cards_supported": true,
+        "dropped": 0,
+        "events": [
+          {
+            "clock": 11.1000000000001,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 1
+          },
+          {
+            "awarded_team": 0,
+            "ball": [
+              -21.32,
+              0.11,
+              15.04
+            ],
+            "ball_first": false,
+            "ball_gap_m": 0.791223704814911,
+            "body_gap_m": 0.514459013938904,
+            "card": "yellow",
+            "cause": "rear_standing",
+            "clock": 90.0833333333295,
+            "closing_speed_mps": 6.30477952957153,
+            "event": "foul",
+            "offender": 11,
+            "offender_speed_mps": 5.65690565109253,
+            "offender_team": 1,
+            "position": [
+              -21.62,
+              0.0,
+              15.76
+            ],
+            "rear_dot": -0.458329796791077,
+            "relative_speed_mps": 10.2181043624878,
+            "restart": "Serbest vuruş",
+            "sliding": false,
+            "victim": 3
+          },
+          {
+            "card": "yellow",
+            "clock": 90.0833333333295,
+            "event": "card",
+            "offender": 11,
+            "team": 1
+          },
+          {
+            "clock": 90.0833333333295,
+            "event": "restart",
+            "kind": "Serbest vuruş",
+            "position": [
+              -21.62,
+              0.0,
+              15.76
+            ],
+            "team": 0
+          },
+          {
+            "clock": 90.0833333333295,
+            "event": "restart_kick",
+            "kind": "pass",
+            "lift": 0.12,
+            "mode": "ground_pass",
+            "power": 15.0361432096851,
+            "receiver": 1,
+            "target": [
+              -23.97,
+              0.0,
+              3.94
+            ],
+            "team": 0
+          },
+          {
+            "clock": 116.099999999995,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 0
+          },
+          {
+            "clock": 157.916666666684,
+            "event": "restart",
+            "kind": "Korner",
+            "position": [
+              -33.9,
+              0.0,
+              -52.4
+            ],
+            "team": 0
+          },
+          {
+            "clock": 165.350000000024,
+            "event": "offside",
+            "offender": 7,
+            "position": [
+              -27.33,
+              0.0,
+              -17.31
+            ],
+            "team": 0
+          },
+          {
+            "clock": 165.350000000024,
+            "event": "restart",
+            "kind": "Ofsayt",
+            "position": [
+              -27.33,
+              0.0,
+              -17.31
+            ],
+            "team": 1
+          },
+          {
+            "clock": 165.350000000024,
+            "event": "restart_kick",
+            "kind": "pass",
+            "lift": 0.12,
+            "mode": "ground_pass",
+            "power": 18.9831136593297,
+            "receiver": 11,
+            "target": [
+              -8.62,
+              0.0,
+              -2.67
+            ],
+            "team": 1
+          },
+          {
+            "clock": 180.000000000035,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 1
+          },
+          {
+            "clock": 191.716666666711,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 0
+          },
+          {
+            "clock": 242.783333333419,
+            "event": "restart",
+            "kind": "Taç",
+            "position": [
+              -34.0,
+              0.0,
+              2.97
+            ],
+            "team": 0
+          },
+          {
+            "clock": 245.883333333421,
+            "event": "restart",
+            "kind": "Taç",
+            "position": [
+              -34.0,
+              0.0,
+              -0.11
+            ],
+            "team": 1
+          },
+          {
+            "clock": 259.083333333426,
+            "event": "restart",
+            "kind": "Taç",
+            "position": [
+              -34.0,
+              0.0,
+              4.55
+            ],
+            "team": 1
+          },
+          {
+            "clock": 302.56666666672,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 1
+          },
+          {
+            "clock": 310.200000000047,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 0
+          }
+        ],
+        "note": "Actual foul geometry determines cards. Team totals include second-yellow dismissals; no quotas.",
+        "red_cards": [
+          0,
+          0
+        ],
+        "schema": 1,
+        "yellow_cards": [
+          0,
+          1
+        ]
+      },
+      "direction_gate": {
+        "invalid": 0,
+        "kickoff": 3,
+        "normal": 2,
+        "through": 1
+      }
+    },
+    {
+      "seed": 1455,
+      "complete": true,
+      "score": [
+        2,
+        5
+      ],
+      "shots": [
+        15,
+        11
+      ],
+      "completed": [
+        38,
+        31
+      ],
+      "passes": [
+        45,
+        40
+      ],
+      "keepers": [
+        5,
+        7
+      ],
+      "ownership": [
+        7865,
+        6426,
+        7310
+      ],
+      "events": {
+        "Aut": [
+          0,
+          1
+        ],
+        "Korner": [
+          1,
+          0
+        ],
+        "Ofsayt": [
+          0,
+          1
+        ],
+        "Santra": [
+          5,
+          3
+        ],
+        "Serbest vuruş": [
+          1,
+          3
+        ],
+        "Taç": [
+          2,
+          1
+        ]
+      },
+      "diagnostics": {
+        "aerial_receive_frames": 0,
+        "ai_air_shots": [
+          3,
+          1
+        ],
+        "ai_blocked_lanes": [
+          58,
+          56
+        ],
+        "ai_challenge_clean": [
+          2,
+          4
+        ],
+        "ai_challenge_foul": [
+          0,
+          1
+        ],
+        "ai_challenge_slide": [
+          0,
+          1
+        ],
+        "ai_challenge_stand": [
+          2,
+          5
+        ],
+        "ai_challenge_unsafe_launch": [
+          74,
+          92
+        ],
+        "ai_challenge_whiff": [
+          0,
+          1
+        ],
+        "ai_counter_passes": [
+          0,
+          0
+        ],
+        "ai_counter_regains": [
+          0,
+          0
+        ],
+        "ai_distribution": [
+          17,
+          13
+        ],
+        "ai_fallback": [
+          0,
+          0
+        ],
+        "ai_header_shots": [
+          0,
+          0
+        ],
+        "ai_lane_checks": [
+          176,
+          132
+        ],
+        "ai_open_lanes": [
+          118,
+          76
+        ],
+        "ai_pass_attempts": [
+          37,
+          40
+        ],
+        "ai_pass_completed": [
+          31,
+          31
+        ],
+        "ai_progressive": [
+          6,
+          6
+        ],
+        "ai_short_passes": [
+          0,
+          0
+        ],
+        "ai_support_calls": [
+          0,
+          0
+        ],
+        "ai_volleys": [
+          0,
+          0
+        ],
+        "ai_wall_completions": [
+          0,
+          0
+        ],
+        "ai_wall_returns": [
+          0,
+          0
+        ],
+        "boundary_blocks": [
+          0,
+          4
+        ],
+        "boundary_clearances": [
+          0,
+          1
+        ],
+        "central_shot_deflections": [
+          0,
+          0
+        ],
+        "central_shot_waits": [
+          0,
+          0
+        ],
+        "corner_awarded": [
+          1,
+          0
+        ],
+        "first_touch_clean": [
+          0,
+          0
+        ],
+        "first_touch_contested_fast": [
+          0,
+          0
+        ],
+        "first_touch_pressured": [
+          0,
+          0
+        ],
+        "foul_awarded": [
+          1,
+          3
+        ],
+        "foul_late_slide": [
+          0,
+          1
+        ],
+        "foul_offender": [
+          3,
+          1
+        ],
+        "foul_rear_standing": [
+          0,
+          0
+        ],
+        "foul_reckless_rear": [
+          3,
+          0
+        ],
+        "foul_unclassified": [
+          0,
+          0
+        ],
+        "goal_kick_awarded": [
+          0,
+          1
+        ],
+        "goal_line_cross": [
+          3,
+          6
+        ],
+        "goals": [
+          2,
+          5
+        ],
+        "keeper_angled_parries": [
+          0,
+          1
+        ],
+        "keeper_attempts": [
+          7,
+          7
+        ],
+        "keeper_collections": [
+          0,
+          0
+        ],
+        "keeper_misses": [
+          2,
+          0
+        ],
+        "keeper_parries": [
+          5,
+          7
+        ],
+        "min_goal_line_gap": -0.32794189453125,
+        "min_touchline_gap": -0.214603424072266,
+        "near_goal_line_frames": 1157,
+        "near_touchline_frames": 2095,
+        "offside_calls": [
+          1,
+          0
+        ],
+        "offside_flagged_kicks": [
+          2,
+          0
+        ],
+        "offside_flagged_players": [
+          2,
+          0
+        ],
+        "receiver_intended": [
+          32,
+          30
+        ],
+        "receiver_intercepted": [
+          3,
+          8
+        ],
+        "receiver_other": [
+          6,
+          1
+        ],
+        "receiver_self": [
+          0,
+          0
+        ],
+        "receiver_timeout": [
+          0,
+          0
+        ],
+        "throw_awarded": [
+          2,
+          1
+        ],
+        "touchline_cross": [
+          1,
+          2
+        ],
+        "user_pass_attempts": [
+          8,
+          0
+        ],
+        "user_pass_completed": [
+          7,
+          0
+        ],
+        "wide_crosses": [
+          5,
+          0
+        ],
+        "wide_outlets": [
+          6,
+          12
+        ]
+      },
+      "referee": {
+        "cards_supported": true,
+        "dropped": 0,
+        "events": [
+          {
+            "clock": 11.1166666666668,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 1
+          },
+          {
+            "clock": 44.1333333333321,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 0
+          },
+          {
+            "clock": 55.0333333333315,
+            "event": "restart",
+            "kind": "Taç",
+            "position": [
+              34.0,
+              0.0,
+              -46.3
+            ],
+            "team": 0
+          },
+          {
+            "clock": 55.9333333333314,
+            "event": "restart",
+            "kind": "Aut",
+            "position": [
+              0.0,
+              0.0,
+              -47.0
+            ],
+            "team": 1
+          },
+          {
+            "awarded_team": 1,
+            "ball": [
+              7.06,
+              0.11,
+              26.74
+            ],
+            "ball_first": false,
+            "ball_gap_m": 0.845772683620453,
+            "body_gap_m": 0.618505239486694,
+            "card": "none",
+            "cause": "reckless_rear",
+            "clock": 65.8499999999976,
+            "closing_speed_mps": -0.51615834236145,
+            "event": "foul",
+            "offender": 6,
+            "offender_speed_mps": 6.81354999542236,
+            "offender_team": 0,
+            "position": [
+              7.15,
+              -0.03,
+              26.05
+            ],
+            "rear_dot": -0.571774959564209,
+            "relative_speed_mps": 2.30750417709351,
+            "restart": "Serbest vuruş",
+            "sliding": false,
+            "victim": 9
+          },
+          {
+            "clock": 65.8499999999976,
+            "event": "restart",
+            "kind": "Serbest vuruş",
+            "position": [
+              7.15,
+              -0.03,
+              26.05
+            ],
+            "team": 1
+          },
+          {
+            "clock": 65.8499999999976,
+            "event": "restart_kick",
+            "kind": "shot",
+            "lift": 8.1523721912791,
+            "mode": "direct_shot",
+            "power": 25.5,
+            "receiver": -1,
+            "target": [
+              -2.45,
+              0.0,
+              52.5
+            ],
+            "team": 1
+          },
+          {
+            "clock": 111.949999999995,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 1
+          },
+          {
+            "clock": 180.000000000035,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 1
+          },
+          {
+            "clock": 187.283333333375,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 0
+          },
+          {
+            "clock": 212.100000000061,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 0
+          },
+          {
+            "awarded_team": 1,
+            "ball": [
+              -28.95,
+              0.11,
+              -49.91
+            ],
+            "ball_first": false,
+            "ball_gap_m": 0.850464582443237,
+            "body_gap_m": 0.621036529541016,
+            "card": "none",
+            "cause": "reckless_rear",
+            "clock": 222.933333333403,
+            "closing_speed_mps": 2.62620878219604,
+            "event": "foul",
+            "offender": 7,
+            "offender_speed_mps": 6.28396415710449,
+            "offender_team": 0,
+            "position": [
+              -28.87,
+              0.0,
+              -49.16
+            ],
+            "rear_dot": -0.77924120426178,
+            "relative_speed_mps": 2.62776136398315,
+            "restart": "Serbest vuruş",
+            "sliding": false,
+            "victim": 11
+          },
+          {
+            "clock": 222.933333333403,
+            "event": "restart",
+            "kind": "Serbest vuruş",
+            "position": [
+              -28.87,
+              0.0,
+              -49.16
+            ],
+            "team": 1
+          },
+          {
+            "clock": 222.933333333403,
+            "event": "restart_kick",
+            "kind": "pass",
+            "lift": 0.12,
+            "mode": "ground_pass",
+            "power": 16.486583361868,
+            "receiver": 17,
+            "target": [
+              -25.13,
+              0.0,
+              -34.07
+            ],
+            "team": 1
+          },
+          {
+            "clock": 226.700000000073,
+            "event": "restart",
+            "kind": "Taç",
+            "position": [
+              -34.0,
+              0.0,
+              -16.7
+            ],
+            "team": 0
+          },
+          {
+            "awarded_team": 0,
+            "ball": [
+              -29.0,
+              0.11,
+              -17.37
+            ],
+            "ball_first": false,
+            "ball_gap_m": 1.06152176856995,
+            "body_gap_m": 0.668005108833313,
+            "card": "yellow",
+            "cause": "late_slide",
+            "clock": 227.66666666674,
+            "closing_speed_mps": 6.52846384048462,
+            "event": "foul",
+            "offender": 9,
+            "offender_speed_mps": 6.71304368972778,
+            "offender_team": 1,
+            "position": [
+              -28.97,
+              0.0,
+              -17.85
+            ],
+            "rear_dot": 0.73945015668869,
+            "relative_speed_mps": 7.62405920028687,
+            "restart": "Serbest vuruş",
+            "sliding": true,
+            "victim": 9
+          },
+          {
+            "card": "yellow",
+            "clock": 227.66666666674,
+            "event": "card",
+            "offender": 9,
+            "team": 1
+          },
+          {
+            "clock": 227.66666666674,
+            "event": "restart",
+            "kind": "Serbest vuruş",
+            "position": [
+              -28.97,
+              0.0,
+              -17.85
+            ],
+            "team": 0
+          },
+          {
+            "clock": 227.66666666674,
+            "event": "restart_kick",
+            "kind": "pass",
+            "lift": 0.12,
+            "mode": "ground_pass",
+            "power": 13.4841793764233,
+            "receiver": 1,
+            "target": [
+              -22.06,
+              0.0,
+              -11.81
+            ],
+            "team": 0
+          },
+          {
+            "clock": 251.350000000092,
+            "event": "restart",
+            "kind": "Taç",
+            "position": [
+              -34.0,
+              0.0,
+              23.02
+            ],
+            "team": 1
+          },
+          {
+            "clock": 271.316666666749,
+            "event": "restart",
+            "kind": "Korner",
+            "position": [
+              -33.9,
+              0.0,
+              -52.4
+            ],
+            "team": 0
+          },
+          {
+            "clock": 278.500000000075,
+            "event": "offside",
+            "offender": 7,
+            "position": [
+              -27.6,
+              0.0,
+              -19.01
+            ],
+            "team": 0
+          },
+          {
+            "clock": 278.500000000075,
+            "event": "restart",
+            "kind": "Ofsayt",
+            "position": [
+              -27.6,
+              0.0,
+              -19.01
+            ],
+            "team": 1
+          },
+          {
+            "clock": 278.500000000075,
+            "event": "restart_kick",
+            "kind": "pass",
+            "lift": 0.12,
+            "mode": "ground_pass",
+            "power": 19.1784000485099,
+            "receiver": 11,
+            "target": [
+              -8.67,
+              0.0,
+              -3.41
+            ],
+            "team": 1
+          },
+          {
+            "clock": 286.333333333402,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 0
+          },
+          {
+            "awarded_team": 1,
+            "ball": [
+              21.51,
+              0.11,
+              -19.27
+            ],
+            "ball_first": false,
+            "ball_gap_m": 1.27243566513062,
+            "body_gap_m": 0.596461474895477,
+            "card": "none",
+            "cause": "reckless_rear",
+            "clock": 311.416666666712,
+            "closing_speed_mps": 2.82361674308777,
+            "event": "foul",
+            "offender": 2,
+            "offender_speed_mps": 7.3294243812561,
+            "offender_team": 0,
+            "position": [
+              21.72,
+              0.0,
+              -19.96
+            ],
+            "rear_dot": -0.804103970527649,
+            "relative_speed_mps": 2.84520125389099,
+            "restart": "Serbest vuruş",
+            "sliding": false,
+            "victim": 6
+          },
+          {
+            "clock": 311.416666666712,
+            "event": "restart",
+            "kind": "Serbest vuruş",
+            "position": [
+              21.72,
+              0.0,
+              -19.96
+            ],
+            "team": 1
+          },
+          {
+            "clock": 311.416666666712,
+            "event": "restart_kick",
+            "kind": "pass",
+            "lift": 0.12,
+            "mode": "ground_pass",
+            "power": 18.3741670652998,
+            "receiver": 12,
+            "target": [
+              7.51,
+              0.0,
+              -3.84
+            ],
+            "team": 1
+          },
+          {
+            "clock": 340.316666666686,
+            "event": "restart",
+            "kind": "Santra",
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "team": 0
+          }
+        ],
+        "note": "Actual foul geometry determines cards. Team totals include second-yellow dismissals; no quotas.",
+        "red_cards": [
+          0,
+          0
+        ],
+        "schema": 1,
+        "yellow_cards": [
+          0,
+          1
+        ]
+      },
+      "direction_gate": {
+        "invalid": 0,
+        "kickoff": 5,
+        "normal": 1,
+        "through": 1
+      }
+    }
+  ],
+  "full_direction_gate_status": [
+    "1435 0",
+    "1425 0",
+    "1415 0",
+    "1445 0",
+    "1455 0"
+  ],
+  "method": "Actual Godot headless fixed-step complete matches, same five 6min seeds and explicit existing directed pass policy, no physical POCO or human-play claim. User manual controls preserved.",
+  "limitation": "Combined source includes first touch, goal-side and V2 challenge, not attribution to V2 alone. No claims for later commits. V1 and isolated V2 results archived separately."
+}

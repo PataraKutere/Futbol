@@ -17,6 +17,12 @@ const RADIUS_REF={"ORTA":48.0,"PAS":56.0,"ARA PAS":54.0,"DEPAR":72.0,"ŞUT":61.0
 var hud_scale:=0.8
 var top_scale:=0.8
 var chase_button:=Rect2()
+# The shot owns a visible circular cancellation target. Pass and cross
+# retain their independent existing swipe radius.
+var shot_cancel_center:=Vector2.ZERO
+var shot_cancel_radius:=30.0
+var shot_cancel_min_travel:=100.0
+var shot_last_position:=Vector2.INF
 var chase_key_blocked:=false
 var live_last_us:=0
 var live_frame_ms:=0.0
@@ -32,6 +38,9 @@ const ICONS={
 	"DEPAR":preload("res://assets/hud/sprint.svg"),
 	"LOB":preload("res://assets/hud/lob.svg"),
 	"ORTA":preload("res://assets/hud/cross.svg"),
+	"ORTA İSTE":preload("res://assets/hud/cross.svg"),
+	"TOPA KOŞ":preload("res://assets/hud/chase.svg"),
+	"İPTAL":preload("res://assets/hud/cancel_shot.svg"),
 	"BASKI":preload("res://assets/hud/press.svg"),
 	"KAY":preload("res://assets/hud/slide.svg"),
 	"MÜDAHALE":preload("res://assets/hud/tackle.svg"),
@@ -124,6 +133,42 @@ func swipe(offset:Vector2,crossing:bool) -> String:
 	return "PLASE" if offset.y>0 else "GÜÇ"
 
 var shot_finger := -1
+
+func shot_cancel_visible()->bool:
+	return shot_finger!=-1 and fingers.get(shot_finger,"")=="ŞUT" and hud_state()==HUDState.ATTACK and not (is_instance_valid(game) and (game.finished or (game.has_method("replay_running") and game.replay_running())))
+
+func shot_cancel_hit(pos:Vector2)->bool:
+	return pos.distance_to(shot_cancel_center)<=shot_cancel_radius
+
+func try_cancel_shot_at(pos:Vector2,allow_sweep:bool=true)->bool:
+	if not shot_cancel_visible(): return false
+	if gesture_cancelled: return true
+	# Only the owned aiming pointer reaching the drawn target can latch.
+	# The minimum path protects an accidental near press after layout change.
+	var hit_point:=pos
+	if not shot_cancel_hit(hit_point):
+		if not allow_sweep: return false
+		# Touch events can be sparse during a fast drag. Admit only the
+		# segment actually traversed by this finger, not future motion.
+		if not shot_last_position.is_finite() or shot_last_position.distance_squared_to(pos)<0.001: return false
+		hit_point=Geometry2D.get_closest_point_to_segment(shot_cancel_center,shot_last_position,pos)
+		if not shot_cancel_hit(hit_point): return false
+	if hit_point.distance_to(gesture_origin)<shot_cancel_min_travel: return false
+	gesture_cancelled=true
+	style="İPTAL"
+	shot_hold=0.0
+	if OS.get_name()=="Android": Input.vibrate_handheld(30)
+	queue_redraw()
+	return true
+
+func update_shot_gesture(pos:Vector2)->void:
+	var cancelled:=try_cancel_shot_at(pos)
+	shot_last_position=pos
+	if cancelled or gesture_cancelled: return
+	var new_style:=swipe(pos-gesture_origin,false)
+	if style!=new_style and new_style!="" and OS.get_name()=="Android": Input.vibrate_handheld(22)
+	style=new_style
+
 var possession := ""
 # Buttons keep their touch positions while their labels/actions follow team possession.
 func hud_state() -> HUDState:
@@ -142,7 +187,7 @@ func action_for(button: String) -> String:
 		if button=="ORTA" and is_instance_valid(game) and "restart" in game:
 			if game.restart=="Santra":
 				return "ORTA" if game.taker==game.user else "İSTE"
-			if is_instance_valid(game.carrier) and game.carrier!=game.user: return "İSTE"
+			if is_instance_valid(game.carrier) and game.carrier!=game.user: return "ORTA İSTE"
 		return button
 	match button:
 		"PAS": return "BASKI"
@@ -217,6 +262,7 @@ func sync_input_mode() -> bool:
 			reset_pass_hold()
 			cross_id=-1
 			shot_finger=-1
+			shot_last_position=Vector2.INF
 			style=""
 			clear_actions()
 		last_state=state
@@ -283,7 +329,7 @@ func _process(dt: float) -> void:
 	update_presentation(dt)
 	if telemetry_enabled:
 		device_process_frame(now_us)
-	if shot_finger != -1:
+	if shot_finger != -1 and not gesture_cancelled:
 		shot_hold = minf(1.0,shot_hold+dt/0.8)
 	if cross_id!=-1:
 		cross_hold=minf(1.0,cross_hold+dt/0.8)
@@ -332,13 +378,16 @@ func _input(event: InputEvent) -> void:
 		if is_piece:
 			piece_drag(event.index,event.position,event.relative)
 			return
-		if event.index==shot_finger or event.index==cross_id:
+		if event.index==shot_finger:
+			update_shot_gesture(event.position)
+		elif event.index==cross_id:
+			# Cross keeps its existing independent swipe style/cancel rule.
 			var displacement:Vector2=event.position-gesture_origin
 			gesture_cancelled=displacement.length()>swipe_cancel_radius
-			var new_style:="İPTAL" if gesture_cancelled else swipe(displacement,event.index==cross_id)
+			var new_style:="İPTAL" if gesture_cancelled else swipe(displacement,true)
 			if style!=new_style and new_style!="" and OS.get_name()=="Android": Input.vibrate_handheld(22)
 			style=new_style
-		if fingers.get(event.index,"")=="TOPA KOŞ" and not chase_button.grow(22.0*hud_scale).has_point(event.position):
+		if fingers.get(event.index,"")=="TOPA KOŞ" and event.position.distance_to(chase_button.get_center())>chase_button.size.x*0.5+22.0*hud_scale:
 			fingers.erase(event.index)
 			blocked_touch_ids[event.index]=true
 		if event.index==pass_finger and event.position.distance_to(pass_origin)>swipe_cancel_radius:
@@ -476,11 +525,19 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 				append_touch_action("ORTA",input_event_us)
 			gesture_cancelled=false
 		if id == shot_finger:
-			shot_power = maxf(0.20,shot_hold)
+			# A release on the target itself also cancels if the platform did
+			# not deliver the final drag. Only real drag events sweep a path;
+			# a release elsewhere is not evidence of an intermediate swipe.
+			try_cancel_shot_at(pos,false)
 			shot_finger = -1
+			shot_last_position=Vector2.INF
 			if not gesture_cancelled:
+				shot_power = maxf(0.20,shot_hold)
 				append_touch_action("ŞUT",input_event_us)
+			else:
+				style=""
 			gesture_cancelled=false
+			queue_redraw()
 		if id == stick_id:
 			# Preserve the final directed sample even when both fingers lift
 			# within one rendering/physics frame.
@@ -513,6 +570,9 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 		piece_press(id,pos)
 		return
 	if game and not game.on_field:
+		return
+	if shot_cancel_visible() and shot_cancel_hit(pos):
+		blocked_touch_ids[id]=true
 		return
 	if pos.x>=inset and pos.x < size.x*0.45 and pos.y > size.y*0.35 and pos.y<=size.y-safe_bottom and stick_id == -1:
 		stick_id = id
@@ -548,9 +608,10 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 				last_cross_axis=movement()
 			else:
 				shot_finger=id
+				shot_last_position=pos
 				shot_hold=0.0
-	elif action=="İSTE":
-		append_touch_action("İSTE",input_event_us)
+	elif action in ["İSTE","ORTA İSTE"]:
+		append_touch_action(action,input_event_us)
 	elif action not in ["BASKI","TOPA KOŞ"]:
 		if action=="ARA PAS":
 			kick_input_axis=movement()
@@ -571,6 +632,7 @@ func cancel_finger(id:int) -> void:
 		reset_pass_hold()
 	if id==shot_finger:
 		shot_finger=-1
+		shot_last_position=Vector2.INF
 	if id==cross_id:
 		cross_id=-1
 	if id==stick_id:
@@ -777,12 +839,20 @@ func layout() -> void:
 		offset.x=maxf(offset.x,outer)
 		offset.y=maxf(offset.y,outer)
 		btns[key]=(Vector2(right,bottom)-offset)/size
-	# Place the single chase button in the former mini-pill column, with
-	# dynamic separation from the actual slide/through circle at every scale.
-	var chase_extent:=Vector2(134.0,48.0)*hud_scale*button_scale
-	var chase_right:float=btns["ARA PAS"].x*size.x-button_radius("ARA PAS")*1.16-8.0*hud_scale
-	var chase_center_y:float=btns["ARA PAS"].y*size.y
-	chase_button=Rect2(chase_right-chase_extent.x,chase_center_y-chase_extent.y*0.5,chase_extent.x,chase_extent.y)
+	# The same circular diameter as ŞUT, smaller than DEPAR. Separate the
+	# rendered outer rings at every thumb size; move above the slide row
+	# enough to clear the lower ORTA circle at 115%.
+	var chase_radius:=button_radius("ŞUT")
+	var through_center:Vector2=btns["ARA PAS"]*size
+	var chase_center:=through_center-Vector2((button_radius("ARA PAS")+chase_radius)*1.16+9.0*hud_scale,38.0*hud_scale)
+	chase_button=Rect2(chase_center-Vector2.ONE*chase_radius,Vector2.ONE*chase_radius*2.0)
+	# Cancel lives well beyond the ordinary directional swipe zone. A
+	# diagonal upper-left lane avoids the actual action circles and radar.
+	var shot_center:Vector2=btns["ŞUT"]*size
+	shot_cancel_radius=36.0*hud_scale*button_scale
+	shot_cancel_min_travel=100.0*hud_scale
+	var wanted:=shot_center-Vector2(228.0,156.0)*hud_scale
+	shot_cancel_center=Vector2(clampf(wanted.x,inset+shot_cancel_radius,right-shot_cancel_radius),clampf(wanted.y,safe_top+shot_cancel_radius+10.0*hud_scale,bottom-shot_cancel_radius-18.0*hud_scale))
 
 func button_radius(key:String)->float:
 	return float(RADIUS_REF.get(key,56.0))*hud_scale*button_scale
@@ -796,7 +866,7 @@ func action_at(pos:Vector2)->String:
 	# Reserve this independent hit box even when the user owns the ball:
 	# tapping the disabled button cannot leak into a neighboring action.
 	if chase_button.has_point(pos):
-		return "TOPA KOŞ" if chase_available() else ""
+		return "TOPA KOŞ" if chase_available() and pos.distance_to(chase_button.get_center())<=chase_button.size.x*0.5 else ""
 	var nearest:=""
 	var closest:=INF
 	for key in btns:
@@ -919,6 +989,7 @@ func clear_input() -> void:
 	axis=Vector2.ZERO
 	stick_id=-1
 	shot_finger=-1
+	shot_last_position=Vector2.INF
 	sprint=false
 	shot_hold=0
 	cross_hold=0.0
@@ -1070,14 +1141,38 @@ func draw_circle_action(key:String)->void:
 func draw_chase_button()->void:
 	var enabled:=chase_available()
 	var held:=enabled and fingers.values().has("TOPA KOŞ")
-	# One visible control; muted when personally carrying the ball.
-	broadcast_panel(chase_button,held)
-	var tint:=MINT if held else (Color("#d3e3ea") if enabled else Color("#76909da0"))
-	var sc:=hud_scale*button_scale
-	var icon_size:=Vector2.ONE*26.0*sc
-	var icon_center:=chase_button.position+Vector2(20.0*sc,chase_button.size.y*0.5)
-	draw_texture_rect(ICONS["DEPAR"],Rect2(icon_center-icon_size*0.5,icon_size),false,tint)
-	hud_text("TOPA KOŞ",chase_button.get_center()+Vector2(13.0*sc,0.0),hud_font_size(15,sc),tint,true,chase_button.size.x-40.0*sc)
+	var center:=chase_button.get_center()
+	var feedback:=float(press_visual.get("TOPA KOŞ",1.0)) if feel_preset=="Akıcı" else (ControlPreferences.press_scale(feel_preset) if held else 1.0)
+	var r:=button_radius("ŞUT")*feedback
+	# Identical circular skin/size vocabulary to ŞUT, not a text pill.
+	primitive_sprite(center,r*1.16,HudPrimitives.body_region(broadcast_atmosphere(),enabled,held))
+	var ink:=Color.WHITE if held else (Color("#d3e3ea") if enabled else Color("#76909da0"))
+	var icon_size:=Vector2.ONE*r*0.86
+	var at:=center-Vector2(0,r*0.19)
+	draw_texture_rect(ICONS["TOPA KOŞ"],Rect2(at-icon_size*0.5,icon_size),false,ink)
+	hud_text("TOPA KOŞ",center+Vector2(0,r*0.46),hud_font_size(16,hud_scale*button_scale),ink,true,r*1.75)
+
+func draw_shot_cancel_target()->void:
+	if not shot_cancel_visible(): return
+	var start:Vector2=btns["ŞUT"]*size
+	var heading:=(shot_cancel_center-start).normalized()
+	var from:=start+heading*button_radius("ŞUT")*1.22
+	var to:=shot_cancel_center-heading*(shot_cancel_radius+6.0*hud_scale)
+	var red:=Color("#ff747c")
+	# Small, readable dashed guide to the real hitbox, only during charge.
+	for i in range(5):
+		draw_line(from.lerp(to,float(i)/5.0),from.lerp(to,(float(i)+0.50)/5.0),Color(1.0,0.45,0.48,0.67),maxf(1.2,2.0*hud_scale),true)
+	var arrow:=heading*8.0*hud_scale
+	var side:=heading.orthogonal()*5.0*hud_scale
+	draw_colored_polygon(PackedVector2Array([to,to-arrow+side,to-arrow-side]),red)
+	var fill:=Color("#87363cea") if gesture_cancelled else Color("#291f2df2")
+	draw_circle(shot_cancel_center,shot_cancel_radius,fill,true,-1,true)
+	draw_arc(shot_cancel_center,shot_cancel_radius-1.0,0.0,TAU,48,red,maxf(1.5,2.6*hud_scale),true)
+	var icon_size:=Vector2.ONE*shot_cancel_radius*0.75
+	var icon_at:=shot_cancel_center-Vector2(0,shot_cancel_radius*0.21)
+	draw_texture_rect(ICONS["İPTAL"],Rect2(icon_at-icon_size*0.5,icon_size),false,Color.WHITE if gesture_cancelled else red)
+	hud_text("İPTAL",shot_cancel_center+Vector2(0,shot_cancel_radius*0.46),hud_font_size(13,hud_scale*button_scale),Color.WHITE,true,shot_cancel_radius*1.72)
+	hud_text("İPTAL EDİLDİ" if gesture_cancelled else "BURAYA SÜRÜKLE",shot_cancel_center+Vector2(0,shot_cancel_radius+10.0*hud_scale),hud_font_size(12,hud_scale),red,true,132.0*hud_scale)
 
 func draw_player_avatar(at:Vector2,r:float)->void:
 	var identity:Dictionary=game.user.identity if is_instance_valid(game) and is_instance_valid(game.user) else {}
@@ -1262,6 +1357,7 @@ func _draw() -> void:
 		draw_analog()
 		for key in btns: draw_circle_action(key)
 		draw_chase_button()
+		draw_shot_cancel_target()
 	var mid:=top_mid()+Vector2(0,banner_offset)*top_scale
 	draw_broadcast(mid)
 	draw_profile_card()
@@ -1324,7 +1420,7 @@ func draw_device_match_summary()->void:
 ## Presentation-only response. "Dengeli" retains original immediate 0.94
 ## press transform; Akıcı smooths it, Sert has firmer immediate visual feedback.
 func update_presentation(dt:float)->void:
-	for k in btns:
+	for k in btns.keys()+["TOPA KOŞ"]:
 		var active:=fingers.values().has(action_for(k))
 		var target:=ControlPreferences.press_scale(feel_preset) if active else 1.0
 		if feel_preset=="Akıcı":
@@ -1356,7 +1452,7 @@ func match_seconds()->int:
 func critical_tint_strength()->float:
 	if not is_instance_valid(game) or not ("critical_atmosphere" in game):
 		return 0.0
-	if game.finished or MatchDuration.reference_clock(game.clock,match_seconds())<200.0 or absi(int(game.score[0])-int(game.score[1]))>1:
+	if game.finished or MatchDuration.reference_clock(game.regulation_clock() if game.has_method("regulation_clock") else game.clock,match_seconds())<200.0 or absi(int(game.score[0])-int(game.score[1]))>1:
 		return 0.0
 	return clampf(float(game.critical_atmosphere),0.0,1.0)
 
@@ -1462,10 +1558,12 @@ func draw_broadcast(mid:Vector2) -> void:
 	var home_color:=Identity.color_for(ids[0],Color("#244eae"))
 	var away_color:=Identity.color_for(ids[1],Color("#ac353b"))
 	var elapsed:=0
+	var clock_text:=""
 	var half_label:="1. YARI"
 	var scores:=[0,0]
 	if is_instance_valid(game):
 		elapsed=clampi(roundi(game.clock*90/match_seconds()*60),0,5400)
+		if game.has_method("match_clock_text"): clock_text=game.match_clock_text()
 		half_label="MAÇ SONU" if game.finished else ("2. YARI" if game.half else "1. YARI")
 		scores=game.score
 		if game.career_match and ids[1].is_empty():
@@ -1488,7 +1586,8 @@ func draw_broadcast(mid:Vector2) -> void:
 	var score_color:=Color("#ffe6a1") if score_flash>0 else Color.WHITE
 	hud_text(str(scores[0]),at+Vector2(109,28)*sc,hud_font_size(34,sc),score_color,true)
 	hud_text(str(scores[1]),at+Vector2(260,28)*sc,hud_font_size(34,sc),score_color,true)
-	hud_text("%02d:%02d"%[elapsed/60,elapsed%60],at+Vector2(185,19)*sc,hud_font_size(23,sc),Color.WHITE,true)
+	if clock_text.is_empty(): clock_text="%02d:%02d"%[elapsed/60,elapsed%60]
+	hud_text(clock_text,at+Vector2(185,19)*sc,hud_font_size(18 if clock_text.length()>5 else 23,sc),Color.WHITE,true)
 	hud_text(half_label,at+Vector2(185,41)*sc,hud_font_size(12,sc),Color("#c4d0df"),false)
 	if is_instance_valid(game):
 		for team in [0,1]:
