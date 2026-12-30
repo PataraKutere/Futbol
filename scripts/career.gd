@@ -21,11 +21,14 @@ const PRO_CLUBS:=[
 static var current:Dictionary={}
 static var session:Dictionary={}
 static var save_path:=FILE
+static var weekly_drill_ticket:Dictionary={}
+const WEEKLY_DRILL_ATTEMPTS:=6
+const WEEKLY_DRILL_XP_PER_HIT:=5
 
 static func fresh() -> Dictionary:
 	return {"save_version":SAVE_VERSION,"press_history":[],"story_pending":{},"story_history":[],"story_tactic":"","composure":50,"injury_risk":0.0,"injury_weeks":0,"rested_matches":0,"growth_window":[],"milestones":[],"coach_feedback":"","stage":"academy","club":"","trial_count":0,"trial_sum":0.0,"trial_engaged":0,"academy_matches":0,
 		"trust":45,"matches":0,"starts":0,"sub_apps":0,"goals":0,"assists":0,"rating_sum":0.0,
-		"contract":{},"last":{},"level":1,"xp":0,"skill_points":0,"training":{},"league":{},"previous_season":{},"wallet":0,"earnings":0,"season_form":{},"negotiations":{},"transfers":[],"club_cup":{},"national":{},"national_caps":0,"national_goals":0,"national_assists":0,"trophies":[],"message":"Bir akademi seç ve sahada kendini göster."}
+		"contract":{},"last":{},"level":1,"xp":0,"skill_points":0,"training":{},"weekly_training_last":{},"league":{},"previous_season":{},"wallet":0,"earnings":0,"season_form":{},"negotiations":{},"transfers":[],"club_cup":{},"national":{},"national_caps":0,"national_goals":0,"national_assists":0,"trophies":[],"message":"Bir akademi seç ve sahada kendini göster."}
 
 static func club(id:String) -> Dictionary:
 	for c in CLUBS+PRO_CLUBS:
@@ -110,6 +113,7 @@ static func load_saved(path:String=FILE) -> Dictionary:
 		if raw is int or raw is float:
 			cleaned_training[key]=clampi(int(raw),0,64)
 	d.training=cleaned_training
+	d.weekly_training_last=clean_weekly_training(d.weekly_training_last)
 	d.wallet=clampi(d.wallet,0,2000000000)
 	d.earnings=clampi(d.earnings,0,2000000000)
 	if d.stage=="professional":
@@ -166,6 +170,56 @@ static func persist(next:Dictionary) -> bool:
 	if not save(next,save_path):
 		return false
 	current=next
+	return true
+
+# Weekly physical drill: optional save field; legacy slots retain every old field.
+static func clean_weekly_training(raw:Dictionary) -> Dictionary:
+	var key=raw.get("week_key","")
+	var hits=raw.get("hits",-1)
+	var attempts=raw.get("attempts",-1)
+	var xp=raw.get("xp",0)
+	if not (xp is float or xp is int):
+		return {}
+	if not key is String or key.length()>64 or not (hits is float or hits is int) or not (attempts is float or attempts is int):
+		return {}
+	if not (key.begins_with("academy:") or key.begins_with("season:")) or int(attempts)!=WEEKLY_DRILL_ATTEMPTS or int(hits)<0 or int(hits)>WEEKLY_DRILL_ATTEMPTS:
+		return {}
+	return {"week_key":key,"hits":int(hits),"attempts":WEEKLY_DRILL_ATTEMPTS,"xp":clampi(int(xp),0,int(hits)*WEEKLY_DRILL_XP_PER_HIT)}
+
+static func weekly_drill_week_key(state:Dictionary) -> String:
+	if state.get("stage","")=="academy":
+		return "academy:%d" % int(state.get("academy_matches",0))
+	if state.get("stage","")=="professional" and not state.get("league",{}).get("finished",true):
+		return "season:%d:week:%d" % [int(state.league.season),int(state.league.round)]
+	return ""
+
+static func weekly_drill_available(state:Dictionary) -> bool:
+	var week:=weekly_drill_week_key(state)
+	return not week.is_empty() and not str(state.get("club","")).is_empty() and session.is_empty() and int(state.get("injury_weeks",0))==0 and state.get("story_pending",{}).is_empty() and state.get("weekly_training_last",{}).get("week_key","")!=week
+
+static func begin_weekly_drill() -> Dictionary:
+	ensure()
+	if not weekly_drill_ticket.is_empty() or not weekly_drill_available(current) or Profile.current.is_empty():
+		return {}
+	weekly_drill_ticket={"id":Time.get_ticks_usec(),"career_path":save_path,"profile_path":Profile.save_path,"week_key":weekly_drill_week_key(current)}
+	return weekly_drill_ticket.duplicate(true)
+
+static func cancel_weekly_drill(ticket:Dictionary) -> void:
+	if ticket==weekly_drill_ticket:
+		weekly_drill_ticket={}
+
+static func complete_weekly_drill(ticket:Dictionary,hits:int,attempts:int) -> bool:
+	if ticket.is_empty() or ticket!=weekly_drill_ticket or ticket.career_path!=save_path or ticket.profile_path!=Profile.save_path:
+		return false
+	if attempts!=WEEKLY_DRILL_ATTEMPTS or hits<0 or hits>attempts or not weekly_drill_available(current) or ticket.week_key!=weekly_drill_week_key(current):
+		return false
+	var next:=current.duplicate(true)
+	var xp:=hits*WEEKLY_DRILL_XP_PER_HIT if int(next.level)<99 else 0
+	apply_xp(next,xp)
+	next.weekly_training_last={"week_key":ticket.week_key,"hits":hits,"attempts":attempts,"xp":xp}
+	if not persist(next):
+		return false
+	weekly_drill_ticket={}
 	return true
 
 static func choose(id:String) -> bool:

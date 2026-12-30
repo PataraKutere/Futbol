@@ -1,5 +1,9 @@
 # FUTBOL — Sıfırdan Efsaneye
 Android için çevrimdışı 3D futbolcu kariyer simülasyonu.
+## 0.12.23 — Kariyerde oynanabilir haftalık pas antrenmanı
+- Kariyer menüsünden açılan ayrı fiziksel saha çalışmasında mevcut iskeletli oyuncu ve gerçek Football RigidBody3D ile altı yön/güç kontrollü pas hedefi. Ekranda isabet/deneme ve gerçek sonuç.
+- Ödül yalnızca tamamlanan çalışmanın gerçek isabetine göre, haftada en fazla 30 XP; iptal/yarım veya aynı hafta tekrar ödül üretmez. Eski kayıt alanları ve kariyer slotu korunur.
+- 34 uçtan uca kontrol, eski kariyer regresyonları ve maç motoru korunur. Fiziksel cihazda dokunmatik ve FPS henüz ölçülmedi.
 ## 0.12.22 — Motor: gerçek rakip mesafesi sorgu optimizasyonu
 - En yakın rakibin kareli mesafeleri karşılaştırılıp yalnızca seçilen gerçek mesafe hesaplanır. 20m sınırı, güncel oyuncu pozisyonları ve sonuç birebir korunur; eski konum/karar cache'i yok.
 - 22 gerçek oyuncuyla 30.000 sorgu ölçümünde 197,80 ms → 122,51 ms (bu yalnızca bulut GDScript sorgu mikrotestidir, telefon FPS artışı değildir); 5000 karşılaştırmada sıfır hata, 30.000 toplam sonuç birebir. Önceki 16×10 grid prototipi daha yavaş olduğu için oyuna eklenmedi. Uzak iskelet LOD adayı %27 daha az kemik yazsa bile bulut CPU mikrotestinde yaklaşık %14 daha yavaş kaldı; bu nedenle 60 Hz animasyon korunur.

@@ -1,0 +1,5 @@
+# Oynanabilir haftalık pas çalışması
+İlk gerçek saha antrenmanı: altı fiziksel hedef pası, yön ve güç kontrolü, isabet sayısı ile belirlenen haftalık en çok 30 XP. Bir hafta içinde ödül tekrar alınamaz; yarım/iptal edilen çalışma ödül vermez. Kariyere uygun in-memory çalışma bileti slot ve hafta bilgisine bağlıdır; mevcut profil ve eski kayıt varsayılanları korunur.
+
+Gerçek Godot giriş yolundan 34/34 uçtan uca kontrol; beş fiziksel isabet ve bir gerçek kaçırma, 25 XP, tamamlanmadan çıkma, tekrar giriş, aynı hafta ödül engeli ve eski slot kontrolü. Entegre regresyonlar: career_quality 15/15, career_story 24/24, career_microcards 15/15, smoke 0 hata, canlı maç 0 hata, animasyon 22/22, süre 30/30, olay izi 30/30.
+Doğrudan sahne açma/kapatma sızıntı uyarısı vermedi; mevcut threaded SceneLoading geçişinde kapanışta tek RefCounted uyarısı görüldü (üç çevrimde birikmedi). Fiziksel telefonda gerçek dokunmatik hissiyat ve FPS henüz doğrulanmadı. Bu ilk pas çalışmasıdır; diğer antrenman türleri hâlâ plandadır.

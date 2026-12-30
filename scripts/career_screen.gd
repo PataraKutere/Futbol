@@ -307,6 +307,18 @@ func render() -> void:
 		for entry in d.press_history.slice(maxi(0,d.press_history.size()-4),d.press_history.size()-1):
 			label(journey,str(entry.source)+" • "+str(entry.context),15,Color("#adc5cd"))
 			label(journey,str(entry.text),16)
+	var drill_panel:=panel(content)
+	label(drill_panel,"HAFTALIK SAHA ANTRENMANI • İsabetli pas",24)
+	label(drill_panel,"Altı farklı hedefe yön ve güç ayarlayarak gerçek pas çalışması yap. Her başarılı hedef 5 XP; haftada yalnızca tamamlanan ilk çalışma." ,17,Color("#adc5cd"))
+	var drill_last:Dictionary=d.get("weekly_training_last",{})
+	if drill_last.get("week_key","")==Career.weekly_drill_week_key(d) and not drill_last.is_empty():
+		label(drill_panel,"Bu hafta tamamlandı: %d / %d isabet • +%d XP" % [drill_last.hits,drill_last.attempts,drill_last.xp],18,Color("#72eac3"))
+	else:
+		var drill_button:=button(drill_panel,"Sahaya çık • Pas antrenmanı",launch_weekly_drill,true)
+		drill_button.name="WeeklyDrillButton"
+		drill_button.disabled=not Career.weekly_drill_available(d)
+		if drill_button.disabled:
+			label(drill_panel,"Kulüp seçimi, sakatlık, bekleyen kariyer kararı veya aktif maç antrenmanı engelleyebilir.",17,Color("#adc5cd"))
 	var training_panel:=panel(content)
 	label(training_panel,"FUTBOLCU GELİŞİMİ   •   %d puan" % d.skill_points,24)
 	label(training_panel,"Maç performansından kazandığın puanları özelliklerine dağıt. Üç anlamlı maçtaki istikrarlı performans da özellik gelişimi sağlar.",17,Color("#adc5cd"))
@@ -411,3 +423,16 @@ func _enter_tree()->void:
 func allow_scroll(node:Node)->void:
 	if is_instance_valid(content) and node is Control and content.is_ancestor_of(node) and node.mouse_filter==Control.MOUSE_FILTER_STOP:
 		node.mouse_filter=Control.MOUSE_FILTER_PASS
+
+
+func launch_weekly_drill() -> void:
+	# A failed loading overlay can return here without instantiating training.
+	# Discard only an unconsumed ticket while still on this career scene.
+	if get_tree().get_first_node_in_group("scene_loading_overlay")!=null:
+		return
+	Career.cancel_weekly_drill(Career.weekly_drill_ticket.duplicate(true))
+	var ticket:=Career.begin_weekly_drill()
+	if ticket.is_empty():
+		return
+	if SceneLoading.open(get_tree(),"res://training.tscn")!=OK:
+		Career.cancel_weekly_drill(ticket)
