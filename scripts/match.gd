@@ -177,6 +177,63 @@ func trace_log()->BoundaryTrace:
 func boundary_trace_report()->Dictionary:
 	if not diagnostics_enabled: return {}
 	return trace_log().report(clock,finished,ball.position,ball.linear_velocity,last_touch)
+var edge_probe_enabled:=false
+var edge_probe_counts:Dictionary={}
+func edge_probe_inc(key:String,n:int=1)->void:
+	if edge_probe_enabled: edge_probe_counts[key]=int(edge_probe_counts.get(key,0))+n
+
+func edge_probe_dwell()->void:
+	if not edge_probe_enabled: return
+	edge_probe_inc("live_frames")
+	if absf(ball.position.x)>30.0:
+		edge_probe_inc("outer_x30_frames")
+		edge_probe_inc("outer_x30_loose" if carrier==null else ("outer_x30_user" if carrier==user else "outer_x30_ai_owned"))
+	if absf(ball.position.z)>48.0:
+		edge_probe_inc("byline_z48_frames")
+		edge_probe_inc("byline_z48_loose" if carrier==null else ("byline_z48_user" if carrier==user else "byline_z48_ai_owned"))
+
+func edge_corridor_goal(p:CharacterBody3D,side:float,goal:Vector3)->Vector3:
+	# Evaluate closer lookahead along EXISTING wide goal width.
+	# Candidate must have an actual
+	# reachable outside grass route, not an imagined off-field target.
+	var width:=absf(p.position.x)
+	var depth:=p.position.z*side
+	var flank:=signf(p.position.x)
+	if width<22.0 or width>=30.0 or depth<4.0 or depth>38.0 or absf(goal.x)<30.0 or absf(goal.x)-width<1.0: return Vector3.INF
+	var close_goal:=Vector3(goal.x,0,side*minf(42.0,depth+8.0))
+	var direction:=flat(close_goal-p.position).normalized()
+	var endpoint:=flat(p.position)+direction*4.4
+	endpoint.x=clampf(endpoint.x,-32.5,32.5)
+	endpoint.z=clampf(endpoint.z,-50.5,50.5)
+	if (endpoint.x-p.position.x)*flank<1.0: return Vector3.INF
+	if clearance(p.position,p.team)<2.0 or clearance(flat(p.position).lerp(endpoint,0.5),p.team)<2.0 or clearance(endpoint,p.team)<2.0: return Vector3.INF
+	return close_goal
+
+func observe_edge_decision(p:CharacterBody3D,side:float,goal:Vector3,target:Vector3)->void:
+	if not edge_probe_enabled or p==user or p!=carrier: return
+	edge_probe_inc("ai_carrier_decisions")
+	var width:=absf(p.position.x)
+	if width<22.0: return
+	edge_probe_inc("ai_wide_carrier_frames")
+	var band:="22_26" if width<26.0 else ("26_30" if width<30.0 else "30_plus")
+	edge_probe_inc("band:"+band)
+	var flank:=signf(p.position.x)
+	var lateral:float=(target.x-p.position.x)*flank
+	if lateral>1.0: edge_probe_inc("target_outward:"+band)
+	elif lateral< -1.0: edge_probe_inc("target_inward:"+band)
+	else: edge_probe_inc("target_shallow:"+band)
+	if p.velocity.x*flank>1.0: edge_probe_inc("velocity_outward:"+band)
+	elif p.velocity.x*flank< -1.0: edge_probe_inc("velocity_inward:"+band)
+	if p.position.z*side<42.0 and absf(goal.x)>=30.0 and width<30.0:
+		edge_probe_inc("wide_goal30_before_depth42")
+	var option:=edge_corridor_goal(p,side,goal)
+	if option.is_finite():
+		edge_probe_inc("safe_short_lookahead_opportunities")
+		if lateral<1.0: edge_probe_inc("safe_short_lookahead_chosen_shallow")
+
+func edge_probe_report()->Dictionary:
+	return edge_probe_counts.duplicate(true)
+
 var diagnostic_counts:Dictionary={
 	"touchline_cross":[0,0],"goal_line_cross":[0,0],"throw_awarded":[0,0],"corner_awarded":[0,0],"goal_kick_awarded":[0,0],
 	"goals":[0,0],"keeper_attempts":[0,0],"keeper_misses":[0,0],"keeper_parries":[0,0],"keeper_collections":[0,0],"near_touchline_frames":0,"near_goal_line_frames":0,"min_touchline_gap":34.0,"min_goal_line_gap":52.5,
@@ -1234,6 +1291,22 @@ func dribble_lane(p:CharacterBody3D,side:float) -> Vector3:
 		var depth:float=p.position.z*side
 		var width:=lerpf(Balance.WING_MIN_X,Balance.WING_MAX_X,smoothstep(4.0,36.0,depth))
 		goal.x=flank*width if depth<42.0 else p.position.x*0.78
+	var best:=choose_dribble_lane(p,goal)
+	# Original shape, pass selection and obstacle utility remain intact.
+	# A measured shallow lane can use a shorter projection toward the
+	# SAME existing wide goal, only where actual nearby grass is clear.
+	if p!=user and absf(p.position.x)>=22.0 and absf(p.position.x)<30.0 and (best.x-p.position.x)*signf(p.position.x)<1.0:
+		var corridor:=edge_corridor_goal(p,side,goal)
+		if corridor.is_finite():
+			var alternative:=choose_dribble_lane(p,corridor)
+			var lateral:float=(alternative.x-p.position.x)*signf(p.position.x)
+			if lateral>=1.0 and clearance(alternative,p.team)>=maxf(2.0,clearance(best,p.team)-0.5) and clearance(flat(p.position).lerp(alternative,0.5),p.team)>=2.0:
+				best=alternative
+				edge_probe_inc("corridor_goal_used")
+	observe_edge_decision(p,side,goal,best)
+	return best
+
+func choose_dribble_lane(p:CharacterBody3D,goal:Vector3)->Vector3:
 	var forward:=flat(goal-p.position).normalized()
 	var best:=goal
 	var best_score:float=-INF
@@ -2551,6 +2624,7 @@ func _physics_process(delta: float) -> void:
 					reset_ball(user.position+user.facing*1.2+Vector3.UP*0.12)
 	controls.clear_actions()
 	sounds.pressure(absf(ball.position.z)>36 and absf(ball.position.x)<20)
+	edge_probe_dwell()
 	team_step(delta)
 	if on_field and restart=="": sounds.nearby_footsteps(players,user,delta)
 	boundary()
