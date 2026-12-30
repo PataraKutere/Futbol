@@ -1748,6 +1748,10 @@ func team_step(dt: float) -> void:
 				var side_sign:float=-1.0 if helper_index==0 else 1.0
 				if absf(b.x)>24.0: side_sign=-signf(b.x)
 				target=b+Vector3(side_sign*(6.2 if helper_index==0 else 9.0),0,-side*(3.6 if helper_index==0 else 6.5))
+				# A pressured winger needs a box runner as well as a return pass.
+				if helper_index==1 and absf(b.x)>24.0 and b.z*side>24.0 and role_depth<27.0:
+					var legal_depth:=maxf(b.z*side,offside_line(p.team))-1.1
+					target=Vector3(signf(b.x)*12.0,0,side*minf(43.0,legal_depth))
 			target+=support_space(p)
 		elif press:
 			target=receive_target(p)

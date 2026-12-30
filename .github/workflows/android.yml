@@ -114,7 +114,7 @@ jobs:
           godot --headless --fixed-fps 60 --script res://tests/match_presentation.gd
           (cd tools && python3 -m unittest -v test_compare_match_quality.py test_compare_boundary_quality.py)
           timeout 120 godot --headless --fixed-fps 60 --script res://tests/match_flow.gd
-          for seed in 101 202 303 505 808; do
+          for seed in 101 202 303 505 808 8443555966804531989; do
             FUTBOL_MATCH_SEED=$seed timeout 120 godot --headless --fixed-fps 60 --script res://tests/match_flow.gd
           done
           FUTBOL_MATCH_SEED=1415 timeout 180 godot --headless --fixed-fps 60 --script res://tests/full_match_report.gd
