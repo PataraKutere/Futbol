@@ -1,7 +1,7 @@
 extends RefCounted
-## Deliberate 0.12.17 BALANCE profile, layered on unchanged 0.12.14 tuning.
+## Deliberate 0.12.19 BALANCE profile, layered on unchanged 0.12.14 tuning.
 ## Only tactical choices, pressure and physical interception/clearance behavior.
-const PROFILE_ID:="0.12.17-balance"
+const PROFILE_ID:="0.12.19-balance"
 const WIDE_ROLE_X:=17.0
 const WING_MIN_X:=28.8
 const WING_MAX_X:=32.2
@@ -9,9 +9,9 @@ const FLANK_BACK_X:=31.2
 const CROSS_MIN_X:=22.0
 const CROSS_MIN_DEPTH:=34.0
 const CROSS_MIN_HOLD:=0.65
-const CLEAR_MIN_X:=23.5
-const CLEAR_OWN_DEPTH:=-10.0
-const CLEAR_PRESSURE:=2.40
+const CLEAR_MIN_X:=22.5
+const CLEAR_OWN_DEPTH:=-8.0
+const CLEAR_PRESSURE:=2.50
 const CLEAR_SPEED:=15.5
 const CLEAR_LOFT:=0.40
 const OFFSIDE_DECISION_TOLERANCE:=0.68

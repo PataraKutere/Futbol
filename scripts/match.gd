@@ -9,6 +9,7 @@ const Football = preload("res://scripts/football.gd")
 const Tuning=preload("res://scripts/match_tuning.gd")
 const Balance=preload("res://scripts/match_balance.gd")
 const KeeperBalance=preload("res://scripts/keeper_balance.gd")
+const BoundaryBalance=preload("res://scripts/boundary_balance.gd")
 const FirstTouch=preload("res://scripts/first_touch_balance.gd")
 const FirstTouchLab=preload("res://scripts/first_touch_lab.gd")
 var experimental_first_touch:=false
@@ -74,7 +75,7 @@ var diagnostic_counts:Dictionary={
 	"offside_flagged_kicks":[0,0],"offside_flagged_players":[0,0],"offside_calls":[0,0],
 	"ai_lane_checks":[0,0],"ai_open_lanes":[0,0],"ai_blocked_lanes":[0,0],"ai_progressive":[0,0],"ai_distribution":[0,0],"ai_fallback":[0,0],
 	"ai_pass_attempts":[0,0],"ai_pass_completed":[0,0],"user_pass_attempts":[0,0],"user_pass_completed":[0,0],
-	"receiver_intended":[0,0],"receiver_other":[0,0],"receiver_intercepted":[0,0],"receiver_self":[0,0],"receiver_timeout":[0,0],"first_touch_clean":[0,0],"first_touch_pressured":[0,0],"first_touch_contested_fast":[0,0],"aerial_receive_frames":0
+	"receiver_intended":[0,0],"receiver_other":[0,0],"receiver_intercepted":[0,0],"receiver_self":[0,0],"receiver_timeout":[0,0],"first_touch_clean":[0,0],"first_touch_pressured":[0,0],"first_touch_contested_fast":[0,0],"aerial_receive_frames":0,"wide_outlets":[0,0],"wide_crosses":[0,0],"boundary_clearances":[0,0],"boundary_blocks":[0,0],"keeper_angled_parries":[0,0]
 }
 func diag_inc(key:String,team:int=-1,amount:int=1)->void:
 	if not diagnostics_enabled: return
@@ -649,6 +650,29 @@ func check_jam(dt:float) -> bool:
 	jam_time=0
 	return true
 
+func try_boundary_block(delta:float)->bool:
+	if carrier!=null or not BoundaryBalance.near_boundary(ball.position) or ball.position.y>BoundaryBalance.BLOCK_MAX_HEIGHT:
+		return false
+	var v:=ball.linear_velocity
+	if flat(v).length()<BoundaryBalance.BLOCK_MIN_SPEED: return false
+	for defender in players:
+		if defender.team==last_touch or defender==release_player or defender==intended_receiver or defender.is_keeper or defender.slide_time>0.0: continue
+		if flat(defender.position-ball.position).length_squared()>1.65: continue
+		var normal:=BoundaryBalance.actual_contact(ball.position,v,defender.position,defender.velocity,delta)
+		if not BoundaryBalance.glancing(normal,flat(v-defender.velocity)): continue
+		var outgoing:=BoundaryBalance.reflected_velocity(v,defender.velocity,normal)
+		ball.strike(flat(outgoing),flat(outgoing).length(),outgoing.y)
+		last_touch=defender.team
+		intended_receiver=null
+		receive_window=0.0
+		pass_awaited=false
+		touch_delay=0.24
+		diag_inc("boundary_blocks",defender.team)
+		if not active_shot.is_empty() and int(active_shot.team)!=defender.team:
+			publish_shot_result("blocked")
+		return true
+	return false
+
 func update_carrier(delta: float) -> void:
 	claim_lock=maxf(0,claim_lock-delta)
 	if check_jam(delta): return
@@ -686,6 +710,10 @@ func update_carrier(delta: float) -> void:
 						carrier=p
 						p.begin_receive(flat(ball.linear_velocity),0.90)
 						break
+	# Only an actual glancing defender contact can change a loose cross/shot
+	# near a boundary; normal possession remains unchanged away from it.
+	if not is_instance_valid(carrier) and try_boundary_block(delta):
+		return
 	if not is_instance_valid(carrier) and ball.position.y<0.48:
 		if absf(ball.position.x)>Balance.EDGE_CONTACT_X and touch_delay<=0.12:
 			var incoming_edge:=flat(ball.linear_velocity)
@@ -714,6 +742,12 @@ func update_carrier(delta: float) -> void:
 				continue
 			var distance:=flat(p.position-ball.position).length()
 			var incoming:=flat(ball.linear_velocity-p.velocity).length()
+			# On a fast glancing defensive block, do not acquire the ball
+			# before it reaches the actual boot. Wait for that swept contact.
+			if not receiver and p.team!=last_touch and not p.is_keeper and BoundaryBalance.near_boundary(ball.position) and incoming>BoundaryBalance.BLOCK_MIN_SPEED and distance<=1.22:
+				var expected:=BoundaryBalance.imminent_contact(ball.position,ball.linear_velocity,p.position,p.velocity)
+				if BoundaryBalance.glancing(expected,flat(ball.linear_velocity-p.velocity)):
+					continue
 			var reach:float=1.48 if receiver else (1.15 if p==user else 1.10)
 			var max_incoming:float=(27.0 if receiver else 19.0)*p.skill("dribble")
 			if absf(ball.position.x)>30.0 and ball.linear_velocity.x*signf(ball.position.x)>3.5 and incoming>10.5 and distance>0.64:
@@ -1079,8 +1113,43 @@ func dribble_lane(p:CharacterBody3D,side:float) -> Vector3:
 			best=endpoint
 	return best
 
+func try_wide_outlet(p:CharacterBody3D,side:float)->bool:
+	var depth:=p.position.z*side
+	if carrier!=p or absf(p.position.x)>17.0 or depth< -30.0 or depth>29.0 or held_time<BoundaryBalance.OUTLET_HOLD: return false
+	# A wide outlet relieves central pressure or a blocked forward lane.
+	if (request>0 and p.team==user.team) or (clearance(p.position,p.team)>3.1 and clearance(p.position+Vector3(0,0,side*4.5),p.team)>2.5): return false
+	var receiver:CharacterBody3D
+	var best:float=-INF
+	var aim:=Vector3.ZERO
+	for mate in players:
+		if mate==p or mate.team!=p.team or mate.is_keeper or likely_offside(mate,p.team): continue
+		if absf(mate.position.x)<BoundaryBalance.OUTLET_MIN_X: continue
+		var candidate:=mate.position+flat(mate.velocity)*0.25
+		candidate.x=clampf(candidate.x,-33.0,33.0)
+		candidate.z=clampf(candidate.z,-50.0,50.0)
+		var distance:=flat(candidate-ball.position).length()
+		var gain:float=(candidate.z-p.position.z)*side
+		if distance<9.0 or distance>BoundaryBalance.OUTLET_MAX_DISTANCE or gain<(-4.0 if depth< -8.0 else -1.0): continue
+		var space:=clearance(candidate,p.team)
+		if space<BoundaryBalance.OUTLET_MIN_SPACE: continue
+		var risk:=passing_risk(p,candidate)
+		if risk>BoundaryBalance.OUTLET_MAX_RISK: continue
+		var margin:=receiver_margin(p,mate,candidate)
+		if margin<BoundaryBalance.OUTLET_MIN_MARGIN: continue
+		var value:float=space*1.4+gain*0.35-distance*0.15-risk*7.5+clampf(margin,0.0,1.0)*2.5
+		if value>best:
+			best=value
+			receiver=mate
+			aim=candidate
+	if receiver==null: return false
+	if not kick(p,aim,pass_speed(flat(aim-ball.position).length(),p.skill("pass")),0.12,0.0,"pass",receiver): return false
+	diag_inc("wide_outlets",p.team)
+	return true
+
 func try_wide_delivery(p:CharacterBody3D,side:float)->bool:
 	if absf(p.position.x)<Balance.CROSS_MIN_X or p.position.z*side<Balance.CROSS_MIN_DEPTH or held_time<Balance.CROSS_MIN_HOLD:
+		return false
+	if p.position.z*side<39.0 and absf(p.position.x)<28.0 and clearance(p.position,p.team)>3.2 and clearance(p.position+Vector3(0,0,side*4.5),p.team)>2.8:
 		return false
 	var receiver:CharacterBody3D
 	var target:=Vector3.ZERO
@@ -1093,7 +1162,7 @@ func try_wide_delivery(p:CharacterBody3D,side:float)->bool:
 		aim.x=clampf(aim.x,-17.5,17.5)
 		aim.z=clampf(aim.z,-49.0,49.0)
 		var travel:=flat(aim-ball.position).length()
-		if travel<11.0 or travel>43.0: continue
+		if travel<11.0 or travel>43.0 or clearance(aim,p.team)<2.0: continue
 		var score_value:=minf(6.0,clearance(aim,p.team))*1.7+aim.z*side*0.16-travel*0.12
 		if score_value>best:
 			best=score_value
@@ -1104,15 +1173,26 @@ func try_wide_delivery(p:CharacterBody3D,side:float)->bool:
 	var flight_time:=clampf(travel/17.0,1.15,2.0)
 	var speed:=clampf((exp(Football.AIR_DRAG*travel)-1.0)/(Football.AIR_DRAG*flight_time),12.0,27.0)
 	# Use the existing physical lob solver rather than assigning possession.
-	return kick(p,target,speed,4.95*flight_time,0.0,"pass",receiver)
+	if not kick(p,target,speed,4.95*flight_time,0.0,"pass",receiver): return false
+	diag_inc("wide_crosses",p.team)
+	return true
 
 func try_touchline_clearance(p:CharacterBody3D,side:float)->bool:
 	# A trapped defender may send the ball down the flank and out rather
 	# than hand an opponent an easy chance. This is conditional on pressure.
 	if carrier!=p or p.position.z*side>Balance.CLEAR_OWN_DEPTH or absf(p.position.x)<Balance.CLEAR_MIN_X or clearance(p.position,p.team)>Balance.CLEAR_PRESSURE or held_time<0.80:
 		return false
+	if clearance(p.position,p.team)>1.55:
+		for mate in players:
+			if mate==p or mate.team!=p.team or mate.is_keeper: continue
+			var distance:=flat(mate.position-p.position).length()
+			if distance<3.0 or distance>16.5 or (mate.position.z-p.position.z)*side< -4.0: continue
+			if clearance(mate.position,p.team)>2.5 and passing_risk(p,mate.position)<0.42:
+				return false
 	var direction:=Vector3(signf(p.position.x)*0.60,0,side).normalized()
-	return kick(p,p.position+direction*18.0,Balance.CLEAR_SPEED,Balance.CLEAR_LOFT,0.0,"pass")
+	if not kick(p,p.position+direction*18.0,Balance.CLEAR_SPEED,Balance.CLEAR_LOFT,0.0,"pass"): return false
+	diag_inc("boundary_clearances",p.team)
+	return true
 
 func receiver_margin(p:CharacterBody3D,q:CharacterBody3D,aim:Vector3)->float:
 	var distance:=flat(aim-ball.position).length()
@@ -1307,6 +1387,7 @@ func keeper_step(p: CharacterBody3D, side: float, dt: float) -> void:
 			var outgoing:=KeeperBalance.parry_velocity(b,v,goal,side)
 			ball.strike(flat(outgoing),flat(outgoing).length(),outgoing.y)
 			diag_inc("keeper_parries",p.team)
+			if outgoing.z*side<0.0: diag_inc("keeper_angled_parries",p.team)
 		last_touch=p.team
 		if not active_shot.is_empty() and int(active_shot.team)!=p.team:
 			publish_shot_result("save")
@@ -1433,6 +1514,8 @@ func team_step(dt: float) -> void:
 					kick(p,shot_aim,Tuning.SHOT_AI_POWER,Tuning.SHOT_AI_LOFT,0,"shot")
 				elif open_edge_shot and goal_open and shot_depth>Balance.LONG_SHOT_MIN_DEPTH and clearance(p.position,p.team)>1.0:
 					if kick(p,shot_aim,Tuning.SHOT_AI_POWER,Tuning.SHOT_AI_LOFT,0,"shot"): last_long_shot[p.team]=clock
+				elif try_wide_outlet(p,side):
+					passes+=1
 				elif try_progressive_pass(p,side):
 					pass
 				elif open_edge_shot and (clearance(p.position,p.team)>0.95 or shot_depth>40.0):
@@ -1452,6 +1535,11 @@ func team_step(dt: float) -> void:
 			var advance:=17.0 if role_depth<10.0 else (9.0 if role_depth<27.0 else -12.0)
 			if wide_role and role_depth>=27.0 and signf(b.x)==wing and b.z*side> -4.0:
 				advance=2.0
+			elif wide_role and role_depth>=27.0 and b.z*side< -8.0 and absf(b.x)<18.0:
+				# Near fullback offers a real lateral safety outlet; far side
+				# and central defenders retain depth for a counterattack.
+				if signf(b.x)==wing or absf(b.x)<4.0:
+					advance=-3.5
 			var progress:float=clampf(b.z*side+advance,-43.0,46.0)
 			if role_depth<27:
 				var limit:=maxf(b.z*side,offside_line(p.team))

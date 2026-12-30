@@ -1,5 +1,10 @@
 # FUTBOL — Sıfırdan Efsaneye
 Android için çevrimdışı 3D futbolcu kariyer simülasyonu.
+## 0.12.19 — Doğal taç ve korner BALANCE test sürümü
+- Baskı altında gerçekten daha açık ve erişilebilir kanat pası seçimi, uygun derinliğe ulaşan açık orta koridoru, yakın bekten yatay destek ve güvenli kısa çıkış yoksa gerçek uzaklaştırma.
+- Gerçek süpürülen temas geometrisinden glancing savunma bloğu, enerji kaybı ve fiziksel sekme; çizgi geçmeden duran top verilmez. Kalecinin yanal temasında fiziksel açı ve momentum korunur.
+- Aynı 10 maç: taç 3→9, korner 0→6, ofsayt 0→1, kaleci oran vekili %68,33→%68,42. Pas isabeti %74,21→%68,56 ve sahipsiz süre %28,65→%29,46; bu nedenle nihai dengelenmiş sürüm değildir. Gerçek ham veriler `docs/boundary_01219.json`, eşleştirme aracı `tools/compare_boundary_quality.py`. Kontrollü senaryolar tam maç doğal istatistiklerine karıştırılmaz.
+- 14 fizik senaryosu ve eski maç/regresyon eşikleri korunur, opt-in ilk dokunuş laboratuvarı değişmez. POCO X6 Pro fiziksel performansı doğrulanmadı.
 ## 0.12.18 — İlk dokunuş ve pası karşılama
 - **Ana Menü → İlk Dokunuş Laboratuvarı** seçeneği bu deneysel profili kayıtsız test maçında açar; kariyer ve standart oynanışın 0.12.17 varsayılanı aynen korunur. Gerçek hava pası yörüngesinde sürüklenme ve alıcının ivme/momentumuna göre erişilebilir iniş noktası. Normal yerden pas alıcısı davranışı aynen korunur; top konumu yapay olarak taşınmaz.
 - İlk temas yalnızca hızlı top ve yakın rakip baskısı birleştiğinde sınırlı gerçek fiziksel itkiyle karşılanır. Temiz temas, destek pozisyonları, mevcut kaleci ve kenar davranışı korunur. Beş deneysel maçın pas isabeti gerilediğinden ana oyuna uygulanmadı; `docs/first_touch_01218.json` bütün adayları ve gerçek ölçümleri içerir.

@@ -16,3 +16,9 @@ Temel: 0.12.17, `98bbf764ccf37493942741bd8cc41e3fb517f7c7`. Android ARM64, Godot
 - Oyuncu ve AI pas isabeti, toplam pas hacmi, doğal olaylar, şut ve kurtarış, alıcı mesafesi/pozisyon kapanışı birlikte ölçülür. Bir istatistik iyileşirken diğerini bozmak başarı değildir.
 - Topu ayağa çekme, mesafeyi yok sayan sahiplik, yapay gol veya zorlanan duran top yok. Gerçek temas, savunma baskısı ve momentum.
 - Mobil donanım testini yazılımsal Vulkan/headless sonuç diye bildirme. Cihaz bağlı değilse bunu açıkça belirt.
+
+## 30.12 ek mimari ve animasyon öncelikleri
+- 0.12.19: açık pas koridoru, güvenli geri/yan destek, gerçek çizgi koşusu ve savunmacının koşula bağlı uzaklaştırması. Doğal taç/korner ve ofsayt ölçümü.
+- 0.12.20: mevcut iskeletli futbolcuların velocity–stride ilişkisi, yön değiştirme/frenleme (120–180 ms hedefi), alt/üst gövde ayrımı, fiziksel vuruş anı ve takip hareketi. Gerçek klip olmadığı durumda AnimationTree varmış gibi gösterilmez; mevcut PlayerAnimBridge/iskelet üzerinden doğrulanır.
+- 0.12.21: sabit 60 Hz fizik korunarak uzak AI karar LOD'u, CPU sorgu maliyetleri, animasyon görünürlük/mesafe LOD'u; taktik ve animasyon profilleri ayrı sürümlenir. Spatial grid ancak 22 oyunculu sorgu ölçümünde gerçekten daha hızlıysa kullanılır. MultiMesh çim/tribün/reklam için mevcut batching korunur ve sadece ölçülmüş çizim maliyeti varsa eklenir.
+- Fatigue/press ve ofsayt savunma hattı zamanlaması ayrı BALANCE ölçümüne alınır; otomatik olay veya yapay top hareketi üretilmez.

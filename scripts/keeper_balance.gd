@@ -29,11 +29,18 @@ static func parry_velocity(ball_at:Vector3,incoming:Vector3,goal:Vector3,side:fl
 	# Most contacts push the ball wide and forward; driven near-post stops
 	# can redirect outward and behind the line instead, without teleporting.
 	var longitudinal:=side*lerpf(1.0,0.46,corner)
-	if absf(ball_at.x)>1.65 and absf(ball_at.z)>46.0 and absf(goal.x)>2.55 and driven>0.22:
-		var distance_to_line:=maxf(0.10,52.5-absf(ball_at.z))
-		var distance_outside:=maxf(0.20,3.85-absf(ball_at.x))
-		# Tangential deflection travels outside the posts before crossing the line.
-		longitudinal=-side*minf(0.58,0.72*distance_to_line/distance_outside)
+	var lateral_contact:=smoothstep(1.25,3.20,absf(ball_at.x))
+	var goal_side:=smoothstep(1.35,3.25,absf(goal.x))
+	var glance:=maxf(lateral_contact,goal_side)*driven
+	if absf(ball_at.x)>1.45 and absf(ball_at.z)>46.0 and glance>0.25:
+		# An angled glove can retain part of the actual incoming momentum,
+		# especially at full reach. A central aligned stop still pushes forward.
+		longitudinal=side*lerpf(0.40,0.08,glance)+(incoming.z/maxf(speed,0.1))*lerpf(0.18,0.65,glance)
+		if longitudinal*side<0.0:
+			var distance_to_line:=maxf(0.10,52.5-absf(ball_at.z))
+			var distance_outside:=maxf(0.20,3.85-absf(ball_at.x))
+			# A keeper's outward glove angle avoids redirecting into the goal mouth.
+			longitudinal=-side*minf(absf(longitudinal),0.72*distance_to_line/distance_outside)
 	var dir:=Vector3(outward*lerpf(0.75,1.0,corner),0,longitudinal).normalized()
 	var retained:=clampf(speed*lerpf(0.38,0.56,driven),6.5,16.0)
 	var loft:=clampf(0.65+driven*0.85+absf(incoming.y)*0.12,0.65,2.6)
