@@ -474,6 +474,8 @@ func _ready() -> void:
 	camera.look_at(user.position+Vector3(0,0,-3.5))
 
 func reset_ball(at: Vector3) -> void:
+	aerial_cushioned=false
+	redirect_ready=false
 	if diagnostics_enabled and boundary_trace!=null:
 		boundary_trace.reset(clock,ball.position,ball.linear_velocity,last_touch,"ball reset/restart before classified event")
 	active_shot.clear()
@@ -541,6 +543,7 @@ func resolve_header(p:CharacterBody3D) -> bool:
 		pass_awaited=true
 		last_pass_side=p.team
 		last_pass_distance=impact_speed
+	aerial_cushioned=false
 	p.header_resolved=true
 	if p.anim_bridge.active==p.AnimBridge.Action.HEADER: p.anim_bridge.contact()
 	release_player=p
@@ -572,6 +575,15 @@ func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, cur
 	var d := flat(target-ball.position).normalized()
 	if d.length_squared() < 0.1:
 		d = p.facing
+	var redirect:bool=p==user and queued_action in ["PAS","ARA PAS"] and redirect_ready and carrier==user
+	if redirect:
+		var reverse:=smoothstep(0.7071,1.0,-d.dot(p.facing))
+		var imbalance:=clampf(absf(p.turn_lean)/0.18,0.0,1.0)
+		var penalty:=reverse*(0.12+0.08*imbalance)
+		strength*=1.0-penalty
+		d=d.rotated(Vector3.UP,penalty*0.35*(1 if p.kick_leg==1 else -1))
+	redirect_ready=false
+	aerial_cushioned=false
 	record_kick(p,kind)
 	snapshot(p)
 	intended_receiver=null
@@ -606,7 +618,7 @@ func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, cur
 		# The recorded vector is the exact requested impulse velocity after the same
 		# engine speed/spin caps; no guessing from a power-slider percentage.
 		capture_shot(p,d*clampf(strength,Tuning.KICK_MIN_SPEED,Tuning.KICK_MAX_SPEED)+Vector3.UP*loft,curl,shot_style_for(p))
-	p.begin_kick(clampf(strength/Tuning.KICK_MAX_SPEED,0,1),flat(p.position-ball.position).length(),kind,queued_style if p==user and not queued_action.is_empty() else "",cross)
+	p.begin_kick(clampf(strength/Tuning.KICK_MAX_SPEED,0,1),flat(p.position-ball.position).length(),kind,"one_touch_redirect" if redirect else (queued_style if p==user and not queued_action.is_empty() else ""),cross)
 	sounds.play("shot" if kind=="shot" else "pass")
 	if p==user: impact=1.0 if kind=="shot" else 0.42
 	last_touch = p.team
@@ -818,7 +830,31 @@ func try_boundary_block(delta:float)->bool:
 		return true
 	return false
 
+# Only cushion a descending pass within body reach. The ball remains free
+# until the ordinary foot contact, so an opponent may still intercept it.
+var aerial_cushioned:=false
+var redirect_ready:=false
+
+func try_aerial_cushion()->bool:
+	if aerial_cushioned or carrier!=null or not pass_awaited or not is_instance_valid(intended_receiver): return false
+	var p:=intended_receiver
+	if p.is_keeper or p.header_time>0 or p.slide_time>0 or receive_window<=0 or touch_delay>0 or ball.freeze: return false
+	if flagged.has(p) or (p==user and (queued_action!="" or controls.actions.has("ŞUT"))): return false
+	var height:float=ball.position.y-p.position.y
+	if height<0.62 or height>1.53 or ball.linear_velocity.y>=-0.25: return false
+	var offset:=flat(ball.position-p.position)
+	var relative:=flat(ball.linear_velocity-p.velocity)
+	if offset.length()>0.53 or offset.dot(p.facing)<-0.04 or relative.dot(offset)>0.0 or relative.length()>22.0: return false
+	var chest:=height>=1.06
+	var target:=flat(p.velocity)+relative*(0.13 if chest else 0.20)+Vector3.DOWN*(1.5 if chest else 1.0)
+	p.begin_receive(ball.linear_velocity,0.85,"chest_trap" if chest else "thigh_control")
+	ball.apply_central_impulse((target-ball.linear_velocity)*ball.mass)
+	last_touch=p.team
+	aerial_cushioned=true
+	return true
+
 func update_carrier(delta: float) -> void:
+	redirect_ready=false
 	claim_lock=maxf(0,claim_lock-delta)
 	if check_jam(delta): return
 	touch_delay=maxf(0,touch_delay-delta)
@@ -859,6 +895,7 @@ func update_carrier(delta: float) -> void:
 						carrier=p
 						p.begin_receive(flat(ball.linear_velocity),0.90)
 						break
+	if try_aerial_cushion(): return
 	# Only an actual glancing defender contact can change a loose cross/shot
 	# near a boundary; normal possession remains unchanged away from it.
 	if not is_instance_valid(carrier) and (try_boundary_block(delta) or try_central_shot_contact()):
@@ -926,6 +963,12 @@ func update_carrier(delta: float) -> void:
 			pass_awaited=false
 			intended_receiver=null
 			receive_window=0
+			# Keep the ordinary offside, reception and career accounting path.
+			# The queued kick below record_control provides the only impulse.
+			if expected_receiver and carrier==user and queued_action in ["PAS","ARA PAS"] and queued_time>=delta and cooldown<=0 and on_field and flat(ball.linear_velocity).length()>3.0 and flat(ball.position-user.position).length()<=1.4 and not flagged.has(user):
+				redirect_ready=true
+				last_touch=user.team
+				return
 			# Cushion first touch via a physical impulse without teleporting the ball.
 			var incoming_planar:=flat(ball.linear_velocity)
 			var touch_skill:float=carrier.skill("dribble")

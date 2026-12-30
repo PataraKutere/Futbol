@@ -162,6 +162,38 @@ func run() -> void:
 	check(m.sounds.voices.breath.stream.get_length()>0.6 and m.sounds.breath_level> -45 and m.sounds.breath_delay>0.6,"quiet breath cue timed without per-frame replay")
 	m.sounds.fatigue(1.0,5.0,0.1)
 	check(m.sounds.breath_level< -70,"fresh athlete breath cue muted")
+	isolate(m)
+	user.position=Vector3.ZERO
+	user.facing=Vector3.FORWARD
+	m.flagged.clear()
+	for height in [1.3,0.85]:
+		m.reset_ball(Vector3(0,height,-0.35))
+		m.ball.linear_velocity=Vector3(0,-2,7)
+		m.intended_receiver=user
+		m.pass_awaited=true
+		m.receive_window=1.0
+		user.clear_tackle()
+		check(m.try_aerial_cushion() and m.carrier==null,"aerial contact leaves ball free")
+		check(user.anim_bridge.technique==("chest_trap" if height>1 else "thigh_control"),"height selects correct receiving pose")
+		check(not m.try_aerial_cushion(),"one upper body impulse per pass")
+	m.reset_ball(Vector3(0,0.12,-0.42))
+	m.ball.linear_velocity=Vector3(0,0,8)
+	m.cooldown=0
+	m.intended_receiver=user
+	m.release_player=m.players[2]
+	m.last_pass_side=user.team
+	m.pass_awaited=true
+	m.receive_window=1.0
+	m.queued_action="PAS"
+	m.queued_time=0.25
+	m.queued_direction=Vector3.FORWARD
+	m.queued_style=""
+	user.clear_tackle()
+	var prior:int=m.match_pass_completed[user.team]
+	m.update_carrier(1.0/60)
+	check(m.redirect_ready and m.match_pass_completed[user.team]==prior+1,"queued first-time pass counts one reception")
+	m.try_queued_kick(1.0/60)
+	check(m.carrier==null and user.anim_bridge.technique=="one_touch_redirect" and not m.redirect_ready,"one touch releases without second cushion")
 	m.queue_free()
 	await process_frame
 	print("GAMEPLAY_REGRESSION ",checks-failures,"/",checks," passed")

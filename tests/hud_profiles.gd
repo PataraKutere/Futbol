@@ -82,6 +82,17 @@ func run()->void:
 	model.shot_summary.result="GOL"
 	h._process(0.1)
 	check(h.summary_title.begins_with("GOL") and h.summary_age==0.0,"new serial refreshes broadcast")
+	check(h.summary_visible() and h.compact_shot().contains("90 km/sa"),"compact goal strip")
+	h.update_presentation(1.81)
+	check(not h.summary_visible(),"goal expires in 1.8 seconds")
+	model.shot_summary.serial=3
+	model.shot_summary.result="save"
+	h.update_presentation(0.01)
+	h.update_presentation(1.1)
+	check(h.summary_visible(),"save readable before deadline")
+	model.shot_summary.result="corner"
+	h.update_presentation(0.11)
+	check(not h.summary_visible(),"same shot does not restart deadline")
 	h.game=m
 	model.queue_free()
 	m.queue_free()

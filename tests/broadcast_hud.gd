@@ -123,6 +123,7 @@ func run()->void:
 	check(h.actions.has("ORTA") and h.style=="YÜKSEK","wide ORTA real held/swiped/released high cross action")
 	h.clear_input()
 	m.carrier=m.players[11]
+	check(h.show_defense_shortcuts(),"shortcuts available on defense")
 	h.touch(14,h.defense_pills["BASKI"].get_center(),true)
 	check(h.pressing(),"mini BASKI drives existing contextual pressing")
 	h.touch(14,Vector2.ZERO,false)
@@ -134,6 +135,7 @@ func run()->void:
 	h.touch(16,Vector2.ZERO,false)
 	h.clear_input()
 	m.carrier=m.user
+	check(not h.show_defense_shortcuts(),"shortcuts hidden on attack")
 	h.touch(17,h.defense_pills["KAY"].get_center(),true)
 	check(h.actions.is_empty(),"inactive mini-pill cannot fire or trigger adjacent circle")
 	h.touch(17,Vector2.ZERO,false)

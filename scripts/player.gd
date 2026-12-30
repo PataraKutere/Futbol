@@ -401,10 +401,10 @@ func begin_save(lateral:float) -> void:
 		arms[1-leading].rotation.z=(1-2*leading)*0.70
 		sync_skin()
 
-func begin_receive(incoming:Vector3,softness:float) -> void:
+func begin_receive(incoming:Vector3,softness:float,technique_name:String="instep_cushion") -> void:
 	var speed:=Vector3(incoming.x,0,incoming.z).length()
 	var side:=clampf(incoming.normalized().dot(facing.cross(Vector3.UP)),-1,1)
-	if anim_bridge.trigger(AnimBridge.Action.RECEIVE,0.26,clampf(speed/23.0,0.2,1.0)*(1.0-softness*0.3),side):
+	if anim_bridge.trigger(AnimBridge.Action.RECEIVE,0.26,clampf(speed/23.0,0.2,1.0)*(1.0-softness*0.3),side,technique_name):
 		anim_bridge.contact()
 		pose_receive_contact(1.0)
 		sync_skin()
@@ -415,6 +415,7 @@ func begin_feint(direction:Vector3) -> void:
 
 func begin_kick(power: float, contact_distance:float=0.70,kind:String="shot",style:String="",cross:bool=false) -> void:
 	var length:=lerpf(0.20,0.28,power) if kind=="pass" else lerpf(0.27,0.42,power)
+	if style=="one_touch_redirect": length=0.19
 	if cross: length=lerpf(0.30,0.38,power)
 	if not anim_bridge.trigger(AnimBridge.Action.PASS if kind=="pass" else AnimBridge.Action.SHOOT,length,power,0.0,style):
 		return
@@ -456,6 +457,17 @@ func pose_receive_contact(weight:float)->void:
 	# Choose the receiving foot on the actual incoming side. Fast passes
 	# need additional knee flex and arm counterbalance; blend from base gait.
 	var receive_leg:int=0 if anim_bridge.side< -0.12 else (1 if anim_bridge.side>0.12 else kick_leg)
+	if anim_bridge.technique=="chest_trap":
+		upper_balance.x=lerpf(upper_balance.x,0.26,weight)
+		upper_balance.y=lerpf(upper_balance.y,anim_bridge.side*0.28,weight)
+		for j in 2:
+			arms[j].rotation.z=lerpf(arms[j].rotation.z,(2*j-1)*0.94,weight)
+		return
+	if anim_bridge.technique=="thigh_control":
+		legs[receive_leg].rotation.x=lerpf(legs[receive_leg].rotation.x,1.35,weight)
+		knees[receive_leg].rotation.x=lerpf(knees[receive_leg].rotation.x,-1.26,weight)
+		arms[1-receive_leg].rotation.z=lerpf(arms[1-receive_leg].rotation.z,(1-2*receive_leg)*0.75,weight)
+		return
 	var old_hip:Vector3=legs[receive_leg].rotation
 	var old_knee:Vector3=knees[receive_leg].rotation
 	var old_ankle:Vector3=ankles[receive_leg].rotation
