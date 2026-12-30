@@ -29,7 +29,7 @@ static func parry_velocity(ball_at:Vector3,incoming:Vector3,goal:Vector3,side:fl
 	# Most contacts push the ball wide and forward; driven near-post stops
 	# can redirect outward and behind the line instead, without teleporting.
 	var longitudinal:=side*lerpf(1.0,0.46,corner)
-	if absf(ball_at.x)>0.90 and absf(ball_at.z)>46.0 and corner>0.25 and driven>0.22:
+	if absf(ball_at.x)>1.65 and absf(ball_at.z)>46.0 and absf(goal.x)>2.55 and driven>0.22:
 		var distance_to_line:=maxf(0.10,52.5-absf(ball_at.z))
 		var distance_outside:=maxf(0.20,3.85-absf(ball_at.x))
 		# Tangential deflection travels outside the posts before crossing the line.

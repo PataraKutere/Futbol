@@ -78,6 +78,24 @@ func run() -> void:
 		if m.restart!="": break
 	check(m.restart=="Korner" and m.diagnostic_counts.corner_awarded[0]==1,"actual outward parry crosses end line for corner")
 	check(m.score[0]==goals_before+1,"parry does not fabricate a goal")
+	# Close, manageable ground shot: actual contact can collect instead of parrying.
+	var ground_origin:=Vector3(0.70,0.16,-50.25)
+	m.reset_ball(ground_origin)
+	m.restart=""
+	m.ball.freeze=false
+	m.last_touch=0
+	keeper.position=Vector3(0.62,0.02,-50.5)
+	keeper.velocity=Vector3.ZERO
+	keeper.save_time=0.0
+	keeper.dive_time=0.0
+	m.ball.linear_velocity=Vector3(0,0,-15)
+	var collection_before:int=m.diagnostic_counts.keeper_collections[1]
+	var save_before:int=m.saves
+	m.keeper_step(keeper,1.0,1.0/60.0)
+	check(m.carrier==keeper and m.diagnostic_counts.keeper_collections[1]==collection_before+1 and m.saves==save_before+1,"centered close ground contact collects and counts the save")
+	check(m.ball.position.is_equal_approx(ground_origin),"collection never relocates the ball")
+	await physics_frame
+	check(m.ball.linear_velocity.length()<4.0,"collection uses an actual stopping impulse")
 	m.queue_free()
 	await process_frame
 	print("KEEPER_BALANCE %d/%d passed"%[checks-failures,checks])
