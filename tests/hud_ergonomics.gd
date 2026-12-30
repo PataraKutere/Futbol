@@ -40,7 +40,7 @@ func run()->void:
 	m.restart=""
 	m.carrier=m.user
 	h._process(0.01)
-	check(is_equal_approx(h.button_scale,1.15) and is_equal_approx(h.action_hit_radius(),66.7),"new HUD loads saved size and matching hitbox")
+	check(is_equal_approx(h.button_scale,1.15) and is_equal_approx(h.button_radius("PAS"),56.0*h.hud_scale*1.15),"new HUD loads saved size and matching hitbox")
 	check(is_equal_approx(h.swipe_cancel_radius,155.0) and is_equal_approx(h.touch_deadzone,0.1),"button size leaves gesture thresholds unchanged")
 	var shoot:Vector2=h.btns["ŞUT"]*h.size
 	var sprint_button:Vector2=h.btns["DEPAR"]*h.size

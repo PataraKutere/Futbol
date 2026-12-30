@@ -2280,6 +2280,10 @@ func match_resume_snapshot() -> Dictionary:
 	var snapshot:Dictionary={"clock":clock,"score":score.duplicate(),"half":half,"on_field":on_field,"sub_at":sub_at,"stats":career_stats.duplicate(true),"athletes":athletes,"ball":ball.position,"velocity":ball.linear_velocity,"spin":ball.spin,"carrier":players.find(carrier),"restart":restart,"spot":spot,"taker":players.find(taker),"wait":wait_time,"restart_dir":restart_dir,"set_piece":{"style":piece_style,"contact":Vector2(piece_contact),"power":piece_power,"yaw":piece_yaw,"pitch":piece_pitch,"engaged":piece_engaged,"idle":piece_idle},"piece_runs":set_piece_runs.save_state(players) if is_instance_valid(set_piece_runs) else {},"width":attack_width.duplicate(),"tempo":attack_tempo.duplicate(),"rng":match_rng.state,"keeper_balance":{"seed":match_rng.seed,"latched":keeper_contact_latched.duplicate(),"index":keeper_contact_index.duplicate()},"tactics":tactic_profiles.duplicate(),"intended":players.find(intended_receiver),"release":players.find(release_player),"receive_window":receive_window,"touch_delay":touch_delay,"cooldown":cooldown,"claim_lock":claim_lock,"pass_pending":pass_pending,"pressured_pending":pressured_pending,"last_kicker":players.find(last_kicker),"assisted":players.find(assisted_player),"user_shot_pending":user_shot_pending,"last_pass_distance":last_pass_distance,"pass_awaited":pass_awaited,"last_pass_side":last_pass_side,"flagged":flagged.map(func(p):return players.find(p))}
 	if match_duration_seconds!=MatchDuration.DEFAULT_SECONDS:
 		snapshot["match_duration_seconds"]=match_duration_seconds
+	# Optional presentation-only sample; older saves need neither key.
+	if is_instance_valid(controls):
+		snapshot["hud_possession_seconds"]=controls.hud_possession_seconds.duplicate()
+		snapshot["hud_possession_start"]=controls.hud_possession_start
 	return snapshot
 
 func suspend_match() -> void:

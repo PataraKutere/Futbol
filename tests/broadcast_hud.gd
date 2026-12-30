@@ -1,0 +1,165 @@
+extends SceneTree
+const Career=preload("res://scripts/career.gd")
+const Profile=preload("res://scripts/profile.gd")
+const Preferences=preload("res://scripts/control_preferences.gd")
+var checks:=0
+var failures:=0
+func _initialize()->void: run.call_deferred()
+func check(ok:bool,label:String)->void:
+	checks+=1
+	if ok: print("PASS BROADCAST_HUD ",label)
+	else:
+		failures+=1
+		push_error("FAIL BROADCAST_HUD "+label)
+
+func inside(r:Rect2,h)->bool:
+	return r.position.x>=h.inset and r.end.x<=h.size.x-h.inset and r.position.y>=h.safe_top and r.end.y<=h.size.y-h.safe_bottom
+
+func run()->void:
+	Career.session={}
+	Profile.current=Profile.defaults()
+	Profile.current.first="Berat"
+	Profile.current.last="Test"
+	Profile.current.role="ST"
+	Profile.current.number=9
+	var m=load("res://main.tscn").instantiate()
+	root.add_child(m)
+	await physics_frame
+	m.set_physics_process(false)
+	var h=m.controls
+	h.size=Vector2(1280,576)
+	h.inset=35
+	h.safe_top=18
+	h.safe_bottom=12
+	h.layout()
+	check(h.player_display_name()=="Berat Test" and Profile.rating(m.user.identity)==Profile.rating(Profile.current),"actual profile name/rating from game identity")
+	check(inside(h.profile_rect(),h) and inside(h.score_rect(h.top_mid()),h) and inside(h.radar_rect(),h),"20:9 profile/score/minimap safe bounds")
+	check(h.profile_rect().end.x<h.score_rect(h.top_mid()).position.x and h.score_rect(h.top_mid()).end.x<h.camera_button().position.x,"three broadcast header groups never overlap")
+	check(h.camera_button().end.x<h.career_button().position.x and h.career_button().end.x<h.telemetry_button().position.x and inside(h.telemetry_button(),h),"right-side functional pills horizontal with safe inset")
+	check(h.btns.has("ORTA") and not h.btns.has("LOB") and h.btns.size()==5,"single reference ORTA aerial action")
+	for key in h.btns:
+		var center:Vector2=h.btns[key]*h.size
+		var radius:float=h.button_radius(key)
+		check(inside(Rect2(center-Vector2.ONE*radius,Vector2.ONE*radius*2.0),h),"actual drawn/touch circle inside safe area "+key)
+	for key in h.defense_pills:
+		check(inside(h.defense_pills[key],h),"actual mini defense pill safe "+key)
+	check(h.btns["ŞUT"].y<h.btns["DEPAR"].y and h.btns["ARA PAS"].y<h.btns["PAS"].y and h.btns["ORTA"].x<h.btns["PAS"].x,"reference relative control geometry")
+	check(h.defense_pills["KAY"].get_center().y<h.defense_pills["MÜDAHALE"].get_center().y and h.defense_pills["MÜDAHALE"].get_center().y<h.defense_pills["BASKI"].get_center().y,"reference vertical mini defense order")
+	var analog:Vector2=h.analog_center()
+	check(inside(Rect2(analog-Vector2.ONE*110*h.hud_scale,Vector2.ONE*220*h.hud_scale),h),"left analog glass ring safe")
+	check(h.radar_point(Vector3.ZERO)==h.radar_rect().get_center() and h.radar_point(Vector3(0,0,-52.5)).x>h.radar_rect().get_center().x,"horizontal pitch map actual goal direction")
+	# Actual MSDF import resources rather than system fallback.
+	var regular:FontFile=load("res://assets/hud/fonts/Inter-Regular.ttf")
+	var bold:FontFile=load("res://assets/hud/fonts/Inter-Bold.ttf")
+	check(regular.multichannel_signed_distance_field and bold.multichannel_signed_distance_field,"both Inter fonts use real MSDF import")
+	check(regular.has_char(0x0130) and regular.has_char(0x015E) and bold.has_char(0x0131) and bold.has_char(0x011E),"Turkish corpus glyphs retained")
+	var theme:Theme=load("res://assets/hud/broadcast_theme.tres")
+	check(is_equal_approx(theme.get_stylebox("panel","BroadcastDay").bg_color.a,0.86) and is_equal_approx(theme.get_stylebox("panel","BroadcastSunset").bg_color.a,0.80) and is_equal_approx(theme.get_stylebox("panel","BroadcastNight").bg_color.a,0.78),"shared broadcast alpha variants")
+	check(theme.get_stylebox("panel","BroadcastDay").border_width_top==1,"actual 1px theme outline")
+	# Read actual ownership instead of fake status strings.
+	m.restart=""
+	m.carrier=m.user
+	check(h.current_possession_label()[0]=="TOP SENDE","live controlled possession badge")
+	m.carrier=m.players[1]
+	check(h.current_possession_label()[0]=="TAKIMINDA","live team badge")
+	m.carrier=m.players[11]
+	check(h.current_possession_label()[0]=="RAKİPTE","live opponent badge")
+	m.carrier=null
+	check(h.current_possession_label()[0]=="BOŞ TOP","live loose-ball badge")
+	h.hud_possession_seconds=[0.0,0.0]
+	h.hud_last_clock=m.clock
+	check(h.possession_share()==Vector2(-1,-1),"no fabricated possession percent before samples")
+	m.set_physics_process(true)
+	var before_clock:float=m.clock
+	m.carrier=m.user
+	m.clock=before_clock+0.016
+	h._physics_process(0.016)
+	m.carrier=m.players[11]
+	m.clock+=0.016
+	h._physics_process(0.016)
+	m.carrier=m.user
+	m.clock+=0.016
+	h._physics_process(0.016)
+	m.carrier=null
+	m.clock+=0.016
+	h._physics_process(0.016)
+	check(absf(h.possession_share().x-2.0/3.0)<0.001,"actual controlled-clock samples, loose ball omitted")
+	var held:Array=h.hud_possession_seconds.duplicate()
+	m.restart="Santra"
+	m.carrier=m.user
+	h._physics_process(0.016)
+	check(h.hud_possession_seconds==held,"stopped clock/restart does not inflate possession")
+	m.set_physics_process(false)
+	# Snapshot a valid active match; the artificial stopped-clock assertion
+	# above deliberately did not construct a restart taker.
+	m.restart=""
+	var resume:Dictionary=m.match_resume_snapshot()
+	check(resume.hud_possession_seconds==held and resume.has("hud_possession_start"),"optional presentation-only resume payload")
+	m.restart=""
+	m.carrier=m.user
+	m.user.position=Vector3(0,0.02,0)
+	h.touch(10,h.btns["ORTA"]*h.size,true)
+	h.touch(10,Vector2.ZERO,false)
+	check(h.actions.has("LOB"),"central combined ORTA button preserves physical lofted pass action")
+	h.clear_input()
+	m.user.position=Vector3(22,0.02,-30)
+	h.touch(11,h.btns["ORTA"]*h.size,true)
+	var swipe:=InputEventScreenDrag.new()
+	swipe.index=11
+	swipe.position=h.btns["ORTA"]*h.size+Vector2(0,-70)
+	h._input(swipe)
+	h.touch(11,swipe.position,false)
+	check(h.actions.has("ORTA") and h.style=="YÜKSEK","wide ORTA real held/swiped/released high cross action")
+	h.clear_input()
+	m.carrier=m.players[11]
+	h.touch(14,h.defense_pills["BASKI"].get_center(),true)
+	check(h.pressing(),"mini BASKI drives existing contextual pressing")
+	h.touch(14,Vector2.ZERO,false)
+	h.touch(15,h.defense_pills["KAY"].get_center(),true)
+	check(h.actions.has("KAY"),"mini KAY queues existing tackle action")
+	h.touch(15,Vector2.ZERO,false)
+	h.touch(16,h.defense_pills["MÜDAHALE"].get_center(),true)
+	check(h.actions.has("MÜDAHALE"),"mini MÜDAHALE uses existing defensive action")
+	h.touch(16,Vector2.ZERO,false)
+	h.clear_input()
+	m.carrier=m.user
+	h.touch(17,h.defense_pills["KAY"].get_center(),true)
+	check(h.actions.is_empty(),"inactive mini-pill cannot fire or trigger adjacent circle")
+	h.touch(17,Vector2.ZERO,false)
+	h.touch(18,h.camera_button().get_center(),true)
+	check(h.mode==1,"actual top camera pill toggles existing mode")
+	h.touch(18,Vector2.ZERO,false)
+	h.touch(19,h.telemetry_button().get_center(),true)
+	check(h.telemetry_enabled and h.device_probe!=null,"actual top performance pill keeps two-match probe")
+	h.touch(19,Vector2.ZERO,false)
+	h.toggle_telemetry()
+	h.size=Vector2(1280,720)
+	h.layout()
+	check(inside(h.profile_rect(),h) and inside(h.radar_rect(),h) and h.profile_rect().end.x<h.score_rect(h.top_mid()).position.x,"16:9 retains safe reference layout")
+	m.queue_free()
+	await process_frame
+	Career.current=Career.fresh()
+	Career.current.club="marmara"
+	Career.session={"kind":"trial","club":"marmara","serial":1,"resume":resume}
+	var reloaded=load("res://main.tscn").instantiate()
+	root.add_child(reloaded)
+	await process_frame
+	reloaded.set_physics_process(false)
+	check(reloaded.controls.hud_possession_seconds[0]>=held[0] and reloaded.controls.hud_possession_seconds[1]>=held[1],"actual new HUD reads optional measured resume values")
+	reloaded.queue_free()
+	await process_frame
+	resume.erase("hud_possession_seconds")
+	resume.erase("hud_possession_start")
+	Career.session={"kind":"trial","club":"marmara","serial":1,"resume":resume}
+	var legacy=load("res://main.tscn").instantiate()
+	root.add_child(legacy)
+	await process_frame
+	legacy.set_physics_process(false)
+	check(is_equal_approx(legacy.controls.hud_possession_start,float(resume.clock)),"older resume shows partial measurement instead of fabricated historical possession")
+	legacy.queue_free()
+	await process_frame
+	Career.session={}
+	Career.current={}
+	Profile.current={}
+	print("BROADCAST_HUD %d/%d passed"%[checks-failures,checks])
+	quit(failures)

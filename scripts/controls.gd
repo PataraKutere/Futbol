@@ -4,6 +4,24 @@ const League=preload("res://scripts/league.gd")
 const ControlPreferences=preload("res://scripts/control_preferences.gd")
 const MatchDuration=preload("res://scripts/match_duration.gd")
 const DeviceProbe=preload("res://scripts/device_match_probe.gd")
+const Profile=preload("res://scripts/profile.gd")
+const BroadcastTheme=preload("res://assets/hud/broadcast_theme.tres")
+const HudRegular=preload("res://assets/hud/fonts/Inter-Regular.ttf")
+const HudBold=preload("res://assets/hud/fonts/Inter-Bold.ttf")
+const MINT=Color("#6df1ca")
+const CYAN=Color("#75cfff")
+const ROLE_NAMES={"ST":"SANTRAFOR","LW":"SOL KANAT","RW":"SAĞ KANAT","CM":"ORTA SAHA","DM":"ÖN LİBERO","LB":"SOL BEK","CB":"STOPER","RB":"SAĞ BEK","GK":"KALECİ"}
+const RADIUS_REF={"ORTA":48.0,"PAS":56.0,"ARA PAS":54.0,"DEPAR":72.0,"ŞUT":61.0}
+var hud_scale:=0.8
+var top_scale:=0.8
+var defense_pills:Dictionary={}
+var live_last_us:=0
+var live_frame_ms:=0.0
+var battery_percent:=-1
+var battery_next_us:=0
+var hud_possession_seconds:=[0.0,0.0]
+var hud_last_clock:=0.0
+var hud_possession_start:=0.0
 const ICONS={
 	"ŞUT":preload("res://assets/hud/shot.svg"),
 	"PAS":preload("res://assets/hud/pass.svg"),
@@ -47,7 +65,7 @@ var actions: Array[String] = []
 var fingers: Dictionary = {}
 var stick_id := -1
 var stick_origin := Vector2.ZERO
-var btns := {"LOB":Vector2(0.7,0.6),"PAS":Vector2(0.79,0.79),"ŞUT":Vector2(0.92,0.69),"DEPAR":Vector2(0.92,0.91),"ARA PAS":Vector2(0.79,0.55)}
+var btns := {"ORTA":Vector2(0.7,0.6),"PAS":Vector2(0.79,0.79),"ŞUT":Vector2(0.92,0.69),"DEPAR":Vector2(0.92,0.91),"ARA PAS":Vector2(0.79,0.55)}
 var hud := ""
 var status := ""
 var stamina := 1.0
@@ -84,6 +102,8 @@ func defensive() -> bool:
 	return is_instance_valid(game) and game.defense_active()
 
 func action_for(button: String) -> String:
+	if button=="ORTA":
+		return "ORTA" if is_instance_valid(game) and game.carrier==game.user and absf(game.user.position.x)>17 and game.user.position.z< -22 else "LOB"
 	if not defensive():
 		if button=="ARA PAS" and game and game.carrier==game.user and absf(game.user.position.x)>17 and game.user.position.z< -22: return "ORTA"
 		return button
@@ -99,6 +119,21 @@ func pressing() -> bool:
 
 
 func _ready() -> void:
+	theme=BroadcastTheme
+	# Optional additive resume from the actual match snapshot, missing key
+	# safely means this scene's measured sample only.
+	if is_instance_valid(game) and game.career_match:
+		var resume:Dictionary=Career.session.get("resume",{})
+		var prior:Variant=resume.get("hud_possession_seconds",[])
+		var resumed_clock:=maxf(0,float(resume.get("clock",0.0)))
+		hud_possession_start=resumed_clock
+		if prior is Array and prior.size()==2 and (prior[0] is int or prior[0] is float) and (prior[1] is int or prior[1] is float):
+			var a:=float(prior[0])
+			var b:=float(prior[1])
+			if is_finite(a) and is_finite(b) and a>=0.0 and b>=0.0 and a+b<=resumed_clock+0.10:
+				hud_possession_seconds=[a,b]
+				hud_possession_start=clampf(float(resume.get("hud_possession_start",resumed_clock)),0,resumed_clock)
+		hud_last_clock=resumed_clock
 	button_scale=ControlPreferences.button_scale()
 	feel_preset=ControlPreferences.get_preset()
 	camera_response_rate=ControlPreferences.camera_response(feel_preset)
@@ -127,7 +162,39 @@ func sync_input_mode() -> bool:
 			set_piece_power=0.2
 	return is_piece
 
+func _physics_process(delta:float)->void:
+	# Presentation-only fixed-tick observer. No possession/AI writes: only
+	# actual controlled-ball durations, excluding loose ball & stoppages.
+	if not is_instance_valid(game) or not game.is_physics_processing() or not ("restart" in game): return
+	var elapsed:float=game.clock-hud_last_clock
+	if elapsed< -0.10:
+		hud_possession_seconds=[0.0,0.0]
+		hud_possession_start=0.0
+	hud_last_clock=game.clock
+	# Only count a real advancing simulation tick. During restart or pause
+	# the clock does not advance; test/camera jumps cannot fabricate a sample.
+	if elapsed<=0.0 or elapsed>maxf(0.025,delta*1.25) or game.restart!="" or not is_instance_valid(game.carrier): return
+	var side:int=game.carrier.team
+	if side in [0,1]: hud_possession_seconds[side]+=elapsed
+
+func sample_live_clock()->int:
+	var now:=Time.get_ticks_usec()
+	if not device_focus_lost and not device_paused:
+		if live_last_us>0 and now>live_last_us:
+			var value:=float(now-live_last_us)*0.001
+			live_frame_ms=value if live_frame_ms<=0.0 else lerpf(live_frame_ms,value,0.16)
+		live_last_us=now
+	if now>=battery_next_us:
+		battery_next_us=now+10000000
+		battery_percent=-1
+		if OS.has_method("get_power_percent_left"):
+			var reading:Variant=OS.call("get_power_percent_left")
+			if reading is int or reading is float:
+				if float(reading)>=0 and float(reading)<=100: battery_percent=roundi(float(reading))
+	return now
+
 func _process(dt: float) -> void:
+	var now_us:=sample_live_clock()
 	var is_piece:=sync_input_mode()
 	if is_piece:
 		if "piece_style" in game: set_piece_style=game.piece_style
@@ -138,7 +205,7 @@ func _process(dt: float) -> void:
 		game.set_piece_power(set_piece_power)
 	update_presentation(dt)
 	if telemetry_enabled:
-		device_process_frame()
+		device_process_frame(now_us)
 	if shot_finger != -1:
 		shot_hold = minf(1.0,shot_hold+dt/0.8)
 	if cross_id!=-1:
@@ -257,18 +324,8 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 		stick_origin = pos
 		axis = Vector2.ZERO
 		return
-	# Choose the nearest action center, not dictionary order if hit zones overlap.
-	var nearest:=""
-	var closest:=action_hit_radius()
-	for name in btns:
-		if name=="LOB" and (defensive() or (game and game.carrier!=game.user)): continue
-		var distance:=pos.distance_to(btns[name]*size)
-		if distance<closest:
-			closest=distance
-			nearest=name
-	if nearest=="":
-		return
-	var action:=action_for(nearest)
+	var action:=action_at(pos)
+	if action=="": return
 	fingers[id]=action
 	if action=="DEPAR":
 		sprint=true
@@ -338,14 +395,24 @@ var telemetry_last_tick := 0
 var telemetry_p95 := 0.0
 var panel_styles: Dictionary = {}
 
+func top_pill(index:int)->Rect2:
+	var widths:=[87.0,124.0,145.0]
+	var gap:=9.0*top_scale
+	var right:=size.x-inset
+	var x:=right
+	for j in range(2,index-1,-1):
+		x-=widths[j]*top_scale
+		if j>index: x-=gap
+	return Rect2(x,safe_top+70.0*top_scale,widths[index]*top_scale,34.0*top_scale)
+
 func camera_button() -> Rect2:
-	return Rect2(size.x-inset-144,16+safe_top,144,50)
+	return top_pill(0)
 
 func career_button() -> Rect2:
-	return Rect2(size.x-inset-144,73+safe_top,144,38)
+	return top_pill(1)
 
 func telemetry_button() -> Rect2:
-	return Rect2(size.x-inset-144,118+safe_top,144,38)
+	return top_pill(2)
 
 func toggle_telemetry() -> void:
 	telemetry_enabled = not telemetry_enabled
@@ -380,7 +447,7 @@ func device_measurement_gap()->void:
 	telemetry_last_tick=0
 	if device_probe!=null: device_probe.note_gap()
 
-func device_process_frame()->void:
+func device_process_frame(now_override:int=0)->void:
 	if not is_instance_valid(game) or device_focus_lost or device_paused: return
 	if game.finished:
 		device_match_finished()
@@ -388,7 +455,7 @@ func device_process_frame()->void:
 	if device_probe==null or device_probe.completed or game.clock+0.20<device_probe.last_clock:
 		begin_device_match()
 	if device_probe==null: return
-	var now:=Time.get_ticks_usec()
+	var now:=now_override if now_override>0 else Time.get_ticks_usec()
 	if telemetry_last_tick>0:
 		var interval:int=now-telemetry_last_tick
 		if interval>0:
@@ -456,7 +523,7 @@ func telemetry_lines() -> PackedStringArray:
 		"Son şut sapması: "+shot])
 
 func draw_telemetry() -> void:
-	var rect := Rect2(size.x-inset-280,164+safe_top,280,109 if device_probe!=null else 84)
+	var rect := Rect2(size.x-inset-280,telemetry_button().end.y+9,280,109 if device_probe!=null else 84)
 	panel(rect,Color("081727ef"))
 	var lines := telemetry_lines()
 	for j in range(lines.size()):
@@ -476,10 +543,103 @@ func layout() -> void:
 			safe_bottom=maxf(0,screen.y-safe.end.y)*size.y/screen.y
 	if size.x<=0 or size.y<=0:
 		return
-	var anchor:=Vector2(size.x-inset-62,size.y-safe_bottom-78)
-	for k in btns:
-		var offsets={"LOB":Vector2(-290,-84),"PAS":Vector2(-171,-22),"ARA PAS":Vector2(-178,-139),"ŞUT":Vector2(-52,-133),"DEPAR":Vector2.ZERO}
-		btns[k]=(anchor+Vector2(offsets[k]))/size
+	var usable:=Vector2(size.x-inset*2,size.y-safe_top-safe_bottom)
+	hud_scale=clampf(minf(usable.y/756.0,usable.x/1235.0),0.52,1.18)
+	top_scale=clampf(minf(usable.y/756.0+0.04,usable.x/1120.0),0.52,1.12)
+	var right:=size.x-inset
+	var bottom:=size.y-safe_bottom
+	var positions:={"ORTA":Vector2(359,82),"PAS":Vector2(226,86),"ARA PAS":Vector2(185,216),"DEPAR":Vector2(74,105),"ŞUT":Vector2(61,263)}
+	for key in btns:
+		btns[key]=(Vector2(right,bottom)-positions[key]*hud_scale)/size
+	defense_pills.clear()
+	var names:=["KAY","MÜDAHALE","BASKI"]
+	for i in range(names.size()):
+		var width:float=[65.0,111.0,76.0][i]*hud_scale
+		var center:=Vector2(right-302.0*hud_scale,bottom-(268.0-i*37.0)*hud_scale)
+		defense_pills[names[i]]=Rect2(center-Vector2(width,28*hud_scale)*0.5,Vector2(width,28*hud_scale))
+
+func button_radius(key:String)->float:
+	return float(RADIUS_REF.get(key,56.0))*hud_scale*button_scale
+
+func circle_button_enabled(key:String)->bool:
+	if key=="ORTA":
+		return not defensive() and (not is_instance_valid(game) or game.carrier==game.user)
+	return true
+
+func action_at(pos:Vector2)->String:
+	# Mini-pills cannot fire in attack, but are physical aliases for the
+	# existing defensive bindings when the opponent owns the ball.
+	for key in defense_pills:
+		if defense_pills[key].has_point(pos):
+			if not defensive(): return ""
+			if key=="MÜDAHALE" and game.user.is_keeper: return "KURTAR"
+			return key
+	var nearest:=""
+	var closest:=INF
+	for key in btns:
+		var distance:float=pos.distance_to(btns[key]*size)
+		var radius:=button_radius(key)
+		if distance<=radius and distance/maxf(radius,1.0)<closest:
+			closest=distance/maxf(radius,1.0)
+			nearest=key
+	if nearest=="" or not circle_button_enabled(nearest): return ""
+	return action_for(nearest)
+
+func analog_center()->Vector2:
+	return stick_origin if stick_id!=-1 else Vector2(inset+141.0*hud_scale,size.y-safe_bottom-170.0*hud_scale)
+
+func radar_rect()->Rect2:
+	var extent:=Vector2(270,158)*hud_scale
+	return Rect2(Vector2(size.x*0.5,size.y-safe_bottom-113.0*hud_scale)-extent*0.5,extent)
+
+func broadcast_atmosphere()->String:
+	var mode_name:String=str(game.get("atmosphere_mode")) if is_instance_valid(game) and "atmosphere_mode" in game else "day"
+	return mode_name if mode_name in ["day","sunset","night"] else "day"
+
+func broadcast_panel(rect:Rect2,active:bool=false)->void:
+	var weather:=broadcast_atmosphere()
+	var panel_type:="BroadcastSelected" if active else ("BroadcastNight" if weather=="night" else ("BroadcastSunset" if weather=="sunset" else "BroadcastDay"))
+	draw_style_box(BroadcastTheme.get_stylebox("panel",panel_type),rect)
+
+func hud_font_size(base:float,scale:float)->int:
+	return maxi(10,roundi(base*scale))
+
+func hud_text(t:String,center:Vector2,px:int,c:Color=Color.WHITE,bold:bool=false,max_width:float=0.0)->void:
+	var font:Font=HudBold if bold else HudRegular
+	var actual:=px
+	if max_width>0:
+		while actual>9 and font.get_string_size(t,0,-1,actual).x>max_width: actual-=1
+	var w:=font.get_string_size(t,0,-1,actual).x
+	draw_string(font,center+Vector2(-w*0.5,actual*0.35),t,0,-1,actual,c)
+
+func player_display_name()->String:
+	if not is_instance_valid(game) or not is_instance_valid(game.user): return "Futbolcu"
+	var identity:Dictionary=game.user.identity
+	var full:=(str(identity.get("first",""))+" "+str(identity.get("last",""))).strip_edges()
+	return full.left(24) if full!="" else "Futbolcu"
+
+func current_possession_label()->Array:
+	if not is_instance_valid(game) or not is_instance_valid(game.user): return ["BOŞ TOP",Color("#b7c6d3")]
+	if game.career_match and not game.on_field: return ["YEDEK",Color("#b7c6d3")]
+	if not is_instance_valid(game.carrier): return ["BOŞ TOP",Color("#d6c576")]
+	if game.carrier==game.user: return ["TOP SENDE",Color("#54dfae")]
+	if game.carrier.team==game.user.team: return ["TAKIMINDA",Color("#78c9f4")]
+	return ["RAKİPTE",Color("#ff8989")]
+
+func possession_share()->Vector2:
+	var total:float=float(hud_possession_seconds[0])+float(hud_possession_seconds[1])
+	if total<=0.0: return Vector2(-1,-1)
+	var left:float=float(hud_possession_seconds[0])/total
+	return Vector2(left,1.0-left)
+
+func profile_rect()->Rect2:
+	return Rect2(Vector2(inset,safe_top+62.0*top_scale),Vector2(347,67)*top_scale)
+
+func score_rect(mid:Vector2)->Rect2:
+	return Rect2(mid-Vector2(185,27.5)*top_scale,Vector2(370,55)*top_scale)
+
+func top_mid()->Vector2:
+	return Vector2(size.x*0.5,safe_top+89.5*top_scale)
 
 func clear_input() -> void:
 	for id in down_touch_ids:
@@ -509,12 +669,14 @@ func _notification(what:int) -> void:
 	elif what==NOTIFICATION_APPLICATION_FOCUS_IN or what==NOTIFICATION_WM_WINDOW_FOCUS_IN:
 		device_focus_lost=false
 		telemetry_last_tick=0
+		live_last_us=0
 	elif what==NOTIFICATION_PAUSED:
 		if not device_paused and not device_focus_lost and telemetry_enabled: device_measurement_gap()
 		device_paused=true
 	elif what==NOTIFICATION_UNPAUSED:
 		device_paused=false
 		telemetry_last_tick=0
+		live_last_us=0
 
 func panel(rect:Rect2,c:Color) -> void:
 	if not panel_styles.has(c):
@@ -525,29 +687,48 @@ func panel(rect:Rect2,c:Color) -> void:
 	draw_style_box(panel_styles[c],rect)
 
 func label_at(t:String,center:Vector2,px:int,c:=Color.WHITE) -> void:
-	var font:=ThemeDB.fallback_font
-	draw_string(font,center+Vector2(-font.get_string_size(t,0,-1,px).x/2,px*0.35),t,0,-1,px,c)
+	hud_text(t,center,px,c)
 
 func radar_point(pos:Vector3) -> Vector2:
-	var uv:=Vector2(pos.x/68,pos.z/105)
-	if mode==1:
-		uv=Vector2(-uv.y,uv.x)
-	return Vector2(size.x/2,size.y-safe_bottom-74)+uv.clamp(Vector2(-0.5,-0.5),Vector2(0.5,0.5))*Vector2(178,108)
+	var rect:=radar_rect().grow(-8.0*hud_scale)
+	# Horizontal pitch in all camera modes. Blue's attacking direction -Z
+	# maps toward the right goal, actual lateral X maps top/bottom.
+	var uv:=Vector2(-pos.z/105.0,pos.x/68.0).clamp(Vector2(-0.5,-0.5),Vector2(0.5,0.5))
+	return rect.get_center()+uv*rect.size
+
+func draw_star(at:Vector2,radius:float,tint:Color)->void:
+	var points:=PackedVector2Array()
+	for i in range(10):
+		var angle:float=-PI*0.5+i*PI/5.0
+		points.append(at+Vector2(cos(angle),sin(angle))*radius*(1.0 if i%2==0 else 0.44))
+	draw_colored_polygon(points,tint)
 
 func radar() -> void:
-	var mid:=Vector2(size.x/2,size.y-safe_bottom-74)
-	var ink:=Color(1,1,1,0.42)
-	panel(Rect2(mid-Vector2(98,62),Vector2(196,124)),Color("081e2ac2"))
-	draw_rect(Rect2(mid-Vector2(89,54),Vector2(178,108)),ink,false,1)
-	var halfline:=Vector2(0,54) if mode==1 else Vector2(89,0)
-	draw_line(mid-halfline,mid+halfline,ink,1)
-	draw_arc(mid,13,0,TAU,24,ink,1)
+	var outer:=radar_rect()
+	var pitch_rect:=outer.grow(-8.0*hud_scale)
+	var mid:=outer.get_center()
+	var ink:=Color(0.63,0.75,0.80,0.50)
+	broadcast_panel(outer)
+	draw_rect(pitch_rect,ink,false,1)
+	draw_line(Vector2(mid.x,pitch_rect.position.y),Vector2(mid.x,pitch_rect.end.y),ink,1)
+	draw_arc(mid,pitch_rect.size.y*0.14,0,TAU,24,ink,1,true)
+	for sign_x in [-1,1]:
+		var edge:=pitch_rect.position.x if sign_x<0 else pitch_rect.end.x
+		var box_w:=pitch_rect.size.x*0.155
+		var goal_w:=pitch_rect.size.x*0.065
+		draw_rect(Rect2(Vector2(edge if sign_x<0 else edge-box_w,mid.y-pitch_rect.size.y*0.29),Vector2(box_w,pitch_rect.size.y*0.58)),ink,false,1)
+		draw_rect(Rect2(Vector2(edge if sign_x<0 else edge-goal_w,mid.y-pitch_rect.size.y*0.17),Vector2(goal_w,pitch_rect.size.y*0.34)),ink,false,1)
 	for p in game.players:
-		var point:=radar_point(p.position)
-		if p==game.user:
-			draw_arc(point,6,0,TAU,16,Color.WHITE,1.5)
-		draw_circle(point,3.3,Color("#54deff") if p.team==0 else Color("#ff7474"))
-	draw_circle(radar_point(game.ball.position),3.1,Color("#ffe169"))
+		var at:=radar_point(p.position)
+		var dot:=Color("#397ffc") if p.team==0 else Color("#e14c46")
+		draw_circle(at,5.3*hud_scale,Color("#b7c8ef") if p.team==0 else Color("#eaa49f"),true,-1,true)
+		draw_circle(at,4.2*hud_scale,dot,true,-1,true)
+	var ball_at:=radar_point(game.ball.position)
+	draw_circle(ball_at,9.0*hud_scale,Color(1,1,1,0.10),true,-1,true)
+	draw_circle(ball_at,5.2*hud_scale,Color("#fdfcf4"),true,-1,true)
+	if not game.career_match or game.on_field:
+		var star_at:=radar_point(game.user.position)
+		draw_star(star_at,9.0*hud_scale,Color("#ffce51"))
 
 func ball_indicator() -> void:
 	if not is_instance_valid(game) or not game.camera or not game.ball:
@@ -570,87 +751,210 @@ func ball_indicator() -> void:
 	var cross:=direction.orthogonal()
 	draw_colored_polygon(PackedVector2Array([at+direction*10,at-direction*9+cross*6,at-direction*9-cross*6]),Color("#ffdd75"))
 
+func draw_analog()->void:
+	var center:=analog_center()
+	var r:=110.0*hud_scale
+	draw_circle(center,r,Color(0.04,0.10,0.16,0.45),true,-1,true)
+	draw_arc(center,r,0,TAU,52,Color("#8496a96e"),1.5,true)
+	draw_circle(center,r*0.88,Color(0.27,0.39,0.47,0.20),true,-1,true)
+	draw_arc(center,r*0.88,0,TAU,52,Color("#a3bbc462"),1.5,true)
+	draw_arc(center,r,-PI*0.5,-PI*0.5+PI*0.5,22,Color("#79c9ec"),3.0*hud_scale,true)
+	for i in range(4):
+		var direction:=Vector2.UP.rotated(i*PI*0.5)
+		var tip:=center+direction*r*0.79
+		var base:=tip-direction*10.0*hud_scale
+		var side:=direction.orthogonal()*8.0*hud_scale
+		draw_colored_polygon(PackedVector2Array([tip,base+side,base-side]),Color(0.76,0.85,0.88,0.48))
+	var knob:=center+axis*r*0.43
+	draw_circle(knob,r*0.39,Color(0.44,0.65,0.72,0.39),true,-1,true)
+	draw_arc(knob,r*0.39,0,TAU,36,Color("#b8dbe4a0"),1.8,true)
+	draw_circle(knob,r*0.29,Color(0.39,0.53,0.60,0.18),true,-1,true)
+
+func circle_caption(key:String,action:String,active:bool)->String:
+	if key=="ORTA": return "ORTA"
+	var caption:="İSTE" if key=="PAS" and possession=="Takımında" else action
+	if key=="ARA PAS" and possession=="Takımında": caption="KOŞU İSTE"
+	if key=="ŞUT" and is_instance_valid(game) and game.has_method("can_request_header") and game.can_request_header(game.user): caption="KAFA"
+	if active and style!="" and action in ["ŞUT","ORTA"] and caption!="KAFA": caption=style
+	return caption
+
+func draw_circle_action(key:String)->void:
+	var enabled:=circle_button_enabled(key)
+	var action:=action_for(key)
+	var pressed:=enabled and fingers.values().has(action)
+	var center:Vector2=btns[key]*size
+	var feedback:=float(press_visual.get(key,1.0)) if feel_preset=="Akıcı" else (ControlPreferences.press_scale(feel_preset) if pressed else 1.0)
+	var r:=button_radius(key)*feedback
+	var opacity:=0.78 if broadcast_atmosphere()=="night" else (0.80 if broadcast_atmosphere()=="sunset" else 0.86)
+	var body:=Color(0.0588,0.0902,0.1647,opacity*0.87 if enabled else 0.48)
+	if pressed: body=Color(0.075,0.27,0.25,0.86)
+	draw_circle(center,r*0.96,body,true,-1,true)
+	draw_arc(center,r,0,TAU,44,Color("#a8c1cb53"),2,true)
+	draw_arc(center,r*0.89,0,TAU,44,Color("#b0c7da55"),1.4,true)
+	draw_circle(center,r*0.84,Color(0.20,0.31,0.40,0.16),true,-1,true)
+	if key=="ŞUT":
+		var start:=-PI*0.5
+		var charge:=shot_hold if shot_finger!=-1 else 0.0
+		var colors:=[Color("#7ce0ce"),Color("#a9d382"),Color("#8986f3")]
+		# Reference's three-tone ring is a muted idle accent; its bright
+		# proportional length is the actual accepted charge, not invented power.
+		for i in range(3):
+			var a:=start+i*TAU/3.0
+			var b:=a+TAU/3.0-0.08
+			var tint:Color=colors[i]
+			tint.a=0.48 if enabled else 0.23
+			draw_arc(center,r*1.02,a,b,16,tint,3.0*hud_scale,true)
+		if shot_finger!=-1:
+			var tint:=power_color(charge,gesture_cancelled) if style=="" or gesture_cancelled else technique_color(style,charge)
+			draw_arc(center,r*1.07,start,start+maxf(0.01,charge)*TAU,38,tint,4.5*hud_scale,true)
+	elif key=="DEPAR":
+		draw_arc(center,r*1.01,-PI*0.5,0.4,24,Color("#b4d6e4a0") if enabled else Color("#7f8b8d50"),3.5*hud_scale,true)
+	var caption:=circle_caption(key,action,pressed)
+	var icon_name:= "ORTA" if key=="ORTA" else (caption if ICONS.has(caption) else action)
+	var ink:=Color("#d3e3ea") if enabled else Color("#76909da0")
+	if pressed: ink=Color.WHITE
+	var icon_size:=r*0.86
+	var texture:Texture2D=ICONS.get(icon_name,ICONS["ŞUT"])
+	var at:=center-Vector2(0,r*0.19)
+	draw_texture_rect(texture,Rect2(at-Vector2.ONE*icon_size*0.5,Vector2.ONE*icon_size),false,ink)
+	hud_text(caption,center+Vector2(0,r*0.46),hud_font_size(16 if caption.length()<9 else 12.5,hud_scale*button_scale),ink,true,r*1.75)
+	if (key=="ŞUT" and shot_finger!=-1) or (action=="ORTA" and cross_id!=-1 and pressed):
+		var power:=cross_hold if action=="ORTA" else shot_hold
+		var detail:=style if style!="" else ("ORTA" if action=="ORTA" else ("HAVADAN" if shot_hold>=0.4 else "YERDEN"))
+		hud_text("%s • %d%%"%[detail,roundi(power*100)],center-Vector2(0,r+16*hud_scale),hud_font_size(15,hud_scale),power_color(power,gesture_cancelled),true)
+
+func draw_defense_pills()->void:
+	var defending:=defensive()
+	for key in defense_pills:
+		var rect:Rect2=defense_pills[key]
+		var action:String="KURTAR" if key=="MÜDAHALE" and is_instance_valid(game) and game.user.is_keeper else key
+		var pressed:=defending and fingers.values().has(action)
+		broadcast_panel(rect,pressed)
+		var dot:=rect.end-Vector2(10*hud_scale,rect.size.y*0.5)
+		var tint:=Color("#7fd9bc") if defending else Color("#5c7386")
+		draw_circle(dot,6.2*hud_scale,tint,true,-1,true)
+		draw_arc(dot,7.6*hud_scale,0,TAU,18,Color("#b4cbdc70"),1,true)
+		hud_text(action,rect.get_center()-Vector2(8*hud_scale,0),hud_font_size(14,hud_scale),Color("#e3f4e6") if defending else Color("#9eacb7"),false,rect.size.x-22*hud_scale)
+
+func draw_player_avatar(at:Vector2,r:float)->void:
+	var identity:Dictionary=game.user.identity if is_instance_valid(game) and is_instance_valid(game.user) else {}
+	var skin:Color=[Color("#bd845d"),Color("#936143"),Color("#e0ae89"),Color("#734b36")][clampi(int(identity.get("skin",2)),0,3)]
+	var hair:Color=[Color("#29201b"),Color("#70503b"),Color("#73452e"),Color("#4d3521")][clampi(int(identity.get("hair_color",0)),0,3)]
+	var shirt:Color=game.user.shirt if is_instance_valid(game) and is_instance_valid(game.user) else Color("#2982c9")
+	draw_circle(at,r,Color("#263b50"),true,-1,true)
+	draw_circle(at+Vector2(0,r*0.31),r*0.57,shirt,true,-1,true)
+	draw_circle(at+Vector2(0,-r*0.12),r*0.40,skin,true,-1,true)
+	draw_rect(Rect2(at+Vector2(-r*0.13,r*0.11),Vector2(r*0.26,r*0.27)),skin)
+	if int(identity.get("hair",0))!=3:
+		draw_arc(at+Vector2(0,-r*0.19),r*0.36,PI,TAU,18,hair,r*0.16,true)
+	draw_arc(at,r,0,TAU,30,Color("#7d9db05b"),1,true)
+
+func draw_profile_card()->void:
+	var rect:=profile_rect()
+	var sc:=top_scale
+	hud_text("FUTBOL",Vector2(rect.position.x+37*sc,safe_top+43*sc),hud_font_size(19,sc),CYAN,true)
+	broadcast_panel(rect)
+	var avatar:=rect.position+Vector2(32,33.5)*sc
+	draw_player_avatar(avatar,21*sc)
+	var number:=int(game.user.jersey_number) if is_instance_valid(game) and is_instance_valid(game.user) else 9
+	var name_text:="%d • %s"%[number,player_display_name()]
+	hud_text(name_text,rect.position+Vector2(190,22)*sc,hud_font_size(17,sc),Color.WHITE,true,248*sc)
+	var identity:Dictionary=game.user.identity if is_instance_valid(game) and is_instance_valid(game.user) else {}
+	var role:=str(ROLE_NAMES.get(str(identity.get("role","ST")),str(identity.get("role","ST"))))
+	var gen:=Profile.rating(identity)
+	var role_rect:=Rect2(rect.position+Vector2(194,37)*sc,Vector2(143,22)*sc)
+	broadcast_panel(role_rect)
+	hud_text("%s • %d GEN"%[role,gen],role_rect.get_center(),hud_font_size(13,sc),Color("#b9cbd6"),false,role_rect.size.x-7*sc)
+	var stamina_value:float=clampf(float(game.user.stamina),0,1) if is_instance_valid(game) and is_instance_valid(game.user) else stamina
+	var a:=rect.position+Vector2(68,48)*sc
+	var b:=rect.position+Vector2(183,48)*sc
+	draw_line(a,b,Color("#304857"),7*sc,true)
+	if stamina_value>0.0:
+		draw_line(a,a.lerp(b,stamina_value),Color("#4bdb9f") if stamina_value>0.25 else Color("#e7ac5c"),7*sc,true)
+	var current:=current_possession_label()
+	var badge:=Rect2(rect.position+Vector2(0,80)*sc,Vector2(139,33)*sc)
+	broadcast_panel(badge,current[0]=="TOP SENDE")
+	var dot:=badge.position+Vector2(15,16.5)*sc
+	draw_circle(dot,6*sc,Color(current[1],0.24),true,-1,true)
+	draw_circle(dot,4*sc,current[1],true,-1,true)
+	hud_text(current[0],badge.get_center()+Vector2(7*sc,0),hud_font_size(14,sc),Color.WHITE,true,badge.size.x-26*sc)
+
+func draw_runtime_status()->void:
+	var sc:=top_scale
+	var right:=size.x-inset
+	var y:=safe_top+44*sc
+	var fps:=Engine.get_frames_per_second()
+	var fps_text:="%d FPS"%fps if fps>0 else "— FPS"
+	var ms_text:="%.1f ms"%live_frame_ms if live_frame_ms>0.0 else "— ms"
+	hud_text(fps_text+" • "+ms_text,Vector2(right-122*sc,y),hud_font_size(15,sc),Color("#accedc"),false,136*sc)
+	var battery_at:=Vector2(right-42*sc,y)
+	draw_rect(Rect2(battery_at-Vector2(11,5)*sc,Vector2(18,10)*sc),Color("#b6c4d0"),false,1)
+	draw_rect(Rect2(battery_at+Vector2(8,-2)*sc,Vector2(2,4)*sc),Color("#b6c4d0"))
+	if battery_percent>=0:
+		draw_rect(Rect2(battery_at-Vector2(9,3)*sc,Vector2(14.0*battery_percent/100.0,6)*sc),Color("#8aadb6"))
+	hud_text("%d%%"%battery_percent if battery_percent>=0 else "—",Vector2(right-14*sc,y),hud_font_size(14,sc),Color("#b6c4d0"),false,40*sc)
+	var items:=[camera_button(),career_button(),telemetry_button()]
+	for i in range(items.size()):
+		var r:Rect2=items[i]
+		broadcast_panel(r,i==2 and telemetry_enabled)
+	var c:=camera_button().get_center()
+	hud_text(["TAKİP","YAYIN","OMUZ"][mode],c-Vector2(6*sc,0),hud_font_size(14,sc),Color.WHITE,true,camera_button().size.x-20*sc)
+	var arrow:=camera_button().end-Vector2(12,17)*sc
+	draw_colored_polygon(PackedVector2Array([arrow+Vector2(-4,-2)*sc,arrow+Vector2(4,-2)*sc,arrow+Vector2(0,4)*sc]),Color("#a3b6c6"))
+	hud_text("ANA MENÜ" if not is_instance_valid(game) or not game.career_match else "KARİYERİM",career_button().get_center()-Vector2(8*sc,0),hud_font_size(14,sc),Color.WHITE,true,career_button().size.x-22*sc)
+	var hamburger:=career_button().end-Vector2(14,17)*sc
+	for j in [-1,0,1]: draw_line(hamburger+Vector2(-5,j*4)*sc,hamburger+Vector2(5,j*4)*sc,Color("#a3b6c6"),1.2,true)
+	hud_text("PERFORMANS",telemetry_button().get_center()-Vector2(8*sc,0),hud_font_size(14,sc),MINT if telemetry_enabled else Color.WHITE,true,telemetry_button().size.x-22*sc)
+	var bolt:=telemetry_button().end-Vector2(14,17)*sc
+	draw_texture_rect(ICONS["DEPAR"],Rect2(bolt-Vector2(7,9)*sc,Vector2(14,18)*sc),false,MINT if telemetry_enabled else Color("#a5b9c8"))
+
+func draw_incoming_toast(mid:Vector2)->void:
+	if not is_instance_valid(game): return
+	var incoming:bool=is_instance_valid(game.intended_receiver) and game.intended_receiver==game.user and float(game.receive_window)>0.0
+	var message:="PAS SANA GELİYOR • "+player_display_name() if incoming else toast_text
+	if message=="" or (not incoming and toast_age>=3.2 and not game.finished): return
+	var sc:=top_scale
+	var extent:=Vector2(286,39)*sc
+	var center:=mid+Vector2(0,94.5+toast_offset)*sc
+	var rect:=Rect2(center-extent*0.5,extent)
+	broadcast_panel(rect)
+	var arrow:=rect.position+Vector2(17,19.5)*sc
+	draw_colored_polygon(PackedVector2Array([arrow+Vector2(-5,-7)*sc,arrow+Vector2(8,0)*sc,arrow+Vector2(-5,7)*sc,arrow+Vector2(-1,0)*sc]),Color("#ffcf63"))
+	hud_text(message.left(48),center+Vector2(9*sc,0),hud_font_size(15,sc),Color("#e1ebf0"),true,rect.size.x-32*sc)
+
+func draw_career_status(mid:Vector2)->void:
+	if not is_instance_valid(game) or not game.career_match: return
+	var minutes:=roundi(float(game.career_stats.seconds)*90/240)
+	var grade:=Career.rating(game.career_stats,game.user.identity.get("role","ST"),signi(game.score[0]-game.score[1])) if game.on_field else 0.0
+	var sc:=top_scale
+	var e:Dictionary=game.career_stats
+	var r:=Rect2(profile_rect().position+Vector2(0,120)*sc,Vector2(235,54)*sc)
+	broadcast_panel(r)
+	var summary:="%d dk • %.1f puan"%[minutes,grade] if game.on_field else "YEDEK • Giriş %d. dk"%roundi(game.sub_at*90/match_seconds())
+	if Career.session.get("kind","")=="trial": summary+=" • Baraj %.2f"%float(Career.club(Career.session.club).get("threshold",6.25))
+	hud_text(summary,r.get_center()-Vector2(0,13*sc),hud_font_size(13,sc),MINT,false,r.size.x-12*sc)
+	if game.on_field:
+		hud_text("PAS %d/%d • Kilit %d • İsabet %d • Ofs %d"%[e.pass_completed,e.pass_attempts,e.key_passes,e.on_target,e.offsides],r.get_center()+Vector2(0,12*sc),hud_font_size(12,sc),Color("#b9cad6"),false,r.size.x-8*sc)
+
 func _draw() -> void:
 	draw_critical_tint()
 	ball_indicator()
-	var mint:=Color("#6df1ca")
-	var navy:=Color("081727df")
 	if piece_active():
 		draw_set_piece()
 	elif not game or not game.career_match or game.on_field:
-		var origin:=stick_origin if stick_id!=-1 else Vector2(inset+122,size.y-safe_bottom-126)
-		draw_circle(origin,78,Color("06182765"))
-		draw_arc(origin,78,0,TAU,52,Color("ffffff85"),2,true)
-		draw_circle(origin+axis*49,30,Color("e1fffaca"))
-		for k in btns:
-			if k=="LOB" and (defensive() or (game and game.carrier!=game.user)): continue
-			var center:Vector2=btns[k]*size
-			var context_action := action_for(k)
-			var active:=fingers.values().has(context_action)
-			var strong:bool=k=="ŞUT"
-			var press_factor:=float(press_visual.get(k,1.0)) if feel_preset=="Akıcı" else (ControlPreferences.press_scale(feel_preset) if active else 1.0)
-			var scale_factor:=button_scale*press_factor
-			var button_size:=Vector2(104,96)*scale_factor if strong else Vector2(94,90)*scale_factor
-			draw_glass(Rect2(center-button_size*0.5,button_size),active,strong)
-			if (strong and shot_finger!=-1) or (k=="ARA PAS" and cross_id!=-1):
-				var cross:bool=k=="ARA PAS"
-				var power:=cross_hold if cross else shot_hold
-				var caption_power:=style if style!="" else ("ORTA" if cross else ("HAVADAN" if shot_hold>=0.4 else "YERDEN"))
-				var color:=power_color(power,gesture_cancelled) if gesture_cancelled or style=="" else technique_color(style,power)
-				label_at("%s • %d%%"%[caption_power,roundi(power*100)],center+Vector2(0,-68*button_scale),16,color)
-				power_strip(Rect2(center+Vector2(-44,-52)*button_scale,Vector2(88,5)*button_scale),power,color)
-				if style=="PLASE" or style=="DIŞ":
-					var curl_color:=technique_color(style,power)
-					power_strip(Rect2(center+Vector2(-44,48)*button_scale,Vector2(88,4)*button_scale),power,curl_color)
-			var caption:String="İSTE" if k=="PAS" and possession=="Takımında" else context_action
-			if k=="ARA PAS" and possession=="Takımında": caption="KOŞU İSTE"
-			if strong and is_instance_valid(game) and game.has_method("can_request_header") and game.can_request_header(game.user):
-				caption="KAFA"
-			if active and style!="" and context_action in ["ŞUT","ORTA"] and caption!="KAFA": caption=style
-			label_at(caption,center+Vector2(0,23)*scale_factor,roundi((15 if caption.length()>8 else 17)*scale_factor))
-			var icon_name:=caption if ICONS.has(caption) else context_action
-			action_mark(icon_name,center-Vector2(0,10)*scale_factor,Color.WHITE if active else mint,scale_factor)
-	var mid:=Vector2(size.x/2,40+safe_top)
-	draw_broadcast(mid+Vector2(0,banner_offset))
-	panel(camera_button(),navy)
-	label_at(modes[mode]+"   ⇄",camera_button().get_center(),18,mint)
-	panel(career_button(),navy)
-	label_at("Kariyerim" if game and game.career_match else ("Ana Menü" if game and game.experimental_first_touch else "Futbolcum"),career_button().get_center(),16)
-	panel(telemetry_button(),navy)
-	label_at("Performans ✓" if telemetry_enabled else "Performans",telemetry_button().get_center(),15,mint)
+		draw_analog()
+		for key in btns: draw_circle_action(key)
+		draw_defense_pills()
+	var mid:=top_mid()+Vector2(0,banner_offset)*top_scale
+	draw_broadcast(mid)
+	draw_profile_card()
+	draw_runtime_status()
+	draw_incoming_toast(mid)
+	draw_career_status(mid)
 	if telemetry_enabled and not (is_instance_valid(game) and game.finished and device_probe!=null and device_probe.completed):
 		draw_telemetry()
-	panel(Rect2(inset,16+safe_top,189,60),navy)
-	label_at(str(game.user.jersey_number if game else 9)+"   •   "+possession,Vector2(inset+94,37+safe_top),17)
-	draw_rect(Rect2(inset+14,58+safe_top,161,6),Color("#3d5160"))
-	draw_rect(Rect2(inset+14,58+safe_top,161*stamina,6),mint if stamina>0.25 else Color.ORANGE)
-	if game and not game.user.identity.is_empty():
-		var identity:Dictionary=game.user.identity
-		panel(Rect2(inset,82+safe_top,189,32),navy)
-		label_at(str(identity.last).left(13)+" • "+str(identity.role),Vector2(inset+94,98+safe_top),16)
-	if game and game.career_match:
-		var minutes:=roundi(float(game.career_stats.seconds)*90/240)
-		var grade:=0.0
-		if game.on_field:
-			grade=Career.rating(game.career_stats,game.user.identity.get("role","ST"),signi(game.score[0]-game.score[1]))
-		var summary:="%d dk • %.1f puan" % [minutes,grade]
-		if Career.session.get("kind","")=="trial":
-			summary+=" • Baraj %.2f" % float(Career.club(Career.session.club).get("threshold",6.25))
-		if game.on_field:
-			var e:Dictionary=game.career_stats
-			panel(Rect2(inset,120+safe_top,189,58),navy)
-			label_at("Pas %d/%d • Kilit %d" % [e.pass_completed,e.pass_attempts,e.key_passes],Vector2(inset+94,137+safe_top),14)
-			label_at("İsabet %d • Kayıp %d • Ofs %d" % [e.on_target,e.losses,e.offsides],Vector2(inset+94,160+safe_top),13)
-		label_at(summary if game.on_field else "YEDEK • Oyuna giriş %d. dk" % roundi(game.sub_at*90/match_seconds()),mid+Vector2(0,31),14,mint)
-	if toast_text!="" and (toast_age<3.2 or (is_instance_valid(game) and game.finished)):
-		var at:=mid+Vector2(0,59+toast_offset)
-		panel(Rect2(at-Vector2(186,19),Vector2(372,38)),navy)
-		draw_rect(Rect2(at-Vector2(186,19),Vector2(4,38)),mint)
-		label_at(toast_text.left(44),at,17)
-	if game and not piece_active():
-		radar()
-	if not piece_active():
-		draw_shot_summary(mid)
+	if game and not piece_active(): radar()
+	if not piece_active(): draw_shot_summary(mid)
 	if telemetry_enabled and is_instance_valid(game) and game.finished and device_probe!=null and device_probe.completed:
 		draw_device_match_summary()
 
@@ -808,28 +1112,63 @@ func technique_color(technique:String,power:float) -> Color:
 		"YÜKSEK","AŞIRT": return Color("#facc15")
 	return power_color(power)
 
+func score_poly(origin:Vector2,points:Array,color:Color)->void:
+	var polygon:=PackedVector2Array()
+	for point in points: polygon.append(origin+Vector2(point)*top_scale)
+	draw_colored_polygon(polygon,color)
+
 func draw_broadcast(mid:Vector2) -> void:
-	if not game:
-		panel(Rect2(mid-Vector2(194,24),Vector2(388,48)),Color("#081727ed"))
-		label_at(hud,mid,18)
-		return
-	var minutes:=clampi(roundi(game.clock*90/match_seconds()*60),0,5400)
+	var sc:=top_scale
+	var rect:=score_rect(mid)
+	var at:=rect.position
+	broadcast_panel(rect)
 	var home:="MAV"
 	var away:="KIR"
-	if game.career_match:
-		var club:Dictionary=Career.club(str(Career.session.get("club","")))
-		home=str(club.get("short",str(club.get("name","MAV")).left(3).to_upper())).left(7)
-		var opponent:=League.opponent(str(Career.session.get("opponent","")))
-		away=str(Career.session.get("short",opponent.get("short","RAK"))).left(7)
-	var ink:=Color("#081727ed")
-	panel(Rect2(mid-Vector2(194,24),Vector2(388,48)),ink)
-	draw_rect(Rect2(mid-Vector2(194,24),Vector2(5,48)),Color("#54deff"))
-	draw_rect(Rect2(mid+Vector2(189,-24),Vector2(5,48)),Color("#ff7474"))
-	label_at(home,mid-Vector2(140,0),18,Color("#b4efff"))
-	label_at(away,mid+Vector2(140,0),18,Color("#ffd2d2"))
-	label_at("%02d:%02d"%[minutes/60,minutes%60],mid-Vector2(0,12),12,Color("#6df1ca"))
-	var score_ink:=Color("#ffdb7a") if score_flash>0 else Color.WHITE
-	label_at("%d  :  %d"%[game.score[0],game.score[1]],mid+Vector2(0,9),25,score_ink)
+	var elapsed:=0
+	var half_label:="1. YARI"
+	var scores:=[0,0]
+	if is_instance_valid(game):
+		elapsed=clampi(roundi(game.clock*90/match_seconds()*60),0,5400)
+		half_label="2. YARI" if game.half else "1. YARI"
+		scores=game.score
+		if game.career_match:
+			var club:Dictionary=Career.club(str(Career.session.get("club","")))
+			home=str(club.get("short",str(club.get("name","MAV")).left(3).to_upper())).left(7)
+			var opponent:=League.opponent(str(Career.session.get("opponent","")))
+			away=str(Career.session.get("short",opponent.get("short","RAK"))).left(7)
+	# Trapezoidal team plates, dark score slots and centered time strip.
+	score_poly(at,[Vector2(9,1),Vector2(80,1),Vector2(94,54),Vector2(9,54),Vector2(1,47),Vector2(1,8)],Color("#244eae"))
+	score_poly(at,[Vector2(80,1),Vector2(131,1),Vector2(146,54),Vector2(94,54)],Color("#1b315d"))
+	score_poly(at,[Vector2(132,1),Vector2(239,1),Vector2(224,54),Vector2(146,54)],Color("#101c2c"))
+	score_poly(at,[Vector2(239,1),Vector2(291,1),Vector2(277,54),Vector2(224,54)],Color("#682735"))
+	score_poly(at,[Vector2(291,1),Vector2(361,1),Vector2(369,8),Vector2(369,47),Vector2(361,54),Vector2(277,54)],Color("#ac353b"))
+	draw_line(at+Vector2(7,4)*sc,at+Vector2(7,51)*sc,Color("#4d9bff"),5*sc,true)
+	draw_line(at+Vector2(363,4)*sc,at+Vector2(363,51)*sc,Color("#ff6266"),5*sc,true)
+	hud_text(home,at+Vector2(45,27)*sc,hud_font_size(21,sc),Color.WHITE,true,72*sc)
+	hud_text(away,at+Vector2(324,27)*sc,hud_font_size(21,sc),Color.WHITE,true,72*sc)
+	var score_color:=Color("#ffe6a1") if score_flash>0 else Color.WHITE
+	hud_text(str(scores[0]),at+Vector2(109,28)*sc,hud_font_size(34,sc),score_color,true)
+	hud_text(str(scores[1]),at+Vector2(260,28)*sc,hud_font_size(34,sc),score_color,true)
+	hud_text("%02d:%02d"%[elapsed/60,elapsed%60],at+Vector2(185,19)*sc,hud_font_size(23,sc),Color.WHITE,true)
+	hud_text(half_label,at+Vector2(185,41)*sc,hud_font_size(12,sc),Color("#c4d0df"),false)
+	var poss_rect:=Rect2(at+Vector2(99,55)*sc,Vector2(172,29)*sc)
+	broadcast_panel(poss_rect)
+	var shares:=possession_share()
+	var left_text:=home+" —"
+	var right_text:="— "+away
+	var blue_percent:=0
+	if shares.x>=0:
+		blue_percent=roundi(shares.x*100.0)
+		left_text="%s %%%d"%[home,blue_percent]
+		right_text="%%%d %s%s"%[100-blue_percent,away,"*" if hud_possession_start>0.1 else ""]
+	var center:=poss_rect.get_center()
+	hud_text(left_text,center-Vector2(43,2)*sc,hud_font_size(14,sc),Color("#8ab9f6"),true,80*sc)
+	hud_text(right_text,center+Vector2(43,-2)*sc,hud_font_size(14,sc),Color("#f28b8b"),true,80*sc)
+	var bar:=Rect2(poss_rect.position+Vector2(9,23)*sc,Vector2(154,3)*sc)
+	draw_rect(bar,Color("#364659"))
+	if shares.x>=0:
+		draw_rect(Rect2(bar.position,Vector2(bar.size.x*shares.x,bar.size.y)),Color("#5096f5"))
+		draw_rect(Rect2(bar.position+Vector2(bar.size.x*shares.x,0),Vector2(bar.size.x*shares.y,bar.size.y)),Color("#e25a62"))
 
 func draw_glass(rect:Rect2,active:bool,strong:bool=false) -> void:
 	var key:="%s:%s"%[active,strong]

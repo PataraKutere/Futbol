@@ -279,7 +279,7 @@ func run() -> void:
 		hud.mode=mode
 		m.camera_step(0.016)
 		check(m.camera.is_position_in_frustum(m.user.position+Vector3.UP),"camera framing "+str(mode))
-		check(hud.radar_point(Vector3.ZERO)==Vector2(640,502),"radar center "+str(mode))
+		check(hud.radar_point(Vector3.ZERO).is_equal_approx(hud.radar_rect().get_center()),"radar center "+str(mode))
 	check(m.find_children("*","MultiMeshInstance3D",false,false).size()>=4,"pitch batches")
 	var menu=load("res://scripts/entry.gd")
 	check(menu.slot_path(Profile.FILE,1)==Profile.FILE and menu.slot_path(Career.FILE,1)==Career.FILE,"original save paths retained")

@@ -41,8 +41,8 @@ func run() -> void:
 	await process_frame
 	hud.touch(101,button.get_center(),true)
 	check(not hud.telemetry_enabled and hud.frame_ms.is_empty(),"touch toggles off and clears samples")
-	check(hud.camera_button().end.y < hud.career_button().position.y,"camera and career controls separated")
-	check(hud.career_button().end.y < hud.telemetry_button().position.y,"career and performance controls separated")
+	check(hud.camera_button().end.x < hud.career_button().position.x,"camera and career controls separated")
+	check(hud.career_button().end.x < hud.telemetry_button().position.x,"career and performance controls separated")
 	m.queue_free()
 	await process_frame
 	print("VISUAL_QUALITY failures=",fails)

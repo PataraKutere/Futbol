@@ -113,7 +113,7 @@ func run() -> void:
 		m.cooldown=0
 		m.carrier=m.user
 		h.clear_input()
-		h.touch(43,h.btns[action]*h.size,true)
+		h.touch(43,h.btns["ORTA" if action=="LOB" else action]*h.size,true)
 		h.touch(43,Vector2.ZERO,false)
 		check(h.actions.has(action),"touch "+action)
 		m.queue_user_kick(action,Vector3.FORWARD,h.shot_power)

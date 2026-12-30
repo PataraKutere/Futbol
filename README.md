@@ -1,5 +1,10 @@
 # FUTBOL — Sıfırdan Efsaneye
 Android için çevrimdışı 3D futbolcu kariyer simülasyonu.
+## 0.12.27 — Referans yayın HUD ve üç saha atmosferi
+- Futbolcu kartı, gerçek skor/süre/topla oynama, kısa pas bildirimi, anlık uygulama FPS/kare süresi ve işletim sisteminin bildirdiği pil (yoksa —); yatay takip/ana menü/performans, merkez radar, dairesel aksiyonlar, bağlama göre aktif müdahale tuşları, ORTA etiketi (merkezde havadan pas, kanatta gerçek orta). Canlı kontrol, ölçüm ekranı ve kariyer kayıtları korunur.
+- Ortak StyleBoxFlat cam panelleri, ücretsiz Inter OFL MSDF fontları, SVG ikonlar; ağır ekran blur yok. Referansın 16:9 oranı ve telefon 20:9 safe area yerleşimi. Gerçek maç verisi dışında sahte skor/pil/FPS gösterilmez.
+- Gün, gün batımı, gece seçimi ana ekran ve kariyerden; ProceduralSkyMaterial, hafif fog, gün batımı projektör geçişi ve gece soğuk ışığı. Düşük poligonlu uç tribünler mevcut batch ile; çim şeritleri ve fizik aynen. Tercih eski kayıtlarla uyumlu.
+- Yerel 55/55 atmosfer ve 40/40 HUD testleri; CI gerçek 1080p software Vulkan karelerini üç modda kontrol eder. POCO ekranının fiziksel frame/ısı kontrolünün yerine geçmez. Öncelik sırası `docs/roadmap_after_01227.md`.
 ## 0.12.26 — Dar kapsamlı gerçek şut teması düzeltmesi
 - Hızlı merkez şutlarında erken savunmacı kontrolünün yalnızca animasyonlu ayakla fiziksel temas öngörülürse en çok 75 ms ertelenmesi. Gerçek önceki→güncel 3D ayak kesişiminde momentumlu sekme; kesişim yoksa normal kontrol koşullarına dönülür. Kullanıcı, kaleci, pas, kenar blok sistemi ve kayıtlar değişmedi.
 - Beş eşleştirilmiş maçta 9 bekleme, 8 gerçek ayak sekmesi; şut 54→56, pas %67,25→%68,36, kaleci oran vekili %59,38→%64,29; sahipsiz süre %28,36→%30,27. Taç 2→2, korner 4→4, faul 24→23, doğal ofsayt 0→0. Doğal olay hedefi hâlâ açık; sayaçlar değiştirilmedi. Ayrıntı `docs/central_shot_contact_01227.json`.
