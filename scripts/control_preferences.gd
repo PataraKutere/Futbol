@@ -7,6 +7,9 @@ const MAX_PERCENT:=115
 const DEFAULT_PERCENT:=100
 const PRESETS:Array[String]=["Akıcı","Dengeli","Sert"]
 const DEFAULT_PRESET:="Dengeli"
+const ATMOSPHERE_MODES:Array[String]=["day","sunset","night"]
+const ATMOSPHERE_LABELS:Array[String]=["Gündüz","Gün batımı","Gece"]
+const DEFAULT_ATMOSPHERE:="day"
 
 static func get_percent(path:String=FILE)->int:
 	var options:=ConfigFile.new()
@@ -70,3 +73,21 @@ static func set_match_minutes(minutes:int,path:String=FILE)->Error:
 
 static func version_label()->String:
 	return "Sürüm "+str(ProjectSettings.get_setting("application/config/version",""))
+
+
+## Local visual preference, not a career field. Missing/invalid legacy values
+## preserve the former daylight appearance; all existing config keys survive.
+static func get_atmosphere(path:String=FILE) -> String:
+	var options:=ConfigFile.new()
+	if options.load(path)!=OK:
+		return DEFAULT_ATMOSPHERE
+	var candidate:=str(options.get_value("presentation","stadium_atmosphere",DEFAULT_ATMOSPHERE))
+	return candidate if candidate in ATMOSPHERE_MODES else DEFAULT_ATMOSPHERE
+
+static func set_atmosphere(mode:String,path:String=FILE) -> Error:
+	if mode not in ATMOSPHERE_MODES:
+		return ERR_INVALID_PARAMETER
+	var options:=ConfigFile.new()
+	options.load(path)
+	options.set_value("presentation","stadium_atmosphere",mode)
+	return options.save(path)

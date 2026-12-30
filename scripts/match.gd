@@ -15,6 +15,9 @@ const FirstTouch=preload("res://scripts/first_touch_balance.gd")
 const FirstTouchLab=preload("res://scripts/first_touch_lab.gd")
 const MatchDuration=preload("res://scripts/match_duration.gd")
 const ControlPreferences=preload("res://scripts/control_preferences.gd")
+const StadiumAtmosphere=preload("res://scripts/stadium_atmosphere.gd")
+var atmosphere_mode:String="day"
+var stadium_atmosphere:Node3D
 var match_duration_seconds:int=MatchDuration.DEFAULT_SECONDS
 var experimental_first_touch:=false
 const Landing=preload("res://scripts/landing_indicator.gd")
@@ -298,6 +301,30 @@ func pitch() -> void:
 			for j in range(5):
 				box(Vector3(d*48.56,16.4,z_light-1.6+j*0.8),Vector3(0.13,0.8,0.63),Color("#e6e8cd"))
 
+	# Complete the visual bowl behind both goals. Existing seat/color batches
+	# absorb these distant simple boxes; no collision or additional gameplay area.
+	for end in [-1,1]:
+		box(Vector3(0,-0.35,end*61),Vector3(78,0.65,10),Color("#606a70"))
+		for row in range(5):
+			var row_z:float=end*(57.2+row*1.8)
+			var row_y:float=row*0.66
+			box(Vector3(0,row_y,row_z),Vector3(78,0.64,1.8),Color("#606a70"))
+			for block in range(8):
+				for seat in range(8):
+					var seat_x:float=-36.4+block*9.7+seat*0.82
+					var tint:Color=Color("#263f57") if (block+row)%3==0 else Color("#34728d")
+					if (seat+block+row)%19==0:
+						tint=Color("#d7dde0")
+					if not seat_batches.has(tint):
+						seat_batches[tint]=[]
+					# End seats are farther from the broadcast camera: one box
+					# instead of the close-side two-piece individual seating.
+					seat_batches[tint].append(Transform3D(Basis.from_scale(Vector3(0.54,0.31,0.56)),Vector3(seat_x,row_y+0.48,row_z)))
+		box(Vector3(0,6.65,end*61),Vector3(78,0.22,10),Color("#43515c"))
+		box(Vector3(0,4.4,end*66),Vector3(78,4.3,0.25),Color("#273949"))
+		for support in [-36,-18,0,18,36]:
+			box(Vector3(support,3.4,end*65.6),Vector3(0.33,6.8,0.33),Color("#838e98"))
+
 	for tint in seat_batches:
 		var transforms: Array=seat_batches[tint]
 		var batch:=MultiMeshInstance3D.new()
@@ -310,6 +337,7 @@ func pitch() -> void:
 			instances.set_instance_transform(idx,transforms[idx])
 		batch.multimesh=instances
 		batch.material_override=material(tint)
+		stadium_atmosphere.register_stand_material(batch.material_override,tint)
 		batch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(batch)
 
@@ -321,23 +349,10 @@ func _ready() -> void:
 	for team in range(2):
 		attack_width[team]=match_rng.randf_range(0.94,1.06)
 		attack_tempo[team]=match_rng.randf_range(0.95,1.05)
-	var world := WorldEnvironment.new()
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("#96bed0")
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("#e2edff")
-	env.ambient_light_energy = 0.55
-	env.tonemap_mode=Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure=1.14
-	world.environment = env
-	add_child(world)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-56,-32,0)
-	sun.light_energy = 1.1
-	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 55
-	add_child(sun)
+	stadium_atmosphere=StadiumAtmosphere.new()
+	stadium_atmosphere.name="StadiumAtmosphere"
+	add_child(stadium_atmosphere)
+	apply_atmosphere(ControlPreferences.get_atmosphere())
 	pitch()
 	batch_pitch()
 	ball = Football.new()
@@ -2157,6 +2172,8 @@ func finish_shot_contact(result:String)->void:
 		publish_shot_result("post" if shot_post_contact else result)
 
 func update_match_atmosphere()->void:
+	if atmosphere_mode=="sunset" and is_instance_valid(stadium_atmosphere):
+		stadium_atmosphere.advance_sunset(clock/float(maxi(1,match_duration_seconds)))
 	# 200 reference seconds is minute 75 in every selected match length.
 	# Gentle ramp, no extra emitters, camera shake or gameplay impact.
 	var reference_elapsed:=MatchDuration.reference_clock(clock,match_duration_seconds)
@@ -2613,6 +2630,13 @@ func camera_step(dt:float) -> void:
 	camera.fov=lerpf(camera.fov,lens,blend)
 	camera.look_at(focus)
 
+# Presentation only: used by the selected match atmosphere and capture tools.
+func apply_atmosphere(requested:String) -> bool:
+	if not is_instance_valid(stadium_atmosphere) or not stadium_atmosphere.apply_mode(requested):
+		return false
+	atmosphere_mode=requested
+	return true
+
 func batch_pitch() -> void:
 	var groups:={}
 	for child in get_children():
@@ -2641,8 +2665,13 @@ func batch_pitch() -> void:
 			turf.shader=preload("res://turf.gdshader")
 			turf.set_shader_parameter("grass",color)
 			batch.material_override=turf
+		elif color==Color("#e6e8cd"):
+			batch.name="StadiumLampBatch"
+			batch.material_override=stadium_atmosphere.lamp_material
 		else:
 			batch.material_override=material(color)
+			if color in [Color("#606a70"),Color("#43515c"),Color("#273949"),Color("#838e98"),Color("#818b96")]:
+				stadium_atmosphere.register_stand_material(batch.material_override,color)
 		batch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(batch)
 

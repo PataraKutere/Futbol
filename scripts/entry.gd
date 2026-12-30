@@ -123,6 +123,25 @@ func _ready()->void:
 		var result:=ControlPreferences.set_match_minutes(duration_choice.get_item_id(index))
 		status.text="Maç süresi kaydedilemedi." if result!=OK else ""
 	)
+	var atmosphere_row:=HBoxContainer.new()
+	atmosphere_row.add_theme_constant_override("separation",14)
+	list.add_child(atmosphere_row)
+	var atmosphere_label:=Label.new()
+	atmosphere_label.text="Stadyum atmosferi"
+	atmosphere_label.add_theme_font_size_override("font_size",18)
+	atmosphere_row.add_child(atmosphere_label)
+	var atmosphere_choice:=OptionButton.new()
+	atmosphere_choice.name="MatchAtmosphere"
+	atmosphere_choice.custom_minimum_size=Vector2(190,40)
+	atmosphere_choice.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	for atmosphere_label_text in ControlPreferences.ATMOSPHERE_LABELS:
+		atmosphere_choice.add_item(atmosphere_label_text)
+	atmosphere_choice.select(ControlPreferences.ATMOSPHERE_MODES.find(ControlPreferences.get_atmosphere()))
+	atmosphere_row.add_child(atmosphere_choice)
+	atmosphere_choice.item_selected.connect(func(index:int):
+		var result:=ControlPreferences.set_atmosphere(ControlPreferences.ATMOSPHERE_MODES[index])
+		status.text="Stadyum atmosferi kaydedilemedi." if result!=OK else ""
+	)
 	var laboratory:=Button.new()
 	laboratory.name="FirstTouchLab"
 	laboratory.text="İlk Dokunuş Laboratuvarı • Deneysel / Kayıtsız"

@@ -1,5 +1,6 @@
 extends Control
 const SceneLoading=preload("res://scripts/scene_loading.gd")
+const ControlPreferences=preload("res://scripts/control_preferences.gd")
 
 const Career=preload("res://scripts/career.gd")
 const League=preload("res://scripts/league.gd")
@@ -105,6 +106,26 @@ func render() -> void:
 	var row:=HBoxContainer.new()
 	row.add_theme_constant_override("separation",14)
 	content.add_child(row)
+	var atmosphere_row:=HBoxContainer.new()
+	atmosphere_row.add_theme_constant_override("separation",14)
+	content.add_child(atmosphere_row)
+	var atmosphere_label:=label(atmosphere_row,"Sonraki maç atmosferi",18,Color("#adc5cd"))
+	atmosphere_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var atmosphere_choice:=OptionButton.new()
+	atmosphere_choice.name="CareerMatchAtmosphere"
+	atmosphere_choice.custom_minimum_size=Vector2(200,42)
+	for atmosphere_label_text in ControlPreferences.ATMOSPHERE_LABELS:
+		atmosphere_choice.add_item(atmosphere_label_text)
+	atmosphere_choice.select(ControlPreferences.ATMOSPHERE_MODES.find(ControlPreferences.get_atmosphere()))
+	atmosphere_row.add_child(atmosphere_choice)
+	atmosphere_choice.item_selected.connect(func(index:int):
+		var result:=ControlPreferences.set_atmosphere(ControlPreferences.ATMOSPHERE_MODES[index])
+		if result!=OK:
+			atmosphere_label.text="Stadyum atmosferi kaydedilemedi."
+			atmosphere_choice.select(ControlPreferences.ATMOSPHERE_MODES.find(ControlPreferences.get_atmosphere()))
+		else:
+			atmosphere_label.text="Sonraki maç atmosferi"
+	)
 	var left:=panel(row,0.85)
 	var middle:=panel(row,1.15)
 	var right:=panel(row,1.0)
