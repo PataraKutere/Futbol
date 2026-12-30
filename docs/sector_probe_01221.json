@@ -1,0 +1,20 @@
+{
+  "actual_players": 22,
+  "device": false,
+  "exact_max_error_m": 9.38837956709904e-07,
+  "grid": "16x10",
+  "grid_query_only": {
+    "checksum": 398263.005646931,
+    "microseconds": 955689
+  },
+  "linear": {
+    "checksum": 398263.005709833,
+    "microseconds": 105696
+  },
+  "note": "Cloud GDScript query microbenchmark. Grid build omitted; actual mobile performance not measured.",
+  "queries": 30000,
+  "squared": {
+    "checksum": 398263.005646931,
+    "microseconds": 69271
+  }
+}

@@ -988,11 +988,21 @@ var saves := 0
 var passes := 0
 
 func clearance(point: Vector3, team: int) -> float:
-	var gap := 20.0
+	# Exact nearest-opponent query; compare squared distances, then compute
+	# the original length once. 22 athletes are cheaper to scan than a grid.
+	# Read live positions (no stale tick cache) and keep the 20m cap.
+	var best_squared:=400.0
+	var nearest:=Vector3.ZERO
+	var found:=false
 	for q in players:
 		if q.team != team:
-			gap = minf(gap,flat(q.position-point).length())
-	return gap
+			var offset:=flat(q.position-point)
+			var squared:=offset.length_squared()
+			if squared<best_squared:
+				best_squared=squared
+				nearest=offset
+				found=true
+	return minf(20.0,nearest.length()) if found else 20.0
 
 # Analytical rolling-ball arrival from the existing launch speed and drag.
 # Candidate selection only: this never changes actual ball rigid-body movement or control reach.

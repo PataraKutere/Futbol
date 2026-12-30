@@ -1,5 +1,10 @@
 # FUTBOL — Sıfırdan Efsaneye
 Android için çevrimdışı 3D futbolcu kariyer simülasyonu.
+## 0.12.22 — Motor: gerçek rakip mesafesi sorgu optimizasyonu
+- En yakın rakibin kareli mesafeleri karşılaştırılıp yalnızca seçilen gerçek mesafe hesaplanır. 20m sınırı, güncel oyuncu pozisyonları ve sonuç birebir korunur; eski konum/karar cache'i yok.
+- 22 gerçek oyuncuyla 30.000 sorgu ölçümünde 197,80 ms → 122,51 ms (bu yalnızca bulut GDScript sorgu mikrotestidir, telefon FPS artışı değildir); 5000 karşılaştırmada sıfır hata, 30.000 toplam sonuç birebir. Önceki 16×10 grid prototipi daha yavaş olduğu için oyuna eklenmedi. Uzak iskelet LOD adayı %27 daha az kemik yazsa bile bulut CPU mikrotestinde yaklaşık %14 daha yavaş kaldı; bu nedenle 60 Hz animasyon korunur.
+- Aynı beş maçta tüm mevcut oyun ölçümleri aynı, 5 sabit maç testi geçti. `docs/engine_01222.json` ve `tests/clearance_performance.gd`.
+- Derinlik/şut blok/ikili mücadele BALANCE adayı rastgele maç eşiklerinde başarısız olduğu için ana sürüme alınmadı; ayrı `balance-candidate-01222` dalında gerçek kaynak ve logları korunuyor.
 ## 0.12.21 — İsteğe bağlı maç süresi ve gerçek olay zinciri
 - Ana menüde 4/6/8 gerçek dakika seçeneği. Varsayılan 4 dakika aynı; oyun saati 90 dakika gösterir. Devam eden kariyer maçı süreyi kilitler, eski kayıtlar dört dakika olarak açılır. Fizik/AI kararları değişmez.
 - Gerçek oyun olaylarından üç saniyelik sınırlı çizgi yaklaşım gözlemi: kabul edilen pas/şut, gerçek kesilme, fiziksel blok/sekme, iç alana geri kontrol, ölçülmüş durma veya çözülmemiş olay. Taç/korner/aut sayaçları yalnızca gerçek sınır kurallarından gelir.

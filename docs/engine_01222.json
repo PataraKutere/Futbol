@@ -1,0 +1,242 @@
+{
+  "baseline_commit": "2e745bbc52e2ab053817a05accbbb2f9c60bcc29",
+  "clearance": {
+    "legacy": {
+      "checksum": 400013.278742235,
+      "microseconds": 197802
+    },
+    "max_error_m": 0.0,
+    "optimized": {
+      "checksum": 400013.278742235,
+      "microseconds": 122506
+    },
+    "physical_phone": false,
+    "queries": 30000,
+    "warning": "Timing is cloud GDScript query-only, not POCO FPS"
+  },
+  "sector_probe": "docs/sector_probe_01221.json",
+  "five_default_matches": [
+    {
+      "seed": 1415,
+      "existing_fields_equal": true,
+      "score": [
+        0,
+        4
+      ],
+      "shots": [
+        2,
+        9
+      ],
+      "passes": [
+        30,
+        22
+      ],
+      "completed_passes": [
+        15,
+        15
+      ],
+      "possession_frames": [
+        4889,
+        5506,
+        4006
+      ],
+      "stoppages": {
+        "Santra": [
+          4,
+          1
+        ],
+        "Serbest vuruş": [
+          1,
+          2
+        ],
+        "Taç": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "seed": 1425,
+      "existing_fields_equal": true,
+      "score": [
+        0,
+        3
+      ],
+      "shots": [
+        5,
+        4
+      ],
+      "passes": [
+        30,
+        27
+      ],
+      "completed_passes": [
+        17,
+        17
+      ],
+      "possession_frames": [
+        5267,
+        5403,
+        3731
+      ],
+      "stoppages": {
+        "Santra": [
+          3,
+          1
+        ],
+        "Serbest vuruş": [
+          3,
+          5
+        ]
+      }
+    },
+    {
+      "seed": 1435,
+      "existing_fields_equal": true,
+      "score": [
+        1,
+        2
+      ],
+      "shots": [
+        5,
+        5
+      ],
+      "passes": [
+        34,
+        24
+      ],
+      "completed_passes": [
+        26,
+        16
+      ],
+      "possession_frames": [
+        5456,
+        4757,
+        4188
+      ],
+      "stoppages": {
+        "Korner": [
+          0,
+          1
+        ],
+        "Santra": [
+          2,
+          2
+        ],
+        "Serbest vuruş": [
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "seed": 1445,
+      "existing_fields_equal": true,
+      "score": [
+        0,
+        2
+      ],
+      "shots": [
+        6,
+        7
+      ],
+      "passes": [
+        37,
+        23
+      ],
+      "completed_passes": [
+        25,
+        18
+      ],
+      "possession_frames": [
+        5319,
+        4907,
+        4175
+      ],
+      "stoppages": {
+        "Aut": [
+          0,
+          1
+        ],
+        "Korner": [
+          1,
+          0
+        ],
+        "Santra": [
+          2,
+          1
+        ],
+        "Serbest vuruş": [
+          2,
+          1
+        ],
+        "Taç": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "seed": 1455,
+      "existing_fields_equal": true,
+      "score": [
+        0,
+        1
+      ],
+      "shots": [
+        5,
+        6
+      ],
+      "passes": [
+        36,
+        21
+      ],
+      "completed_passes": [
+        26,
+        16
+      ],
+      "possession_frames": [
+        5470,
+        4609,
+        4322
+      ],
+      "stoppages": {
+        "Korner": [
+          2,
+          0
+        ],
+        "Santra": [
+          1,
+          1
+        ],
+        "Serbest vuruş": [
+          3,
+          2
+        ]
+      }
+    }
+  ],
+  "all_five_existing_fields_equal": true,
+  "fixed_match_flow": [
+    "MATCH_FLOW frames=5544 clock=90.0166666666628 score=[0, 0] possession_changes=25 max_progress=[34.6041030883789, 41.4096527099609] ownership_frames=[1778, 1955, 1811] kicks=13 ai_passes=18 saves=2 shots=[1, 4] completed_passes=[7, 7] restarts={ \"Serbest vuruş\": 1 }",
+    "MATCH_FLOW frames=5483 clock=90.0166666666628 score=[0, 0] possession_changes=25 max_progress=[34.367618560791, 44.2778816223145] ownership_frames=[2100, 1678, 1705] kicks=13 ai_passes=16 saves=2 shots=[1, 2] completed_passes=[8, 4] restarts={ \"Serbest vuruş\": 1 }",
+    "MATCH_FLOW frames=5805 clock=90.0166666666628 score=[0, 1] possession_changes=27 max_progress=[34.6855812072754, 44.136058807373] ownership_frames=[1143, 2383, 2279] kicks=16 ai_passes=17 saves=2 shots=[3, 2] completed_passes=[6, 9] restarts={ \"Aut\": 1, \"Santra\": 1 }",
+    "MATCH_FLOW frames=5402 clock=90.0166666666628 score=[0, 0] possession_changes=24 max_progress=[40.3445892333984, 42.2883148193359] ownership_frames=[1799, 2005, 1598] kicks=9 ai_passes=19 saves=0 shots=[1, 1] completed_passes=[6, 8] restarts={  }",
+    "MATCH_FLOW frames=5402 clock=90.0166666666628 score=[0, 0] possession_changes=24 max_progress=[34.7066917419434, 44.2299995422363] ownership_frames=[1959, 1885, 1558] kicks=11 ai_passes=17 saves=3 shots=[3, 2] completed_passes=[8, 5] restarts={  }"
+  ],
+  "rejected_balance_candidate": "3c807481b735615f14db0b59474d6be0ec24108e",
+  "physical_device": false,
+  "distant_skeleton_lod_rejected": {
+    "safety_checks": "23/23, exact five replays in first candidate",
+    "bone_write_reduction_approx_pct": 27,
+    "cloud_us_per_tick_disabled": [
+      382.2,
+      385.8
+    ],
+    "cloud_us_per_tick_enabled": [
+      440.1,
+      436.3
+    ],
+    "reason": "Despite fewer bone writes, CPU overhead was about 14 percent slower in isolated 22-athlete benchmark. Not integrated. Full 60Hz animation retained; phone GPU/CPU not measured."
+  }
+}
