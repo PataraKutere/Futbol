@@ -519,7 +519,7 @@ func can_request_header(p:CharacterBody3D) -> bool:
 func resolve_header(p:CharacterBody3D) -> bool:
 	if not p.header_ready() or ball.freeze or carrier!=null or cooldown>0.0:
 		return false
-	var head:Vector3=p.position+p.facing*0.12
+	var head:Vector3=p.position+p.facing*p.header_reach()
 	head.y=p.header_height()
 	# Real contact radius, height and jump phase; missing the ball does nothing.
 	var distance:float=head.distance_to(ball.position)
@@ -618,7 +618,15 @@ func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, cur
 		# The recorded vector is the exact requested impulse velocity after the same
 		# engine speed/spin caps; no guessing from a power-slider percentage.
 		capture_shot(p,d*clampf(strength,Tuning.KICK_MIN_SPEED,Tuning.KICK_MAX_SPEED)+Vector3.UP*loft,curl,shot_style_for(p))
-	p.begin_kick(clampf(strength/Tuning.KICK_MAX_SPEED,0,1),flat(p.position-ball.position).length(),kind,"one_touch_redirect" if redirect else (queued_style if p==user and not queued_action.is_empty() else ""),cross)
+	var pose_style:String=queued_style if p==user and not queued_action.is_empty() else ""
+	if redirect:
+		pose_style="one_touch_redirect"
+	elif kind=="shot" and pose_style in ["","NORMAL"]:
+		var lateral:float=d.dot(p.facing.cross(Vector3.UP))*(1 if p.kick_leg==1 else -1)
+		if strength>=24.0*p.skill("shot"): pose_style="GÜÇ"
+		elif lateral>0.40: pose_style="DIŞ"
+		elif lateral< -0.20: pose_style="PLASE"
+	p.begin_kick(clampf(strength/Tuning.KICK_MAX_SPEED,0,1),flat(p.position-ball.position).length(),kind,pose_style,cross)
 	sounds.play("shot" if kind=="shot" else "pass")
 	if p==user: impact=1.0 if kind=="shot" else 0.42
 	last_touch = p.team
@@ -1702,7 +1710,7 @@ func team_step(dt: float) -> void:
 		if box_target.is_finite():
 			var box_move:=flat(box_target-p.position)
 			if can_request_header(p) and set_piece_runs.should_jump(p,ball):
-				p.begin_header(set_piece_runs.header_direction(p))
+				p.begin_header(set_piece_runs.header_direction(p),ball.position,ball.linear_velocity)
 			p.drive((box_move*1.6).limit_length(),box_move.length()>2.4 and p.stamina>0.28,dt)
 			if resolve_header(p): set_piece_runs.finish_flight()
 			continue
@@ -1838,7 +1846,7 @@ func team_step(dt: float) -> void:
 		if can_request_header(p) and ball.linear_velocity.y<0.0 and ball.position.y>1.75 and ball.position.y<2.85 and (p==intended_receiver or press):
 			var expected:=flat(ball.position+ball.linear_velocity*0.22-p.position)
 			if expected.length()<1.45:
-				p.begin_header(Vector3(0,0,side))
+				p.begin_header(Vector3(0,0,side),ball.position,ball.linear_velocity)
 		p.drive((move*1.6).limit_length(),sprinting,dt)
 		resolve_header(p)
 
@@ -1997,6 +2005,8 @@ func resume_play(dt:float) -> void:
 		camera.look_at(spot+restart_dir*6+Vector3.UP*0.65)
 	var manual:bool=taker==user and not controls.actions.is_empty()
 	if active and piece_engaged:
+		taker.rig.rotation.y=atan2(-direction.x,-direction.z)
+		taker.piece_step(1.0-wait_time/0.12 if piece_fire else 0.0,piece_contact)
 		piece_idle=maxf(0.0,piece_idle-dt)
 		if not piece_fire:
 			return
@@ -2032,6 +2042,12 @@ func resume_play(dt:float) -> void:
 		var initial_velocity:Vector3=flat(plan.aim-spot).normalized()*float(plan.power)+Vector3.UP*float(plan.lift)
 		var flight:=SetPieceTarget.forecast(spot,initial_velocity,float(plan.get("spin",0.0)))
 		set_piece_runs.begin_flight(flight.endpoint,plan.lift)
+	if restart=="Serbest vuruş" and plan.lift>1.0:
+		for defender in players:
+			if defender.team==taker.team or defender.is_keeper: continue
+			var gap:=flat(defender.position-spot)
+			if absf(gap.dot(restart_dir)-9.4)<0.55 and absf(gap.dot(restart_dir.cross(Vector3.UP)))<2.2:
+				defender.wall_time=0.46
 	if active and piece_engaged:
 		taker.technique="GÜÇ" if piece_style=="GÜÇLÜ" else piece_style
 		taker.anim_bridge.technique=taker.technique
@@ -2634,7 +2650,7 @@ func _physics_process(delta: float) -> void:
 			"ŞUT","KURTAR":
 				if can_request_header(user):
 					var heading:=flat(Vector3(0,0,-52.5)-user.position).normalized()
-					user.begin_header(heading)
+					user.begin_header(heading,ball.position,ball.linear_velocity)
 					continue
 				if user.is_keeper and ball.position.y<2.3 and flat(ball.position-user.position).length()<1.6*user.skill("defense") and ball.linear_velocity.z>2.0:
 					if diagnostics_enabled:
@@ -2667,7 +2683,7 @@ func _physics_process(delta: float) -> void:
 					notice_time=1.0
 			"MÜDAHALE","KAY":
 				if action=="MÜDAHALE" and can_request_header(user):
-					user.begin_header(Vector3(axis.x,0,-1))
+					user.begin_header(Vector3(axis.x,0,-1),ball.position,ball.linear_velocity)
 					continue
 				begin_user_tackle(action=="KAY",Vector3(axis.x,0,axis.y))
 				if restart!="":

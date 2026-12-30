@@ -380,6 +380,8 @@ func blocked_kick()->void:
 		anim_bridge.clear()
 
 func clear_tackle() -> void:
+	wall_time=0
+	rig.position.z=0
 	protect_from(null)
 	signal_time=0
 	charge_pose=0.0
@@ -399,19 +401,38 @@ func clear_tackle() -> void:
 	header_resolved=false
 	if not is_keeper: jump_height=0.0
 
-func begin_header(direction:Vector3) -> bool:
+var wall_time:=0.0
+var header_form:="jump_fwd"
+
+func header_arc()->float:
+	return sin(PI*clampf(header_time/HEADER_DURATION,0,1))
+
+func header_reach()->float:
+	if header_form!="dive": return 0.12
+	var angle:=0.4*header_arc()
+	return 1.69*rig.scale.y*sin(angle)+0.12*cos(angle)
+
+func begin_header(direction:Vector3,arrival:Vector3=Vector3.ZERO,incoming:Vector3=Vector3.ZERO) -> bool:
 	if is_keeper or header_lock>0.0 or slide_time>0.0 or stamina<0.12:
 		return false
+	var local_ball:=arrival-position
+	var incoming_flat:=Vector3(incoming.x,0,incoming.z)
+	header_form="jump_fwd"
+	if arrival!=Vector3.ZERO and local_ball.y<1.69*rig.scale.y+0.24 and local_ball.dot(facing)>0.38 and velocity.dot(facing)>1.6:
+		header_form="dive"
+	elif incoming_flat.length()>5 and absf(incoming_flat.normalized().dot(direction.normalized()))<0.58:
+		header_form="glance"
 	header_time=HEADER_DURATION
 	header_lock=0.98
 	header_direction=direction.normalized()
 	header_resolved=false
 	stamina=maxf(0.0,stamina-0.035*stamina_clock_scale)
-	anim_bridge.trigger(AnimBridge.Action.HEADER,HEADER_DURATION,0.8)
+	anim_bridge.trigger(AnimBridge.Action.HEADER,HEADER_DURATION,0.8,signf(incoming_flat.dot(facing.cross(Vector3.UP))),header_form)
 	return true
 
 func header_height() -> float:
-	return position.y+1.69*rig.scale.y+jump_height
+	var arc:=header_arc() if header_form=="dive" else 0.0
+	return position.y+1.69*rig.scale.y*cos(0.4*arc)+jump_height-0.37*arc-0.12*sin(0.4*arc)
 
 func header_ready() -> bool:
 	return header_time>0.0 and not header_resolved and jump_height>0.09
@@ -447,12 +468,24 @@ func begin_feint(direction:Vector3) -> void:
 	elif velocity.length()>5.2: kind="step_over"
 	anim_bridge.trigger(AnimBridge.Action.FEINT,0.24,0.8,1.0 if side>=0 else -1.0,kind)
 
+func piece_step(progress:float,contact:Vector2)->void:
+	var t:=clampf(progress,0,1)
+	var step:=smoothstep(0,0.84,t)
+	rig.position.z=0.42*(1-step)
+	rig.position.y=0.035*sin(t*PI)
+	pose_leg(1-kick_leg,lerpf(0.30,0.05,step),0.065*sin(step*PI))
+	pose_leg(kick_leg,-0.24*sin(PI*t),0.12*sin(PI*t))
+	arms[1-kick_leg].rotation.x=-0.7*step
+	upper_balance=Vector3(-0.12*step,contact.x*0.24*step,contact.y*0.1*step)
+	sync_skin()
+
 func begin_kick(power: float, contact_distance:float=0.70,kind:String="shot",style:String="",cross:bool=false) -> void:
 	var length:=lerpf(0.20,0.28,power) if kind=="pass" else lerpf(0.27,0.42,power)
 	if style=="one_touch_redirect": length=0.19
 	if cross: length=lerpf(0.30,0.38,power)
 	if not anim_bridge.trigger(AnimBridge.Action.PASS if kind=="pass" else AnimBridge.Action.SHOOT,length,power,0.0,style):
 		return
+	rig.position.z=0
 	anim_bridge.cross=cross
 	anim_bridge.contact()
 	technique=style
@@ -602,7 +635,7 @@ func animate(delta: float, pace: float) -> void:
 	if kick_time>0 and anim_bridge.active in [AnimBridge.Action.PASS,AnimBridge.Action.SHOOT]:
 		var t:=anim_bridge.progress()
 		var is_pass:=anim_bridge.active==AnimBridge.Action.PASS
-		rig.rotation.x+=0.035*kick_power*sin(TAU*t)
+		rig.rotation.x=0.035*kick_power*sin(TAU*t)
 		var follow:float=lerpf(0.45,0.83 if is_pass else 1.25,smoothstep(0.0,0.30,t))
 		var blend:=1.0-smoothstep(0.36,1.0,t)
 		if is_pass:
@@ -623,12 +656,17 @@ func animate(delta: float, pace: float) -> void:
 			ankles[kick_leg].rotation.y=angle
 			legs[kick_leg].rotation.z+=angle*0.28
 			arms[1-kick_leg].rotation.z=-turn*0.85
+		elif technique=="AŞIRT":
+			ankles[kick_leg].rotation.x=lerpf(ankles[kick_leg].rotation.x,0.48,blend)
+			knees[kick_leg].rotation.x=-0.68*blend
+			legs[kick_leg].rotation.x=(0.55+0.40*sin(PI*t))*blend
+			upper_balance.x=0.18*blend
 		elif technique=="VOLE":
 			legs[kick_leg].rotation.x=lerpf(legs[kick_leg].rotation.x,1.6,blend)
 			knees[kick_leg].rotation.x=-0.12
 			arms[1-kick_leg].rotation.z=-turn*1.05
 		elif technique in ["GÜÇ","SERT"]:
-			rig.rotation.x-=0.022*blend
+			rig.rotation.x=-0.22*blend
 			legs[kick_leg].rotation.x+=0.31*blend
 		if t<0.30:
 			pose_leg(1-kick_leg,0.04,0)
@@ -652,17 +690,31 @@ func animate(delta: float, pace: float) -> void:
 		var t:=HEADER_DURATION-header_time
 		var arc:=sin(PI*clampf(t/HEADER_DURATION,0.0,1.0))
 		rig.position.y+=jump_height
-		rig.rotation.x-=0.23*arc
+		rig.rotation.x=-0.23*arc
+		if header_form=="dive":
+			rig.rotation.x=-0.4*arc
+			rig.position.y-=0.37*arc
+		elif header_form=="glance":
+			upper_balance.y=anim_bridge.side*0.69*arc
+			upper_balance.z=anim_bridge.side*0.24*arc
 		for j in range(2):
 			legs[j].rotation.x=0.30*arc
 			knees[j].rotation.x=-0.72*arc
 			arms[j].rotation.z=(2*j-1)*0.80*arc
 			arms[j].rotation.x=-0.63*arc
 		if header_resolved:
-			rig.rotation.x+=0.35*arc
+			rig.rotation.x-=0.15*arc
 	elif charge_pose>0.02 and not is_keeper and pace<3.5 and anim_bridge.active==AnimBridge.Action.LOCOMOTION:
 		legs[kick_leg].rotation.x=lerpf(legs[kick_leg].rotation.x,-0.52,charge_pose*0.8)
 		knees[kick_leg].rotation.x=lerpf(knees[kick_leg].rotation.x,-0.55,charge_pose)
+	if wall_time>0:
+		wall_time=maxf(0,wall_time-delta)
+		if anim_bridge.active==AnimBridge.Action.LOCOMOTION:
+			var air:=0.46-wall_time
+			rig.position.y+=maxf(0,4.9*air*(0.46-air))
+			for j in range(2):
+				arms[j].rotation.x=0.48
+				elbows[j].rotation.x=1.15
 	signal_time=maxf(0,signal_time-delta)
 	if anim_bridge.active==AnimBridge.Action.LOCOMOTION and not is_keeper and charge_pose<=0.02:
 		if shield_weight>0:

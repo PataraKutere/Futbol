@@ -85,6 +85,30 @@ func run() -> void:
 	check(p.arms[1].rotation.z>1,"call_short")
 	p.rest_pose()
 	check(p.upper_balance.x< -0.5,"fatigue pose")
+	p.clear_tackle()
+	p.velocity=p.facing*3
+	for form in ["dive","glance","jump_fwd"]:
+		p.header_lock=0
+		var high:=1.75 if form=="dive" else 2.4
+		var incoming:Vector3=p.facing.cross(Vector3.UP)*11 if form=="glance" else -p.facing*9
+		check(p.begin_header(p.facing,p.position+p.facing+Vector3.UP*high,incoming) and p.header_form==form,form)
+		p.header_time=p.HEADER_DURATION*0.5
+		p.animate(0.1,3)
+		check((p.header_reach()>0.5)==(form=="dive"),form+" contact reach")
+		p.clear_tackle()
+	p.piece_step(0,Vector2.ZERO)
+	check(p.rig.position.z>0.4,"run up")
+	p.piece_step(1,Vector2.RIGHT)
+	check(is_zero_approx(p.rig.position.z),"plant before impact")
+	p.begin_kick(0.6,0.7,"shot","AŞIRT")
+	p.animate(0.06,1)
+	check(p.ankles[p.kick_leg].rotation.x>0.3,"chip toe lift")
+	p.clear_tackle()
+	p.wall_time=0.46
+	p.animate(0.23,0)
+	check(p.rig.position.y>0.15,"wall rises")
+	p.animate(0.23,0)
+	check(p.wall_time==0 and p.rig.position.y<0.1,"wall lands")
 	rival.queue_free()
 	p.queue_free()
 	await process_frame
