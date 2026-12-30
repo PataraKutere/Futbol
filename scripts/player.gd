@@ -4,6 +4,7 @@ const THIGH := 0.43
 const SHIN := 0.405
 const ATHLETE_SCENE = preload("res://assets/athlete.glb")
 const AnimBridge=preload("res://scripts/player_anim_bridge.gd")
+const Locomotion=preload("res://scripts/player_locomotion.gd")
 const HIP_Y := 0.89
 static var material_cache: Dictionary = {}
 static var mesh_cache: Dictionary = {}
@@ -59,6 +60,10 @@ var save_height:=1.0
 var dribble_weight:=0.0
 var pelvis_bob:=0.0
 var anim_bridge:=AnimBridge.new()
+var locomotion:=Locomotion.new()
+var upper_balance:=Vector3.ZERO
+var torso_bone:=-1
+var head_bone:=-1
 # Cosmetic moisture only; one per-mesh instance value, never kit/material duplication.
 var match_wear:=0.0
 
@@ -245,6 +250,8 @@ func setup(side: int, start: Vector3, keeper: bool, number: int = 9, custom: Dic
 	athlete=ATHLETE_SCENE.instantiate()
 	rig.add_child(athlete)
 	athlete_skeleton=athlete.find_children("*","Skeleton3D",true,false)[0]
+	torso_bone=athlete_skeleton.find_bone("torso")
+	head_bone=athlete_skeleton.find_bone("head")
 	athlete_mesh=athlete.find_children("*","MeshInstance3D",true,false)[0]
 	for j in athlete_mesh.mesh.get_surface_count():
 		var material_name:String=athlete_mesh.mesh.surface_get_material(j).resource_name
@@ -290,10 +297,19 @@ func sync_skin() -> void:
 	# The imported glTF bones are aligned to the same local axes as the joint control nodes.
 	if not is_instance_valid(athlete_skeleton):
 		return
+	# Upper-body counterrotation on the existing weighted torso. Thighs
+	# compensate its rotation so the stance leg is not dragged by shoulders.
+	# Hip offset still follows the pelvis naturally; there is no second skin.
+	var upper:=Quaternion.from_euler(upper_balance)
+	var compensate:=upper.inverse()
+	if torso_bone>=0: athlete_skeleton.set_bone_pose_rotation(torso_bone,upper)
+	if head_bone>=0:
+		athlete_skeleton.set_bone_pose_rotation(head_bone,Quaternion.from_euler(-upper_balance*0.58))
 	for i in range(2):
 		var rotations:Array[Vector3]=[legs[i].rotation,knees[i].rotation,ankles[i].rotation,arms[i].rotation,elbows[i].rotation,Vector3.ZERO]
 		for j in range(rotations.size()):
-			athlete_skeleton.set_bone_pose_rotation(joint_bones[i*6+j],Quaternion.from_euler(rotations[j]))
+			var pose:=Quaternion.from_euler(rotations[j])
+			athlete_skeleton.set_bone_pose_rotation(joint_bones[i*6+j],compensate*pose if j==0 else pose)
 
 func begin_tackle(direction: Vector3, sliding: bool) -> bool:
 	if tackle_cooldown>0 or slide_time>0 or stamina<0.12:
@@ -323,6 +339,7 @@ func clear_tackle() -> void:
 	rig.position.y=0
 	rig.rotation.x=0
 	anim_bridge.clear()
+	upper_balance=Vector3.ZERO
 	header_time=0.0
 	header_resolved=false
 	if not is_keeper: jump_height=0.0
@@ -348,12 +365,23 @@ func fatigue_acceleration() -> float:
 	return lerpf(0.66,1.0,smoothstep(0.08,0.46,stamina))
 
 func begin_save(lateral:float) -> void:
-	anim_bridge.trigger(AnimBridge.Action.SAVE,0.38,0.8,lateral)
+	if anim_bridge.trigger(AnimBridge.Action.SAVE,0.38,0.8,lateral) and is_keeper:
+		# Physical glove/body contact drives a same-frame reaching arm pose.
+		var local_side:=lateral if team==0 else -lateral
+		var leading:=0 if local_side<0 else 1
+		var high:=smoothstep(0.30,1.7,save_height)
+		arms[leading].rotation.x=lerpf(0.35,1.20,high)
+		arms[leading].rotation.z=(2*leading-1)*1.20
+		elbows[leading].rotation.x=0.25
+		arms[1-leading].rotation.z=(1-2*leading)*0.70
+		sync_skin()
 
 func begin_receive(incoming:Vector3,softness:float) -> void:
 	var speed:=Vector3(incoming.x,0,incoming.z).length()
 	var side:=clampf(incoming.normalized().dot(facing.cross(Vector3.UP)),-1,1)
-	anim_bridge.trigger(AnimBridge.Action.RECEIVE,0.26,clampf(speed/23.0,0.2,1.0)*(1.0-softness*0.3),side)
+	if anim_bridge.trigger(AnimBridge.Action.RECEIVE,0.26,clampf(speed/23.0,0.2,1.0)*(1.0-softness*0.3),side):
+		pose_receive_contact(1.0)
+		sync_skin()
 
 func begin_feint(direction:Vector3) -> void:
 	var side:=direction.dot(facing.cross(Vector3.UP))
@@ -363,9 +391,13 @@ func begin_kick(power: float, contact_distance:float=0.70,kind:String="shot",sty
 	technique=style
 	kick_duration=lerpf(0.20,0.28,power) if kind=="pass" else lerpf(0.27,0.42,power)
 	kick_time=kick_duration
-	anim_bridge.trigger(AnimBridge.Action.PASS if kind=="pass" else AnimBridge.Action.SHOOT,kick_duration,power,0.0,style)
+	var accepted:=anim_bridge.trigger(AnimBridge.Action.PASS if kind=="pass" else AnimBridge.Action.SHOOT,kick_duration,power,0.0,style)
 	kick_power=power
 	kick_contact_distance=clampf(contact_distance,0.35,1.40)
+	if not accepted:
+		# Do not interrupt the higher-priority tackle/save look. The actual
+		# impulse and existing gameplay kick timing have already occurred.
+		return
 	# Same frame as the impulse: support leg planted, striking boot reaches
 	# the low ball, followed by distinct swing-through and recovery.
 	pose_leg(1-kick_leg,0.05,0.0)
@@ -373,17 +405,40 @@ func begin_kick(power: float, contact_distance:float=0.70,kind:String="shot",sty
 	ankles[kick_leg].rotation.x-=0.12
 	arms[1-kick_leg].rotation.x=-0.70
 	arms[kick_leg].rotation.x=0.35
+	elbows[1-kick_leg].rotation.x=0.42
+	upper_balance=Vector3(-0.04,(1-2*kick_leg)*0.10,0.05*(2*kick_leg-1))
 	sync_skin()
 
 # Two-link sagittal leg IK. Feet alternate planted and swing phases.
-func pose_leg(index: int, forward: float, lift: float) -> void:
+func pose_leg(index: int, forward: float, lift: float, lateral:float=0.0) -> void:
 	var down := HIP_Y-0.055-lift+rig.position.y/maxf(0.1,rig.scale.y)
-	var distance := clampf(Vector2(forward,down).length(),0.15,THIGH+SHIN-0.002)
+	# Add lateral foot placement before solving the sagittal chain. Lateral
+	# rotation remains bounded, and the ankle counterrotates onto the grass.
+	var roll:=clampf(atan2(lateral,maxf(down,0.1)),-0.42,0.42)
+	var lifted_down:=Vector2(lateral,down).length()
+	var distance := clampf(Vector2(forward,lifted_down).length(),0.15,THIGH+SHIN-0.002)
 	var bend := acos(clampf((distance*distance-THIGH*THIGH-SHIN*SHIN)/(2*THIGH*SHIN),-1,1))
-	var hip := atan2(forward,down)+acos(clampf((THIGH*THIGH+distance*distance-SHIN*SHIN)/(2*THIGH*distance),-1,1))
+	var hip := atan2(forward,lifted_down)+acos(clampf((THIGH*THIGH+distance*distance-SHIN*SHIN)/(2*THIGH*distance),-1,1))
 	legs[index].rotation.x = hip
 	knees[index].rotation.x = -bend
 	ankles[index].rotation.x = -hip+bend
+	legs[index].rotation.z=roll
+	ankles[index].rotation.z=-roll
+
+func pose_receive_contact(weight:float)->void:
+	# Choose the receiving foot on the actual incoming side. Fast passes
+	# need additional knee flex and arm counterbalance; blend from base gait.
+	var receive_leg:int=0 if anim_bridge.side< -0.12 else (1 if anim_bridge.side>0.12 else kick_leg)
+	var old_hip:Vector3=legs[receive_leg].rotation
+	var old_knee:Vector3=knees[receive_leg].rotation
+	var old_ankle:Vector3=ankles[receive_leg].rotation
+	pose_leg(receive_leg,0.20+0.13*anim_bridge.power,0.045+0.045*anim_bridge.power,anim_bridge.side*0.10)
+	ankles[receive_leg].rotation.y=(1-2*receive_leg)*0.42
+	legs[receive_leg].rotation=old_hip.lerp(legs[receive_leg].rotation,weight)
+	knees[receive_leg].rotation=old_knee.lerp(knees[receive_leg].rotation,weight)
+	ankles[receive_leg].rotation=old_ankle.lerp(ankles[receive_leg].rotation,weight)
+	arms[1-receive_leg].rotation.z=lerpf(arms[1-receive_leg].rotation.z,(2*(1-receive_leg)-1)*0.46,weight)
+	upper_balance.x=lerpf(upper_balance.x,-0.05*anim_bridge.power,weight)
 
 func dribble_offset(heading:Vector3, pace:float) -> Vector3:
 	var run:=clampf(pace/7.4,0,1)
@@ -395,35 +450,47 @@ func dribble_offset(heading:Vector3, pace:float) -> Vector3:
 func animate(delta: float, pace: float) -> void:
 	anim_bridge.update(delta,pace,dribble_weight)
 	gait=move_toward(gait,clampf(pace/3.0,0,1),delta*5.0)
-	var run_blend:=clampf(pace/7.4,0,1)
-	var cycles:=lerpf(0.90,2.65,run_blend)
-	var stance:=lerpf(0.62,0.36,run_blend)
-	# During stance the foot travels backwards relative to the root at the
-	# actual movement speed, rather than a fixed animation played too fast.
-	var stride:=clampf(pace*stance/(2.0*cycles),0.0,0.54)
+	var physics_run:=clampf(pace/7.4,0,1)
+	var cycles:=lerpf(0.90,2.65,physics_run)
+	# Existing ball-touch and feint clock is deliberately bit-for-bit preserved.
 	phase=fposmod(phase+delta*cycles*gait,1.0)
-	if not is_keeper:
-		rig.rotation.z=lerpf(rig.rotation.z,turn_lean+0.026*sin(phase*TAU)*gait,minf(1,delta*8))
-	rig.rotation.x=lerpf(rig.rotation.x,-lerpf(0.015,0.19,run_blend)*gait,minf(1,delta*7))
-	pelvis_bob=lerpf(pelvis_bob,(-0.035-0.035*run_blend+absf(sin(phase*TAU))*0.026)*gait,minf(1,delta*12))
+	var planar:=Vector3(velocity.x,0,velocity.z)
+	var actual_heading:=planar.normalized() if planar.length()>0.08 else facing
+	var local_heading:=Vector2(actual_heading.dot(facing),actual_heading.dot(facing.cross(Vector3.UP)))
+	locomotion.update(delta,pace,local_heading,clampf(-turn_lean/0.18,-1,1),rig.scale.z)
+	var run_blend:=locomotion.run_blend
+	var motion:=locomotion.activity
+	var brake:=locomotion.brake
+	var gait_turn:=locomotion.turn
+	# A little hip lowering keeps planned foot targets within actual leg reach.
+	# Shoulders lean/counter-turn independently; stance legs compensate in sync_skin.
+	var reach_down:=sqrt(maxf(0.01,pow(THIGH+SHIN-0.014,2)-pow(locomotion.half_stride,2)))
+	var drop:=maxf(HIP_Y-0.055-reach_down,lerpf(0.022,0.065,run_blend)*motion)+0.010*motion
+	var bob_target:=(-drop+0.010*absf(sin(locomotion.phase*TAU))*motion-0.042*brake)*rig.scale.y
+	pelvis_bob=lerpf(pelvis_bob,bob_target,Locomotion.response(delta))
 	rig.position.y=pelvis_bob
+	if not is_keeper:
+		rig.rotation.z=lerpf(rig.rotation.z,0.0,Locomotion.response(delta))
+	rig.rotation.x=lerpf(rig.rotation.x,0.0,Locomotion.response(delta))
+	var upper_target:=Vector3(-lerpf(0.025,0.17,run_blend)*motion+0.18*brake,0.15*gait_turn-0.10*sin(locomotion.phase*TAU)*motion,-0.20*gait_turn+0.025*sin(locomotion.phase*TAU)*motion)
+	if is_keeper: upper_target=Vector3.ZERO
+	upper_balance=upper_balance.lerp(upper_target,Locomotion.response(delta))
 	kick_time=maxf(0,kick_time-delta)
 	for j in range(2):
-		var f:=fposmod(phase+float(j)*0.5,1.0)
-		var step:=0.0
-		var lift:=0.0
-		if f<stance:
-			step=1.0-2.0*f/stance
-		else:
-			var t:float=(f-stance)/(1.0-stance)
-			step=lerpf(-1.0,1.0,smoothstep(0,1,t))
-			lift=sin(t*PI)*lerpf(0.075,0.23,run_blend)*gait
-		var tap:=dribble_weight*gait*pow(maxf(0,cos(f*TAU)),4.0)
-		pose_leg(j,step*stride*gait+0.075*tap,lift+0.032*tap)
-		ankles[j].rotation.y=(1-2*j)*tap*0.32
-		legs[j].rotation.z=lerpf(legs[j].rotation.z,turn_lean*0.25,minf(1,delta*10))
-		arms[j].rotation.x=-step*lerpf(0.25,0.92,run_blend)*gait
-		elbows[j].rotation.x=lerpf(0.12,1.12+0.18*step,gait)
+		var foot:=locomotion.foot(j)
+		var swing:=foot.y*lerpf(0.06,0.22,run_blend)*motion
+		# Dribble taps still use the real physical contact phase, not the visual
+		# locomotion phase. The ball solver and hit windows are unchanged.
+		var physical_f:=fposmod(phase+float(j)*0.5,1.0)
+		var tap:=dribble_weight*gait*pow(maxf(0,cos(physical_f*TAU)),4.0)
+		var travel:=foot.x*locomotion.half_stride*motion
+		var forward:=travel*locomotion.direction.x+0.075*tap
+		forward+=0.065*brake*maxf(foot.x,0.0)
+		var lateral:=clampf(travel*locomotion.direction.y,-0.29,0.29)+0.035*gait_turn*motion
+		pose_leg(j,forward,swing+0.032*tap,lateral)
+		ankles[j].rotation.y=(1-2*j)*tap*0.32+0.10*gait_turn*foot.y
+		arms[j].rotation.x=-foot.x*lerpf(0.25,0.92,run_blend)*motion*locomotion.direction.x
+		elbows[j].rotation.x=lerpf(0.12,1.03+0.26*foot.x,motion)
 	if is_keeper:
 		save_time=maxf(0,save_time-delta)
 		var reach:=sin(PI*save_time/0.38)
@@ -440,7 +507,8 @@ func animate(delta: float, pace: float) -> void:
 			elbows[j].rotation.x=lerpf(0.55,0.10,reach)
 	if not is_keeper:
 		for j in range(2):
-			arms[j].rotation.z=lerpf(arms[j].rotation.z,(2*j-1)*0.11,minf(1,delta*12))
+			var spread:=0.11+0.24*brake+0.12*absf(gait_turn)
+			arms[j].rotation.z=lerpf(arms[j].rotation.z,(2*j-1)*spread,Locomotion.response(delta))
 	if slide_time>0:
 		var envelope:=minf(1.0,minf((0.46-slide_time)*16,slide_time*12))
 		rig.rotation.x=lerpf(rig.rotation.x,-1.05*envelope,minf(1,delta*18))
@@ -455,7 +523,7 @@ func animate(delta: float, pace: float) -> void:
 		var reach:=sin(PI*clampf(tackle_time/0.25,0,1))
 		legs[kick_leg].rotation.x=0.62*reach
 		knees[kick_leg].rotation.x=-0.28*reach
-	if kick_time>0:
+	if kick_time>0 and anim_bridge.active in [AnimBridge.Action.PASS,AnimBridge.Action.SHOOT]:
 		var t:=1.0-kick_time/kick_duration
 		var is_pass:=anim_bridge.active==AnimBridge.Action.PASS
 		rig.rotation.x+=0.035*kick_power*sin(TAU*t)
@@ -484,18 +552,13 @@ func animate(delta: float, pace: float) -> void:
 		if t<0.30:
 			pose_leg(1-kick_leg,0.04,0)
 	elif anim_bridge.active==AnimBridge.Action.RECEIVE:
-		var w:=sin(anim_bridge.progress()*PI)*anim_bridge.blend
-		var receive_leg:int=0 if anim_bridge.side< -0.12 else kick_leg
-		pose_leg(receive_leg,0.22+0.18*anim_bridge.power*w,0.06*w)
-		ankles[receive_leg].rotation.y=(1-2*receive_leg)*0.42*w
-		arms[1-receive_leg].rotation.z=(2*(1-receive_leg)-1)*0.32*w
-		rig.rotation.x-=0.06*w
+		pose_receive_contact((1.0-smoothstep(0.0,1.0,anim_bridge.progress()))*anim_bridge.blend)
 	elif anim_bridge.active==AnimBridge.Action.FEINT:
 		var w:=sin(anim_bridge.progress()*PI)
 		rig.rotation.z+=anim_bridge.side*0.19*w
 		legs[kick_leg].rotation.z+=anim_bridge.side*0.25*w
 		arms[1-kick_leg].rotation.z-=anim_bridge.side*0.45*w
-	elif header_time>0.0 and not is_keeper:
+	elif header_time>0.0 and not is_keeper and anim_bridge.active==AnimBridge.Action.HEADER:
 		var t:=HEADER_DURATION-header_time
 		var arc:=sin(PI*clampf(t/HEADER_DURATION,0.0,1.0))
 		rig.position.y+=jump_height
@@ -507,7 +570,7 @@ func animate(delta: float, pace: float) -> void:
 			arms[j].rotation.x=-0.63*arc
 		if header_resolved:
 			rig.rotation.x+=0.35*arc
-	elif charge_pose>0.02 and not is_keeper and pace<3.5:
+	elif charge_pose>0.02 and not is_keeper and pace<3.5 and anim_bridge.active==AnimBridge.Action.LOCOMOTION:
 		legs[kick_leg].rotation.x=lerpf(legs[kick_leg].rotation.x,-0.52,charge_pose*0.8)
 		knees[kick_leg].rotation.x=lerpf(knees[kick_leg].rotation.x,-0.55,charge_pose)
 	sync_skin()

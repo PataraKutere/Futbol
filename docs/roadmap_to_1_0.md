@@ -22,3 +22,9 @@ Temel: 0.12.17, `98bbf764ccf37493942741bd8cc41e3fb517f7c7`. Android ARM64, Godot
 - 0.12.20: mevcut iskeletli futbolcuların velocity–stride ilişkisi, yön değiştirme/frenleme (120–180 ms hedefi), alt/üst gövde ayrımı, fiziksel vuruş anı ve takip hareketi. Gerçek klip olmadığı durumda AnimationTree varmış gibi gösterilmez; mevcut PlayerAnimBridge/iskelet üzerinden doğrulanır.
 - 0.12.21: sabit 60 Hz fizik korunarak uzak AI karar LOD'u, CPU sorgu maliyetleri, animasyon görünürlük/mesafe LOD'u; taktik ve animasyon profilleri ayrı sürümlenir. Spatial grid ancak 22 oyunculu sorgu ölçümünde gerçekten daha hızlıysa kullanılır. MultiMesh çim/tribün/reklam için mevcut batching korunur ve sadece ölçülmüş çizim maliyeti varsa eklenir.
 - Fatigue/press ve ofsayt savunma hattı zamanlaması ayrı BALANCE ölçümüne alınır; otomatik olay veya yapay top hareketi üretilmez.
+
+## 0.12.21+ kullanıcı önceliği: olay zinciri ve maç temposu
+- 4/6/8 gerçek dakikalık isteğe bağlı maç süresi; varsayılan 4 dakika, gösterilen 90 oyun dakikası, eski kayıt uyumu korunur. Olayları hem maç başına hem gerçek aktif dakika başına raporla.
+- Önce çizgi yaklaşma/ihlali teşhisi: son üç gerçek saniyedeki kabul edilen pas/şut, gerçek kesilme, oyunun içeri dönmesi, ölçülmüş durma ve sınır geçişini kayda al. Gözlenmeyen sebebi kesinmiş gibi yazma.
+- Sonraki BALANCE: forvet/kanadın savunma arkası koşusu ve ofsayt anı, ceza yayı ve ceza sahası gerçek şut/blok/sekme döngüsü, omuz/kayma temasında gerçek göreli hız ve gecikme. 90 oyun dakikası için kullanıcı hedef referansı: 18–22 şut, yaklaşık 8 korner, 20 taç, 2–3 ofsayt, 12–18 faul. Bunlar zorlanacak sayaç eşikleri değil, maç süresi ve gerçek davranışla değerlendirilecek uzun vadeli karşılaştırma bantlarıdır.
+- Genel taktik/karar ve savunma hattı geliştirmelerini önce ölçülebilir, sonra ayrı commitlerde uygula. Denge kötüleşirse test adayını ana oyuna taşımadan düzelt.

@@ -1,5 +1,9 @@
 # FUTBOL — Sıfırdan Efsaneye
 Android için çevrimdışı 3D futbolcu kariyer simülasyonu.
+## 0.12.20 — Hız uyumlu iskelet animasyonu
+- Fiziksel hızı ve adım uzunluğunu esas alan bağımsız görsel kadans, duruş/koşu fazı, gerçek ağırlıklı iskelette ayak desteği, yön değişimi ve 150 ms fren geçişi.
+- Bağımsız üst gövde dengesi ve telafi edici uyluk rotasyonu; pas/şut/karşılama/kurtarış fiziksel olayının aynı karede gerçek kemik pozuna yansıması. Mevcut PlayerAnimBridge öncelikleri ve fiziksel oyun fazı aynen korunur.
+- Yeni `tests/animation_locomotion.gd` gerçek iskelette tempo, adım hızı, dönme/frenleme, sonlu kemik dönüşümü, fiziksel vuruş ve temas anını kontrol eder. Fizik/AI ayarı ve kayıtlar değişmez; POCO X6 Pro'da görsel hissiyat ve FPS henüz ölçülmedi.
 ## 0.12.19 — Doğal taç ve korner BALANCE test sürümü
 - Baskı altında gerçekten daha açık ve erişilebilir kanat pası seçimi, uygun derinliğe ulaşan açık orta koridoru, yakın bekten yatay destek ve güvenli kısa çıkış yoksa gerçek uzaklaştırma.
 - Gerçek süpürülen temas geometrisinden glancing savunma bloğu, enerji kaybı ve fiziksel sekme; çizgi geçmeden duran top verilmez. Kalecinin yanal temasında fiziksel açı ve momentum korunur.
