@@ -9,6 +9,7 @@ const Football = preload("res://scripts/football.gd")
 const Tuning=preload("res://scripts/match_tuning.gd")
 const Balance=preload("res://scripts/match_balance.gd")
 const KeeperBalance=preload("res://scripts/keeper_balance.gd")
+const FlowBalance=preload("res://scripts/matchflow_balance.gd")
 const BoundaryBalance=preload("res://scripts/boundary_balance.gd")
 const FirstTouch=preload("res://scripts/first_touch_balance.gd")
 const FirstTouchLab=preload("res://scripts/first_touch_lab.gd")
@@ -57,7 +58,7 @@ var queued_action := ""
 var queued_time := 0.0
 var queued_power := 0.5
 var queued_direction := Vector3.ZERO
-# Cosmetic live-event metadata only; never used by physics, AI or career scoring.
+# Live shot metadata also identifies physical shot-block eligibility; quality never drives physics, AI or career scoring.
 var shot_summary:Dictionary={}
 var active_shot:Dictionary={}
 var shot_serial:=0
@@ -88,7 +89,7 @@ var diagnostic_counts:Dictionary={
 	"offside_flagged_kicks":[0,0],"offside_flagged_players":[0,0],"offside_calls":[0,0],
 	"ai_lane_checks":[0,0],"ai_open_lanes":[0,0],"ai_blocked_lanes":[0,0],"ai_progressive":[0,0],"ai_distribution":[0,0],"ai_fallback":[0,0],
 	"ai_pass_attempts":[0,0],"ai_pass_completed":[0,0],"user_pass_attempts":[0,0],"user_pass_completed":[0,0],
-	"receiver_intended":[0,0],"receiver_other":[0,0],"receiver_intercepted":[0,0],"receiver_self":[0,0],"receiver_timeout":[0,0],"first_touch_clean":[0,0],"first_touch_pressured":[0,0],"first_touch_contested_fast":[0,0],"aerial_receive_frames":0,"wide_outlets":[0,0],"wide_crosses":[0,0],"boundary_clearances":[0,0],"boundary_blocks":[0,0],"keeper_angled_parries":[0,0]
+	"receiver_intended":[0,0],"receiver_other":[0,0],"receiver_intercepted":[0,0],"receiver_self":[0,0],"receiver_timeout":[0,0],"first_touch_clean":[0,0],"first_touch_pressured":[0,0],"first_touch_contested_fast":[0,0],"aerial_receive_frames":0,"wide_outlets":[0,0],"wide_crosses":[0,0],"boundary_clearances":[0,0],"boundary_blocks":[0,0],"keeper_angled_parries":[0,0],"shot_deflections":[0,0],"late_duel_fouls":[0,0],"depth_run_passes":[0,0]
 }
 func diag_inc(key:String,team:int=-1,amount:int=1)->void:
 	if not diagnostics_enabled: return
@@ -704,6 +705,26 @@ func try_boundary_block(delta:float)->bool:
 		return true
 	return false
 
+func try_shot_block(delta:float)->bool:
+	if carrier!=null or active_shot.is_empty() or ball.position.y>FlowBalance.BLOCK_REACH_HEIGHT: return false
+	var v:=ball.linear_velocity
+	for defender in players:
+		if defender.team==int(active_shot.team) or defender.is_keeper or defender.slide_time>0 or flat(defender.position-ball.position).length_squared()>2.0: continue
+		var normal:=FlowBalance.shot_contact(ball.position,v,defender.position,defender.velocity,delta)
+		if normal==Vector3.ZERO: continue
+		var outgoing:=BoundaryBalance.reflected_velocity(v,defender.velocity,normal)
+		if diagnostics_enabled: trace_log().event(clock,"shot_deflection",ball.position,v,defender.team,{"player":defender.jersey_number,"requested_v":BoundaryTrace.v3(outgoing)})
+		ball.strike(flat(outgoing),flat(outgoing).length(),outgoing.y)
+		last_touch=defender.team
+		intended_receiver=null
+		receive_window=0.0
+		pass_awaited=false
+		touch_delay=0.22
+		diag_inc("shot_deflections",defender.team)
+		publish_shot_result("blocked")
+		return true
+	return false
+
 func update_carrier(delta: float) -> void:
 	claim_lock=maxf(0,claim_lock-delta)
 	if check_jam(delta): return
@@ -747,7 +768,7 @@ func update_carrier(delta: float) -> void:
 						break
 	# Only an actual glancing defender contact can change a loose cross/shot
 	# near a boundary; normal possession remains unchanged away from it.
-	if not is_instance_valid(carrier) and try_boundary_block(delta):
+	if not is_instance_valid(carrier) and (try_boundary_block(delta) or try_shot_block(delta)):
 		return
 	if not is_instance_valid(carrier) and ball.position.y<0.48:
 		if absf(ball.position.x)>Balance.EDGE_CONTACT_X and touch_delay<=0.12:
@@ -785,6 +806,9 @@ func update_carrier(delta: float) -> void:
 				var expected:=BoundaryBalance.imminent_contact(ball.position,ball.linear_velocity,p.position,p.velocity)
 				if BoundaryBalance.glancing(expected,flat(ball.linear_velocity-p.velocity)):
 					continue
+			# Leave a genuinely imminent shot/boot intersection to the swept blocker.
+			if not receiver and not active_shot.is_empty() and p.team!=int(active_shot.team) and not p.is_keeper and distance<1.3 and FlowBalance.shot_contact(ball.position,ball.linear_velocity,p.position,p.velocity,0.065,true)!=Vector3.ZERO:
+				continue
 			var reach:float=1.48 if receiver else (1.15 if p==user else 1.10)
 			var max_incoming:float=(27.0 if receiver else 19.0)*p.skill("dribble")
 			if absf(ball.position.x)>30.0 and ball.linear_velocity.x*signf(ball.position.x)>3.5 and incoming>10.5 and distance>0.64:
@@ -1286,6 +1310,8 @@ func try_progressive_pass(p:CharacterBody3D,side:float) -> bool:
 	if receiver!=null and kick(p,aim,pass_speed(flat(aim-ball.position).length(),p.skill("pass")),0.12,0.0,"pass",receiver):
 		passes+=1
 		diag_inc("ai_progressive",p.team)
+		if aim.z*side>offside_line(p.team) and receiver.velocity.z*side>2.0:
+			diag_inc("depth_run_passes",p.team)
 		return true
 	return false
 
@@ -1494,6 +1520,21 @@ func team_step(dt: float) -> void:
 	held_time+=dt
 	var pressers := [nearest(0),nearest(1)]
 	var support: Array[CharacterBody3D]=[null,null]
+	var depth_runner:CharacterBody3D
+	var depth_target:float=-INF
+	if is_instance_valid(carrier):
+		var attack_side:float=-1.0 if carrier.team==0 else 1.0
+		var attack_line:=offside_line(carrier.team)
+		var best_run:float=-INF
+		for runner in players:
+			if runner==user or runner==carrier or runner.team!=carrier.team or runner.is_keeper or absf(runner.home.z)>=12.0: continue
+			var target_depth:=FlowBalance.depth_run_target(runner.position.z*attack_side,attack_line,ball.position.z*attack_side,runner.velocity.z*attack_side,carrier.facing.z*attack_side,held_time,runner.stamina)
+			if not is_finite(target_depth): continue
+			var value:=runner.position.z*attack_side-absf(runner.position.x-ball.position.x)*0.14
+			if value>best_run:
+				best_run=value
+				depth_runner=runner
+				depth_target=target_depth
 	var attack_help:Array[CharacterBody3D]=[]
 	if is_instance_valid(carrier) and clearance(carrier.position,carrier.team)<3.4:
 		# Two nearby angles of support while preserving the shape of the rest.
@@ -1612,6 +1653,8 @@ func team_step(dt: float) -> void:
 				if absf(b.x)>24.0: side_sign=-signf(b.x)
 				target=b+Vector3(side_sign*(6.2 if helper_index==0 else 9.0),0,-side*(3.6 if helper_index==0 else 6.5))
 			target+=support_space(p)
+			if p==depth_runner and not attack_help.has(p):
+				target.z=side*maxf(target.z*side,depth_target)
 		elif press:
 			target=receive_target(p)
 			if is_instance_valid(carrier) and carrier.team!=p.team:
@@ -2366,7 +2409,11 @@ func _physics_process(delta: float) -> void:
 	shot_charge = controls.shot_power
 	if carrier!=null:
 		for q in players:
-			if reckless_rear_contact(q,carrier,ball.position):
+			var late_contact:bool=q.team!=carrier.team and not q.is_keeper and q.slide_time<=0 and claim_lock<=0.0 and held_time>0.35 and FlowBalance.late_duel(q.position,q.velocity,carrier.position,carrier.velocity,carrier.facing,ball.position)
+			if reckless_rear_contact(q,carrier,ball.position) or late_contact:
+				if late_contact:
+					diag_inc("late_duel_fouls",q.team)
+					if diagnostics_enabled: trace_log().event(clock,"late_duel",ball.position,ball.linear_velocity,q.team,{"player":q.jersey_number,"victim":carrier.jersey_number})
 				if career_match and q==user:
 					career_stats.fouls+=1
 				foul(carrier)

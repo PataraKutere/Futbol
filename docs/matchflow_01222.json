@@ -1,0 +1,2499 @@
+{
+  "version": "0.12.22-matchflow-v1",
+  "baseline": "0.12.21 normal gameplay (same as 0.12.19)",
+  "method": "Headless Godot 4.8 60Hz fixed step; same simulated controlled user policy, not human/physical POCO gameplay. Every match completes all 90 football minutes; 4/6 active real minutes plus stoppages.",
+  "seed_ids": {
+    "4min": [
+      1415,
+      1425,
+      1435,
+      1445,
+      1455
+    ],
+    "6min": [
+      1415,
+      1425,
+      1435
+    ]
+  },
+  "baseline_4min": {
+    "n": 5,
+    "shots": 54,
+    "goals": 13,
+    "passes": 284,
+    "completed": 191,
+    "accuracy": 67.25,
+    "keeper_saves": 19,
+    "keeper_proxy": 59.38,
+    "user_pass": 50.0,
+    "ai_pass": 69.92,
+    "loose": 28.36,
+    "corners": 4,
+    "throws": 2,
+    "goalkicks": 1,
+    "fouls": 24,
+    "penalties": 0,
+    "offsides": 0,
+    "blocks": 0,
+    "late_duel_fouls": 0,
+    "depth_run_passes": 0,
+    "offside_flags": 0,
+    "wide_outlets": 32,
+    "wide_crosses": 16,
+    "score": [
+      1,
+      12
+    ]
+  },
+  "candidate_4min": {
+    "n": 5,
+    "shots": 56,
+    "goals": 13,
+    "passes": 275,
+    "completed": 188,
+    "accuracy": 68.36,
+    "keeper_saves": 21,
+    "keeper_proxy": 61.76,
+    "user_pass": 54.55,
+    "ai_pass": 70.25,
+    "loose": 30.91,
+    "corners": 6,
+    "throws": 8,
+    "goalkicks": 2,
+    "fouls": 20,
+    "penalties": 0,
+    "offsides": 0,
+    "blocks": 12,
+    "late_duel_fouls": 3,
+    "depth_run_passes": 0,
+    "offside_flags": 0,
+    "wide_outlets": 29,
+    "wide_crosses": 23,
+    "score": [
+      1,
+      12
+    ]
+  },
+  "baseline_6min": {
+    "n": 3,
+    "shots": 62,
+    "goals": 16,
+    "passes": 251,
+    "completed": 174,
+    "accuracy": 69.32,
+    "keeper_saves": 27,
+    "keeper_proxy": 62.79,
+    "user_pass": 48.48,
+    "ai_pass": 72.48,
+    "loose": 30.67,
+    "corners": 2,
+    "throws": 2,
+    "goalkicks": 1,
+    "fouls": 20,
+    "penalties": 1,
+    "offsides": 0,
+    "blocks": 0,
+    "late_duel_fouls": 0,
+    "depth_run_passes": 0,
+    "offside_flags": 2,
+    "wide_outlets": 22,
+    "wide_crosses": 12,
+    "score": [
+      5,
+      11
+    ]
+  },
+  "candidate_6min": {
+    "n": 3,
+    "shots": 53,
+    "goals": 12,
+    "passes": 259,
+    "completed": 175,
+    "accuracy": 67.57,
+    "keeper_saves": 22,
+    "keeper_proxy": 64.71,
+    "user_pass": 53.12,
+    "ai_pass": 69.6,
+    "loose": 29.69,
+    "corners": 2,
+    "throws": 4,
+    "goalkicks": 1,
+    "fouls": 25,
+    "penalties": 0,
+    "offsides": 0,
+    "blocks": 15,
+    "late_duel_fouls": 5,
+    "depth_run_passes": 1,
+    "offside_flags": 1,
+    "wide_outlets": 22,
+    "wide_crosses": 13,
+    "score": [
+      6,
+      6
+    ]
+  },
+  "rates": {
+    "baseline_4min": {
+      "shots": {
+        "per_match": 10.8,
+        "per_active_minute": 2.7
+      },
+      "goals": {
+        "per_match": 2.6,
+        "per_active_minute": 0.65
+      },
+      "corners": {
+        "per_match": 0.8,
+        "per_active_minute": 0.2
+      },
+      "throws": {
+        "per_match": 0.4,
+        "per_active_minute": 0.1
+      },
+      "goalkicks": {
+        "per_match": 0.2,
+        "per_active_minute": 0.05
+      },
+      "fouls": {
+        "per_match": 4.8,
+        "per_active_minute": 1.2
+      },
+      "penalties": {
+        "per_match": 0.0,
+        "per_active_minute": 0.0
+      },
+      "offsides": {
+        "per_match": 0.0,
+        "per_active_minute": 0.0
+      }
+    },
+    "candidate_4min": {
+      "shots": {
+        "per_match": 11.2,
+        "per_active_minute": 2.8
+      },
+      "goals": {
+        "per_match": 2.6,
+        "per_active_minute": 0.65
+      },
+      "corners": {
+        "per_match": 1.2,
+        "per_active_minute": 0.3
+      },
+      "throws": {
+        "per_match": 1.6,
+        "per_active_minute": 0.4
+      },
+      "goalkicks": {
+        "per_match": 0.4,
+        "per_active_minute": 0.1
+      },
+      "fouls": {
+        "per_match": 4.0,
+        "per_active_minute": 1.0
+      },
+      "penalties": {
+        "per_match": 0.0,
+        "per_active_minute": 0.0
+      },
+      "offsides": {
+        "per_match": 0.0,
+        "per_active_minute": 0.0
+      }
+    },
+    "baseline_6min": {
+      "shots": {
+        "per_match": 20.667,
+        "per_active_minute": 3.444
+      },
+      "goals": {
+        "per_match": 5.333,
+        "per_active_minute": 0.889
+      },
+      "corners": {
+        "per_match": 0.667,
+        "per_active_minute": 0.111
+      },
+      "throws": {
+        "per_match": 0.667,
+        "per_active_minute": 0.111
+      },
+      "goalkicks": {
+        "per_match": 0.333,
+        "per_active_minute": 0.056
+      },
+      "fouls": {
+        "per_match": 6.667,
+        "per_active_minute": 1.111
+      },
+      "penalties": {
+        "per_match": 0.333,
+        "per_active_minute": 0.056
+      },
+      "offsides": {
+        "per_match": 0.0,
+        "per_active_minute": 0.0
+      }
+    },
+    "candidate_6min": {
+      "shots": {
+        "per_match": 17.667,
+        "per_active_minute": 2.944
+      },
+      "goals": {
+        "per_match": 4.0,
+        "per_active_minute": 0.667
+      },
+      "corners": {
+        "per_match": 0.667,
+        "per_active_minute": 0.111
+      },
+      "throws": {
+        "per_match": 1.333,
+        "per_active_minute": 0.222
+      },
+      "goalkicks": {
+        "per_match": 0.333,
+        "per_active_minute": 0.056
+      },
+      "fouls": {
+        "per_match": 8.333,
+        "per_active_minute": 1.389
+      },
+      "penalties": {
+        "per_match": 0.0,
+        "per_active_minute": 0.0
+      },
+      "offsides": {
+        "per_match": 0.0,
+        "per_active_minute": 0.0
+      }
+    }
+  },
+  "gates": [
+    {
+      "seed": "101",
+      "random": false,
+      "sample": "101",
+      "passed": true,
+      "report": "MATCH_FLOW frames=5544 clock=90.0166666666628 score=[0, 0] possession_changes=28 max_progress=[34.6041030883789, 41.4096527099609] ownership_frames=[1652, 2039, 1853] kicks=14 ai_passes=19 saves=3 shots=[2, 4] completed_passes=[8, 8] restarts={ \"Serbest vuruş\": 1 }"
+    },
+    {
+      "seed": "202",
+      "random": false,
+      "sample": "202",
+      "passed": true,
+      "report": "MATCH_FLOW frames=5767 clock=90.0166666666628 score=[0, 0] possession_changes=27 max_progress=[35.7925491333008, 43.0718574523926] ownership_frames=[2045, 1560, 2162] kicks=15 ai_passes=15 saves=3 shots=[1, 3] completed_passes=[9, 4] restarts={ \"Serbest vuruş\": 3 }"
+    },
+    {
+      "seed": "303",
+      "random": false,
+      "sample": "303",
+      "passed": true,
+      "report": "MATCH_FLOW frames=6048 clock=90.0166666666628 score=[0, 1] possession_changes=27 max_progress=[49.7865867614746, 44.136058807373] ownership_frames=[1086, 2349, 2613] kicks=18 ai_passes=16 saves=1 shots=[3, 2] completed_passes=[5, 11] restarts={ \"Aut\": 2, \"Santra\": 1, \"Taç\": 1, \"Serbest vuruş\": 1 }"
+    },
+    {
+      "seed": "505",
+      "random": false,
+      "sample": "505",
+      "passed": true,
+      "report": "MATCH_FLOW frames=5787 clock=90.0166666666628 score=[0, 0] possession_changes=24 max_progress=[40.3445892333984, 49.9589385986328] ownership_frames=[1814, 1681, 2292] kicks=14 ai_passes=16 saves=0 shots=[2, 1] completed_passes=[9, 7] restarts={ \"Korner\": 1, \"Taç\": 2, \"Serbest vuruş\": 1 }"
+    },
+    {
+      "seed": "808",
+      "random": false,
+      "sample": "808",
+      "passed": true,
+      "report": "MATCH_FLOW frames=5947 clock=90.0166666666628 score=[0, 1] possession_changes=25 max_progress=[26.3838272094727, 44.2299995422363] ownership_frames=[1655, 2309, 1983] kicks=10 ai_passes=18 saves=0 shots=[0, 2] completed_passes=[6, 5] restarts={ \"Serbest vuruş\": 2, \"Santra\": 1 }"
+    },
+    {
+      "seed": null,
+      "random": true,
+      "sample": "a",
+      "passed": true,
+      "report": "MATCH_FLOW frames=6190 clock=90.0166666666628 score=[0, 1] possession_changes=25 max_progress=[48.7677574157715, 47.8272285461426] ownership_frames=[1648, 2041, 2501] kicks=14 ai_passes=18 saves=1 shots=[1, 2] completed_passes=[7, 10] restarts={ \"Taç\": 1, \"Penaltı\": 1, \"Korner\": 1, \"Aut\": 1, \"Serbest vuruş\": 1, \"Santra\": 1 }"
+    },
+    {
+      "seed": null,
+      "random": true,
+      "sample": "b",
+      "passed": false,
+      "report": "MATCH_FLOW frames=5544 clock=90.0166666666628 score=[0, 0] possession_changes=25 max_progress=[39.8776016235352, 39.0963706970215] ownership_frames=[1740, 2293, 1511] kicks=11 ai_passes=20 saves=1 shots=[0, 1] completed_passes=[7, 5] restarts={ \"Serbest vuruş\": 1 }"
+    },
+    {
+      "seed": null,
+      "random": true,
+      "sample": "c",
+      "passed": true,
+      "report": "MATCH_FLOW frames=5886 clock=90.0166666666628 score=[0, 1] possession_changes=26 max_progress=[43.9294548034668, 47.1746444702148] ownership_frames=[1369, 2067, 2450] kicks=16 ai_passes=16 saves=1 shots=[2, 4] completed_passes=[7, 10] restarts={ \"Santra\": 1, \"Korner\": 1, \"Taç\": 1 }"
+    },
+    {
+      "seed": null,
+      "random": true,
+      "sample": "d",
+      "passed": true,
+      "report": "MATCH_FLOW frames=5564 clock=90.0166666666628 score=[0, 0] possession_changes=24 max_progress=[43.9767608642578, 43.5564727783203] ownership_frames=[1854, 1850, 1860] kicks=14 ai_passes=14 saves=2 shots=[2, 2] completed_passes=[6, 6] restarts={ \"Serbest vuruş\": 1, \"Taç\": 1 }"
+    },
+    {
+      "seed": null,
+      "random": true,
+      "sample": "e",
+      "passed": true,
+      "report": "MATCH_FLOW frames=5645 clock=90.0166666666628 score=[0, 0] possession_changes=24 max_progress=[38.7843322753906, 46.072811126709] ownership_frames=[1344, 1860, 2441] kicks=16 ai_passes=16 saves=3 shots=[2, 4] completed_passes=[7, 8] restarts={ \"Aut\": 2, \"Serbest vuruş\": 1 }"
+    },
+    {
+      "seed": null,
+      "random": true,
+      "sample": "f",
+      "passed": false,
+      "report": "MATCH_FLOW frames=5402 clock=90.0166666666628 score=[0, 0] possession_changes=21 max_progress=[46.2247467041016, 41.8512687683105] ownership_frames=[2071, 1757, 1574] kicks=9 ai_passes=18 saves=0 shots=[0, 1] completed_passes=[7, 6] restarts={  }"
+    }
+  ],
+  "focused_tests": {
+    "matchflow_balance": "18/18",
+    "boundary_balance": "14/14 V1",
+    "match_duration": "30/30 V1",
+    "tuning_lock": "33/33 V1",
+    "match_presentation": "passed V1"
+  },
+  "raw_candidate": {
+    "4min": [
+      {
+        "clock": 240.000000000083,
+        "complete": true,
+        "completed_passes": [
+          16,
+          20
+        ],
+        "diagnostics": {
+          "aerial_receive_frames": 0,
+          "ai_blocked_lanes": [
+            40,
+            164
+          ],
+          "ai_distribution": [
+            8,
+            13
+          ],
+          "ai_fallback": [
+            0,
+            0
+          ],
+          "ai_lane_checks": [
+            74,
+            230
+          ],
+          "ai_open_lanes": [
+            34,
+            66
+          ],
+          "ai_pass_attempts": [
+            18,
+            25
+          ],
+          "ai_pass_completed": [
+            14,
+            20
+          ],
+          "ai_progressive": [
+            1,
+            1
+          ],
+          "boundary_blocks": [
+            1,
+            1
+          ],
+          "boundary_clearances": [
+            0,
+            0
+          ],
+          "corner_awarded": [
+            0,
+            0
+          ],
+          "depth_run_passes": [
+            0,
+            0
+          ],
+          "first_touch_clean": [
+            0,
+            0
+          ],
+          "first_touch_contested_fast": [
+            0,
+            0
+          ],
+          "first_touch_pressured": [
+            0,
+            0
+          ],
+          "goal_kick_awarded": [
+            0,
+            1
+          ],
+          "goal_line_cross": [
+            1,
+            2
+          ],
+          "goals": [
+            0,
+            2
+          ],
+          "keeper_angled_parries": [
+            0,
+            0
+          ],
+          "keeper_attempts": [
+            4,
+            1
+          ],
+          "keeper_collections": [
+            0,
+            0
+          ],
+          "keeper_misses": [
+            1,
+            0
+          ],
+          "keeper_parries": [
+            3,
+            1
+          ],
+          "late_duel_fouls": [
+            1,
+            1
+          ],
+          "min_goal_line_gap": -0.273426055908203,
+          "min_touchline_gap": -0.211826324462891,
+          "near_goal_line_frames": 191,
+          "near_touchline_frames": 160,
+          "offside_calls": [
+            0,
+            0
+          ],
+          "offside_flagged_kicks": [
+            0,
+            0
+          ],
+          "offside_flagged_players": [
+            0,
+            0
+          ],
+          "receiver_intended": [
+            15,
+            20
+          ],
+          "receiver_intercepted": [
+            5,
+            5
+          ],
+          "receiver_other": [
+            1,
+            0
+          ],
+          "receiver_self": [
+            0,
+            0
+          ],
+          "receiver_timeout": [
+            0,
+            0
+          ],
+          "shot_deflections": [
+            0,
+            3
+          ],
+          "throw_awarded": [
+            1,
+            0
+          ],
+          "touchline_cross": [
+            0,
+            1
+          ],
+          "user_pass_attempts": [
+            4,
+            0
+          ],
+          "user_pass_completed": [
+            2,
+            0
+          ],
+          "wide_crosses": [
+            2,
+            2
+          ],
+          "wide_outlets": [
+            4,
+            5
+          ]
+        },
+        "frames": 15734,
+        "keeper_saves": [
+          3,
+          1
+        ],
+        "loose_breakdown": {
+          "after_shot": 840,
+          "intended_pass": 3063,
+          "keeper_clear": 886,
+          "other_loose": 34,
+          "pass_no_intended": 0
+        },
+        "match_duration_seconds": 240,
+        "passes": [
+          22,
+          25
+        ],
+        "possession_frames": [
+          3718,
+          5860,
+          4823
+        ],
+        "receiver_closing_frames": 2882,
+        "receiver_frames": 3063,
+        "receiver_mean_distance": 10.8270532556262,
+        "restart_awarded": {
+          "Aut": [
+            0,
+            1
+          ],
+          "Santra": [
+            2,
+            1
+          ],
+          "Serbest vuruş": [
+            2,
+            2
+          ],
+          "Taç": [
+            1,
+            0
+          ]
+        },
+        "score": [
+          0,
+          2
+        ],
+        "shots": [
+          5,
+          9
+        ],
+        "user_active_frames": 14401,
+        "user_distance_m": 1345.82781727752,
+        "user_possession_frames": 101,
+        "user_stamina": 0.609333333333515,
+        "seed": 1415,
+        "boundary_trace_summary": {
+          "active": {},
+          "attempt_counts": {
+            "controlled_back_in": 3,
+            "controlled_before_wide": 9,
+            "crossing": 1,
+            "goal": 0,
+            "intercepted": 4,
+            "shot": 1,
+            "stopped_or_slowed": 0,
+            "unresolved": 2
+          },
+          "dropped_attempts": 0,
+          "dropped_exits": 0,
+          "exit_counts": {
+            "Aut": 1,
+            "GOL": 2,
+            "Korner": 0,
+            "Taç": 1
+          },
+          "limits": {
+            "attempt_records": 24,
+            "exit_records": 24,
+            "trail": 40
+          },
+          "sample_period_s": 0.25,
+          "schema": 1,
+          "time_unit": "active_play_sim_seconds",
+          "window_s": 3.0
+        }
+      },
+      {
+        "clock": 240.000000000083,
+        "complete": true,
+        "completed_passes": [
+          13,
+          21
+        ],
+        "diagnostics": {
+          "aerial_receive_frames": 0,
+          "ai_blocked_lanes": [
+            79,
+            350
+          ],
+          "ai_distribution": [
+            17,
+            12
+          ],
+          "ai_fallback": [
+            1,
+            0
+          ],
+          "ai_lane_checks": [
+            153,
+            406
+          ],
+          "ai_open_lanes": [
+            74,
+            56
+          ],
+          "ai_pass_attempts": [
+            21,
+            32
+          ],
+          "ai_pass_completed": [
+            12,
+            21
+          ],
+          "ai_progressive": [
+            0,
+            5
+          ],
+          "boundary_blocks": [
+            1,
+            0
+          ],
+          "boundary_clearances": [
+            0,
+            1
+          ],
+          "corner_awarded": [
+            0,
+            1
+          ],
+          "depth_run_passes": [
+            0,
+            0
+          ],
+          "first_touch_clean": [
+            0,
+            0
+          ],
+          "first_touch_contested_fast": [
+            0,
+            0
+          ],
+          "first_touch_pressured": [
+            0,
+            0
+          ],
+          "goal_kick_awarded": [
+            0,
+            0
+          ],
+          "goal_line_cross": [
+            1,
+            3
+          ],
+          "goals": [
+            0,
+            3
+          ],
+          "keeper_angled_parries": [
+            0,
+            0
+          ],
+          "keeper_attempts": [
+            4,
+            0
+          ],
+          "keeper_collections": [
+            0,
+            0
+          ],
+          "keeper_misses": [
+            0,
+            0
+          ],
+          "keeper_parries": [
+            4,
+            0
+          ],
+          "late_duel_fouls": [
+            0,
+            0
+          ],
+          "min_goal_line_gap": -0.301349639892578,
+          "min_touchline_gap": -0.172122955322266,
+          "near_goal_line_frames": 232,
+          "near_touchline_frames": 274,
+          "offside_calls": [
+            0,
+            0
+          ],
+          "offside_flagged_kicks": [
+            0,
+            0
+          ],
+          "offside_flagged_players": [
+            0,
+            0
+          ],
+          "receiver_intended": [
+            12,
+            20
+          ],
+          "receiver_intercepted": [
+            15,
+            7
+          ],
+          "receiver_other": [
+            1,
+            1
+          ],
+          "receiver_self": [
+            0,
+            0
+          ],
+          "receiver_timeout": [
+            0,
+            0
+          ],
+          "shot_deflections": [
+            1,
+            1
+          ],
+          "throw_awarded": [
+            1,
+            1
+          ],
+          "touchline_cross": [
+            1,
+            1
+          ],
+          "user_pass_attempts": [
+            7,
+            0
+          ],
+          "user_pass_completed": [
+            1,
+            0
+          ],
+          "wide_crosses": [
+            1,
+            3
+          ],
+          "wide_outlets": [
+            1,
+            3
+          ]
+        },
+        "frames": 16238,
+        "keeper_saves": [
+          4,
+          0
+        ],
+        "loose_breakdown": {
+          "after_shot": 662,
+          "intended_pass": 3398,
+          "keeper_clear": 243,
+          "other_loose": 40,
+          "pass_no_intended": 0
+        },
+        "match_duration_seconds": 240,
+        "passes": [
+          28,
+          32
+        ],
+        "possession_frames": [
+          4262,
+          5796,
+          4343
+        ],
+        "receiver_closing_frames": 3236,
+        "receiver_frames": 3398,
+        "receiver_mean_distance": 11.501448602041,
+        "restart_awarded": {
+          "Korner": [
+            0,
+            1
+          ],
+          "Santra": [
+            3,
+            1
+          ],
+          "Serbest vuruş": [
+            1,
+            5
+          ],
+          "Taç": [
+            1,
+            1
+          ]
+        },
+        "score": [
+          0,
+          3
+        ],
+        "shots": [
+          2,
+          8
+        ],
+        "user_active_frames": 14401,
+        "user_distance_m": 1319.9014494539,
+        "user_possession_frames": 109,
+        "user_stamina": 0.976166666666667,
+        "seed": 1425,
+        "boundary_trace_summary": {
+          "active": {},
+          "attempt_counts": {
+            "controlled_back_in": 1,
+            "controlled_before_wide": 10,
+            "crossing": 3,
+            "goal": 0,
+            "intercepted": 9,
+            "shot": 1,
+            "stopped_or_slowed": 0,
+            "unresolved": 3
+          },
+          "dropped_attempts": 3,
+          "dropped_exits": 0,
+          "exit_counts": {
+            "Aut": 0,
+            "GOL": 3,
+            "Korner": 1,
+            "Taç": 2
+          },
+          "limits": {
+            "attempt_records": 24,
+            "exit_records": 24,
+            "trail": 40
+          },
+          "sample_period_s": 0.25,
+          "schema": 1,
+          "time_unit": "active_play_sim_seconds",
+          "window_s": 3.0
+        }
+      },
+      {
+        "clock": 240.000000000083,
+        "complete": true,
+        "completed_passes": [
+          18,
+          15
+        ],
+        "diagnostics": {
+          "aerial_receive_frames": 0,
+          "ai_blocked_lanes": [
+            93,
+            79
+          ],
+          "ai_distribution": [
+            13,
+            12
+          ],
+          "ai_fallback": [
+            0,
+            0
+          ],
+          "ai_lane_checks": [
+            138,
+            147
+          ],
+          "ai_open_lanes": [
+            45,
+            68
+          ],
+          "ai_pass_attempts": [
+            22,
+            27
+          ],
+          "ai_pass_completed": [
+            14,
+            15
+          ],
+          "ai_progressive": [
+            0,
+            1
+          ],
+          "boundary_blocks": [
+            2,
+            2
+          ],
+          "boundary_clearances": [
+            0,
+            1
+          ],
+          "corner_awarded": [
+            0,
+            2
+          ],
+          "depth_run_passes": [
+            0,
+            0
+          ],
+          "first_touch_clean": [
+            0,
+            0
+          ],
+          "first_touch_contested_fast": [
+            0,
+            0
+          ],
+          "first_touch_pressured": [
+            0,
+            0
+          ],
+          "goal_kick_awarded": [
+            0,
+            0
+          ],
+          "goal_line_cross": [
+            2,
+            3
+          ],
+          "goals": [
+            0,
+            3
+          ],
+          "keeper_angled_parries": [
+            0,
+            0
+          ],
+          "keeper_attempts": [
+            2,
+            2
+          ],
+          "keeper_collections": [
+            0,
+            0
+          ],
+          "keeper_misses": [
+            0,
+            0
+          ],
+          "keeper_parries": [
+            2,
+            2
+          ],
+          "late_duel_fouls": [
+            0,
+            0
+          ],
+          "min_goal_line_gap": -0.238578796386719,
+          "min_touchline_gap": -0.205524444580078,
+          "near_goal_line_frames": 327,
+          "near_touchline_frames": 672,
+          "offside_calls": [
+            0,
+            0
+          ],
+          "offside_flagged_kicks": [
+            0,
+            0
+          ],
+          "offside_flagged_players": [
+            0,
+            0
+          ],
+          "receiver_intended": [
+            15,
+            15
+          ],
+          "receiver_intercepted": [
+            10,
+            9
+          ],
+          "receiver_other": [
+            3,
+            0
+          ],
+          "receiver_self": [
+            0,
+            0
+          ],
+          "receiver_timeout": [
+            0,
+            0
+          ],
+          "shot_deflections": [
+            2,
+            1
+          ],
+          "throw_awarded": [
+            2,
+            1
+          ],
+          "touchline_cross": [
+            1,
+            2
+          ],
+          "user_pass_attempts": [
+            8,
+            0
+          ],
+          "user_pass_completed": [
+            4,
+            0
+          ],
+          "wide_crosses": [
+            4,
+            3
+          ],
+          "wide_outlets": [
+            3,
+            3
+          ]
+        },
+        "frames": 16096,
+        "keeper_saves": [
+          2,
+          2
+        ],
+        "loose_breakdown": {
+          "after_shot": 756,
+          "intended_pass": 3036,
+          "keeper_clear": 464,
+          "other_loose": 211,
+          "pass_no_intended": 0
+        },
+        "match_duration_seconds": 240,
+        "passes": [
+          30,
+          27
+        ],
+        "possession_frames": [
+          4701,
+          5233,
+          4467
+        ],
+        "receiver_closing_frames": 2773,
+        "receiver_frames": 3036,
+        "receiver_mean_distance": 11.0226295943665,
+        "restart_awarded": {
+          "Korner": [
+            0,
+            2
+          ],
+          "Santra": [
+            3,
+            1
+          ],
+          "Serbest vuruş": [
+            0,
+            3
+          ],
+          "Taç": [
+            2,
+            1
+          ]
+        },
+        "score": [
+          0,
+          3
+        ],
+        "shots": [
+          3,
+          7
+        ],
+        "user_active_frames": 14401,
+        "user_distance_m": 1330.61836583086,
+        "user_possession_frames": 100,
+        "user_stamina": 0.380250000000015,
+        "seed": 1435,
+        "boundary_trace_summary": {
+          "active": {},
+          "attempt_counts": {
+            "controlled_back_in": 1,
+            "controlled_before_wide": 8,
+            "crossing": 5,
+            "goal": 0,
+            "intercepted": 8,
+            "shot": 2,
+            "stopped_or_slowed": 0,
+            "unresolved": 2
+          },
+          "dropped_attempts": 2,
+          "dropped_exits": 0,
+          "exit_counts": {
+            "Aut": 0,
+            "GOL": 3,
+            "Korner": 2,
+            "Taç": 3
+          },
+          "limits": {
+            "attempt_records": 24,
+            "exit_records": 24,
+            "trail": 40
+          },
+          "sample_period_s": 0.25,
+          "schema": 1,
+          "time_unit": "active_play_sim_seconds",
+          "window_s": 3.0
+        }
+      },
+      {
+        "clock": 240.000000000083,
+        "complete": true,
+        "completed_passes": [
+          20,
+          20
+        ],
+        "diagnostics": {
+          "aerial_receive_frames": 0,
+          "ai_blocked_lanes": [
+            117,
+            179
+          ],
+          "ai_distribution": [
+            16,
+            11
+          ],
+          "ai_fallback": [
+            0,
+            0
+          ],
+          "ai_lane_checks": [
+            193,
+            239
+          ],
+          "ai_open_lanes": [
+            76,
+            60
+          ],
+          "ai_pass_attempts": [
+            24,
+            22
+          ],
+          "ai_pass_completed": [
+            17,
+            20
+          ],
+          "ai_progressive": [
+            2,
+            3
+          ],
+          "boundary_blocks": [
+            0,
+            1
+          ],
+          "boundary_clearances": [
+            0,
+            1
+          ],
+          "corner_awarded": [
+            1,
+            0
+          ],
+          "depth_run_passes": [
+            0,
+            0
+          ],
+          "first_touch_clean": [
+            0,
+            0
+          ],
+          "first_touch_contested_fast": [
+            0,
+            0
+          ],
+          "first_touch_pressured": [
+            0,
+            0
+          ],
+          "goal_kick_awarded": [
+            0,
+            1
+          ],
+          "goal_line_cross": [
+            2,
+            3
+          ],
+          "goals": [
+            1,
+            2
+          ],
+          "keeper_angled_parries": [
+            0,
+            0
+          ],
+          "keeper_attempts": [
+            4,
+            2
+          ],
+          "keeper_collections": [
+            0,
+            0
+          ],
+          "keeper_misses": [
+            0,
+            0
+          ],
+          "keeper_parries": [
+            4,
+            2
+          ],
+          "late_duel_fouls": [
+            0,
+            0
+          ],
+          "min_goal_line_gap": -0.305027008056641,
+          "min_touchline_gap": -0.160858154296875,
+          "near_goal_line_frames": 489,
+          "near_touchline_frames": 281,
+          "offside_calls": [
+            0,
+            0
+          ],
+          "offside_flagged_kicks": [
+            0,
+            0
+          ],
+          "offside_flagged_players": [
+            0,
+            0
+          ],
+          "receiver_intended": [
+            19,
+            20
+          ],
+          "receiver_intercepted": [
+            7,
+            1
+          ],
+          "receiver_other": [
+            1,
+            0
+          ],
+          "receiver_self": [
+            0,
+            0
+          ],
+          "receiver_timeout": [
+            0,
+            0
+          ],
+          "shot_deflections": [
+            1,
+            0
+          ],
+          "throw_awarded": [
+            1,
+            0
+          ],
+          "touchline_cross": [
+            0,
+            1
+          ],
+          "user_pass_attempts": [
+            5,
+            0
+          ],
+          "user_pass_completed": [
+            3,
+            0
+          ],
+          "wide_crosses": [
+            2,
+            1
+          ],
+          "wide_outlets": [
+            2,
+            3
+          ]
+        },
+        "frames": 15894,
+        "keeper_saves": [
+          4,
+          2
+        ],
+        "loose_breakdown": {
+          "after_shot": 732,
+          "intended_pass": 3008,
+          "keeper_clear": 381,
+          "other_loose": 29,
+          "pass_no_intended": 0
+        },
+        "match_duration_seconds": 240,
+        "passes": [
+          29,
+          22
+        ],
+        "possession_frames": [
+          5383,
+          4868,
+          4150
+        ],
+        "receiver_closing_frames": 2865,
+        "receiver_frames": 3008,
+        "receiver_mean_distance": 10.8472580999938,
+        "restart_awarded": {
+          "Aut": [
+            0,
+            1
+          ],
+          "Korner": [
+            1,
+            0
+          ],
+          "Santra": [
+            2,
+            2
+          ],
+          "Serbest vuruş": [
+            1,
+            0
+          ],
+          "Taç": [
+            1,
+            0
+          ]
+        },
+        "score": [
+          1,
+          2
+        ],
+        "shots": [
+          4,
+          8
+        ],
+        "user_active_frames": 14401,
+        "user_distance_m": 1354.48420915329,
+        "user_possession_frames": 110,
+        "user_stamina": 0.565666666666796,
+        "seed": 1445,
+        "boundary_trace_summary": {
+          "active": {},
+          "attempt_counts": {
+            "controlled_back_in": 3,
+            "controlled_before_wide": 8,
+            "crossing": 1,
+            "goal": 0,
+            "intercepted": 4,
+            "shot": 1,
+            "stopped_or_slowed": 0,
+            "unresolved": 2
+          },
+          "dropped_attempts": 0,
+          "dropped_exits": 0,
+          "exit_counts": {
+            "Aut": 1,
+            "GOL": 3,
+            "Korner": 1,
+            "Taç": 1
+          },
+          "limits": {
+            "attempt_records": 24,
+            "exit_records": 24,
+            "trail": 40
+          },
+          "sample_period_s": 0.25,
+          "schema": 1,
+          "time_unit": "active_play_sim_seconds",
+          "window_s": 3.0
+        }
+      },
+      {
+        "clock": 240.000000000083,
+        "complete": true,
+        "completed_passes": [
+          25,
+          20
+        ],
+        "diagnostics": {
+          "aerial_receive_frames": 0,
+          "ai_blocked_lanes": [
+            93,
+            52
+          ],
+          "ai_distribution": [
+            17,
+            12
+          ],
+          "ai_fallback": [
+            0,
+            0
+          ],
+          "ai_lane_checks": [
+            170,
+            110
+          ],
+          "ai_open_lanes": [
+            77,
+            58
+          ],
+          "ai_pass_attempts": [
+            25,
+            26
+          ],
+          "ai_pass_completed": [
+            17,
+            20
+          ],
+          "ai_progressive": [
+            0,
+            2
+          ],
+          "boundary_blocks": [
+            1,
+            1
+          ],
+          "boundary_clearances": [
+            0,
+            0
+          ],
+          "corner_awarded": [
+            2,
+            0
+          ],
+          "depth_run_passes": [
+            0,
+            0
+          ],
+          "first_touch_clean": [
+            0,
+            0
+          ],
+          "first_touch_contested_fast": [
+            0,
+            0
+          ],
+          "first_touch_pressured": [
+            0,
+            0
+          ],
+          "goal_kick_awarded": [
+            0,
+            0
+          ],
+          "goal_line_cross": [
+            0,
+            4
+          ],
+          "goals": [
+            0,
+            2
+          ],
+          "keeper_angled_parries": [
+            0,
+            0
+          ],
+          "keeper_attempts": [
+            2,
+            1
+          ],
+          "keeper_collections": [
+            0,
+            0
+          ],
+          "keeper_misses": [
+            0,
+            0
+          ],
+          "keeper_parries": [
+            2,
+            1
+          ],
+          "late_duel_fouls": [
+            1,
+            0
+          ],
+          "min_goal_line_gap": -0.287754058837891,
+          "min_touchline_gap": -0.140087127685547,
+          "near_goal_line_frames": 403,
+          "near_touchline_frames": 205,
+          "offside_calls": [
+            0,
+            0
+          ],
+          "offside_flagged_kicks": [
+            0,
+            0
+          ],
+          "offside_flagged_players": [
+            0,
+            0
+          ],
+          "receiver_intended": [
+            24,
+            20
+          ],
+          "receiver_intercepted": [
+            8,
+            5
+          ],
+          "receiver_other": [
+            1,
+            0
+          ],
+          "receiver_self": [
+            0,
+            0
+          ],
+          "receiver_timeout": [
+            1,
+            0
+          ],
+          "shot_deflections": [
+            0,
+            3
+          ],
+          "throw_awarded": [
+            0,
+            1
+          ],
+          "touchline_cross": [
+            1,
+            0
+          ],
+          "user_pass_attempts": [
+            9,
+            0
+          ],
+          "user_pass_completed": [
+            8,
+            0
+          ],
+          "wide_crosses": [
+            3,
+            2
+          ],
+          "wide_outlets": [
+            1,
+            4
+          ]
+        },
+        "frames": 16099,
+        "keeper_saves": [
+          2,
+          1
+        ],
+        "loose_breakdown": {
+          "after_shot": 498,
+          "intended_pass": 3670,
+          "keeper_clear": 268,
+          "other_loose": 33,
+          "pass_no_intended": 6
+        },
+        "match_duration_seconds": 240,
+        "passes": [
+          34,
+          26
+        ],
+        "possession_frames": [
+          5285,
+          4641,
+          4475
+        ],
+        "receiver_closing_frames": 3449,
+        "receiver_frames": 3670,
+        "receiver_mean_distance": 10.8001592489746,
+        "restart_awarded": {
+          "Korner": [
+            2,
+            0
+          ],
+          "Santra": [
+            2,
+            1
+          ],
+          "Serbest vuruş": [
+            2,
+            4
+          ],
+          "Taç": [
+            0,
+            1
+          ]
+        },
+        "score": [
+          0,
+          2
+        ],
+        "shots": [
+          6,
+          4
+        ],
+        "user_active_frames": 14401,
+        "user_distance_m": 1322.19446106131,
+        "user_possession_frames": 288,
+        "user_stamina": 0.602250000000108,
+        "seed": 1455,
+        "boundary_trace_summary": {
+          "active": {},
+          "attempt_counts": {
+            "controlled_back_in": 4,
+            "controlled_before_wide": 9,
+            "crossing": 2,
+            "goal": 0,
+            "intercepted": 3,
+            "shot": 1,
+            "stopped_or_slowed": 0,
+            "unresolved": 3
+          },
+          "dropped_attempts": 0,
+          "dropped_exits": 0,
+          "exit_counts": {
+            "Aut": 0,
+            "GOL": 2,
+            "Korner": 2,
+            "Taç": 1
+          },
+          "limits": {
+            "attempt_records": 24,
+            "exit_records": 24,
+            "trail": 40
+          },
+          "sample_period_s": 0.25,
+          "schema": 1,
+          "time_unit": "active_play_sim_seconds",
+          "window_s": 3.0
+        }
+      }
+    ],
+    "6min": [
+      {
+        "clock": 360.000000000001,
+        "complete": true,
+        "completed_passes": [
+          39,
+          23
+        ],
+        "diagnostics": {
+          "aerial_receive_frames": 0,
+          "ai_blocked_lanes": [
+            123,
+            63
+          ],
+          "ai_distribution": [
+            22,
+            18
+          ],
+          "ai_fallback": [
+            0,
+            0
+          ],
+          "ai_lane_checks": [
+            235,
+            164
+          ],
+          "ai_open_lanes": [
+            112,
+            101
+          ],
+          "ai_pass_attempts": [
+            38,
+            31
+          ],
+          "ai_pass_completed": [
+            31,
+            23
+          ],
+          "ai_progressive": [
+            2,
+            2
+          ],
+          "boundary_blocks": [
+            0,
+            1
+          ],
+          "boundary_clearances": [
+            0,
+            0
+          ],
+          "corner_awarded": [
+            0,
+            0
+          ],
+          "depth_run_passes": [
+            0,
+            0
+          ],
+          "first_touch_clean": [
+            0,
+            0
+          ],
+          "first_touch_contested_fast": [
+            0,
+            0
+          ],
+          "first_touch_pressured": [
+            0,
+            0
+          ],
+          "goal_kick_awarded": [
+            0,
+            0
+          ],
+          "goal_line_cross": [
+            3,
+            3
+          ],
+          "goals": [
+            3,
+            3
+          ],
+          "keeper_angled_parries": [
+            0,
+            0
+          ],
+          "keeper_attempts": [
+            7,
+            1
+          ],
+          "keeper_collections": [
+            0,
+            0
+          ],
+          "keeper_misses": [
+            0,
+            0
+          ],
+          "keeper_parries": [
+            7,
+            1
+          ],
+          "late_duel_fouls": [
+            0,
+            2
+          ],
+          "min_goal_line_gap": -0.279388427734375,
+          "min_touchline_gap": -0.290302276611328,
+          "near_goal_line_frames": 586,
+          "near_touchline_frames": 523,
+          "offside_calls": [
+            0,
+            0
+          ],
+          "offside_flagged_kicks": [
+            0,
+            0
+          ],
+          "offside_flagged_players": [
+            0,
+            0
+          ],
+          "receiver_intended": [
+            35,
+            23
+          ],
+          "receiver_intercepted": [
+            12,
+            8
+          ],
+          "receiver_other": [
+            4,
+            0
+          ],
+          "receiver_self": [
+            1,
+            0
+          ],
+          "receiver_timeout": [
+            1,
+            0
+          ],
+          "shot_deflections": [
+            1,
+            4
+          ],
+          "throw_awarded": [
+            1,
+            0
+          ],
+          "touchline_cross": [
+            0,
+            1
+          ],
+          "user_pass_attempts": [
+            15,
+            0
+          ],
+          "user_pass_completed": [
+            8,
+            0
+          ],
+          "wide_crosses": [
+            3,
+            1
+          ],
+          "wide_outlets": [
+            3,
+            3
+          ]
+        },
+        "frames": 24209,
+        "keeper_saves": [
+          7,
+          1
+        ],
+        "loose_breakdown": {
+          "after_shot": 1693,
+          "intended_pass": 4592,
+          "keeper_clear": 264,
+          "other_loose": 20,
+          "pass_no_intended": 24
+        },
+        "match_duration_seconds": 360,
+        "passes": [
+          53,
+          31
+        ],
+        "possession_frames": [
+          8534,
+          6474,
+          6593
+        ],
+        "receiver_closing_frames": 4353,
+        "receiver_frames": 4592,
+        "receiver_mean_distance": 10.8906305627999,
+        "restart_awarded": {
+          "Santra": [
+            3,
+            4
+          ],
+          "Serbest vuruş": [
+            7,
+            3
+          ],
+          "Taç": [
+            1,
+            0
+          ]
+        },
+        "score": [
+          3,
+          3
+        ],
+        "shots": [
+          9,
+          11
+        ],
+        "user_active_frames": 21601,
+        "user_distance_m": 1998.25459544569,
+        "user_possession_frames": 362,
+        "user_stamina": 0.380444444444452,
+        "seed": 1415,
+        "boundary_trace_summary": {
+          "active": {},
+          "attempt_counts": {
+            "controlled_back_in": 2,
+            "controlled_before_wide": 15,
+            "crossing": 1,
+            "goal": 0,
+            "intercepted": 5,
+            "shot": 0,
+            "stopped_or_slowed": 0,
+            "unresolved": 2
+          },
+          "dropped_attempts": 1,
+          "dropped_exits": 0,
+          "exit_counts": {
+            "Aut": 0,
+            "GOL": 6,
+            "Korner": 0,
+            "Taç": 1
+          },
+          "limits": {
+            "attempt_records": 24,
+            "exit_records": 24,
+            "trail": 40
+          },
+          "sample_period_s": 0.25,
+          "schema": 1,
+          "time_unit": "active_play_sim_seconds",
+          "window_s": 3.0
+        }
+      },
+      {
+        "clock": 360.000000000001,
+        "complete": true,
+        "completed_passes": [
+          26,
+          35
+        ],
+        "diagnostics": {
+          "aerial_receive_frames": 0,
+          "ai_blocked_lanes": [
+            318,
+            521
+          ],
+          "ai_distribution": [
+            23,
+            17
+          ],
+          "ai_fallback": [
+            0,
+            0
+          ],
+          "ai_lane_checks": [
+            419,
+            625
+          ],
+          "ai_open_lanes": [
+            101,
+            104
+          ],
+          "ai_pass_attempts": [
+            38,
+            46
+          ],
+          "ai_pass_completed": [
+            21,
+            35
+          ],
+          "ai_progressive": [
+            2,
+            10
+          ],
+          "boundary_blocks": [
+            1,
+            2
+          ],
+          "boundary_clearances": [
+            0,
+            0
+          ],
+          "corner_awarded": [
+            1,
+            1
+          ],
+          "depth_run_passes": [
+            0,
+            1
+          ],
+          "first_touch_clean": [
+            0,
+            0
+          ],
+          "first_touch_contested_fast": [
+            0,
+            0
+          ],
+          "first_touch_pressured": [
+            0,
+            0
+          ],
+          "goal_kick_awarded": [
+            0,
+            1
+          ],
+          "goal_line_cross": [
+            2,
+            2
+          ],
+          "goals": [
+            0,
+            1
+          ],
+          "keeper_angled_parries": [
+            1,
+            0
+          ],
+          "keeper_attempts": [
+            8,
+            1
+          ],
+          "keeper_collections": [
+            0,
+            0
+          ],
+          "keeper_misses": [
+            0,
+            1
+          ],
+          "keeper_parries": [
+            8,
+            0
+          ],
+          "late_duel_fouls": [
+            0,
+            1
+          ],
+          "min_goal_line_gap": -0.300743103027344,
+          "min_touchline_gap": -0.206623077392578,
+          "near_goal_line_frames": 750,
+          "near_touchline_frames": 610,
+          "offside_calls": [
+            0,
+            0
+          ],
+          "offside_flagged_kicks": [
+            0,
+            1
+          ],
+          "offside_flagged_players": [
+            0,
+            1
+          ],
+          "receiver_intended": [
+            24,
+            33
+          ],
+          "receiver_intercepted": [
+            16,
+            10
+          ],
+          "receiver_other": [
+            2,
+            2
+          ],
+          "receiver_self": [
+            0,
+            0
+          ],
+          "receiver_timeout": [
+            0,
+            0
+          ],
+          "shot_deflections": [
+            4,
+            1
+          ],
+          "throw_awarded": [
+            0,
+            2
+          ],
+          "touchline_cross": [
+            2,
+            0
+          ],
+          "user_pass_attempts": [
+            7,
+            0
+          ],
+          "user_pass_completed": [
+            5,
+            0
+          ],
+          "wide_crosses": [
+            3,
+            2
+          ],
+          "wide_outlets": [
+            6,
+            5
+          ]
+        },
+        "frames": 23463,
+        "keeper_saves": [
+          8,
+          0
+        ],
+        "loose_breakdown": {
+          "after_shot": 1087,
+          "intended_pass": 4628,
+          "keeper_clear": 593,
+          "other_loose": 163,
+          "pass_no_intended": 0
+        },
+        "match_duration_seconds": 360,
+        "passes": [
+          45,
+          46
+        ],
+        "possession_frames": [
+          7719,
+          7411,
+          6471
+        ],
+        "receiver_closing_frames": 4456,
+        "receiver_frames": 4628,
+        "receiver_mean_distance": 10.4784842837297,
+        "restart_awarded": {
+          "Aut": [
+            0,
+            1
+          ],
+          "Korner": [
+            1,
+            1
+          ],
+          "Santra": [
+            1,
+            1
+          ],
+          "Serbest vuruş": [
+            3,
+            7
+          ],
+          "Taç": [
+            0,
+            2
+          ]
+        },
+        "score": [
+          0,
+          1
+        ],
+        "shots": [
+          4,
+          13
+        ],
+        "user_active_frames": 21601,
+        "user_distance_m": 2006.94030601962,
+        "user_possession_frames": 281,
+        "user_stamina": 0.400444444444545,
+        "seed": 1425,
+        "boundary_trace_summary": {
+          "active": {},
+          "attempt_counts": {
+            "controlled_back_in": 5,
+            "controlled_before_wide": 14,
+            "crossing": 3,
+            "goal": 0,
+            "intercepted": 11,
+            "shot": 2,
+            "stopped_or_slowed": 0,
+            "unresolved": 4
+          },
+          "dropped_attempts": 15,
+          "dropped_exits": 0,
+          "exit_counts": {
+            "Aut": 1,
+            "GOL": 1,
+            "Korner": 2,
+            "Taç": 2
+          },
+          "limits": {
+            "attempt_records": 24,
+            "exit_records": 24,
+            "trail": 40
+          },
+          "sample_period_s": 0.25,
+          "schema": 1,
+          "time_unit": "active_play_sim_seconds",
+          "window_s": 3.0
+        }
+      },
+      {
+        "clock": 360.000000000001,
+        "complete": true,
+        "completed_passes": [
+          30,
+          22
+        ],
+        "diagnostics": {
+          "aerial_receive_frames": 0,
+          "ai_blocked_lanes": [
+            274,
+            104
+          ],
+          "ai_distribution": [
+            25,
+            21
+          ],
+          "ai_fallback": [
+            0,
+            1
+          ],
+          "ai_lane_checks": [
+            381,
+            195
+          ],
+          "ai_open_lanes": [
+            107,
+            91
+          ],
+          "ai_pass_attempts": [
+            37,
+            37
+          ],
+          "ai_pass_completed": [
+            26,
+            22
+          ],
+          "ai_progressive": [
+            6,
+            2
+          ],
+          "boundary_blocks": [
+            1,
+            1
+          ],
+          "boundary_clearances": [
+            1,
+            0
+          ],
+          "corner_awarded": [
+            0,
+            0
+          ],
+          "depth_run_passes": [
+            0,
+            0
+          ],
+          "first_touch_clean": [
+            0,
+            0
+          ],
+          "first_touch_contested_fast": [
+            0,
+            0
+          ],
+          "first_touch_pressured": [
+            0,
+            0
+          ],
+          "goal_kick_awarded": [
+            0,
+            0
+          ],
+          "goal_line_cross": [
+            3,
+            2
+          ],
+          "goals": [
+            3,
+            2
+          ],
+          "keeper_angled_parries": [
+            0,
+            0
+          ],
+          "keeper_attempts": [
+            3,
+            3
+          ],
+          "keeper_collections": [
+            0,
+            0
+          ],
+          "keeper_misses": [
+            0,
+            0
+          ],
+          "keeper_parries": [
+            3,
+            3
+          ],
+          "late_duel_fouls": [
+            1,
+            1
+          ],
+          "min_goal_line_gap": -0.339015960693359,
+          "min_touchline_gap": -0.184482574462891,
+          "near_goal_line_frames": 227,
+          "near_touchline_frames": 634,
+          "offside_calls": [
+            0,
+            0
+          ],
+          "offside_flagged_kicks": [
+            0,
+            0
+          ],
+          "offside_flagged_players": [
+            0,
+            0
+          ],
+          "receiver_intended": [
+            27,
+            22
+          ],
+          "receiver_intercepted": [
+            15,
+            14
+          ],
+          "receiver_other": [
+            3,
+            0
+          ],
+          "receiver_self": [
+            0,
+            0
+          ],
+          "receiver_timeout": [
+            0,
+            0
+          ],
+          "shot_deflections": [
+            3,
+            2
+          ],
+          "throw_awarded": [
+            0,
+            1
+          ],
+          "touchline_cross": [
+            1,
+            0
+          ],
+          "user_pass_attempts": [
+            10,
+            0
+          ],
+          "user_pass_completed": [
+            4,
+            0
+          ],
+          "wide_crosses": [
+            2,
+            2
+          ],
+          "wide_outlets": [
+            2,
+            3
+          ]
+        },
+        "frames": 23116,
+        "keeper_saves": [
+          3,
+          3
+        ],
+        "loose_breakdown": {
+          "after_shot": 1272,
+          "intended_pass": 4356,
+          "keeper_clear": 535,
+          "other_loose": 15,
+          "pass_no_intended": 0
+        },
+        "match_duration_seconds": 360,
+        "passes": [
+          47,
+          37
+        ],
+        "possession_frames": [
+          7869,
+          7554,
+          6178
+        ],
+        "receiver_closing_frames": 4083,
+        "receiver_frames": 4356,
+        "receiver_mean_distance": 10.9269604903874,
+        "restart_awarded": {
+          "Santra": [
+            2,
+            4
+          ],
+          "Serbest vuruş": [
+            1,
+            4
+          ],
+          "Taç": [
+            0,
+            1
+          ]
+        },
+        "score": [
+          3,
+          2
+        ],
+        "shots": [
+          8,
+          8
+        ],
+        "user_active_frames": 21601,
+        "user_distance_m": 2007.6151786269,
+        "user_possession_frames": 398,
+        "user_stamina": 0.649333333333471,
+        "seed": 1435,
+        "boundary_trace_summary": {
+          "active": {},
+          "attempt_counts": {
+            "controlled_back_in": 4,
+            "controlled_before_wide": 9,
+            "crossing": 1,
+            "goal": 0,
+            "intercepted": 10,
+            "shot": 0,
+            "stopped_or_slowed": 0,
+            "unresolved": 2
+          },
+          "dropped_attempts": 2,
+          "dropped_exits": 0,
+          "exit_counts": {
+            "Aut": 0,
+            "GOL": 5,
+            "Korner": 0,
+            "Taç": 1
+          },
+          "limits": {
+            "attempt_records": 24,
+            "exit_records": 24,
+            "trail": 40
+          },
+          "sample_period_s": 0.25,
+          "schema": 1,
+          "time_unit": "active_play_sim_seconds",
+          "window_s": 3.0
+        }
+      }
+    ]
+  },
+  "interpretation": [
+    "No fabricated rules events; actual physical crossing and standard referee hooks remain authoritative.",
+    "Keeper ratio is saves/(saves+goals), not an independently labelled on-target dataset.",
+    "Target event frequencies (shots 18–22, corners ~8, throws ~20, offsides 2–3, fouls 12–18) are not guaranteed; no target-driven event synthesis.",
+    "Natural offside requires receiver ahead of real second-last opponent/ball at actual kick snapshot and later touch. Any targeted fixture is separate from natural match counts.",
+    "The four-minute default, career bookkeeping and frozen match_tuning.gd remain unchanged."
+  ],
+  "release_decision": "Isolated candidate only, not default: all five deterministic MATCH_FLOW passed, but 2 of 6 independently randomized samples failed original minimum two-shot requirement. No gate relaxed.",
+  "open_work": [
+    "Natural event frequencies still far below target, including no natural offside in eight full matches.",
+    "Four-minute loose fraction rose 28.36→30.91; pass quality improved but needs more controlled receiver support.",
+    "Six-minute average shot volume fell 20.67→17.67; occasional low-shot random games remain.",
+    "V2 alternative open corner and safe run preference passed 20/20 targeted but failed fixed 505, so also isolated."
+  ],
+  "rejected_v2": {
+    "4min": {
+      "n": 5,
+      "shots": 61,
+      "goals": 14,
+      "passes": 273,
+      "completed": 201,
+      "accuracy": 73.63,
+      "keeper_saves": 22,
+      "keeper_proxy": 61.11,
+      "user_pass": 58.06,
+      "ai_pass": 75.62,
+      "loose": 30.34,
+      "corners": 7,
+      "throws": 3,
+      "goalkicks": 3,
+      "fouls": 25,
+      "penalties": 0,
+      "offsides": 0,
+      "blocks": 11,
+      "late_duel_fouls": 4,
+      "depth_run_passes": 0,
+      "offside_flags": 0,
+      "wide_outlets": 25,
+      "wide_crosses": 18,
+      "score": [
+        3,
+        11
+      ]
+    },
+    "6min": {
+      "n": 3,
+      "shots": 60,
+      "goals": 9,
+      "passes": 246,
+      "completed": 182,
+      "accuracy": 73.98,
+      "keeper_saves": 24,
+      "keeper_proxy": 72.73,
+      "user_pass": 67.86,
+      "ai_pass": 74.77,
+      "loose": 30.25,
+      "corners": 2,
+      "throws": 3,
+      "goalkicks": 3,
+      "fouls": 23,
+      "penalties": 0,
+      "offsides": 0,
+      "blocks": 15,
+      "late_duel_fouls": 4,
+      "depth_run_passes": 0,
+      "offside_flags": 0,
+      "wide_outlets": 29,
+      "wide_crosses": 13,
+      "score": [
+        3,
+        6
+      ]
+    },
+    "fixed_gates": 4,
+    "random_gates": 3,
+    "focused_tests": "20/20",
+    "reason": "fixed 505 failed original 2-shot gate; weaker 4-minute throws than V1."
+  }
+}
