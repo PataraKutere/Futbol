@@ -2,6 +2,7 @@ extends Control
 const Career=preload("res://scripts/career.gd")
 const League=preload("res://scripts/league.gd")
 const ControlPreferences=preload("res://scripts/control_preferences.gd")
+const MatchDuration=preload("res://scripts/match_duration.gd")
 const ICONS={
 	"ŞUT":preload("res://assets/hud/shot.svg"),
 	"PAS":preload("res://assets/hud/pass.svg"),
@@ -555,7 +556,7 @@ func _draw() -> void:
 			panel(Rect2(inset,120+safe_top,189,58),navy)
 			label_at("Pas %d/%d • Kilit %d" % [e.pass_completed,e.pass_attempts,e.key_passes],Vector2(inset+94,137+safe_top),14)
 			label_at("İsabet %d • Kayıp %d • Ofs %d" % [e.on_target,e.losses,e.offsides],Vector2(inset+94,160+safe_top),13)
-		label_at(summary if game.on_field else "YEDEK • Oyuna giriş %d. dk" % roundi(game.sub_at*90/240),mid+Vector2(0,31),14,mint)
+		label_at(summary if game.on_field else "YEDEK • Oyuna giriş %d. dk" % roundi(game.sub_at*90/match_seconds()),mid+Vector2(0,31),14,mint)
 	if toast_text!="" and (toast_age<3.2 or (is_instance_valid(game) and game.finished)):
 		var at:=mid+Vector2(0,59+toast_offset)
 		panel(Rect2(at-Vector2(186,19),Vector2(372,38)),navy)
@@ -587,10 +588,15 @@ func update_presentation(dt:float)->void:
 				summary_age=0.0
 				summary_title=shot_result_title(str(data.get("result","")))
 
+func match_seconds()->int:
+	# Preserve the existing presentation contract for lightweight fixtures
+	# and older callers that provide only the original match clock.
+	return MatchDuration.valid_seconds(game.match_duration_seconds) if is_instance_valid(game) and "match_duration_seconds" in game else MatchDuration.DEFAULT_SECONDS
+
 func critical_tint_strength()->float:
 	if not is_instance_valid(game) or not ("critical_atmosphere" in game):
 		return 0.0
-	if game.finished or game.clock<200.0 or absi(int(game.score[0])-int(game.score[1]))>1:
+	if game.finished or MatchDuration.reference_clock(game.clock,match_seconds())<200.0 or absi(int(game.score[0])-int(game.score[1]))>1:
 		return 0.0
 	return clampf(float(game.critical_atmosphere),0.0,1.0)
 
@@ -677,7 +683,7 @@ func draw_broadcast(mid:Vector2) -> void:
 		panel(Rect2(mid-Vector2(194,24),Vector2(388,48)),Color("#081727ed"))
 		label_at(hud,mid,18)
 		return
-	var minutes:=clampi(roundi(game.clock*90/240*60),0,5400)
+	var minutes:=clampi(roundi(game.clock*90/match_seconds()*60),0,5400)
 	var home:="MAV"
 	var away:="KIR"
 	if game.career_match:

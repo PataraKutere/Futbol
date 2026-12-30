@@ -2,17 +2,34 @@ extends SceneTree
 const Career=preload("res://scripts/career.gd")
 const Profile=preload("res://scripts/profile.gd")
 const Lab=preload("res://scripts/first_touch_lab.gd")
+const Preferences=preload("res://scripts/control_preferences.gd")
+const MatchDuration=preload("res://scripts/match_duration.gd")
 func _initialize()->void:
 	call_deferred("run")
 func run()->void:
 	Engine.max_fps=0
 	Career.session={}
 	Profile.current={}
+	var previous_minutes:=Preferences.get_match_minutes()
+	var selected_minutes:=4
+	for option in OS.get_cmdline_user_args():
+		if option.begins_with("--match-minutes="):
+			var value:=option.trim_prefix("--match-minutes=")
+			if value not in ["4","6","8"]:
+				push_error("Invalid --match-minutes (use 4, 6, 8)")
+				quit(2)
+				return
+			selected_minutes=int(value)
+	if Preferences.set_match_minutes(selected_minutes)!=OK:
+		push_error("Cannot save isolated simulation duration")
+		quit(2)
+		return
 	if "--experimental-first-touch" in OS.get_cmdline_user_args(): Lab.arm()
 	var m=load("res://main.tscn").instantiate()
 	m.diagnostics_enabled=true
 	root.add_child(m)
 	var frames:=0
+	var frame_limit:=maxi(26000,roundi(float(m.match_duration_seconds)*60.0*1.8))
 	var owners:=[0,0,0]
 	var events:Dictionary={}
 	var last_restart:=""
@@ -31,7 +48,7 @@ func run()->void:
 	var receiver_closing_frames:=0
 	var previous_receiver:CharacterBody3D
 	var previous_receiver_gap:=0.0
-	while not m.finished and frames<26000:
+	while not m.finished and frames<frame_limit:
 		await physics_frame
 		frames+=1
 		if m.restart!="" and m.restart!=last_restart and is_instance_valid(m.taker):
@@ -95,7 +112,9 @@ func run()->void:
 			m.controls.sprint=gap.length()>7.0 and m.user.stamina>0.38
 			if m.carrier!=null and m.carrier.team!=0 and gap.length()<1.0 and m.cooldown<=0 and m.defense_active():
 				m.controls.actions.append("MÜDAHALE")
-	print("REPORT ",JSON.stringify({"complete":m.finished,"clock":m.clock,"frames":frames,"score":m.score,"shots":m.match_shots,"passes":m.match_passes,"completed_passes":m.match_pass_completed,"keeper_saves":keeper_saves,"restart_awarded":events,"possession_frames":owners,"user_distance_m":user_distance,"user_possession_frames":user_possession_ticks,"user_active_frames":user_ticks,"user_stamina":m.user.stamina,"diagnostics":m.diagnostic_counts,"loose_breakdown":loose,"receiver_frames":receiver_frames,"receiver_mean_distance":receiver_distance_sum/maxi(1,receiver_frames),"receiver_closing_frames":receiver_closing_frames}))
+	print("REPORT ",JSON.stringify({"complete":m.finished,"match_duration_seconds":m.match_duration_seconds,"clock":m.clock,"frames":frames,"score":m.score,"shots":m.match_shots,"passes":m.match_passes,"completed_passes":m.match_pass_completed,"keeper_saves":keeper_saves,"restart_awarded":events,"possession_frames":owners,"user_distance_m":user_distance,"user_possession_frames":user_possession_ticks,"user_active_frames":user_ticks,"user_stamina":m.user.stamina,"diagnostics":m.diagnostic_counts,"boundary_trace":m.boundary_trace_report(),"loose_breakdown":loose,"receiver_frames":receiver_frames,"receiver_mean_distance":receiver_distance_sum/maxi(1,receiver_frames),"receiver_closing_frames":receiver_closing_frames}))
+	var complete:bool=m.finished
 	m.queue_free()
 	await process_frame
-	quit(0 if frames<26000 else 1)
+	Preferences.set_match_minutes(previous_minutes)
+	quit(0 if complete else 1)

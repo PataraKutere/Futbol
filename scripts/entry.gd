@@ -3,6 +3,7 @@ const SceneLoading=preload("res://scripts/scene_loading.gd")
 const Profile=preload("res://scripts/profile.gd")
 const Career=preload("res://scripts/career.gd")
 const ControlPreferences=preload("res://scripts/control_preferences.gd")
+const MatchDuration=preload("res://scripts/match_duration.gd")
 const FirstTouchLab=preload("res://scripts/first_touch_lab.gd")
 var dialog:ConfirmationDialog
 var status:=Label.new()
@@ -20,7 +21,7 @@ func _ready()->void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var list:=VBoxContainer.new()
 	center.add_child(list)
-	list.add_theme_constant_override("separation",12)
+	list.add_theme_constant_override("separation",8)
 	var title:=Label.new()
 	title.text="FUTBOL    /    Kariyer seç"
 	title.add_theme_font_size_override("font_size",32)
@@ -102,6 +103,25 @@ func _ready()->void:
 	selected.item_selected.connect(func(index:int):
 		var result:=ControlPreferences.set_preset(ControlPreferences.PRESETS[index])
 		status.text="Kontrol ayarı kaydedilemedi." if result!=OK else ""
+	)
+	var duration_row:=HBoxContainer.new()
+	duration_row.add_theme_constant_override("separation",14)
+	list.add_child(duration_row)
+	var duration_title:=Label.new()
+	duration_title.text="Sonraki maç • 90 futbol dk"
+	duration_title.add_theme_font_size_override("font_size",18)
+	duration_row.add_child(duration_title)
+	var duration_choice:=OptionButton.new()
+	duration_choice.name="MatchDuration"
+	duration_choice.custom_minimum_size=Vector2(190,40)
+	duration_choice.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	for minutes in MatchDuration.OPTIONS_MINUTES:
+		duration_choice.add_item("%d dk aktif%s"%[minutes," (varsayılan)" if minutes==4 else ""],minutes)
+	duration_choice.select(MatchDuration.OPTIONS_MINUTES.find(ControlPreferences.get_match_minutes()))
+	duration_row.add_child(duration_choice)
+	duration_choice.item_selected.connect(func(index:int):
+		var result:=ControlPreferences.set_match_minutes(duration_choice.get_item_id(index))
+		status.text="Maç süresi kaydedilemedi." if result!=OK else ""
 	)
 	var laboratory:=Button.new()
 	laboratory.name="FirstTouchLab"

@@ -36,7 +36,7 @@ def aggregate(rows):
                 v[i] += counts[i]
     loose = {k: sum(r["loose_breakdown"][k] for r in rows) for k in rows[0]["loose_breakdown"]}
     diag = {k: diag_pair(k) for k in rows[0]["diagnostics"] if isinstance(rows[0]["diagnostics"][k], list)}
-    return {
+    result = {
         "matches": n,
         "per_match": [{"score": r["score"], "shots": r["shots"], "saves": r["keeper_saves"], "passes": r["passes"], "completed": r["completed_passes"], "loose_pct": round(100*r["possession_frames"][2]/sum(r["possession_frames"]),2), "stoppages": r["restart_awarded"]} for r in rows],
         "totals": {"goals":goals,"shots":shots,"saves":saves,"passes":passes,"completed":completed},
@@ -55,6 +55,26 @@ def aggregate(rows):
         "receiver_mean_distance_m":round(sum(r["receiver_mean_distance"]*r["receiver_frames"] for r in rows)/max(1,sum(r["receiver_frames"] for r in rows)),2),
         "receiver_gap_closing_pct":round(100*sum(r["receiver_closing_frames"] for r in rows)/max(1,sum(r["receiver_frames"] for r in rows)),2)
     }
+    # Older REPORT rows have no trace. Aggregate available trace counters
+    # only, never infer reasons from restarts or fabricate missing zeroes.
+    traces = [r["boundary_trace"] for r in rows if isinstance(r.get("boundary_trace"), dict) and r["boundary_trace"].get("schema") == 1]
+    if traces:
+        def counts(key):
+            totals = {}
+            for trace in traces:
+                for name, value in trace.get(key, {}).items():
+                    totals[name] = totals.get(name, 0) + value
+            return totals
+        result["boundary_trace"] = {
+            "matches_with_trace": len(traces),
+            "exit_counts": counts("exit_counts"),
+            "attempt_counts": counts("attempt_counts"),
+            "retained_exit_records": sum(len(t.get("exits", [])) for t in traces),
+            "retained_attempt_records": sum(len(t.get("wide_attempts", [])) for t in traces),
+            "dropped_exit_records": sum(t.get("dropped_exits", 0) for t in traces),
+            "dropped_attempt_records": sum(t.get("dropped_attempts", 0) for t in traces),
+        }
+    return result
 
 
 if __name__ == "__main__":

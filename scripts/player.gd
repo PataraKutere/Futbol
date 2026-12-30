@@ -66,6 +66,7 @@ var torso_bone:=-1
 var head_bone:=-1
 # Cosmetic moisture only; one per-mesh instance value, never kit/material duplication.
 var match_wear:=0.0
+var stamina_clock_scale:=1.0
 
 static var kits:Dictionary={}
 static var digit_sheet:ImageTexture
@@ -325,9 +326,9 @@ func begin_tackle(direction: Vector3, sliding: bool) -> bool:
 		slide_recovery=0.40
 		slide_direction=d
 		slide_resolved=false
-		stamina=maxf(0.0,stamina-0.13)
+		stamina=maxf(0.0,stamina-0.13*stamina_clock_scale)
 	else:
-		stamina=maxf(0.0,stamina-0.045)
+		stamina=maxf(0.0,stamina-0.045*stamina_clock_scale)
 	return true
 
 func clear_tackle() -> void:
@@ -351,7 +352,7 @@ func begin_header(direction:Vector3) -> bool:
 	header_lock=0.98
 	header_direction=direction.normalized()
 	header_resolved=false
-	stamina=maxf(0.0,stamina-0.035)
+	stamina=maxf(0.0,stamina-0.035*stamina_clock_scale)
 	anim_bridge.trigger(AnimBridge.Action.HEADER,HEADER_DURATION,0.8)
 	return true
 
@@ -596,9 +597,9 @@ func drive(direction: Vector3, sprint: bool, delta: float) -> void:
 		sprint=false
 	if sprint and stamina > 0.08 and d.length()>0.15 and slide_time<=0 and slide_recovery<=0:
 		speed = lerpf(5.6,7.4,smoothstep(0.08,0.46,stamina))*skill("speed")
-		stamina = maxf(0.0, stamina-delta*0.065/skill("stamina"))
+		stamina = maxf(0.0, stamina-delta*0.065/skill("stamina")*stamina_clock_scale)
 	elif slide_time<=0 and slide_recovery<=0:
-		stamina = minf(1.0, stamina+delta*0.035*skill("stamina"))
+		stamina = minf(1.0, stamina+delta*0.035*skill("stamina")*stamina_clock_scale)
 	var target := d*speed
 	var horizontal := Vector3(velocity.x,0,velocity.z)
 	var accel := (14.0 if d.length()>0.12 else 20.0)*skill("physical")*sqrt(skill("speed"))

@@ -1,5 +1,10 @@
 # FUTBOL — Sıfırdan Efsaneye
 Android için çevrimdışı 3D futbolcu kariyer simülasyonu.
+## 0.12.21 — İsteğe bağlı maç süresi ve gerçek olay zinciri
+- Ana menüde 4/6/8 gerçek dakika seçeneği. Varsayılan 4 dakika aynı; oyun saati 90 dakika gösterir. Devam eden kariyer maçı süreyi kilitler, eski kayıtlar dört dakika olarak açılır. Fizik/AI kararları değişmez.
+- Gerçek oyun olaylarından üç saniyelik sınırlı çizgi yaklaşım gözlemi: kabul edilen pas/şut, gerçek kesilme, fiziksel blok/sekme, iç alana geri kontrol, ölçülmüş durma veya çözülmemiş olay. Taç/korner/aut sayaçları yalnızca gerçek sınır kurallarından gelir.
+- `docs/match_duration_01221.json` 4/6/8 seçeneklerinde aynı üç tohumla yapılan dokuz tam maçı, `docs/boundary_trace.md` tanı verisi formatını açıklar. Uzun maç daha çok fırsat oluşturur; tek başına tüm futbol olaylarını gerçekçi sayılara getirdiği iddia edilmez.
+- Fizik adımı 60 Hz, önceki animasyon/denge ve kariyer uyumu korunur. Fiziksel telefon FPS ölçümü değildir.
 ## 0.12.20 — Hız uyumlu iskelet animasyonu
 - Fiziksel hızı ve adım uzunluğunu esas alan bağımsız görsel kadans, duruş/koşu fazı, gerçek ağırlıklı iskelette ayak desteği, yön değişimi ve 150 ms fren geçişi.
 - Bağımsız üst gövde dengesi ve telafi edici uyluk rotasyonu; pas/şut/karşılama/kurtarış fiziksel olayının aynı karede gerçek kemik pozuna yansıması. Mevcut PlayerAnimBridge öncelikleri ve fiziksel oyun fazı aynen korunur.

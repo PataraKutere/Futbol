@@ -12,6 +12,9 @@ const KeeperBalance=preload("res://scripts/keeper_balance.gd")
 const BoundaryBalance=preload("res://scripts/boundary_balance.gd")
 const FirstTouch=preload("res://scripts/first_touch_balance.gd")
 const FirstTouchLab=preload("res://scripts/first_touch_lab.gd")
+const MatchDuration=preload("res://scripts/match_duration.gd")
+const ControlPreferences=preload("res://scripts/control_preferences.gd")
+var match_duration_seconds:int=MatchDuration.DEFAULT_SECONDS
 var experimental_first_touch:=false
 const Landing=preload("res://scripts/landing_indicator.gd")
 const SetPieceTarget=preload("res://scripts/set_piece_target.gd")
@@ -69,6 +72,16 @@ var last_pass_side := -1
 var keeper_contact_latched:Array[bool]=[false,false]
 var keeper_contact_index:Array[int]=[0,0]
 var diagnostics_enabled:=false
+# Only allocated when diagnostics are explicitly enabled by a test/report.
+const BoundaryTrace=preload("res://scripts/boundary_trace.gd")
+var boundary_trace:BoundaryTrace
+func trace_log()->BoundaryTrace:
+	if boundary_trace==null: boundary_trace=BoundaryTrace.new()
+	return boundary_trace
+
+func boundary_trace_report()->Dictionary:
+	if not diagnostics_enabled: return {}
+	return trace_log().report(clock,finished,ball.position,ball.linear_velocity,last_touch)
 var diagnostic_counts:Dictionary={
 	"touchline_cross":[0,0],"goal_line_cross":[0,0],"throw_awarded":[0,0],"corner_awarded":[0,0],"goal_kick_awarded":[0,0],
 	"goals":[0,0],"keeper_attempts":[0,0],"keeper_misses":[0,0],"keeper_parries":[0,0],"keeper_collections":[0,0],"near_touchline_frames":0,"near_goal_line_frames":0,"min_touchline_gap":34.0,"min_goal_line_gap":52.5,
@@ -247,6 +260,8 @@ func _ready() -> void:
 	ball.body_entered.connect(func(body:Node):
 		if body.is_in_group("goal_frame"):
 			sounds.play("post")
+			if diagnostics_enabled:
+				trace_log().event(clock,"goal_frame_contact",ball.position,ball.linear_velocity,last_touch)
 			if not active_shot.is_empty():
 				shot_post_contact=true
 				publish_shot_result("post",false)
@@ -258,6 +273,11 @@ func _ready() -> void:
 	referee.official()
 	add_child(referee)
 	career_match=not Career.session.is_empty()
+	var resume_data:Dictionary=Career.session.get("resume",{}) if career_match else {}
+	match_duration_seconds=MatchDuration.lock_seconds(ControlPreferences.get_match_minutes(),resume_data,career_match and Career.session.has("resume"))
+	if career_match and match_duration_seconds!=MatchDuration.DEFAULT_SECONDS:
+		career_stats["match_duration_seconds"]=match_duration_seconds
+		career_stats["real_seconds"]=0.0
 	experimental_first_touch=FirstTouchLab.consume(career_match)
 	if experimental_first_touch: notice="Deneysel ilk dokunuş • Kayıtsız test maçı"
 	match_kind=str(Career.session.get("kind",""))
@@ -294,6 +314,7 @@ func _ready() -> void:
 		for i in range(11):
 			var p := Player.new()
 			p.setup(side,Vector3(positions[i].x,0.02,positions[i].y*(1 if side==0 else -1)),i==10,numbers[i] if side==0 else [9,7,11,8,10,6,3,4,5,2,1][i],profile if side==0 and i==user_slot else {},club_color if side==0 else enemy_color)
+			p.stamina_clock_scale=MatchDuration.reference_rate(match_duration_seconds)
 			add_child(p)
 			players.append(p)
 			if side==0 and i==user_slot:
@@ -342,6 +363,8 @@ func _ready() -> void:
 	camera.look_at(user.position+Vector3(0,0,-3.5))
 
 func reset_ball(at: Vector3) -> void:
+	if diagnostics_enabled and boundary_trace!=null:
+		boundary_trace.reset(clock,ball.position,ball.linear_velocity,last_touch,"ball reset/restart before classified event")
 	active_shot.clear()
 	shot_post_contact=false
 	keeper_contact_latched.assign([false,false])
@@ -412,6 +435,8 @@ func resolve_header(p:CharacterBody3D) -> bool:
 	intended_receiver=null
 	receive_window=0.0
 	keeper_contact_latched.assign([false,false])
+	if diagnostics_enabled:
+		trace_log().kick(clock,"shot" if shot else "pass",ball.position,ball.linear_velocity,p.team,p.jersey_number,ball.position,direction*impact_speed+Vector3.UP*lerpf(0.6,-1.5,contact_quality),-1,"header")
 	ball.strike(direction,impact_speed,lerpf(0.6,-1.5,contact_quality),0.0)
 	if shot:
 		capture_shot(p,direction*impact_speed+Vector3.UP*lerpf(0.6,-1.5,contact_quality),0.0,"KAFA")
@@ -462,6 +487,8 @@ func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, cur
 	elif kind=="shot":
 		match_shots[p.team]+=1
 	keeper_contact_latched.assign([false,false])
+	if diagnostics_enabled:
+		trace_log().kick(clock,kind,ball.position,ball.linear_velocity,p.team,p.jersey_number,target,d*clampf(strength,Tuning.KICK_MIN_SPEED,Tuning.KICK_MAX_SPEED)+Vector3.UP*loft,intended_receiver.jersey_number if is_instance_valid(intended_receiver) else -1)
 	ball.strike(d,clampf(strength,Tuning.KICK_MIN_SPEED,Tuning.KICK_MAX_SPEED),loft,curl)
 	if kind=="shot":
 		# The recorded vector is the exact requested impulse velocity after the same
@@ -645,6 +672,8 @@ func check_jam(dt:float) -> bool:
 	carrier=null
 	intended_receiver=null
 	pass_awaited=false
+	if diagnostics_enabled:
+		trace_log().event(clock,"jam_release",ball.position,ball.linear_velocity,last_touch,{"requested_v":BoundaryTrace.v3(side*3.3+Vector3.UP*0.20)})
 	ball.strike(side,3.3,0.20)
 	touch_delay=0.24
 	jam_time=0
@@ -661,6 +690,8 @@ func try_boundary_block(delta:float)->bool:
 		var normal:=BoundaryBalance.actual_contact(ball.position,v,defender.position,defender.velocity,delta)
 		if not BoundaryBalance.glancing(normal,flat(v-defender.velocity)): continue
 		var outgoing:=BoundaryBalance.reflected_velocity(v,defender.velocity,normal)
+		if diagnostics_enabled:
+			trace_log().event(clock,"boundary_block",ball.position,v,defender.team,{"player":defender.jersey_number,"requested_v":BoundaryTrace.v3(outgoing)})
 		ball.strike(flat(outgoing),flat(outgoing).length(),outgoing.y)
 		last_touch=defender.team
 		intended_receiver=null
@@ -682,6 +713,8 @@ func update_carrier(delta: float) -> void:
 	if receive_window<=0:
 		if old_receive_window>0 and is_instance_valid(intended_receiver) and last_pass_side>=0:
 			diag_inc("receiver_timeout",last_pass_side)
+			if diagnostics_enabled:
+				trace_log().event(clock,"receiver_window_expired",ball.position,ball.linear_velocity,last_pass_side,{"receiver":intended_receiver.jersey_number})
 		intended_receiver=null
 	if is_instance_valid(carrier):
 		if flat(carrier.position-ball.position).length()>2.0 or ball.position.y>0.55:
@@ -703,6 +736,8 @@ func update_carrier(delta: float) -> void:
 							intended_receiver=null
 							receive_window=0.0
 							pass_awaited=false
+							if diagnostics_enabled:
+								trace_log().event(clock,"wide_toe_contact",ball.position,ball.linear_velocity,p.team,{"player":p.jersey_number,"requested_v":BoundaryTrace.v3(direction*clampf(4.3+relative*0.65,4.3,9.0)+Vector3.UP*0.12)})
 							ball.strike(direction,clampf(4.3+relative*0.65,4.3,9.0),0.12)
 							last_touch=p.team
 							touch_delay=0.21
@@ -726,6 +761,8 @@ func update_carrier(delta: float) -> void:
 					if normal.x*signf(ball.position.x)<0.22 or incoming_edge.dot(normal)>=-0.8: continue
 					var rebound:=incoming_edge-1.48*incoming_edge.dot(normal)*normal
 					if rebound.x*signf(ball.position.x)<=0.8: continue
+					if diagnostics_enabled:
+						trace_log().event(clock,"wide_rebound",ball.position,ball.linear_velocity,defender.team,{"player":defender.jersey_number,"requested_v":BoundaryTrace.v3(rebound.normalized()*clampf(rebound.length()*0.80,3.0,14.0)+Vector3.UP*0.10)})
 					ball.strike(rebound.normalized(),clampf(rebound.length()*0.80,3.0,14.0),0.10)
 					last_touch=defender.team
 					intended_receiver=null
@@ -766,6 +803,8 @@ func update_carrier(delta: float) -> void:
 					diag_inc("receiver_intended" if carrier==intended_receiver else "receiver_other",carrier.team)
 				elif carrier.team!=last_pass_side:
 					diag_inc("receiver_intercepted",last_pass_side)
+					if diagnostics_enabled:
+						trace_log().interception(clock,ball.position,ball.linear_velocity,last_pass_side,carrier.team,carrier.jersey_number)
 				else:
 					diag_inc("receiver_self",last_pass_side)
 			pass_awaited=false
@@ -916,6 +955,8 @@ func resolve_user_tackle(sliding: bool, direction: Vector3) -> bool:
 		if sliding:
 			user.slide_resolved=true
 			carrier=null
+			if diagnostics_enabled:
+				trace_log().event(clock,"slide_contact",ball.position,ball.linear_velocity,user.team,{"player":user.jersey_number,"requested_v":BoundaryTrace.v3(direction.rotated(Vector3.UP,0.14 if user.kick_leg==1 else -0.14)*6.2+Vector3.UP*0.15)})
 			ball.strike(direction.rotated(Vector3.UP,0.14 if user.kick_leg==1 else -0.14),6.2,0.15)
 			touch_delay=0.25
 			last_touch=user.team
@@ -1144,6 +1185,8 @@ func try_wide_outlet(p:CharacterBody3D,side:float)->bool:
 	if receiver==null: return false
 	if not kick(p,aim,pass_speed(flat(aim-ball.position).length(),p.skill("pass")),0.12,0.0,"pass",receiver): return false
 	diag_inc("wide_outlets",p.team)
+	if diagnostics_enabled:
+		trace_log().tag(clock,"wide_outlets",ball.position,ball.linear_velocity,p.team)
 	return true
 
 func try_wide_delivery(p:CharacterBody3D,side:float)->bool:
@@ -1175,6 +1218,8 @@ func try_wide_delivery(p:CharacterBody3D,side:float)->bool:
 	# Use the existing physical lob solver rather than assigning possession.
 	if not kick(p,target,speed,4.95*flight_time,0.0,"pass",receiver): return false
 	diag_inc("wide_crosses",p.team)
+	if diagnostics_enabled:
+		trace_log().tag(clock,"wide_crosses",ball.position,ball.linear_velocity,p.team)
 	return true
 
 func try_touchline_clearance(p:CharacterBody3D,side:float)->bool:
@@ -1192,6 +1237,8 @@ func try_touchline_clearance(p:CharacterBody3D,side:float)->bool:
 	var direction:=Vector3(signf(p.position.x)*0.60,0,side).normalized()
 	if not kick(p,p.position+direction*18.0,Balance.CLEAR_SPEED,Balance.CLEAR_LOFT,0.0,"pass"): return false
 	diag_inc("boundary_clearances",p.team)
+	if diagnostics_enabled:
+		trace_log().tag(clock,"boundary_clearances",ball.position,ball.linear_velocity,p.team)
 	return true
 
 func receiver_margin(p:CharacterBody3D,q:CharacterBody3D,aim:Vector3)->float:
@@ -1370,6 +1417,8 @@ func keeper_step(p: CharacterBody3D, side: float, dt: float) -> void:
 			# No impulse and no goal awarded here. A missed reaction leaves
 			# the ball on its actual trajectory, with no repeated RNG retries.
 			diag_inc("keeper_misses",p.team)
+			if diagnostics_enabled:
+				trace_log().event(clock,"keeper_missed_contact",ball.position,v,p.team,{"player":p.jersey_number})
 			p.save_height=b.y
 			p.save_side=signf(offset.x)
 			p.save_time=Tuning.KEEPER_SAVE_TIME
@@ -1383,10 +1432,14 @@ func keeper_step(p: CharacterBody3D, side: float, dt: float) -> void:
 			var controlled_velocity:Vector3=flat(p.velocity)*0.40+p.facing*0.55
 			ball.apply_central_impulse((controlled_velocity-v)*ball.mass)
 			diag_inc("keeper_collections",p.team)
+			if diagnostics_enabled:
+				trace_log().event(clock,"keeper_collection",ball.position,v,p.team,{"player":p.jersey_number})
 		else:
 			var outgoing:=KeeperBalance.parry_velocity(b,v,goal,side)
 			ball.strike(flat(outgoing),flat(outgoing).length(),outgoing.y)
 			diag_inc("keeper_parries",p.team)
+			if diagnostics_enabled:
+				trace_log().event(clock,"keeper_parry",ball.position,v,p.team,{"player":p.jersey_number,"requested_v":BoundaryTrace.v3(outgoing)})
 			if outgoing.z*side<0.0: diag_inc("keeper_angled_parries",p.team)
 		last_touch=p.team
 		if not active_shot.is_empty() and int(active_shot.team)!=p.team:
@@ -1636,6 +1689,8 @@ func snapshot(p: CharacterBody3D) -> void:
 		diag_inc("offside_flagged_players",p.team,flagged.size())
 
 func stop_play(kind:String, team:int, location:Vector3) -> void:
+	if diagnostics_enabled and boundary_trace!=null:
+		boundary_trace.finish(clock,"unresolved",ball.position,ball.linear_velocity,last_touch,"restart: "+kind)
 	# Goal/goal-line/keeper events are classified at their authoritative hooks.
 	# Any remaining shot at a whistle is interrupted, not falsely counted as a miss.
 	if not active_shot.is_empty():
@@ -1827,6 +1882,8 @@ func foul(victim:CharacterBody3D) -> void:
 func boundary() -> void:
 	var b:=ball.position
 	if diagnostics_enabled:
+		if absf(b.x)<=HALF_X+Football.RADIUS and absf(b.z)<=HALF_Z+Football.RADIUS:
+			trace_log().sample(clock,b,ball.linear_velocity,last_touch,carrier.team if is_instance_valid(carrier) else -1)
 		diagnostic_counts.min_touchline_gap=minf(diagnostic_counts.min_touchline_gap,HALF_X-absf(b.x))
 		diagnostic_counts.min_goal_line_gap=minf(diagnostic_counts.min_goal_line_gap,HALF_Z-absf(b.z))
 		if absf(b.x)>30.0: diag_inc("near_touchline_frames")
@@ -1835,6 +1892,8 @@ func boundary() -> void:
 		diag_inc("goal_line_cross",last_touch)
 		var attack:=0 if b.z<0 else 1
 		if absf(b.x)<3.55 and b.y<2.33 and b.y>0:
+			if diagnostics_enabled:
+				trace_log().crossed(clock,"GOL",b,ball.linear_velocity,last_touch,attack)
 			if not active_shot.is_empty() and int(active_shot.team)==attack:
 				publish_shot_result("goal")
 			if career_match and attack==0 and on_field:
@@ -1857,15 +1916,21 @@ func boundary() -> void:
 		elif last_touch!=attack:
 			finish_shot_contact("corner")
 			diag_inc("corner_awarded",attack)
+			if diagnostics_enabled:
+				trace_log().crossed(clock,"Korner",b,ball.linear_velocity,last_touch,attack)
 			stop_play("Korner",attack,Vector3(33.9 if b.x>=0 else -33.9,0,signf(b.z)*52.4))
 		else:
 			finish_shot_contact("miss")
 			diag_inc("goal_kick_awarded",1-attack)
+			if diagnostics_enabled:
+				trace_log().crossed(clock,"Aut",b,ball.linear_velocity,last_touch,1-attack)
 			stop_play("Aut",1-attack,Vector3(0,0,signf(b.z)*47))
 	elif absf(b.x)>HALF_X+Football.RADIUS:
 		finish_shot_contact("throw")
 		diag_inc("touchline_cross",last_touch)
 		diag_inc("throw_awarded",1-last_touch)
+		if diagnostics_enabled:
+			trace_log().crossed(clock,"Taç",b,ball.linear_velocity,last_touch,1-last_touch)
 		stop_play("Taç",1-last_touch,Vector3(signf(b.x)*34,0,clampf(b.z,-52,52)))
 
 var career_match := false
@@ -1898,7 +1963,7 @@ func bench_start() -> void:
 	base_ticks=Engine.physics_ticks_per_second
 	bench_speed(1)
 	speed_button.pressed.connect(func():bench_speed(1 if rate==4 else rate*2))
-	sub_at=clampf(165.0+(45.0-float(Career.current.trust))*0.65+match_rng.randf_range(-35.0,35.0),120.0,215.0)
+	sub_at=clampf(165.0+(45.0-float(Career.current.trust))*0.65+match_rng.randf_range(-35.0,35.0),120.0,215.0)*MatchDuration.scale(match_duration_seconds)
 	var n:=99
 	for p in players:
 		if p.team==0 and p.jersey_number==n:
@@ -1906,6 +1971,7 @@ func bench_start() -> void:
 	substitute=Player.new()
 	var c:=Career.club(Career.session.club)
 	substitute.setup(0,user.home,user.is_keeper,n,{},Color(c.color))
+	substitute.stamina_clock_scale=MatchDuration.reference_rate(match_duration_seconds)
 	add_child(substitute)
 	players[user_slot_index]=substitute
 	user.position=Vector3(-36.5,0.02,2.5)
@@ -1984,11 +2050,12 @@ func finish_shot_contact(result:String)->void:
 		publish_shot_result("post" if shot_post_contact else result)
 
 func update_match_atmosphere()->void:
-	# 200s is the 75th in-game minute (90 min / 240 s compressed time).
+	# 200 reference seconds is minute 75 in every selected match length.
 	# Gentle ramp, no extra emitters, camera shake or gameplay impact.
+	var reference_elapsed:=MatchDuration.reference_clock(clock,match_duration_seconds)
 	critical_atmosphere=0.0
-	if not finished and clock>=200.0 and absi(int(score[0])-int(score[1]))<=1:
-		critical_atmosphere=lerpf(0.30,0.85,smoothstep(200.0,240.0,clock))
+	if not finished and reference_elapsed>=200.0 and absi(int(score[0])-int(score[1]))<=1:
+		critical_atmosphere=lerpf(0.30,0.85,smoothstep(200.0,240.0,reference_elapsed))
 	sounds.set_critical(critical_atmosphere)
 
 func update_kit_wear()->void:
@@ -1996,7 +2063,7 @@ func update_kit_wear()->void:
 	# currently has no weather state, so no synthetic rain claim or physics change.
 	for athlete in players:
 		if is_instance_valid(athlete):
-			athlete.set_match_wear(clock,athlete.stamina)
+			athlete.set_match_wear(MatchDuration.reference_clock(clock,match_duration_seconds),athlete.stamina)
 
 func expected_goal(p:CharacterBody3D) -> float:
 	var delta:=flat(Vector3(0,0,-52.5)-p.position)
@@ -2037,6 +2104,8 @@ func record_kick(p:CharacterBody3D,kind:String) -> void:
 			if pressured_pending: career_stats.pressured_passes=int(career_stats.get("pressured_passes",0))+1
 
 func record_control(previous:CharacterBody3D) -> void:
+	if diagnostics_enabled and is_instance_valid(carrier) and carrier!=previous:
+		trace_log().event(clock,"control",ball.position,ball.linear_velocity,carrier.team,{"player":carrier.jersey_number})
 	if is_instance_valid(carrier) and carrier!=previous and not active_shot.is_empty():
 		finish_shot_contact("blocked" if carrier.team!=int(active_shot.team) and not carrier.is_keeper else "control")
 	if not career_match or not on_field or carrier==null or carrier==previous:
@@ -2080,14 +2149,20 @@ func complete_career() -> void:
 	result_saved=Career.finish(career_stats,user.identity.get("role","ST"),score)
 	controls.status="Sonuç kaydedildi • Kariyerim" if result_saved else "Kayıt başarısız • Tekrar dene"
 
+func match_resume_snapshot() -> Dictionary:
+	var athletes:Array=[]
+	for p in players:
+		athletes.append({"position":p.position,"velocity":p.velocity,"stamina":p.stamina,"facing":p.facing})
+	var snapshot:Dictionary={"clock":clock,"score":score.duplicate(),"half":half,"on_field":on_field,"sub_at":sub_at,"stats":career_stats.duplicate(true),"athletes":athletes,"ball":ball.position,"velocity":ball.linear_velocity,"spin":ball.spin,"carrier":players.find(carrier),"restart":restart,"spot":spot,"taker":players.find(taker),"wait":wait_time,"restart_dir":restart_dir,"set_piece":{"style":piece_style,"contact":Vector2(piece_contact),"power":piece_power,"yaw":piece_yaw,"pitch":piece_pitch,"engaged":piece_engaged,"idle":piece_idle},"piece_runs":set_piece_runs.save_state(players) if is_instance_valid(set_piece_runs) else {},"width":attack_width.duplicate(),"tempo":attack_tempo.duplicate(),"rng":match_rng.state,"keeper_balance":{"seed":match_rng.seed,"latched":keeper_contact_latched.duplicate(),"index":keeper_contact_index.duplicate()},"tactics":tactic_profiles.duplicate(),"intended":players.find(intended_receiver),"release":players.find(release_player),"receive_window":receive_window,"touch_delay":touch_delay,"cooldown":cooldown,"claim_lock":claim_lock,"pass_pending":pass_pending,"pressured_pending":pressured_pending,"last_kicker":players.find(last_kicker),"assisted":players.find(assisted_player),"user_shot_pending":user_shot_pending,"last_pass_distance":last_pass_distance,"pass_awaited":pass_awaited,"last_pass_side":last_pass_side,"flagged":flagged.map(func(p):return players.find(p))}
+	if match_duration_seconds!=MatchDuration.DEFAULT_SECONDS:
+		snapshot["match_duration_seconds"]=match_duration_seconds
+	return snapshot
+
 func suspend_match() -> void:
 	if not career_match or finished:
 		leave_match()
 		return
-	var athletes:Array=[]
-	for p in players:
-		athletes.append({"position":p.position,"velocity":p.velocity,"stamina":p.stamina,"facing":p.facing})
-	Career.session["resume"]={"clock":clock,"score":score.duplicate(),"half":half,"on_field":on_field,"sub_at":sub_at,"stats":career_stats.duplicate(true),"athletes":athletes,"ball":ball.position,"velocity":ball.linear_velocity,"spin":ball.spin,"carrier":players.find(carrier),"restart":restart,"spot":spot,"taker":players.find(taker),"wait":wait_time,"restart_dir":restart_dir,"set_piece":{"style":piece_style,"contact":Vector2(piece_contact),"power":piece_power,"yaw":piece_yaw,"pitch":piece_pitch,"engaged":piece_engaged,"idle":piece_idle},"piece_runs":set_piece_runs.save_state(players) if is_instance_valid(set_piece_runs) else {},"width":attack_width.duplicate(),"tempo":attack_tempo.duplicate(),"rng":match_rng.state,"keeper_balance":{"seed":match_rng.seed,"latched":keeper_contact_latched.duplicate(),"index":keeper_contact_index.duplicate()},"tactics":tactic_profiles.duplicate(),"intended":players.find(intended_receiver),"release":players.find(release_player),"receive_window":receive_window,"touch_delay":touch_delay,"cooldown":cooldown,"claim_lock":claim_lock,"pass_pending":pass_pending,"pressured_pending":pressured_pending,"last_kicker":players.find(last_kicker),"assisted":players.find(assisted_player),"user_shot_pending":user_shot_pending,"last_pass_distance":last_pass_distance,"pass_awaited":pass_awaited,"last_pass_side":last_pass_side,"flagged":flagged.map(func(p):return players.find(p))}
+	Career.session["resume"]=match_resume_snapshot()
 	if not Career.save_resume():
 		controls.status="Maç kaydedilemedi • Tekrar dene"
 		return
@@ -2100,6 +2175,12 @@ func restore_match() -> void:
 	var d:Dictionary=Career.session.get("resume",{})
 	if d.is_empty():
 		return
+	# Duration is locked before any bench/substitute creation, then validated
+	# again here so older resumes (no field) always remain 240 active seconds.
+	match_duration_seconds=MatchDuration.lock_seconds(4,d,true)
+	for athlete in players:
+		athlete.stamina_clock_scale=MatchDuration.reference_rate(match_duration_seconds)
+	user.stamina_clock_scale=MatchDuration.reference_rate(match_duration_seconds)
 	if d.on_field and not on_field:
 		enter_from_bench()
 	clock=d.clock
@@ -2108,6 +2189,9 @@ func restore_match() -> void:
 	sub_at=d.sub_at
 	career_stats=Career.events()
 	career_stats.merge(d.get("stats",{}),true)
+	if match_duration_seconds!=MatchDuration.DEFAULT_SECONDS:
+		career_stats["match_duration_seconds"]=match_duration_seconds
+		career_stats["real_seconds"]=maxf(0.0,float(career_stats.get("real_seconds",float(career_stats.seconds)*MatchDuration.scale(match_duration_seconds))))
 	for i in range(players.size()):
 		var p=players[i]
 		var a:Dictionary=d.athletes[i]
@@ -2227,14 +2311,18 @@ func _physics_process(delta: float) -> void:
 		finish_shot_contact("control")
 	if is_instance_valid(landing_indicator): landing_indicator.update_ball(ball,delta)
 	if career_match:
-		if not on_field and clock>=sub_at+clampf(float(score[0]-score[1])*8.0,-16.0,16.0):
+		if not on_field and clock>=sub_at+clampf(float(score[0]-score[1])*8.0,-16.0,16.0)*MatchDuration.scale(match_duration_seconds):
 			enter_from_bench()
 		if on_field:
-			career_stats.seconds+=delta
+			# Career seconds retain their historical 240-equivalent meaning,
+			# preserving XP, rating, injury and minute display formulas.
+			career_stats.seconds+=MatchDuration.reference_clock(delta,match_duration_seconds)
+			if match_duration_seconds!=MatchDuration.DEFAULT_SECONDS:
+				career_stats["real_seconds"]=float(career_stats.get("real_seconds",0.0))+delta
 			career_stats.distance+=flat(user.velocity).length()*delta
 			career_stats.stamina_sum=float(career_stats.get("stamina_sum",0.0))+user.stamina
 			career_stats.stamina_samples=int(career_stats.get("stamina_samples",0))+1
-	if clock>=120 and not half:
+	if clock>=float(match_duration_seconds)*0.5 and not half:
 		half=true
 		stop_play("Santra",1,Vector3.ZERO)
 		controls.status="İkinci yarı"
@@ -2302,6 +2390,8 @@ func _physics_process(delta: float) -> void:
 					user.begin_header(heading)
 					continue
 				if user.is_keeper and ball.position.y<2.3 and flat(ball.position-user.position).length()<1.6*user.skill("defense") and ball.linear_velocity.z>2.0:
+					if diagnostics_enabled:
+						trace_log().event(clock,"controlled_keeper_parry",ball.position,ball.linear_velocity,user.team,{"player":user.jersey_number,"requested_v":BoundaryTrace.v3(Vector3(axis.x*0.4,0,-1).normalized()*12.0+Vector3.UP*2.5)})
 					ball.strike(Vector3(axis.x*0.4,0,-1),12,2.5)
 					if not active_shot.is_empty() and int(active_shot.team)!=user.team:
 						publish_shot_result("save")
@@ -2353,8 +2443,8 @@ func _physics_process(delta: float) -> void:
 	boundary()
 	if restart!="":
 		return
-	var remaining := maxi(0,240-int(clock))
-	var elapsed:int=clampi(int(clock*90.0/240.0*60.0),0,5400)
+	var remaining := maxi(0,match_duration_seconds-int(clock))
+	var elapsed:int=clampi(int(clock*90.0/float(match_duration_seconds)*60.0),0,5400)
 	var opposition:=League.opponent(str(Career.session.get("opponent",""))) if career_match else {}
 	controls.hud = "%02d:%02d   %d - %d  %s" % [elapsed/60,elapsed%60,score[0],score[1],Career.session.get("short",opposition.get("short","")) if career_match else ("DENEYSEL" if experimental_first_touch else "")]
 	controls.status = notice if notice_time > 0 else ("Pas sana geliyor" if intended_receiver==user and receive_window>0 else "")

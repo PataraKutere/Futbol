@@ -1,5 +1,6 @@
 extends RefCounted
-## Only control ergonomics lives here. No profile/career data is read or written.
+## Local control, presentation and next-match preferences. No profile/career data is read or written.
+const MatchDuration=preload("res://scripts/match_duration.gd")
 const FILE:="user://control_preferences.cfg"
 const MIN_PERCENT:=85
 const MAX_PERCENT:=115
@@ -52,6 +53,20 @@ static func press_scale(preset:String=DEFAULT_PRESET)->float:
 		"Akıcı": return 0.97
 		"Sert": return 0.91
 	return 0.94
+
+static func get_match_minutes(path:String=FILE)->int:
+	var options:=ConfigFile.new()
+	if options.load(path)!=OK:
+		return 4
+	return MatchDuration.valid_minutes(options.get_value("match","duration_minutes",4))
+
+static func set_match_minutes(minutes:int,path:String=FILE)->Error:
+	if minutes not in MatchDuration.OPTIONS_MINUTES:
+		return ERR_INVALID_PARAMETER
+	var options:=ConfigFile.new()
+	options.load(path)
+	options.set_value("match","duration_minutes",minutes)
+	return options.save(path)
 
 static func version_label()->String:
 	return "Sürüm "+str(ProjectSettings.get_setting("application/config/version",""))
