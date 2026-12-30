@@ -165,7 +165,7 @@ func run() -> void:
 	m.reset_ball(Vector3(22,0.12,-30))
 	m.carrier=m.user
 	m.user.position=Vector3(22,0,-29.5)
-	check(h.action_for("ARA PAS")=="ORTA" and m.claim_lock>0.25,"wing cross and claim protection")
+	check(h.action_for("ARA PAS")=="ARA PAS" and h.action_for("ORTA")=="ORTA" and m.claim_lock>0.25,"separate wing through pass, cross and claim protection")
 	var paths:Dictionary={}
 	for variant in ["PLASE","GÜÇ","DIŞ","SERT","YÜKSEK","NORMAL"]:
 		var cross:bool=variant in ["SERT","YÜKSEK","NORMAL"]
@@ -175,7 +175,7 @@ func run() -> void:
 		m.carrier=m.user
 		m.cooldown=0
 		h.clear_input()
-		var pos:Vector2=h.btns["ARA PAS" if cross else "ŞUT"]*h.size
+		var pos:Vector2=h.btns["ORTA" if cross else "ŞUT"]*h.size
 		h.touch(7,pos,true)
 		var drag:=InputEventScreenDrag.new()
 		drag.index=7

@@ -89,6 +89,7 @@ var pass_finger:=-1
 var pass_hold:=0.0
 var pass_pressed_us:=0
 var pass_origin:=Vector2.ZERO
+var last_pass_axis:=Vector2.ZERO
 var pass_cancelled:=false
 var pass_request_at_press:=false
 var pass_haptic_sent:=false
@@ -137,7 +138,6 @@ func action_for(button: String) -> String:
 				return "ORTA" if game.taker==game.user else "İSTE"
 			if game.carrier==null: return "TOPA KOŞ"
 			if game.carrier!=game.user: return "İSTE"
-		if button=="ARA PAS" and game and game.carrier==game.user and absf(game.user.position.x)>17 and game.user.position.z< -22: return "ORTA"
 		return button
 	match button:
 		"PAS": return "BASKI"
@@ -352,6 +352,8 @@ func reset_pass_hold()->void:
 
 func update_pass_hold(dt:float)->void:
 	if pass_finger==-1: return
+	var now_axis:=movement()
+	if now_axis.length()>0.12: last_pass_axis=now_axis
 	if requesting_pass()!=pass_request_at_press:
 		pass_cancelled=true
 	# Monotonic time also covers a missed rendering frame. Accumulated
@@ -386,6 +388,7 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 			if not pass_cancelled and not defensive() and not (is_instance_valid(game) and game.finished):
 				pass_power=clampf(maxf(pass_hold,float(Time.get_ticks_usec()-pass_pressed_us)*0.000001)/0.8,0.20,1.0)
 				kick_input_axis=movement()
+				if kick_input_axis.length()<=0.12: kick_input_axis=last_pass_axis
 				kick_input_captured=true
 				append_touch_action("SERT PAS" if held_pass_action()=="SERT PAS" else "PAS",input_event_us)
 			reset_pass_hold()
@@ -404,6 +407,9 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 				append_touch_action("ŞUT",input_event_us)
 			gesture_cancelled=false
 		if id == stick_id:
+			# Preserve the final directed sample even when both fingers lift
+			# within one rendering/physics frame.
+			if pass_finger!=-1 and movement().length()>0.12: last_pass_axis=movement()
 			stick_id = -1
 			axis = Vector2.ZERO
 		fingers.erase(id)
@@ -438,7 +444,7 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 	if action=="": return
 	# Only one pending kick gesture at a time; stick and sprint still work
 	# concurrently, while an accidental second kick finger cannot double-fire.
-	if action in ["PAS","ORTA","ŞUT"] and (pass_finger!=-1 or cross_id!=-1 or shot_finger!=-1): return
+	if action in ["PAS","ARA PAS","ORTA","ŞUT"] and (pass_finger!=-1 or cross_id!=-1 or shot_finger!=-1): return
 	fingers[id]=action
 	if action=="DEPAR":
 		sprint=true
@@ -447,6 +453,7 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 		pass_hold=0.0
 		pass_pressed_us=Time.get_ticks_usec()
 		pass_origin=pos
+		last_pass_axis=movement()
 		pass_cancelled=false
 		pass_request_at_press=requesting_pass()
 		pass_haptic_sent=false
@@ -464,6 +471,9 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 	elif action=="İSTE":
 		append_touch_action("İSTE",input_event_us)
 	elif action not in ["BASKI","TOPA KOŞ"]:
+		if action=="ARA PAS":
+			kick_input_axis=movement()
+			kick_input_captured=true
 		append_touch_action(action,input_event_us)
 
 func cancel_finger(id:int) -> void:

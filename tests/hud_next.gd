@@ -34,7 +34,7 @@ func run()->void:
 	h.actions.clear()
 	scene.carrier=scene.user
 	scene.user.position=Vector3(20,0,-30)
-	h.touch(11,h.btns["ARA PAS"]*h.size,true)
+	h.touch(11,h.btns["ORTA"]*h.size,true)
 	h._process(0.56)
 	check(h.cross_id==11 and h.cross_hold>0.6,"cross charges independently")
 	h.touch(11,Vector2.ZERO,false)

@@ -108,6 +108,14 @@ func run()->void:
 	touch(h,21,stick,false)
 	check(h.actions==["SERT PAS"] and h.stick_id==-1,"multi-touch reliably emits only pending kick")
 	h.clear_actions()
+	# Last joystick sample survives a same-frame stick lift before PAS.
+	touch(h,31,stick,true)
+	touch(h,32,p,true)
+	h.axis=Vector2.RIGHT
+	touch(h,31,stick,false)
+	touch(h,32,p,false)
+	check(h.actions==["PAS"] and h.kick_input_captured and h.kick_input_axis.x>0.9,"same-frame joystick release preserves direction")
+	h.clear_actions()
 	var key:=InputEventKey.new()
 	key.keycode=KEY_E
 	key.pressed=true

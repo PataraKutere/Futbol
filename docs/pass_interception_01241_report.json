@@ -1,0 +1,2199 @@
+{
+  "baseline_commit": "4318451e66c119c67d50eda4c06a5a2ef4f6fc49",
+  "baseline_build": 52820361928,
+  "method": "Godot 4.8 scene, real queue_user_kick/windup and rigid-body pass; receiver drive every physics tick, closest simultaneous horizontal separation interpolated between adjacent ticks; possession disabled during measurement; opponents kept outside flight corridor. Not a full match accuracy or real device benchmark.",
+  "thresholds_m": {
+    "stationary": 0.3,
+    "moving": 0.75
+  },
+  "counts": {
+    "stationary": 60,
+    "moving": 180
+  },
+  "result": {
+    "failures": 0,
+    "moving_max_m": 0.0070074568502605,
+    "scenarios": 240,
+    "stationary_max_m": 6.05218204441371e-08,
+    "time_error_max_s": 0.0538119570925333
+  },
+  "cases": [
+    {
+      "action": "PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 5.0,
+      "gap": 3.86507625904642e-09,
+      "motion": 0,
+      "planned_time": 0.54040372822369,
+      "time": 0.537177613100627
+    },
+    {
+      "action": "PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 5.0,
+      "gap": 0.00700698280707002,
+      "motion": 1,
+      "planned_time": 0.549869719338351,
+      "time": 0.546859575406096
+    },
+    {
+      "action": "PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 5.0,
+      "gap": 6.71091937576307e-09,
+      "motion": 2,
+      "planned_time": 0.639640670261358,
+      "time": 0.636007820146902
+    },
+    {
+      "action": "PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 5.0,
+      "gap": 8.6553697542513e-09,
+      "motion": 3,
+      "planned_time": 0.489600579913653,
+      "time": 0.486748541470201
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 5.0,
+      "gap": 1.79722325910348e-09,
+      "motion": 0,
+      "planned_time": 0.500059495723104,
+      "time": 0.498333687503038
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 5.0,
+      "gap": 0.00488679157570004,
+      "motion": 1,
+      "planned_time": 0.508070978614365,
+      "time": 0.50599759611084
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 5.0,
+      "gap": 8.6468761040237e-09,
+      "motion": 2,
+      "planned_time": 0.584262349943484,
+      "time": 0.581943154448593
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 5.0,
+      "gap": 6.49665077290251e-09,
+      "motion": 3,
+      "planned_time": 0.456801885553925,
+      "time": 0.454696253436651
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 5.0,
+      "gap": 1.90065989613686e-08,
+      "motion": 0,
+      "planned_time": 0.48561084356724,
+      "time": 0.483584650644484
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 5.0,
+      "gap": 0.00484125409275293,
+      "motion": 1,
+      "planned_time": 0.492713221754721,
+      "time": 0.491366150785178
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 5.0,
+      "gap": 1.15764038355337e-08,
+      "motion": 2,
+      "planned_time": 0.573886178988436,
+      "time": 0.57104214730766
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 5.0,
+      "gap": 9.80999992350462e-09,
+      "motion": 3,
+      "planned_time": 0.439965123383128,
+      "time": 0.43789731516043
+    },
+    {
+      "action": "PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 10.0,
+      "gap": 1.28113066821811e-08,
+      "motion": 0,
+      "planned_time": 0.799732269921524,
+      "time": 0.797463521926142
+    },
+    {
+      "action": "PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 10.0,
+      "gap": 0.00631609139963984,
+      "motion": 1,
+      "planned_time": 0.810936789392954,
+      "time": 0.808056537341408
+    },
+    {
+      "action": "PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 10.0,
+      "gap": 5.28896615392682e-09,
+      "motion": 2,
+      "planned_time": 0.948394490531335,
+      "time": 0.944575963338088
+    },
+    {
+      "action": "PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 10.0,
+      "gap": 1.08684572452944e-08,
+      "motion": 3,
+      "planned_time": 0.725154610398338,
+      "time": 0.722469969954881
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 10.0,
+      "gap": 2.75592952903025e-08,
+      "motion": 0,
+      "planned_time": 0.739900891187215,
+      "time": 0.738066407409077
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 10.0,
+      "gap": 0.00356654264032841,
+      "motion": 1,
+      "planned_time": 0.747510539232245,
+      "time": 0.746343121845057
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 10.0,
+      "gap": 1.66856519712155e-08,
+      "motion": 2,
+      "planned_time": 0.862297126080103,
+      "time": 0.861099546632753
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 10.0,
+      "gap": 2.73197471589715e-11,
+      "motion": 3,
+      "planned_time": 0.675640369248389,
+      "time": 0.673754476373848
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 10.0,
+      "gap": 1.64645364009175e-09,
+      "motion": 0,
+      "planned_time": 0.737578075544612,
+      "time": 0.73656137972803
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 10.0,
+      "gap": 0.00422108080238104,
+      "motion": 1,
+      "planned_time": 0.746459218258007,
+      "time": 0.745197565470412
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 10.0,
+      "gap": 4.22047179426954e-08,
+      "motion": 2,
+      "planned_time": 0.868158727569253,
+      "time": 0.865689160382409
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 10.0,
+      "gap": 1.23661081374848e-10,
+      "motion": 3,
+      "planned_time": 0.670950446527336,
+      "time": 0.669653176942428
+    },
+    {
+      "action": "PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 15.0,
+      "gap": 1.6792228052509e-08,
+      "motion": 0,
+      "planned_time": 1.06045879346909,
+      "time": 1.05761115382197
+    },
+    {
+      "action": "PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 15.0,
+      "gap": 0.00596370687708259,
+      "motion": 1,
+      "planned_time": 1.07178185964133,
+      "time": 1.06999154261494
+    },
+    {
+      "action": "PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 15.0,
+      "gap": 3.36988676963301e-08,
+      "motion": 2,
+      "planned_time": 1.2564712485953,
+      "time": 1.25304656279573
+    },
+    {
+      "action": "PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 15.0,
+      "gap": 1.85115911488509e-09,
+      "motion": 3,
+      "planned_time": 0.959833288532147,
+      "time": 0.958043063978919
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 15.0,
+      "gap": 1.94111127171936e-09,
+      "motion": 0,
+      "planned_time": 0.976432703649186,
+      "time": 0.97609839724106
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 15.0,
+      "gap": 0.00212880154140294,
+      "motion": 1,
+      "planned_time": 0.98725962673587,
+      "time": 0.985654957714511
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 15.0,
+      "gap": 4.31668789602213e-09,
+      "motion": 2,
+      "planned_time": 1.13881746933344,
+      "time": 1.13771496066144
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 15.0,
+      "gap": 1.31038702111397e-09,
+      "motion": 3,
+      "planned_time": 0.892112808322975,
+      "time": 0.891446025430411
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 15.0,
+      "gap": 3.77368802872979e-09,
+      "motion": 0,
+      "planned_time": 0.986450445911124,
+      "time": 0.985041928933232
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 15.0,
+      "gap": 0.00336952297948301,
+      "motion": 1,
+      "planned_time": 0.997167388095409,
+      "time": 0.995231806115821
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 15.0,
+      "gap": 9.13994835372023e-09,
+      "motion": 2,
+      "planned_time": 1.15866572706901,
+      "time": 1.15662877895305
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 15.0,
+      "gap": 1.9009348761756e-08,
+      "motion": 3,
+      "planned_time": 0.897054281876733,
+      "time": 0.896241504412686
+    },
+    {
+      "action": "PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 20.0,
+      "gap": 3.32102945144186e-09,
+      "motion": 0,
+      "planned_time": 1.31990813128886,
+      "time": 1.31789737961543
+    },
+    {
+      "action": "PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 20.0,
+      "gap": 0.00520940124988556,
+      "motion": 1,
+      "planned_time": 1.33497245349471,
+      "time": 1.33230339780651
+    },
+    {
+      "action": "PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 20.0,
+      "gap": 2.45731310855035e-08,
+      "motion": 2,
+      "planned_time": 1.56381334914049,
+      "time": 1.56190568328008
+    },
+    {
+      "action": "PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 20.0,
+      "gap": 2.24098481993451e-08,
+      "motion": 3,
+      "planned_time": 1.19568590284902,
+      "time": 1.19370006695853
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 20.0,
+      "gap": 2.6200773106666e-08,
+      "motion": 0,
+      "planned_time": 1.21349956670198,
+      "time": 1.21267487849847
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 20.0,
+      "gap": 1.3725532880926e-05,
+      "motion": 1,
+      "planned_time": 1.22301470870206,
+      "time": 1.22364997325602
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 20.0,
+      "gap": 2.30235777110011e-08,
+      "motion": 2,
+      "planned_time": 1.41415242314043,
+      "time": 1.41583861788291
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 20.0,
+      "gap": 1.49021897044577e-08,
+      "motion": 3,
+      "planned_time": 1.10765234704245,
+      "time": 1.10802003814066
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 20.0,
+      "gap": 1.56548924934441e-08,
+      "motion": 0,
+      "planned_time": 1.23334001640637,
+      "time": 1.23230695676151
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 20.0,
+      "gap": 0.00184752838686109,
+      "motion": 1,
+      "planned_time": 1.24451545913,
+      "time": 1.2442060842797
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 20.0,
+      "gap": 4.22730046523156e-08,
+      "motion": 2,
+      "planned_time": 1.44590862995554,
+      "time": 1.44647181796515
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 20.0,
+      "gap": 1.04385042276611e-10,
+      "motion": 3,
+      "planned_time": 1.12190393555386,
+      "time": 1.12151980839606
+    },
+    {
+      "action": "PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 30.0,
+      "gap": 2.09102353210255e-08,
+      "motion": 0,
+      "planned_time": 1.83937825583252,
+      "time": 1.83933398511049
+    },
+    {
+      "action": "PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 30.0,
+      "gap": 0.00147586734965444,
+      "motion": 1,
+      "planned_time": 1.85940583233758,
+      "time": 1.85801762646322
+    },
+    {
+      "action": "PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 30.0,
+      "gap": 2.73632529967927e-08,
+      "motion": 2,
+      "planned_time": 2.17989590093781,
+      "time": 2.18155655893668
+    },
+    {
+      "action": "PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 30.0,
+      "gap": 1.49732350962495e-08,
+      "motion": 3,
+      "planned_time": 1.66618105297823,
+      "time": 1.66553436411118
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 30.0,
+      "gap": 6.0042182781217e-08,
+      "motion": 0,
+      "planned_time": 1.69238208262962,
+      "time": 1.6948448537453
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 30.0,
+      "gap": 0.00638769287616014,
+      "motion": 1,
+      "planned_time": 1.70630107890984,
+      "time": 1.70947134790368
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 30.0,
+      "gap": 6.36125196962212e-09,
+      "motion": 2,
+      "planned_time": 1.97976077124767,
+      "time": 1.9850318964588
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 30.0,
+      "gap": 2.30571668424773e-08,
+      "motion": 3,
+      "planned_time": 1.54422079696932,
+      "time": 1.54493500113262
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 30.0,
+      "gap": 2.13424620199021e-08,
+      "motion": 0,
+      "planned_time": 1.72355491060412,
+      "time": 1.72550538636351
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 30.0,
+      "gap": 0.00373062887229025,
+      "motion": 1,
+      "planned_time": 1.7394421036519,
+      "time": 1.74094424752571
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 30.0,
+      "gap": 2.50081306774064e-08,
+      "motion": 2,
+      "planned_time": 2.02042753547422,
+      "time": 2.02508431414285
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(0.0, 0.0, -1.0)",
+      "distance": 30.0,
+      "gap": 1.84604189712445e-08,
+      "motion": 3,
+      "planned_time": 1.5710801967919,
+      "time": 1.57066072235544
+    },
+    {
+      "action": "PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 5.0,
+      "gap": 1.10273890019386e-09,
+      "motion": 0,
+      "planned_time": 0.54040372822369,
+      "time": 0.537177557262479
+    },
+    {
+      "action": "PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 5.0,
+      "gap": 0.0070074568502605,
+      "motion": 1,
+      "planned_time": 0.549869719338351,
+      "time": 0.546859591187346
+    },
+    {
+      "action": "PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 5.0,
+      "gap": 1.76767507298337e-08,
+      "motion": 2,
+      "planned_time": 0.639640670261358,
+      "time": 0.636007838818233
+    },
+    {
+      "action": "PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 5.0,
+      "gap": 7.25886739605386e-10,
+      "motion": 3,
+      "planned_time": 0.489600579913653,
+      "time": 0.486748529117643
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 5.0,
+      "gap": 2.12300732549409e-09,
+      "motion": 0,
+      "planned_time": 0.500059495723104,
+      "time": 0.498333643762261
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 5.0,
+      "gap": 0.00488689448684454,
+      "motion": 1,
+      "planned_time": 0.508070978614365,
+      "time": 0.505997691035189
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 5.0,
+      "gap": 1.32280320030986e-08,
+      "motion": 2,
+      "planned_time": 0.584262349943484,
+      "time": 0.581943139734278
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 5.0,
+      "gap": 4.0142524859732e-09,
+      "motion": 3,
+      "planned_time": 0.456801885553925,
+      "time": 0.454696184252631
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 5.0,
+      "gap": 2.2303964897219e-08,
+      "motion": 0,
+      "planned_time": 0.48561084356724,
+      "time": 0.483584774872766
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 5.0,
+      "gap": 0.00484161172062159,
+      "motion": 1,
+      "planned_time": 0.492713221754721,
+      "time": 0.491366151410786
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 5.0,
+      "gap": 4.9880730657037e-09,
+      "motion": 2,
+      "planned_time": 0.573886178988436,
+      "time": 0.571042103023701
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 5.0,
+      "gap": 1.22061649676652e-08,
+      "motion": 3,
+      "planned_time": 0.439965123383128,
+      "time": 0.437897270971232
+    },
+    {
+      "action": "PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 10.0,
+      "gap": 6.46775033530389e-09,
+      "motion": 0,
+      "planned_time": 0.799732269921524,
+      "time": 0.797463348125823
+    },
+    {
+      "action": "PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 10.0,
+      "gap": 0.00631603039801121,
+      "motion": 1,
+      "planned_time": 0.810936789392954,
+      "time": 0.808056536422678
+    },
+    {
+      "action": "PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 10.0,
+      "gap": 2.02807157734242e-08,
+      "motion": 2,
+      "planned_time": 0.948394490531335,
+      "time": 0.944575856303574
+    },
+    {
+      "action": "PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 10.0,
+      "gap": 1.49580241526337e-08,
+      "motion": 3,
+      "planned_time": 0.725154610398338,
+      "time": 0.722470051815965
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 10.0,
+      "gap": 6.57061738351672e-09,
+      "motion": 0,
+      "planned_time": 0.739900891187215,
+      "time": 0.738066226161295
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 10.0,
+      "gap": 0.00356671423651278,
+      "motion": 1,
+      "planned_time": 0.747510539232245,
+      "time": 0.746343123373633
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 10.0,
+      "gap": 2.09162287490017e-08,
+      "motion": 2,
+      "planned_time": 0.862297126080103,
+      "time": 0.861099546632753
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 10.0,
+      "gap": 9.93856463793463e-09,
+      "motion": 3,
+      "planned_time": 0.675640369248389,
+      "time": 0.673754483948208
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 10.0,
+      "gap": 1.75640302302327e-08,
+      "motion": 0,
+      "planned_time": 0.737578075544612,
+      "time": 0.7365614029479
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 10.0,
+      "gap": 0.00422056159004569,
+      "motion": 1,
+      "planned_time": 0.746459218258007,
+      "time": 0.745197530819008
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 10.0,
+      "gap": 1.1033117530701e-08,
+      "motion": 2,
+      "planned_time": 0.868158727569253,
+      "time": 0.86568925651607
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 10.0,
+      "gap": 1.25063319700303e-08,
+      "motion": 3,
+      "planned_time": 0.670950446527336,
+      "time": 0.669653162597574
+    },
+    {
+      "action": "PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 15.0,
+      "gap": 3.79692810525967e-09,
+      "motion": 0,
+      "planned_time": 1.06045879346909,
+      "time": 1.05761099783578
+    },
+    {
+      "action": "PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 15.0,
+      "gap": 0.0059639448300004,
+      "motion": 1,
+      "planned_time": 1.07178185964133,
+      "time": 1.06999154338254
+    },
+    {
+      "action": "PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 15.0,
+      "gap": 2.88735648723559e-08,
+      "motion": 2,
+      "planned_time": 1.2564712485953,
+      "time": 1.25304676196473
+    },
+    {
+      "action": "PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 15.0,
+      "gap": 8.39119884687989e-09,
+      "motion": 3,
+      "planned_time": 0.959833288532147,
+      "time": 0.958043132438944
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 15.0,
+      "gap": 2.0780918319474e-08,
+      "motion": 0,
+      "planned_time": 0.976432703649186,
+      "time": 0.976098255976751
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 15.0,
+      "gap": 0.0021285736002028,
+      "motion": 1,
+      "planned_time": 0.98725962673587,
+      "time": 0.985655028904109
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 15.0,
+      "gap": 1.54573296384797e-08,
+      "motion": 2,
+      "planned_time": 1.13881746933344,
+      "time": 1.137714849519
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 15.0,
+      "gap": 9.52317424918192e-09,
+      "motion": 3,
+      "planned_time": 0.892112808322975,
+      "time": 0.891446088479561
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 15.0,
+      "gap": 2.44654003722644e-08,
+      "motion": 0,
+      "planned_time": 0.986450445911124,
+      "time": 0.985041928933232
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 15.0,
+      "gap": 0.00336936418898404,
+      "motion": 1,
+      "planned_time": 0.997167388095409,
+      "time": 0.995232096877997
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 15.0,
+      "gap": 1.31545103698727e-08,
+      "motion": 2,
+      "planned_time": 1.15866572706901,
+      "time": 1.15662895805082
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 15.0,
+      "gap": 1.66235807341764e-08,
+      "motion": 3,
+      "planned_time": 0.897054281876733,
+      "time": 0.896241441206982
+    },
+    {
+      "action": "PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 20.0,
+      "gap": 1.13421334546615e-08,
+      "motion": 0,
+      "planned_time": 1.31990813128886,
+      "time": 1.31789745515189
+    },
+    {
+      "action": "PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 20.0,
+      "gap": 0.00520800286903977,
+      "motion": 1,
+      "planned_time": 1.33497245349471,
+      "time": 1.33230331797981
+    },
+    {
+      "action": "PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 20.0,
+      "gap": 1.06239781416662e-08,
+      "motion": 2,
+      "planned_time": 1.56381334914049,
+      "time": 1.56190529242915
+    },
+    {
+      "action": "PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 20.0,
+      "gap": 1.4917858948138e-08,
+      "motion": 3,
+      "planned_time": 1.19568590284902,
+      "time": 1.19369921270615
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 20.0,
+      "gap": 1.29421282579756e-08,
+      "motion": 0,
+      "planned_time": 1.21349956670198,
+      "time": 1.21267481143805
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 20.0,
+      "gap": 1.26415015984094e-05,
+      "motion": 1,
+      "planned_time": 1.22301470870206,
+      "time": 1.22365031526259
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 20.0,
+      "gap": 6.52631193531761e-09,
+      "motion": 2,
+      "planned_time": 1.41415242314043,
+      "time": 1.41583895896561
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 20.0,
+      "gap": 1.15191856053798e-08,
+      "motion": 3,
+      "planned_time": 1.10765234704245,
+      "time": 1.10801964640523
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 20.0,
+      "gap": 1.6545252279343e-08,
+      "motion": 0,
+      "planned_time": 1.23334001640637,
+      "time": 1.23230709604405
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 20.0,
+      "gap": 0.0018464713357389,
+      "motion": 1,
+      "planned_time": 1.24451545913,
+      "time": 1.24420573119772
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 20.0,
+      "gap": 2.33715482522712e-08,
+      "motion": 2,
+      "planned_time": 1.44590862995554,
+      "time": 1.44647146708872
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 20.0,
+      "gap": 7.57709006649065e-09,
+      "motion": 3,
+      "planned_time": 1.12190393555386,
+      "time": 1.12151936189619
+    },
+    {
+      "action": "PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 30.0,
+      "gap": 6.44853725972894e-09,
+      "motion": 0,
+      "planned_time": 1.83937825583252,
+      "time": 1.83933383419086
+    },
+    {
+      "action": "PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 30.0,
+      "gap": 0.00147589668631554,
+      "motion": 1,
+      "planned_time": 1.85940583233758,
+      "time": 1.85801716857589
+    },
+    {
+      "action": "PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 30.0,
+      "gap": 1.73710947848349e-08,
+      "motion": 2,
+      "planned_time": 2.17989590093781,
+      "time": 2.18155635668288
+    },
+    {
+      "action": "PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 30.0,
+      "gap": 1.52241170781053e-08,
+      "motion": 3,
+      "planned_time": 1.66618105297823,
+      "time": 1.66553449348257
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 30.0,
+      "gap": 1.83871016190551e-08,
+      "motion": 0,
+      "planned_time": 1.69238208262962,
+      "time": 1.69484498856804
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 30.0,
+      "gap": 0.00638724118471146,
+      "motion": 1,
+      "planned_time": 1.70630107890984,
+      "time": 1.70947099900001
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 30.0,
+      "gap": 1.83772308481878e-09,
+      "motion": 2,
+      "planned_time": 1.97976077124767,
+      "time": 1.98503260104636
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 30.0,
+      "gap": 2.78381460105948e-08,
+      "motion": 3,
+      "planned_time": 1.54422079696932,
+      "time": 1.54493511916681
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 30.0,
+      "gap": 7.66756969028393e-09,
+      "motion": 0,
+      "planned_time": 1.72355491060412,
+      "time": 1.72550552491986
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 30.0,
+      "gap": 0.00373084656894207,
+      "motion": 1,
+      "planned_time": 1.7394421036519,
+      "time": 1.74094424702787
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 30.0,
+      "gap": 2.32182646442425e-08,
+      "motion": 2,
+      "planned_time": 2.02042753547422,
+      "time": 2.02508413273541
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(0.0, 0.0, 1.0)",
+      "distance": 30.0,
+      "gap": 2.04780707946384e-08,
+      "motion": 3,
+      "planned_time": 1.5710801967919,
+      "time": 1.57066072235544
+    },
+    {
+      "action": "PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 5.0,
+      "gap": 4.26588675495054e-09,
+      "motion": 0,
+      "planned_time": 0.54040372822369,
+      "time": 0.537177613100627
+    },
+    {
+      "action": "PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 5.0,
+      "gap": 0.00700686359778047,
+      "motion": 1,
+      "planned_time": 0.549869719338351,
+      "time": 0.546859575406096
+    },
+    {
+      "action": "PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 5.0,
+      "gap": 1.7160507681524e-08,
+      "motion": 2,
+      "planned_time": 0.639640670261358,
+      "time": 0.636007759377804
+    },
+    {
+      "action": "PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 5.0,
+      "gap": 3.5537504050609e-09,
+      "motion": 3,
+      "planned_time": 0.489600579913653,
+      "time": 0.486748563646626
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 5.0,
+      "gap": 3.06825786999809e-10,
+      "motion": 0,
+      "planned_time": 0.500059495723104,
+      "time": 0.49833372609763
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 5.0,
+      "gap": 0.00488690380007029,
+      "motion": 1,
+      "planned_time": 0.508070978614365,
+      "time": 0.50599763829837
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 5.0,
+      "gap": 1.0502754221875e-08,
+      "motion": 2,
+      "planned_time": 0.584262349943484,
+      "time": 0.581943162042387
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 5.0,
+      "gap": 7.25174897908687e-09,
+      "motion": 3,
+      "planned_time": 0.456801885553925,
+      "time": 0.454696195696604
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 5.0,
+      "gap": 6.57443921525669e-09,
+      "motion": 0,
+      "planned_time": 0.48561084356724,
+      "time": 0.483584650537787
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 5.0,
+      "gap": 0.00484137795865536,
+      "motion": 1,
+      "planned_time": 0.492713221754721,
+      "time": 0.491366125135244
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 5.0,
+      "gap": 1.42520578672034e-10,
+      "motion": 2,
+      "planned_time": 0.573886178988436,
+      "time": 0.571042185357355
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 5.0,
+      "gap": 3.72787267721719e-09,
+      "motion": 3,
+      "planned_time": 0.439965123383128,
+      "time": 0.437897312255036
+    },
+    {
+      "action": "PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 10.0,
+      "gap": 5.20109177948314e-10,
+      "motion": 0,
+      "planned_time": 0.799732269921524,
+      "time": 0.797463479211457
+    },
+    {
+      "action": "PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 10.0,
+      "gap": 0.00631563505157828,
+      "motion": 1,
+      "planned_time": 0.810936789392954,
+      "time": 0.80805646090065
+    },
+    {
+      "action": "PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 10.0,
+      "gap": 8.34989410947173e-09,
+      "motion": 2,
+      "planned_time": 0.948394490531335,
+      "time": 0.944576605545171
+    },
+    {
+      "action": "PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 10.0,
+      "gap": 2.26939489422762e-09,
+      "motion": 3,
+      "planned_time": 0.725154610398338,
+      "time": 0.722469957604612
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 10.0,
+      "gap": 2.0834953762261e-09,
+      "motion": 0,
+      "planned_time": 0.739900891187215,
+      "time": 0.738066315824227
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 10.0,
+      "gap": 0.00356596452184021,
+      "motion": 1,
+      "planned_time": 0.747510539232245,
+      "time": 0.746343157453734
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 10.0,
+      "gap": 8.45770298241177e-09,
+      "motion": 2,
+      "planned_time": 0.862297126080103,
+      "time": 0.861100214804272
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 10.0,
+      "gap": 9.423233748862e-09,
+      "motion": 3,
+      "planned_time": 0.675640369248389,
+      "time": 0.673754493716601
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 10.0,
+      "gap": 6.28187279971826e-09,
+      "motion": 0,
+      "planned_time": 0.737578075544612,
+      "time": 0.7365614029479
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 10.0,
+      "gap": 0.00422042701393366,
+      "motion": 1,
+      "planned_time": 0.746459218258007,
+      "time": 0.745197451511412
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 10.0,
+      "gap": 3.67581378668547e-08,
+      "motion": 2,
+      "planned_time": 0.868158727569253,
+      "time": 0.86568954491705
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 10.0,
+      "gap": 1.94048088708598e-09,
+      "motion": 3,
+      "planned_time": 0.670950446527336,
+      "time": 0.669653194098078
+    },
+    {
+      "action": "PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 15.0,
+      "gap": 1.26245431886218e-08,
+      "motion": 0,
+      "planned_time": 1.06045879346909,
+      "time": 1.05761115382197
+    },
+    {
+      "action": "PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 15.0,
+      "gap": 0.00596206588670611,
+      "motion": 1,
+      "planned_time": 1.07178185964133,
+      "time": 1.0699914597137
+    },
+    {
+      "action": "PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 15.0,
+      "gap": 5.34884980751826e-09,
+      "motion": 2,
+      "planned_time": 1.2564712485953,
+      "time": 1.25304676196473
+    },
+    {
+      "action": "PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 15.0,
+      "gap": 7.47711226267711e-09,
+      "motion": 3,
+      "planned_time": 0.959833288532147,
+      "time": 0.958043115128584
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 15.0,
+      "gap": 9.75496927679842e-09,
+      "motion": 0,
+      "planned_time": 0.976432703649186,
+      "time": 0.976098255976751
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 15.0,
+      "gap": 0.00212642853148282,
+      "motion": 1,
+      "planned_time": 0.98725962673587,
+      "time": 0.985655025108296
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 15.0,
+      "gap": 2.84489631852125e-09,
+      "motion": 2,
+      "planned_time": 1.13881746933344,
+      "time": 1.13771513580412
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 15.0,
+      "gap": 7.79684139473602e-09,
+      "motion": 3,
+      "planned_time": 0.892112808322975,
+      "time": 0.891446057199363
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 15.0,
+      "gap": 2.80405565433739e-08,
+      "motion": 0,
+      "planned_time": 0.986450445911124,
+      "time": 0.985041785357801
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 15.0,
+      "gap": 0.00336726428940892,
+      "motion": 1,
+      "planned_time": 0.997167388095409,
+      "time": 0.995231947448072
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 15.0,
+      "gap": 2.41464732653185e-08,
+      "motion": 2,
+      "planned_time": 1.15866572706901,
+      "time": 1.1566290478464
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 15.0,
+      "gap": 1.78963546204614e-08,
+      "motion": 3,
+      "planned_time": 0.897054281876733,
+      "time": 0.896241536015538
+    },
+    {
+      "action": "PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 20.0,
+      "gap": 3.14966506209657e-08,
+      "motion": 0,
+      "planned_time": 1.31990813128886,
+      "time": 1.31789761180016
+    },
+    {
+      "action": "PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 20.0,
+      "gap": 0.00520698679611087,
+      "motion": 1,
+      "planned_time": 1.33497245349471,
+      "time": 1.33230346765488
+    },
+    {
+      "action": "PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 20.0,
+      "gap": 2.4267439613368e-08,
+      "motion": 2,
+      "planned_time": 1.56381334914049,
+      "time": 1.56190783354708
+    },
+    {
+      "action": "PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 20.0,
+      "gap": 3.14090122799371e-08,
+      "motion": 3,
+      "planned_time": 1.19568590284902,
+      "time": 1.19369960746625
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 20.0,
+      "gap": 5.35716608851544e-08,
+      "motion": 0,
+      "planned_time": 1.21349956670198,
+      "time": 1.2126749466955
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 20.0,
+      "gap": 1.11851650217432e-05,
+      "motion": 1,
+      "planned_time": 1.22301470870206,
+      "time": 1.22365038098834
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 20.0,
+      "gap": 5.81081387451832e-08,
+      "motion": 2,
+      "planned_time": 1.41415242314043,
+      "time": 1.41584066437909
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 20.0,
+      "gap": 1.32357973470221e-08,
+      "motion": 3,
+      "planned_time": 1.10765234704245,
+      "time": 1.10801949490791
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 20.0,
+      "gap": 3.65594061690899e-08,
+      "motion": 0,
+      "planned_time": 1.23334001640637,
+      "time": 1.23230716450495
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 20.0,
+      "gap": 0.00184591370634735,
+      "motion": 1,
+      "planned_time": 1.24451545913,
+      "time": 1.2442059403867
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 20.0,
+      "gap": 6.65774919639261e-08,
+      "motion": 2,
+      "planned_time": 1.44590862995554,
+      "time": 1.44647357519227
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 20.0,
+      "gap": 1.79994685822749e-08,
+      "motion": 3,
+      "planned_time": 1.12190393555386,
+      "time": 1.12151913544583
+    },
+    {
+      "action": "PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 30.0,
+      "gap": 4.10587084331837e-08,
+      "motion": 0,
+      "planned_time": 1.83937825583252,
+      "time": 1.83933383419086
+    },
+    {
+      "action": "PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 30.0,
+      "gap": 0.00147617154289037,
+      "motion": 1,
+      "planned_time": 1.85940583233758,
+      "time": 1.85801793368088
+    },
+    {
+      "action": "PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 30.0,
+      "gap": 1.15054476168552e-07,
+      "motion": 2,
+      "planned_time": 2.99695390255495,
+      "time": 2.94435457691298
+    },
+    {
+      "action": "PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 30.0,
+      "gap": 4.45573782315023e-08,
+      "motion": 3,
+      "planned_time": 1.66618105297823,
+      "time": 1.66553449348257
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 30.0,
+      "gap": 6.05218204441371e-08,
+      "motion": 0,
+      "planned_time": 1.69238208262962,
+      "time": 1.69484525933704
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 30.0,
+      "gap": 0.00638778833672404,
+      "motion": 1,
+      "planned_time": 1.70630107890984,
+      "time": 1.70947113380519
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 30.0,
+      "gap": 4.2558092161471e-08,
+      "motion": 2,
+      "planned_time": 2.99695390255495,
+      "time": 2.94435387111698
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 30.0,
+      "gap": 3.27920695042394e-08,
+      "motion": 3,
+      "planned_time": 1.54422079696932,
+      "time": 1.54493511916681
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 30.0,
+      "gap": 4.69029259875242e-08,
+      "motion": 0,
+      "planned_time": 1.72355491060412,
+      "time": 1.72550580203257
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 30.0,
+      "gap": 0.0037322761490941,
+      "motion": 1,
+      "planned_time": 1.7394421036519,
+      "time": 1.74094424281205
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 30.0,
+      "gap": 3.19997965902985e-08,
+      "motion": 2,
+      "planned_time": 2.99695390255495,
+      "time": 2.94314335681534
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(-1.0, 0.0, 0.0)",
+      "distance": 30.0,
+      "gap": 5.25462944267474e-08,
+      "motion": 3,
+      "planned_time": 1.5710801967919,
+      "time": 1.57066060167347
+    },
+    {
+      "action": "PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 5.0,
+      "gap": 9.59922097365506e-09,
+      "motion": 0,
+      "planned_time": 0.54040372822369,
+      "time": 0.537177529343406
+    },
+    {
+      "action": "PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 5.0,
+      "gap": 0.00700684124603868,
+      "motion": 1,
+      "planned_time": 0.549869719338351,
+      "time": 0.546859575108737
+    },
+    {
+      "action": "PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 5.0,
+      "gap": 6.547862252404e-09,
+      "motion": 2,
+      "planned_time": 0.639640670261358,
+      "time": 0.636007740812736
+    },
+    {
+      "action": "PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 5.0,
+      "gap": 5.95734794828218e-10,
+      "motion": 3,
+      "planned_time": 0.489600579913653,
+      "time": 0.486748457476489
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 5.0,
+      "gap": 2.60037746890873e-09,
+      "motion": 0,
+      "planned_time": 0.500059495723104,
+      "time": 0.498333682356823
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 5.0,
+      "gap": 0.00488667283207178,
+      "motion": 1,
+      "planned_time": 0.508070978614365,
+      "time": 0.50599759611084
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 5.0,
+      "gap": 2.99178424256752e-08,
+      "motion": 2,
+      "planned_time": 0.584262349943484,
+      "time": 0.581943124391026
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 5.0,
+      "gap": 7.99237298565458e-09,
+      "motion": 3,
+      "planned_time": 0.456801885553925,
+      "time": 0.454696215776611
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 5.0,
+      "gap": 7.8703648043188e-09,
+      "motion": 0,
+      "planned_time": 0.48561084356724,
+      "time": 0.483584787424469
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 5.0,
+      "gap": 0.00484137563034892,
+      "motion": 1,
+      "planned_time": 0.492713221754721,
+      "time": 0.491366138273015
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 5.0,
+      "gap": 1.42828184834798e-08,
+      "motion": 2,
+      "planned_time": 0.573886178988436,
+      "time": 0.571042193150666
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 5.0,
+      "gap": 3.75268038865784e-09,
+      "motion": 3,
+      "planned_time": 0.439965123383128,
+      "time": 0.437897282018532
+    },
+    {
+      "action": "PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 10.0,
+      "gap": 1.65536349072681e-08,
+      "motion": 0,
+      "planned_time": 0.799732269921524,
+      "time": 0.797463476270205
+    },
+    {
+      "action": "PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 10.0,
+      "gap": 0.00631448114290833,
+      "motion": 1,
+      "planned_time": 0.810936789392954,
+      "time": 0.80805631776486
+    },
+    {
+      "action": "PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 10.0,
+      "gap": 2.78026970335077e-08,
+      "motion": 2,
+      "planned_time": 0.948394490531335,
+      "time": 0.944576659062428
+    },
+    {
+      "action": "PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 10.0,
+      "gap": 1.84314608020486e-08,
+      "motion": 3,
+      "planned_time": 0.725154610398338,
+      "time": 0.722470045323793
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 10.0,
+      "gap": 1.48836249991291e-08,
+      "motion": 0,
+      "planned_time": 0.739900891187215,
+      "time": 0.738066433149547
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 10.0,
+      "gap": 0.00356540339998901,
+      "motion": 1,
+      "planned_time": 0.747510539232245,
+      "time": 0.746343120316481
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 10.0,
+      "gap": 1.33041728744843e-08,
+      "motion": 2,
+      "planned_time": 0.862297126080103,
+      "time": 0.861100214804272
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 10.0,
+      "gap": 1.68446212533979e-09,
+      "motion": 3,
+      "planned_time": 0.675640369248389,
+      "time": 0.673754441688342
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 10.0,
+      "gap": 1.26418897572478e-09,
+      "motion": 0,
+      "planned_time": 0.737578075544612,
+      "time": 0.736561442181378
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 10.0,
+      "gap": 0.00421997578814626,
+      "motion": 1,
+      "planned_time": 0.746459218258007,
+      "time": 0.745197485076944
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 10.0,
+      "gap": 7.34393790224885e-09,
+      "motion": 2,
+      "planned_time": 0.868158727569253,
+      "time": 0.865689639919726
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 10.0,
+      "gap": 1.36674920270252e-08,
+      "motion": 3,
+      "planned_time": 0.670950446527336,
+      "time": 0.669653194098078
+    },
+    {
+      "action": "PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 15.0,
+      "gap": 2.39272619495523e-08,
+      "motion": 0,
+      "planned_time": 1.06045879346909,
+      "time": 1.05761126793966
+    },
+    {
+      "action": "PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 15.0,
+      "gap": 0.00596156204119325,
+      "motion": 1,
+      "planned_time": 1.07178185964133,
+      "time": 1.06999153762551
+    },
+    {
+      "action": "PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 15.0,
+      "gap": 3.141660931405e-09,
+      "motion": 2,
+      "planned_time": 1.2564712485953,
+      "time": 1.25304706087073
+    },
+    {
+      "action": "PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 15.0,
+      "gap": 1.16800054072996e-08,
+      "motion": 3,
+      "planned_time": 0.959833288532147,
+      "time": 0.958043030036554
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 15.0,
+      "gap": 2.08000443535639e-08,
+      "motion": 0,
+      "planned_time": 0.976432703649186,
+      "time": 0.976098468181652
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 15.0,
+      "gap": 0.00212642853148282,
+      "motion": 1,
+      "planned_time": 0.98725962673587,
+      "time": 0.985655025108296
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 15.0,
+      "gap": 4.36606573117615e-09,
+      "motion": 2,
+      "planned_time": 1.13881746933344,
+      "time": 1.1377155750809
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 15.0,
+      "gap": 5.045939666104e-09,
+      "motion": 3,
+      "planned_time": 0.892112808322975,
+      "time": 0.891445947080906
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 15.0,
+      "gap": 1.7272066443752e-08,
+      "motion": 0,
+      "planned_time": 0.986450445911124,
+      "time": 0.985041857066368
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 15.0,
+      "gap": 0.00336730945855379,
+      "motion": 1,
+      "planned_time": 0.997167388095409,
+      "time": 0.995231803170903
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 15.0,
+      "gap": 4.39453167189185e-08,
+      "motion": 2,
+      "planned_time": 1.15866572706901,
+      "time": 1.15662913764197
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 15.0,
+      "gap": 1.49074459443455e-08,
+      "motion": 3,
+      "planned_time": 0.897054281876733,
+      "time": 0.896241504412686
+    },
+    {
+      "action": "PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 20.0,
+      "gap": 2.75449565378949e-08,
+      "motion": 0,
+      "planned_time": 1.31990813128886,
+      "time": 1.31789776287445
+    },
+    {
+      "action": "PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 20.0,
+      "gap": 0.00520752603188157,
+      "motion": 1,
+      "planned_time": 1.33497245349471,
+      "time": 1.33230331655433
+    },
+    {
+      "action": "PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 20.0,
+      "gap": 7.46319361866199e-09,
+      "motion": 2,
+      "planned_time": 1.56381334914049,
+      "time": 1.56190802838568
+    },
+    {
+      "action": "PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 20.0,
+      "gap": 4.87096443180235e-08,
+      "motion": 3,
+      "planned_time": 1.19568590284902,
+      "time": 1.19369947587955
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 20.0,
+      "gap": 3.73441437773181e-08,
+      "motion": 0,
+      "planned_time": 1.21349956670198,
+      "time": 1.21267460684696
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 20.0,
+      "gap": 1.12375328171765e-05,
+      "motion": 1,
+      "planned_time": 1.22301470870206,
+      "time": 1.22365024313876
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 20.0,
+      "gap": 3.35715033550343e-09,
+      "motion": 2,
+      "planned_time": 1.41415242314043,
+      "time": 1.41584032329639
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 20.0,
+      "gap": 3.04338279022431e-08,
+      "motion": 3,
+      "planned_time": 1.10765234704245,
+      "time": 1.10801967628332
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 20.0,
+      "gap": 2.15199094100171e-08,
+      "motion": 0,
+      "planned_time": 1.23334001640637,
+      "time": 1.23230709604405
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 20.0,
+      "gap": 0.00184594083111733,
+      "motion": 1,
+      "planned_time": 1.24451545913,
+      "time": 1.24420587025398
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 20.0,
+      "gap": 4.86002385002848e-08,
+      "motion": 2,
+      "planned_time": 1.44590862995554,
+      "time": 1.44647357519227
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 20.0,
+      "gap": 4.98683494498664e-09,
+      "motion": 3,
+      "planned_time": 1.12190393555386,
+      "time": 1.12151905626305
+    },
+    {
+      "action": "PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 30.0,
+      "gap": 4.0885549168479e-08,
+      "motion": 0,
+      "planned_time": 1.83937825583252,
+      "time": 1.83933398511049
+    },
+    {
+      "action": "PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 30.0,
+      "gap": 0.00147563847713172,
+      "motion": 1,
+      "planned_time": 1.85940583233758,
+      "time": 1.85801762582996
+    },
+    {
+      "action": "PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 30.0,
+      "gap": 3.31134053510596e-08,
+      "motion": 2,
+      "planned_time": 2.99695390255495,
+      "time": 2.94435316532099
+    },
+    {
+      "action": "PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 30.0,
+      "gap": 2.05730028568496e-08,
+      "motion": 3,
+      "planned_time": 1.66618105297823,
+      "time": 1.66553436411118
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 30.0,
+      "gap": 1.04229771480391e-08,
+      "motion": 0,
+      "planned_time": 1.69238208262962,
+      "time": 1.6948448537453
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 30.0,
+      "gap": 0.0063864691182971,
+      "motion": 1,
+      "planned_time": 1.70630107890984,
+      "time": 1.7094713520759
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 30.0,
+      "gap": 2.4112511098906e-08,
+      "motion": 2,
+      "planned_time": 2.99695390255495,
+      "time": 2.94435528270898
+    },
+    {
+      "action": "SERT PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 30.0,
+      "gap": 1.51463268593943e-08,
+      "motion": 3,
+      "planned_time": 1.54422079696932,
+      "time": 1.54493511916681
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 30.0,
+      "gap": 1.99552356860977e-08,
+      "motion": 0,
+      "planned_time": 1.72355491060412,
+      "time": 1.7255051092508
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 30.0,
+      "gap": 0.00373103143647313,
+      "motion": 1,
+      "planned_time": 1.7394421036519,
+      "time": 1.74094410599476
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 30.0,
+      "gap": 1.30128636754989e-08,
+      "motion": 2,
+      "planned_time": 2.99695390255495,
+      "time": 2.94314194546242
+    },
+    {
+      "action": "ARA PAS",
+      "axis": "(1.0, 0.0, 0.0)",
+      "distance": 30.0,
+      "gap": 2.97758138145809e-08,
+      "motion": 3,
+      "planned_time": 1.5710801967919,
+      "time": 1.57066072235544
+    }
+  ],
+  "match_flow": {
+    "fixed_seeds_passed": [
+      101,
+      202,
+      303,
+      505,
+      808,
+      8443555966804531989
+    ],
+    "random_seed_regression": {
+      "seed": -2090308372330762129,
+      "baseline_completed_passes": 16,
+      "new_completed_passes": 9,
+      "required": 10,
+      "diagnosis": "At opening the user aimed forward where no eligible teammate was running; old build redirected far to the right, new build sends forward into space. This changed subsequent match events. No test thresholds changed."
+    }
+  }
+}

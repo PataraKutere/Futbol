@@ -1,5 +1,10 @@
 # FUTBOL — Sıfırdan Efsaneye
 Android için çevrimdışı 3D futbolcu kariyer simülasyonu.
+## 0.12.41 — Fiziksel pas buluşması
+- PAS, SERT PAS ve ARA PAS alıcının hız vektörü, uygun aktif koşu rotası, gerçek yuvarlanma profili ve varış zamanıyla öngörülen buluşma noktasına yönelir. Joystick sektörü gelecekteki hedefe göre seçilir, uygun alıcı yoksa kullanıcı yönünde boşluğa pas verilir. Hazırlık sonunda hedef güncel hızla yeniden çözülür; ARA PAS kanatta ORTA'ya dönüşmez.
+- Godot 4.8 gerçek fizik: 240/240 (60 sabit, 180 hareketli; 5–30 m, üç pas, dört yön, dört hareket). En büyük eşzamanlı yatay sapma sabit hedefte 0,001 m altında, hareketlide 0,008 m altında; en büyük zaman farkı 0,054 s. Kontrollü, rakipsiz geçiş ölçümüdür; maç pas isabeti veya telefon performansı değildir. `docs/pass_interception_01241_report.json`.
+- Rakip kesme ve fiziksel ilk temas korunur. Manuel joystick öncelikli; eski kayıt şeması ve normal/sert pas hız sınırları değişmedi. Yeni CI matrisi eski testlerin yerine değil yanına eklenmiştir. Altı sabit MATCH_FLOW geçti; rastgele -2090308372330762129 senaryosu eski sürümde 16, yeni sürümde 9 tamamlanan pas (eşik 10) üretti. Kullanıcı yönü dışında sağa otomatik pas artık verilmediğinden maç akışı değişti; bu regresyon açık, eşik değiştirilmedi.
+
 ## 0.12.40 — Yönlü santra, orta, topa koş ve kaleci teması
 - ORTA tuşu kullanıcıda top varken orta, takım arkadaşındayken İSTE, sahipsiz veya pas halindeki topta TOPA KOŞ olur. Basılı tutma tahmini buluşma noktasına sürer; joystick önceliklidir. Top sahipliği değiştiğinde basış iptal edilir, istemsiz orta yoktur.
 - Santra kullanıcıya aitken zaman aşımıyla vuruş yapılmaz. Joystick yönü ve PAS basılı tutma süresi hedef/kuvveti belirler; takım arkadaşının santrasında pas isteği ve değişken AI çıkışı vardır.
