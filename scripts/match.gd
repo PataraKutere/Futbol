@@ -8,6 +8,7 @@ const Controls = preload("res://scripts/controls.gd")
 const Football = preload("res://scripts/football.gd")
 const Tuning=preload("res://scripts/match_tuning.gd")
 const Balance=preload("res://scripts/match_balance.gd")
+const TeamAI=preload("res://scripts/team_tactical_ai.gd")
 const KeeperBalance=preload("res://scripts/keeper_balance.gd")
 const CentralShotGeometry=preload("res://scripts/central_shot_geometry.gd")
 const BoundaryBalance=preload("res://scripts/boundary_balance.gd")
@@ -254,6 +255,14 @@ const TACTICS:Dictionary={
 	"SHORT_PASS":{"width":0.94,"tempo":0.82,"screen":4.8,"mark":0.35,"depth":1.0,"risk":1.25}
 }
 var ai_targets:Dictionary={}
+var tactical_marks:Dictionary={}
+var tactical_runs:Dictionary={}
+var tactical_plan_tick:=-100
+var tactical_presser:CharacterBody3D
+var tactical_screen:CharacterBody3D
+
+func tactical_policy(team:int)->Dictionary:
+	return TeamAI.policy(TACTICS[tactic_profiles[team]],int(score[team])-int(score[1-team]),clock/float(match_duration_seconds))
 var ai_tick:=0
 var ai_previous_carrier:CharacterBody3D
 var ai_previous_receiver:CharacterBody3D
@@ -1929,7 +1938,7 @@ func distribute(p: CharacterBody3D, sign_z: float) -> void:
 	var fallback_score:float=-INF
 	var fallback_aim:=Vector3.ZERO
 	var called: bool = request>0 and p.team==0
-	var policy:Dictionary=TACTICS[tactic_profiles[p.team]]
+	var policy:Dictionary=tactical_policy(p.team)
 	for q in players:
 		if q==p or q.team!=p.team or q.is_keeper or not receive_eligible(q) or likely_offside(q,p.team):
 			continue
@@ -2111,6 +2120,9 @@ func team_step(dt: float) -> void:
 	ai_tick_lod_count=0
 	if ai_previous_carrier!=carrier or ai_previous_receiver!=intended_receiver:
 		ai_targets.clear()
+		tactical_marks.clear()
+		tactical_runs.clear()
+		tactical_plan_tick=-100
 		ai_previous_carrier=carrier
 		ai_previous_receiver=intended_receiver
 	for athlete in players:
@@ -2166,6 +2178,18 @@ func team_step(dt: float) -> void:
 		for i in range(mini(2,contenders.size())): attack_help.append(contenders[i])
 	if is_instance_valid(carrier):
 		var defending: int=1-carrier.team
+		# The user retains full manual control, including when nearest.
+		var primary:CharacterBody3D=pressers[defending]
+		var defensive_policy:=tactical_policy(defending)
+		var defensive_side:float=-1.0 if defending==0 else 1.0
+		if is_instance_valid(primary) and primary!=user and not primary.is_keeper and clearance(carrier.position,carrier.team)<7.0:
+			var best_press:=TeamAI.pressing_score(primary,ball.position,defensive_side)
+			for candidate in players:
+				if candidate.team!=defending or candidate==user or candidate.is_keeper: continue
+				var value:=TeamAI.pressing_score(candidate,ball.position,defensive_side)
+				if value+0.65<best_press:
+					best_press=value
+					pressers[defending]=candidate
 		var best_gap:=INF
 		for candidate in players:
 			if candidate.team==defending and candidate!=pressers[defending] and candidate!=user and not candidate.is_keeper:
@@ -2173,6 +2197,15 @@ func team_step(dt: float) -> void:
 				if gap<best_gap:
 					best_gap=gap
 					support[defending]=candidate
+		if ai_tick-tactical_plan_tick>=6 or tactical_presser!=pressers[defending] or tactical_screen!=support[defending]:
+			tactical_plan_tick=ai_tick
+			tactical_presser=pressers[defending]
+			tactical_screen=support[defending]
+			tactical_marks=TeamAI.mark_assignments(players,defending,carrier,user,tactical_presser,tactical_screen,ball.position,defensive_policy)
+			tactical_runs.clear()
+	else:
+		tactical_marks.clear()
+		tactical_runs.clear()
 	for slot in range(players.size()):
 		var p:CharacterBody3D=players[slot]
 		if p==user:
@@ -2191,7 +2224,7 @@ func team_step(dt: float) -> void:
 			if resolve_header(p): set_piece_runs.finish_flight()
 			continue
 		var b := ball.position
-		var policy:Dictionary=TACTICS[tactic_profiles[p.team]]
+		var policy:Dictionary=tactical_policy(p.team)
 		var target := Vector3.ZERO
 		var wing := signf(p.home.x)
 		var deep := absf(p.home.z)>=30
@@ -2289,6 +2322,19 @@ func team_step(dt: float) -> void:
 					var legal_depth:=maxf(b.z*side,offside_line(p.team))-1.1
 					target=Vector3(signf(b.x)*12.0,0,side*minf(43.0,legal_depth))
 			target+=support_space(p)
+			# Only refine contested lanes, preserving the existing wide
+			# overloads and safety outlets. Cache computations at 10 Hz.
+			if not attack_help.has(p) and role_depth<27.0:
+				var legal_line:=maxf(b.z*side,offside_line(p.team))
+				if not tactical_runs.has(p):
+					var adjusted:=target
+					if clearance(target,p.team)<3.6 or target.z*side>legal_line:
+						adjusted=TeamAI.support_target(target,p,carrier,players,legal_line,side)
+					tactical_runs[p]=adjusted-target
+				target+=Vector3(tactical_runs[p])
+				# Clamp each fresh target independently of the cached offset.
+				if target.z*side>maxf(0.0,legal_line)-0.35:
+					target.z=side*(maxf(0.0,legal_line)-0.35)
 		elif press:
 			target=receive_target(p)
 			if is_instance_valid(carrier) and carrier.team!=p.team:
@@ -2305,17 +2351,10 @@ func team_step(dt: float) -> void:
 			target=b+Vector3(clampf(p.home.x-b.x,-4.5,4.5),0,-side*float(policy.screen))
 		else:
 			target=Vector3(p.home.x*0.88+b.x*0.18,0,b.z*0.58-side*(absf(p.home.z)*0.59)+side*float(policy.depth))
-			var mark: CharacterBody3D
-			var gap:=9.0
-			for q in players:
-				if q.team==p.team or q==carrier or q.is_keeper:
-					continue
-				var d:=flat(q.position-target).length()
-				if d<gap:
-					gap=d
-					mark=q
-			if mark:
-				target=target.lerp(mark.position-Vector3(0,0,side*2.15),float(policy.mark))
+			var mark:CharacterBody3D=tactical_marks.get(p)
+			if is_instance_valid(mark) and mark!=carrier and flat(mark.position-target).length()<10.0:
+				var predicted:=flat(mark.position+mark.velocity*0.18)
+				target=target.lerp(predicted-Vector3(0,0,side*2.15),float(policy.mark))
 		target.x=clampf(target.x,-33,33)
 		target.z=clampf(target.z,-51,51)
 		ai_targets[cache_id]=target

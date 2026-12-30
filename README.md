@@ -1,5 +1,12 @@
 # FUTBOL — Sıfırdan Efsaneye
 Android için çevrimdışı 3D futbolcu kariyer simülasyonu.
+## 0.14.0 — Takım yapay zekâsı
+- Takım koordinatörü hareketli rakiplerin konumu ve yakın gelecek hız vektörüyle boş pas açısı, takım arkadaşı aralığı ve koridor açıklığını değerlendirir. Mevcut genişlik ve geride güvenlik rolleri korunur; koşu hedefi fiziksel sürüşe verilir.
+- Savunmada tek rakibe çift markaj yerine eşsiz eşleştirme; birincil presçi ve ikinci kademe ayrı kalır. Yakın mesafede kondisyon ve kale tarafı pres seçiminde etkilidir; manuel oyuncu yapay zekâya devredilmez.
+- Ofsayt koşu hedefleri gerçek ikinci son rakip/top çizgisinin gerisine taşınır; hakemin pas anı ve topa müdahale kuralı değişmez.
+- Rakip taktik profilleri korunur; son bölümde geride olan takım derinliğini ve temposunu artırır, önde olan takım kademesini korur. Koordinasyon önbelleği çalışma anına özeldir; kariyer kayıt şeması, Android paket kimliği, test imzası ve fizik tuning kilidi değişmez.
+- Godot takım AI testi mevcut CI testlerine eklenir. Gerçek telefon performansı ve oynanış hissiyatı ayrıca doğrulanmalıdır.
+
 ## 0.13.0 — Fiziksel hareketle bağlantılı iskelet revizyonu
 - Görsel ayak ritmi, hareket komutundan değil, çarpışma ve saha sınırı sonrası gerçekleşen yer değiştirmeden hesaplanır. İlerleyemeyen futbolcu artık yerinde koşu adımı atmaz.
 - Gerçek gövde hızındaki değişimden filtrelenen boylamsal/yatay yük aktarımı; frenleme, hızlanma ve yön değişiminde bağımsız üst gövde dengesi. Mevcut 14 kemik, gerçek temas, ayak kilidi, pas/şut zamanlaması ve fiziksel kontrol sınırları korunur.
