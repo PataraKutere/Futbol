@@ -88,7 +88,7 @@ var diagnostic_counts:Dictionary={
 	"offside_flagged_kicks":[0,0],"offside_flagged_players":[0,0],"offside_calls":[0,0],
 	"ai_lane_checks":[0,0],"ai_open_lanes":[0,0],"ai_blocked_lanes":[0,0],"ai_progressive":[0,0],"ai_distribution":[0,0],"ai_fallback":[0,0],
 	"ai_pass_attempts":[0,0],"ai_pass_completed":[0,0],"user_pass_attempts":[0,0],"user_pass_completed":[0,0],
-	"receiver_intended":[0,0],"receiver_other":[0,0],"receiver_intercepted":[0,0],"receiver_self":[0,0],"receiver_timeout":[0,0],"first_touch_clean":[0,0],"first_touch_pressured":[0,0],"first_touch_contested_fast":[0,0],"aerial_receive_frames":0,"wide_outlets":[0,0],"wide_crosses":[0,0],"boundary_clearances":[0,0],"boundary_blocks":[0,0],"keeper_angled_parries":[0,0]
+	"receiver_intended":[0,0],"receiver_other":[0,0],"receiver_intercepted":[0,0],"receiver_self":[0,0],"receiver_timeout":[0,0],"first_touch_clean":[0,0],"first_touch_pressured":[0,0],"first_touch_contested_fast":[0,0],"aerial_receive_frames":0,"wide_outlets":[0,0],"wide_crosses":[0,0],"boundary_clearances":[0,0],"boundary_blocks":[0,0],"keeper_angled_parries":[0,0],"press_conserve_frames":[0,0],"press_emergency_frames":[0,0],"press_rest_entries":[0,0],"press_rest_recovered":[0,0]
 }
 func diag_inc(key:String,team:int=-1,amount:int=1)->void:
 	if not diagnostics_enabled: return
@@ -115,6 +115,32 @@ var ai_targets:Dictionary={}
 var ai_tick:=0
 var ai_previous_carrier:CharacterBody3D
 var ai_previous_receiver:CharacterBody3D
+# Fatigue hysteresis is tactical, never changes actual sprint/ball coefficients.
+var press_resting:Dictionary={}
+
+func defensive_press_sprint(p:CharacterBody3D,holder:CharacterBody3D,baseline_sprint:bool)->bool:
+	if not baseline_sprint or not is_instance_valid(holder) or p.team==holder.team or p==user: return baseline_sprint
+	var was_resting:bool=press_resting.get(p,false)
+	var resting:=was_resting
+	if p.stamina<0.32:
+		resting=true
+	elif p.stamina>0.46:
+		resting=false
+	if resting!=was_resting:
+		press_resting[p]=resting
+		diag_inc("press_rest_entries" if resting else "press_rest_recovered",p.team)
+	if not resting: return baseline_sprint
+	var gap:=flat(p.position-ball.position).length()
+	var exposure:=flat(holder.position-ball.position).length()
+	var attacker_side:float=-1.0 if holder.team==0 else 1.0
+	# Tired defenders still attack the exposed touch, protect their own
+	# penalty-area approach, or sprint when already close enough to challenge.
+	# The only suppressed action is distant low-danger chasing with a held ball.
+	if gap<=3.2 or (gap<=5.0 and exposure>0.95) or holder.position.z*attacker_side>=30.0:
+		diag_inc("press_emergency_frames",p.team)
+		return baseline_sprint
+	diag_inc("press_conserve_frames",p.team)
+	return false
 
 func material(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -363,6 +389,7 @@ func _ready() -> void:
 	camera.look_at(user.position+Vector3(0,0,-3.5))
 
 func reset_ball(at: Vector3) -> void:
+	press_resting.clear()
 	if diagnostics_enabled and boundary_trace!=null:
 		boundary_trace.reset(clock,ball.position,ball.linear_velocity,last_touch,"ball reset/restart before classified event")
 	active_shot.clear()
@@ -1657,6 +1684,8 @@ func team_step(dt: float) -> void:
 		var sprinting:bool=(move.length()>9.5 and p.stamina>0.48) or (press and carrier!=p and p.stamina>0.20) or p==intended_receiver or (supporting_attack and p.stamina>0.45)
 		if carrier==p:
 			sprinting=(clearance(p.position,p.team)>1.65 or clearance(target,p.team)>2.8) and p.stamina>0.18
+		elif press and is_instance_valid(carrier) and carrier.team!=p.team:
+			sprinting=defensive_press_sprint(p,carrier,sprinting)
 		if can_request_header(p) and ball.linear_velocity.y<0.0 and ball.position.y>1.75 and ball.position.y<2.85 and (p==intended_receiver or press):
 			var expected:=flat(ball.position+ball.linear_velocity*0.22-p.position)
 			if expected.length()<1.45:
