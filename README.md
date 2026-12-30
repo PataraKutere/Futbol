@@ -1,5 +1,10 @@
 # FUTBOL — Sıfırdan Efsaneye
 Android için çevrimdışı 3D futbolcu kariyer simülasyonu.
+## 0.12.26 — Dar kapsamlı gerçek şut teması düzeltmesi
+- Hızlı merkez şutlarında erken savunmacı kontrolünün yalnızca animasyonlu ayakla fiziksel temas öngörülürse en çok 75 ms ertelenmesi. Gerçek önceki→güncel 3D ayak kesişiminde momentumlu sekme; kesişim yoksa normal kontrol koşullarına dönülür. Kullanıcı, kaleci, pas, kenar blok sistemi ve kayıtlar değişmedi.
+- Beş eşleştirilmiş maçta 9 bekleme, 8 gerçek ayak sekmesi; şut 54→56, pas %67,25→%68,36, kaleci oran vekili %59,38→%64,29; sahipsiz süre %28,36→%30,27. Taç 2→2, korner 4→4, faul 24→23, doğal ofsayt 0→0. Doğal olay hedefi hâlâ açık; sayaçlar değiştirilmedi. Ayrıntı `docs/central_shot_contact_01227.json`.
+- 18/18 temas, 5 sabit + 3 rastgele MATCH_FLOW testleri geçti. Yorgun pres adayı zorunlu kapıda başarısız oldu ve ayrı dalda arşivlendi (`docs/press_fatigue_01226_rejected.json`); ana oyuna alınmadı.
+- Cihaz ekranında maç bitince anlık FPS etiketi kaldırılır, iki maçlık RAM özeti kalır; 26/26 ölçüm testi. Gerçek POCO X6 Pro testinin yerine geçmez.
 ## 0.12.25 — İsteğe bağlı gerçek cihaz ölçümü
 - Maç HUD'undaki Performans düğmesiyle ölçüm açılır; iki tamamlanan maç boyunca ortalama FPS, p95/p99 kare zamanı, 20 ms üzerinde kareler, örnek sayısı ve uygulamadaki gerçek dokunmatik aksiyon → fizik okuması süreleri izlenir. Sonuçlar RAM'de kalır, kariyer kayıtları değişmez.
 - Bu ölçüm mobil GPU sunum zamanlaması, donanım girişten ekrana gecikme veya sıcaklık sensörü yerine geçmez. Gerçek POCO X6 Pro sonucunu kullanıcı cihazında alır; uygulama sıcaklık değeri uydurmaz. Ölçüm açık değilse veri biriktirmez.

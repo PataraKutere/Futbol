@@ -9,6 +9,7 @@ const Football = preload("res://scripts/football.gd")
 const Tuning=preload("res://scripts/match_tuning.gd")
 const Balance=preload("res://scripts/match_balance.gd")
 const KeeperBalance=preload("res://scripts/keeper_balance.gd")
+const CentralShotGeometry=preload("res://scripts/central_shot_geometry.gd")
 const BoundaryBalance=preload("res://scripts/boundary_balance.gd")
 const FirstTouch=preload("res://scripts/first_touch_balance.gd")
 const FirstTouchLab=preload("res://scripts/first_touch_lab.gd")
@@ -62,6 +63,100 @@ var shot_summary:Dictionary={}
 var active_shot:Dictionary={}
 var shot_serial:=0
 var shot_post_contact:=false
+# Actual relative rig measurements for central-shot contact; optional claim logging.
+var central_shot_probe_rows:Array[Dictionary]=[]
+var central_shot_probe_previous:Dictionary={}
+var central_shot_probe_ball:=Vector3.ZERO
+var central_shot_probe_serial:=-1
+var central_shot_probe_current:Dictionary={}
+var central_shot_deferrals:Dictionary={}
+const CENTRAL_SHOT_WAIT:=0.075
+
+func defer_central_shot_claim(defender:CharacterBody3D)->bool:
+	if active_shot.is_empty() or carrier!=null or defender.team==int(active_shot.team) or defender.is_keeper or defender==user or defender.slide_time>0.0 or not CentralShotGeometry.near_central(ball.position,int(active_shot.team)): return false
+	if flat(ball.linear_velocity).length()<CentralShotGeometry.MIN_SPEED: return false
+	var sample:Dictionary=central_shot_probe_current.get(defender,{})
+	if not sample.get("boot_projected_65ms",false) or float(sample.get("boot_approach",0.0))<=3.0: return false
+	if not central_shot_deferrals.has(defender):
+		central_shot_deferrals[defender]=clock+CENTRAL_SHOT_WAIT
+		diag_inc("central_shot_waits",defender.team)
+	return clock<=float(central_shot_deferrals[defender])
+
+func try_central_shot_contact()->bool:
+	if active_shot.is_empty() or carrier!=null or not CentralShotGeometry.near_central(ball.position,int(active_shot.team)) or flat(ball.linear_velocity).length()<CentralShotGeometry.MIN_SPEED: return false
+	for defender in central_shot_deferrals:
+		if clock>float(central_shot_deferrals[defender]) or defender.is_keeper or defender==user or defender.slide_time>0.0: continue
+		var sample:Dictionary=central_shot_probe_current.get(defender,{})
+		if not sample.get("boot_actual_sweep",false): continue
+		var incoming:=ball.linear_velocity
+		var outgoing:=CentralShotGeometry.reflected_shot(incoming,sample.boot_velocity,defender.velocity,sample.boot_normal)
+		if outgoing.distance_squared_to(incoming)<0.04: continue
+		if diagnostics_enabled:
+			trace_log().event(clock,"central_boot_deflection",ball.position,incoming,defender.team,{"player":defender.jersey_number,"requested_v":BoundaryTrace.v3(outgoing)})
+		ball.strike(flat(outgoing),flat(outgoing).length(),outgoing.y)
+		last_touch=defender.team
+		intended_receiver=null
+		receive_window=0.0
+		pass_awaited=false
+		touch_delay=0.22
+		diag_inc("central_shot_deflections",defender.team)
+		publish_shot_result("blocked")
+		central_shot_deferrals.clear()
+		return true
+	return false
+
+func sample_central_shot_probe(delta:float)->void:
+	# No ankle transforms or tracking allocation while the mechanic is
+	# dormant. A one-step maximum travel margin captures the previous
+	# relative geometry just before a shot enters the qualifying zone.
+	if active_shot.is_empty() or carrier!=null:
+		if central_shot_probe_serial!=-1:
+			central_shot_probe_current.clear()
+			central_shot_deferrals.clear()
+			central_shot_probe_previous.clear()
+			central_shot_probe_serial=-1
+		return
+	if not diagnostics_enabled:
+		var margin:=Football.MAX_SPEED*delta+0.15
+		var side:float=-1.0 if int(active_shot.team)==0 else 1.0
+		var depth:=ball.position.z*side
+		if depth<31.0-margin or depth>=43.0+margin or absf(ball.position.x)>=18.0+margin or ball.position.y>CentralShotGeometry.MAX_HEIGHT+margin or flat(ball.linear_velocity).length()<CentralShotGeometry.MIN_SPEED-1.0:
+			if central_shot_probe_serial!=-1:
+				central_shot_probe_current.clear()
+				central_shot_deferrals.clear()
+				central_shot_probe_previous.clear()
+				central_shot_probe_serial=-1
+			return
+	central_shot_probe_current.clear()
+	var serial:=int(active_shot.serial)
+	if serial!=central_shot_probe_serial:
+		central_shot_deferrals.clear()
+	var current:Dictionary={}
+	for q in players:
+		if q.team==int(active_shot.team) or q.is_keeper or q.slide_time>0.0: continue
+		if flat(q.position-ball.position).length_squared()>9.0: continue
+		var boots:=CentralShotGeometry.boot_centers(q)
+		current[q]={"position":q.position,"boots":boots}
+		if central_shot_probe_serial!=serial or not central_shot_probe_previous.has(q): continue
+		var prior:Dictionary=central_shot_probe_previous[q]
+		var result:=CentralShotGeometry.inspect(ball.position,central_shot_probe_ball,ball.linear_velocity,q.position,prior.position,boots,prior.boots,delta)
+		central_shot_probe_current[q]=result
+	central_shot_probe_previous=current
+	central_shot_probe_ball=ball.position
+	central_shot_probe_serial=serial
+
+func record_central_shot_claim(previous:CharacterBody3D)->void:
+	if not diagnostics_enabled or active_shot.is_empty() or previous!=null or carrier==null or carrier.team==int(active_shot.team) or carrier.is_keeper: return
+	if central_shot_probe_rows.size()>=96: return
+	var row:Dictionary=central_shot_probe_current.get(carrier,{}).duplicate(true)
+	row["shot_serial"]=int(active_shot.serial)
+	row["clock"]=clock
+	row["player"]=carrier.jersey_number
+	row["team"]=carrier.team
+	row["ball"]=BoundaryTrace.v3(ball.position)
+	row["planar_speed"]=flat(ball.linear_velocity).length()
+	row["central"]=CentralShotGeometry.near_central(ball.position,int(active_shot.team))
+	central_shot_probe_rows.append(row)
 var critical_atmosphere:=0.0
 var wear_update_at:=0.0
 var match_shots: Array[int]=[0,0]
@@ -88,7 +183,7 @@ var diagnostic_counts:Dictionary={
 	"offside_flagged_kicks":[0,0],"offside_flagged_players":[0,0],"offside_calls":[0,0],
 	"ai_lane_checks":[0,0],"ai_open_lanes":[0,0],"ai_blocked_lanes":[0,0],"ai_progressive":[0,0],"ai_distribution":[0,0],"ai_fallback":[0,0],
 	"ai_pass_attempts":[0,0],"ai_pass_completed":[0,0],"user_pass_attempts":[0,0],"user_pass_completed":[0,0],
-	"receiver_intended":[0,0],"receiver_other":[0,0],"receiver_intercepted":[0,0],"receiver_self":[0,0],"receiver_timeout":[0,0],"first_touch_clean":[0,0],"first_touch_pressured":[0,0],"first_touch_contested_fast":[0,0],"aerial_receive_frames":0,"wide_outlets":[0,0],"wide_crosses":[0,0],"boundary_clearances":[0,0],"boundary_blocks":[0,0],"keeper_angled_parries":[0,0]
+	"receiver_intended":[0,0],"receiver_other":[0,0],"receiver_intercepted":[0,0],"receiver_self":[0,0],"receiver_timeout":[0,0],"first_touch_clean":[0,0],"first_touch_pressured":[0,0],"first_touch_contested_fast":[0,0],"aerial_receive_frames":0,"wide_outlets":[0,0],"wide_crosses":[0,0],"boundary_clearances":[0,0],"boundary_blocks":[0,0],"keeper_angled_parries":[0,0],"central_shot_waits":[0,0],"central_shot_deflections":[0,0]
 }
 func diag_inc(key:String,team:int=-1,amount:int=1)->void:
 	if not diagnostics_enabled: return
@@ -747,7 +842,7 @@ func update_carrier(delta: float) -> void:
 						break
 	# Only an actual glancing defender contact can change a loose cross/shot
 	# near a boundary; normal possession remains unchanged away from it.
-	if not is_instance_valid(carrier) and try_boundary_block(delta):
+	if not is_instance_valid(carrier) and (try_boundary_block(delta) or try_central_shot_contact()):
 		return
 	if not is_instance_valid(carrier) and ball.position.y<0.48:
 		if absf(ball.position.x)>Balance.EDGE_CONTACT_X and touch_delay<=0.12:
@@ -790,6 +885,8 @@ func update_carrier(delta: float) -> void:
 			if absf(ball.position.x)>30.0 and ball.linear_velocity.x*signf(ball.position.x)>3.5 and incoming>10.5 and distance>0.64:
 				continue
 			if distance<=reach and incoming<=max_incoming and ball.linear_velocity.y<2.0:
+				if not receiver and defer_central_shot_claim(p):
+					continue
 				var quality:float=distance-(0.28 if receiver else 0.0)
 				if quality<closest:
 					closest=quality
@@ -2382,7 +2479,9 @@ func _physics_process(delta: float) -> void:
 				foul(carrier)
 				return
 	var previous_carrier:=carrier
+	sample_central_shot_probe(delta)
 	update_carrier(delta)
+	record_central_shot_claim(previous_carrier)
 	if carrier!=null:
 		if flagged.has(carrier):
 			diag_inc("offside_calls",carrier.team)

@@ -36,3 +36,8 @@ Temel: 0.12.17, `98bbf764ccf37493942741bd8cc41e3fb517f7c7`. Android ARM64, Godot
 - 0.12.23/24: kariyerde gerçek sahada pas, şut ve depar/denge çalışmaları; tamamlanan haftalık antrenmanlarda toplam en çok 30 XP, eski kayıtlar korunur. Fizik ve taktik referansı değişmedi.
 - Üç yeni ayrı BALANCE adayı: genişlik/koşu ve kalıcı destek rolleri küçük kontrollü testlerden geçse de çok maçlı sonuçları geriletti. Kararlı ana oyuna birleştirilmedi. `wing_trace_01224_rejected.json` ve `support_roles_01225_rejected.json` karşılaştırmaları saklanır. Olay sayılarının hedef aralığına doğal yaklaştırılması henüz açık bir kalite hedefidir.
 - Gerçek cihaz doğrulaması açık: iki POCO X6 Pro maçında akıcılık, kare süresi, ısınma ve dokunmatik hissi; 1.0 kabulünden önce yapılmalıdır. Uygulama içi ölçüm, donanım girişten ekrana gecikmenin veya termal sensör ölçümünün yerine geçmez.
+
+## 0.12.26
+- Cihaz ölçüm ekranı 25/25 ile 0.12.25'te yayınlandı; maç sonu gösterimi ve sahne yenileme kontrolü eklendi. İki gerçek POCO maçı bekleniyor.
+- Dinamik pres/yorgunluk adayı, bazı toplamları iyileştirse de sabit 505 MATCH_FLOW eşiğini geçmedi. Ana dal dışı `fatigue-press-candidate-01226`; rapor `press_fatigue_01226_rejected.json`.
+- Gerçek merkez şutunda ayağa temas öncesi sahiplik sorununa dar fizik düzeltmesi yapıldı. Sekmeler yalnızca gerçek 3D süpürülen ayak kesişiminden; 8/8 maç kapısı ve 18/18 fizik senaryosu başarılı. Beş maçta taç/korner değişmedi, ofsayt 0; faul 24→23 ve sahipsiz süre +1,91 puan. Bu bir temas düzeltmesi, nihai denge veya 1.0 kabulü değildir.
