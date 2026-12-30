@@ -1973,7 +1973,112 @@ func snapshot(p: CharacterBody3D) -> void:
 		diag_inc("offside_flagged_kicks",p.team)
 		diag_inc("offside_flagged_players",p.team,flagged.size())
 
+# Short goal presentation is confined to the existing kickoff stoppage.
+# Physical player positions, score, RNG, restart wait and saved career state
+# are not changed. Participants are captured before the kickoff arrangement.
+var goal_reaction_members:Array[CharacterBody3D]=[]
+var goal_reaction_remaining:=0.0
+var goal_camera_from:=Transform3D.IDENTITY
+var goal_camera_target:=Transform3D.IDENTITY
+var goal_camera_fov:=57.0
+var goal_camera_active:=false
+var goal_reaction_count:=0
+
+func collect_goal_reaction(attack:int,goal_point:Vector3)->Array[Dictionary]:
+	var members:Array[Dictionary]=[]
+	# A shot actor is only credited to this celebration when the goal and
+	# last real touch agree; an own goal gets an uncredited team response.
+	var scorer:CharacterBody3D
+	if last_touch==attack:
+		if not active_shot.is_empty() and is_instance_valid(shot_actor) and shot_actor.team==attack and players.has(shot_actor):
+			scorer=shot_actor
+		elif is_instance_valid(release_player) and release_player.team==attack and players.has(release_player):
+			scorer=release_player
+	var leader:CharacterBody3D=scorer
+	if not is_instance_valid(leader) or leader.is_keeper:
+		leader=null
+		var nearest_gap:=INF
+		for athlete in players:
+			if athlete.team!=attack or athlete.is_keeper: continue
+			var gap:=flat(athlete.position-goal_point).length_squared()
+			if gap<nearest_gap:
+				nearest_gap=gap
+				leader=athlete
+	if not is_instance_valid(leader): return members
+	var direction:=flat(leader.velocity).normalized()
+	if direction.is_zero_approx(): direction=flat(leader.facing)
+	var projected:=leader.position+direction*0.85
+	var can_slide:=leader==scorer and flat(leader.velocity).length()>=3.2 and absf(projected.x)<HALF_X-0.7 and absf(projected.z)<HALF_Z-0.7
+	var style:="knee_slide" if can_slide else ("arms_wide" if leader==scorer else "team_response")
+	members.append({"player":leader,"origin":leader.position,"heading":direction,"style":style,"slide":0.85 if can_slide else 0.0})
+	var nearby:Array[CharacterBody3D]=[]
+	for athlete in players:
+		if athlete==leader or athlete.team!=attack or athlete.is_keeper: continue
+		if flat(athlete.position-leader.position).length_squared()<=64.0: nearby.append(athlete)
+	nearby.sort_custom(func(a,b): return a.position.distance_squared_to(leader.position)<b.position.distance_squared_to(leader.position))
+	for i in mini(2,nearby.size()):
+		var mate:=nearby[i]
+		var toward:=flat(leader.position-mate.position)
+		members.append({"player":mate,"origin":mate.position,"heading":toward.normalized(),"style":"team_response","slide":clampf(toward.length()-1.0,0,0.55)})
+	return members
+
+func begin_goal_reaction(members:Array[Dictionary],attack:int,prior_camera:Transform3D,prior_fov:float,visible_leader:bool)->void:
+	if members.is_empty():
+		sounds.goal_reaction(score[attack]-score[1-attack],MatchDuration.reference_clock(clock,match_duration_seconds)>=200.0)
+		return
+	for entry in members:
+		var athlete:CharacterBody3D=entry.player
+		if is_instance_valid(athlete) and athlete.begin_celebration(entry.style,entry.origin,entry.heading,entry.slide):
+			goal_reaction_members.append(athlete)
+	if goal_reaction_members.is_empty(): return
+	goal_reaction_remaining=Player.CELEBRATION_DURATION
+	goal_reaction_count+=1
+	goal_camera_from=prior_camera
+	goal_camera_target=prior_camera
+	goal_camera_fov=prior_fov
+	goal_camera_active=visible_leader and (prior_camera.origin-Vector3(members[0].origin)).length()>3.0
+	if goal_camera_active:
+		# No new camera or replay cut. A visible scorer earns a small eased
+		# focus correction from the last gameplay camera, then blend to the
+		# ordinary kickoff view. Offscreen goals keep the normal kickoff view.
+		var aim:=Vector3(members[0].origin)+Vector3.UP*1.0
+		goal_camera_target=prior_camera.interpolate_with(prior_camera.looking_at(aim,Vector3.UP),0.24)
+	var margin:int=score[attack]-score[1-attack]
+	var late:bool=MatchDuration.reference_clock(clock,match_duration_seconds)>=200.0
+	sounds.goal_reaction(margin,late)
+	# The user marker belongs to the collision body, not the skinned rig.
+	# Hide only during the user's visual reaction; restore it on every exit.
+	if goal_reaction_members.has(user) and is_instance_valid(player_marker): player_marker.hide()
+
+func clear_goal_reaction(stop_swell:bool=false)->void:
+	for athlete in goal_reaction_members:
+		if is_instance_valid(athlete): athlete.cancel_celebration()
+	if goal_reaction_members.has(user) and is_instance_valid(player_marker): player_marker.show()
+	goal_reaction_members.clear()
+	goal_reaction_remaining=0.0
+	goal_camera_active=false
+	if stop_swell: sounds.cancel_goal_swell()
+
+func advance_goal_reaction(delta:float)->void:
+	if goal_reaction_members.is_empty(): return
+	if restart!="Santra" or not ball.freeze or finished:
+		clear_goal_reaction(true)
+		return
+	goal_reaction_remaining=maxf(0.0,goal_reaction_remaining-delta)
+	for athlete in goal_reaction_members:
+		if is_instance_valid(athlete): athlete.celebration_step(delta)
+	if goal_reaction_remaining<=0.0: clear_goal_reaction()
+
+func frame_goal_reaction()->void:
+	if not goal_camera_active or goal_reaction_remaining<=0.0: return
+	var progress:=1.0-goal_reaction_remaining/Player.CELEBRATION_DURATION
+	var hold_view:=goal_camera_from.interpolate_with(goal_camera_target,smoothstep(0.0,0.30,progress))
+	var blend:=smoothstep(0.46,1.0,progress)
+	camera.global_transform=hold_view.interpolate_with(camera.global_transform,blend)
+	camera.fov=lerpf(goal_camera_fov,camera.fov,blend)
+
 func stop_play(kind:String, team:int, location:Vector3) -> void:
+	clear_goal_reaction(true)
 	if diagnostics_enabled and boundary_trace!=null:
 		boundary_trace.finish(clock,"unresolved",ball.position,ball.linear_velocity,last_touch,"restart: "+kind)
 	# Goal/goal-line/keeper events are classified at their authoritative hooks.
@@ -2092,6 +2197,7 @@ func resume_play(dt:float) -> void:
 		camera.position=taker.position-restart_dir*6.4+Vector3.UP*(4.6 if restart in ["Korner","Taç","Aut"] else 2.9)
 		camera.fov=57
 		camera.look_at(spot+restart_dir*6+Vector3.UP*0.65)
+	frame_goal_reaction()
 	var manual:bool=taker==user and not controls.actions.is_empty()
 	if active and piece_engaged:
 		taker.rig.rotation.y=atan2(-direction.x,-direction.z)
@@ -2103,6 +2209,7 @@ func resume_play(dt:float) -> void:
 			return
 	elif wait_time>0 or (taker==user and not manual and wait_time> -4):
 		return
+	clear_goal_reaction()
 	ball.freeze=false
 	if is_instance_valid(landing_indicator): landing_indicator.hide()
 	if is_instance_valid(set_piece_guide): set_piece_guide.clear_path()
@@ -2185,6 +2292,10 @@ func boundary() -> void:
 		diag_inc("goal_line_cross",last_touch)
 		var attack:=0 if b.z<0 else 1
 		if absf(b.x)<3.55 and b.y<2.33 and b.y>0:
+			var reaction:=collect_goal_reaction(attack,b)
+			var prior_camera:=camera.global_transform
+			var prior_fov:=camera.fov
+			var visible_leader:bool=not reaction.is_empty() and camera.is_position_in_frustum(Vector3(reaction[0].origin)+Vector3.UP*1.0)
 			if diagnostics_enabled:
 				trace_log().crossed(clock,"GOL",b,ball.linear_velocity,last_touch,attack)
 			if not active_shot.is_empty() and int(active_shot.team)==attack:
@@ -2195,7 +2306,6 @@ func boundary() -> void:
 					career_stats.goals+=1
 				elif is_instance_valid(last_kicker) and last_kicker.team==0 and last_kicker==assisted_player:
 					career_stats.assists+=1
-			sounds.play("cheer")
 			score[attack]+=1
 			diag_inc("goals",attack)
 			if attack==user.team and is_instance_valid(player_marker):
@@ -2205,6 +2315,7 @@ func boundary() -> void:
 				marker_tween.tween_property(player_marker,"scale",Vector3.ONE*1.30,0.18)
 				marker_tween.tween_property(player_marker,"scale",Vector3.ONE,0.28)
 			stop_play("Santra",1-attack,Vector3.ZERO)
+			begin_goal_reaction(reaction,attack,prior_camera,prior_fov,visible_leader)
 			controls.status="GOL! • "+controls.status
 		elif last_touch!=attack:
 			finish_shot_contact("corner")
@@ -2565,6 +2676,7 @@ func resume_player(index:int) -> CharacterBody3D:
 	return players[index] if index>=0 and index<players.size() else null
 
 func leave_match() -> void:
+	clear_goal_reaction(true)
 	if career_match:
 		if finished and not result_saved:
 			complete_career()
@@ -2596,6 +2708,7 @@ func record_career_active_tick(delta:float)->void:
 # Shared final-whistle path: a valid boundary event at expiry is classified
 # first, but the game must not wait for (or execute) a new restart afterwards.
 func finish_at_fulltime()->void:
+	clear_goal_reaction(true)
 	if finished:
 		return
 	finished=true
@@ -2631,8 +2744,9 @@ func _physics_process(delta: float) -> void:
 		sounds.set_stoppage(true)
 		sounds.stop_footsteps()
 		for resting in players:
-			if resting!=taker and not resting.is_keeper and resting.stamina<0.22:
+			if resting!=taker and not resting.is_keeper and resting.stamina<0.22 and not goal_reaction_members.has(resting):
 				resting.rest_pose()
+		advance_goal_reaction(delta)
 		piece_preview(delta)
 		resume_play(delta)
 		return

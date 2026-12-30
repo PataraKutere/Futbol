@@ -47,3 +47,24 @@ cloud/headless run verified the phone.
 Completed history is limited to two records; each frame/touch histogram is
 2001 integer bins; pending touchscreen action tokens are capped at 64. No
 unbounded per-frame arrays or new rendering assets are introduced.
+
+## 0.12.35 — 4/6/8 dakika karşılaştırması
+
+- İlk kontrol: 6 dakikalık iki maç. Sonra süre ölçeğinin performans
+  etkisini ölçmek için aynı pozisyon, görüntü/atmosfer ve ekran yenileme
+  hızıyla 4 dakikalık çift ve 8 dakikalık çift oyna (her çift toplam iki
+  ölçüm kaydı). Süre tercihi ana ekrandan değiştirilir; mevcut kariyer
+  maçı veya kayıt geriye dönük değiştirilmez.
+- Her çiftte ilk maçın başında **PERFORMANS** açılsın; ikinci maçın sonunda
+  iki kartı ekran görüntüsüne al. Maç bitmeden oyunu arka plana alma.
+  Farklı aygıt ayarı/pil modu, şarj durumu veya telefon ısısı olduysa not et.
+- Hedef 60 FPS'tir (16,67 ms kare bütçesi). Ortalama FPS ile beraber p95/p99,
+  >20 ms kare yüzdesi, çizim sayısı ve ölçülen kapsama bak. İkinci maçta
+  düşüş olup olmadığını karşılaştır. Bu ölçüm gerçek GPU present zamanı
+  veya donanım dokunmatik gecikmesi değildir. Isınma yalnızca hissedilen
+  durum olarak not edilir; rahatsız edici sıcaklıkta testi durdur.
+- 0.12.35 HUD CPU optimizasyonu için gerçek Godot helper mikrotesti
+  `tests/hud_performance.gd` ve yöntem `docs/hud_performance_01235.md`
+  içindedir. Fizik 60 Hz, oyun katsayıları, iki maçlık ölçüm ve kariyer
+  kayıtları değiştirilmemiştir. POCO X6 Pro FPS/çizim sonucu yalnız cihaz
+  testinden sonra doğrulanabilir.

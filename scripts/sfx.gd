@@ -34,6 +34,9 @@ var duck_hold:=0.0
 var stoppage:=false
 var crowd_level:=CROWD_NORMAL
 var critical_level:=0.0
+var goal_swell_remaining:=0.0
+var goal_swell_strength:=0.0
+const GOAL_SWELL_DURATION:=1.20
 var cue_cooldowns:Dictionary={}
 var cue_count:Dictionary={}
 var base_gains:Dictionary={"pass":-8.0,"shot":-8.0,"post":-8.0,"whistle":-15.0,"crowd":CROWD_NORMAL,"gasp":-8.0,"cheer":-8.0,"breath":-80.0}
@@ -63,6 +66,8 @@ func _ready() -> void:
 	setup_mix()
 	var tracks:={"crowd":preload("res://assets/crowd.ogg"),"gasp":preload("res://assets/gasp.ogg"),"cheer":preload("res://assets/cheer.ogg")}
 	tracks.crowd.loop=true
+	tracks.cheer.loop=false
+	tracks.gasp.loop=false
 	samples.merge(tracks,true)
 	for key in ["pass","shot","post","whistle","crowd","gasp","cheer","breath"]:
 		if not samples.has(key):
@@ -301,6 +306,12 @@ func update_mix(delta:float) -> void:
 	# Smooth attack and release, no sudden mutes or global master-volume changes.
 	duck_now=move_toward(duck_now,target,delta*(65.0 if target<duck_now else 12.0))
 	var crowd_target:=CROWD_STOPPED if stoppage else minf(-9.0,(CROWD_PRESSURE if loud else CROWD_NORMAL)+critical_level*2.8)
+	goal_swell_remaining=maxf(0.0,goal_swell_remaining-delta)
+	# Use the one existing crowd bed and cheer voice. No stacked emitters:
+	# a close/late goal lifts the bed briefly even during the kickoff stoppage.
+	if goal_swell_remaining>0.0:
+		var excitement:=smoothstep(0.0,0.50,goal_swell_remaining)*goal_swell_strength
+		crowd_target=minf(-10.0,maxf(crowd_target,CROWD_STOPPED+14.0*excitement))
 	crowd_level=move_toward(crowd_level,crowd_target,delta*9.0)
 	for key in base_gains:
 		if not voices.has(key):
@@ -381,6 +392,16 @@ func play(key:String) -> void:
 		play("gasp")
 	if key=="cheer":
 		voices.gasp.stop()
+
+# Only called by the authoritative goal-line hook, not by proximity or xG.
+func goal_reaction(margin_after:int,late:bool)->void:
+	goal_swell_strength=1.0 if absi(margin_after)<=1 and late else (0.82 if absi(margin_after)<=1 else 0.57)
+	goal_swell_remaining=GOAL_SWELL_DURATION
+	play("cheer")
+
+func cancel_goal_swell()->void:
+	goal_swell_remaining=0.0
+	goal_swell_strength=0.0
 
 var breath_delay:=0.0
 var breath_level:=-80.0

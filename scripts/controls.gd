@@ -643,13 +643,32 @@ func broadcast_panel(rect:Rect2,active:bool=false)->void:
 func hud_font_size(base:float,scale:float)->int:
 	return maxi(10,roundi(base*scale))
 
-func hud_text(t:String,center:Vector2,px:int,c:Color=Color.WHITE,bold:bool=false,max_width:float=0.0)->void:
+# Layout/measurement cache is presentation-only. The text, font weight, requested
+# size and exact width limit are all part of the key, so a resize, new label or
+# career profile cannot reuse stale dimensions. The bounded cache is per HUD.
+const HUD_TEXT_CACHE_LIMIT:=512
+var hud_text_cache:Dictionary={}
+
+func hud_text_metrics(t:String,px:int,bold:bool=false,max_width:float=0.0)->Vector2:
+	var key:=[t,px,bold,max_width]
+	if hud_text_cache.has(key): return hud_text_cache[key]
 	var font:Font=HudBold if bold else HudRegular
 	var actual:=px
-	if max_width>0:
-		while actual>9 and font.get_string_size(t,0,-1,actual).x>max_width: actual-=1
 	var w:=font.get_string_size(t,0,-1,actual).x
-	draw_string(font,center+Vector2(-w*0.5,actual*0.35),t,0,-1,actual,c)
+	if max_width>0:
+		while actual>9 and w>max_width:
+			actual-=1
+			w=font.get_string_size(t,0,-1,actual).x
+	var measured:=Vector2(w,actual)
+	if hud_text_cache.size()>=HUD_TEXT_CACHE_LIMIT: hud_text_cache.clear()
+	hud_text_cache[key]=measured
+	return measured
+
+func hud_text(t:String,center:Vector2,px:int,c:Color=Color.WHITE,bold:bool=false,max_width:float=0.0)->void:
+	var font:Font=HudBold if bold else HudRegular
+	var measured:=hud_text_metrics(t,px,bold,max_width)
+	var actual:=int(measured.y)
+	draw_string(font,center+Vector2(-measured.x*0.5,actual*0.35),t,0,-1,actual,c)
 
 func player_display_name()->String:
 	if not is_instance_valid(game) or not is_instance_valid(game.user): return "Futbolcu"
@@ -729,7 +748,9 @@ func label_at(t:String,center:Vector2,px:int,c:=Color.WHITE) -> void:
 	hud_text(t,center,px,c)
 
 func radar_point(pos:Vector3) -> Vector2:
-	var rect:=radar_rect().grow(-8.0*hud_scale)
+	return radar_point_in_rect(pos,radar_rect().grow(-8.0*hud_scale))
+
+func radar_point_in_rect(pos:Vector3,rect:Rect2)->Vector2:
 	# Horizontal pitch in all camera modes. Blue's attacking direction -Z
 	# maps toward the right goal, actual lateral X maps top/bottom.
 	var uv:=Vector2(-pos.z/105.0,pos.x/68.0).clamp(Vector2(-0.5,-0.5),Vector2(0.5,0.5))
@@ -758,15 +779,15 @@ func radar() -> void:
 		draw_rect(Rect2(Vector2(edge if sign_x<0 else edge-box_w,mid.y-pitch_rect.size.y*0.29),Vector2(box_w,pitch_rect.size.y*0.58)),ink,false,1)
 		draw_rect(Rect2(Vector2(edge if sign_x<0 else edge-goal_w,mid.y-pitch_rect.size.y*0.17),Vector2(goal_w,pitch_rect.size.y*0.34)),ink,false,1)
 	for p in game.players:
-		var at:=radar_point(p.position)
+		var at:=radar_point_in_rect(p.position,pitch_rect)
 		var dot:=Color("#397ffc") if p.team==0 else Color("#e14c46")
 		draw_circle(at,5.3*hud_scale,Color("#b7c8ef") if p.team==0 else Color("#eaa49f"),true,-1,true)
 		draw_circle(at,4.2*hud_scale,dot,true,-1,true)
-	var ball_at:=radar_point(game.ball.position)
+	var ball_at:=radar_point_in_rect(game.ball.position,pitch_rect)
 	draw_circle(ball_at,9.0*hud_scale,Color(1,1,1,0.10),true,-1,true)
 	draw_circle(ball_at,5.2*hud_scale,Color("#fdfcf4"),true,-1,true)
 	if not game.career_match or game.on_field:
-		var star_at:=radar_point(game.user.position)
+		var star_at:=radar_point_in_rect(game.user.position,pitch_rect)
 		draw_star(star_at,9.0*hud_scale,Color("#ffce51"))
 
 func ball_indicator() -> void:

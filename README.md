@@ -1,5 +1,10 @@
 # FUTBOL — Sıfırdan Efsaneye
 Android için çevrimdışı 3D futbolcu kariyer simülasyonu.
+## 0.12.35 — Faz 7–8: Gol sevinci ve ölçümlü mobil HUD optimizasyonu
+- Gerçek gol olayından önceki futbolcu pozisyonu kullanılarak en fazla 0,90 saniyelik iskeletli diz üstü kayma, kolları açma ve yakındaki en fazla iki takım arkadaşının kısa tepkisi. Kamera yalnız görünür golcüde yumuşak odak, mevcut santra ve maç süresi aynen; düdük, oyun devamı veya sahneden çıkışta animasyon iptal edilir. Mevcut tribün ve gol sesi sınırlı, yeni müzik yok.
+- 21/21 gol senaryosu, eski 5 sabit maç ve regresyonlar yerelde başarılı. 22.500 gerçek font ölçümünde medyan CPU 456,22→27,37 ms, 25.000 radar projeksiyonunda 10,99→5,13 ms; bu mikroölçümler, telefon FPS ölçümü değildir. 6/6 yeni HUD performans kontrolü, üç eşleşmiş maç tohumu bütün rapor alanlarıyla birebir.
+- Tüm önceki CI eşikleri, 60 Hz fizik, Android ARM64 Mobile Vulkan, 4/6/8 dakika seçimi, kariyer kaydı ve önceki test imzası korunur. Cihaz performansının doğrulanması gerçek POCO X6 Pro üzerinde yapılmalıdır (`docs/device_match_probe.md`).
+
 ## 0.12.27 — Referans yayın HUD ve üç saha atmosferi
 - Futbolcu kartı, gerçek skor/süre/topla oynama, kısa pas bildirimi, anlık uygulama FPS/kare süresi ve işletim sisteminin bildirdiği pil (yoksa —); yatay takip/ana menü/performans, merkez radar, dairesel aksiyonlar, bağlama göre aktif müdahale tuşları, ORTA etiketi (merkezde havadan pas, kanatta gerçek orta). Canlı kontrol, ölçüm ekranı ve kariyer kayıtları korunur.
 - Ortak StyleBoxFlat cam panelleri, ücretsiz Inter OFL MSDF fontları, SVG ikonlar; ağır ekran blur yok. Referansın 16:9 oranı ve telefon 20:9 safe area yerleşimi. Gerçek maç verisi dışında sahte skor/pil/FPS gösterilmez.

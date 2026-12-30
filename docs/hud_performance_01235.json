@@ -1,0 +1,142 @@
+{
+  "checks": 6,
+  "legacy_median_us": 456223,
+  "legacy_radar_median_us": 10993,
+  "optimized_median_us": 27369,
+  "optimized_radar_median_us": 5132,
+  "passed": 6,
+  "physical_phone": false,
+  "radar_projections_per_round": 25000,
+  "radar_rounds": [
+    {
+      "legacy": {
+        "checksum": [
+          16141120.0,
+          29277438.0
+        ],
+        "us": 11400
+      },
+      "optimized": {
+        "checksum": [
+          16141120.0,
+          29277438.0
+        ],
+        "us": 5083
+      }
+    },
+    {
+      "legacy": {
+        "checksum": [
+          16141120.0,
+          29277438.0
+        ],
+        "us": 10820
+      },
+      "optimized": {
+        "checksum": [
+          16141120.0,
+          29277438.0
+        ],
+        "us": 5142
+      }
+    },
+    {
+      "legacy": {
+        "checksum": [
+          16141120.0,
+          29277438.0
+        ],
+        "us": 10993
+      },
+      "optimized": {
+        "checksum": [
+          16141120.0,
+          29277438.0
+        ],
+        "us": 5132
+      }
+    }
+  ],
+  "text_measurements_per_round": 22500,
+  "text_rounds": [
+    {
+      "legacy": {
+        "checksum": [
+          1488017.0,
+          353910.0
+        ],
+        "us": 476607
+      },
+      "optimized": {
+        "checksum": [
+          1488017.0,
+          353910.0
+        ],
+        "us": 27369
+      }
+    },
+    {
+      "legacy": {
+        "checksum": [
+          1488017.0,
+          353910.0
+        ],
+        "us": 450638
+      },
+      "optimized": {
+        "checksum": [
+          1488017.0,
+          353910.0
+        ],
+        "us": 27624
+      }
+    },
+    {
+      "legacy": {
+        "checksum": [
+          1488017.0,
+          353910.0
+        ],
+        "us": 456223
+      },
+      "optimized": {
+        "checksum": [
+          1488017.0,
+          353910.0
+        ],
+        "us": 26705
+      }
+    }
+  ],
+  "warning": "host CPU-only helper timings, not Vulkan or POCO FPS",
+  "deterministic_match_flow": [
+    {
+      "seed": "101",
+      "exact_report_equal": true,
+      "before": "MATCH_FLOW frames=5483 clock=90.0166666666628 score=[0, 0] possession_changes=25 max_progress=[37.6063537597656, 42.0124053955078] ownership_frames=[1589, 2041, 1853] kicks=13 ai_passes=17 saves=2 shots=[2, 2] completed_passes=[7, 9] restarts={ \"Korner\": 1 }",
+      "after": "MATCH_FLOW frames=5483 clock=90.0166666666628 score=[0, 0] possession_changes=25 max_progress=[37.6063537597656, 42.0124053955078] ownership_frames=[1589, 2041, 1853] kicks=13 ai_passes=17 saves=2 shots=[2, 2] completed_passes=[7, 9] restarts={ \"Korner\": 1 }"
+    },
+    {
+      "seed": "505",
+      "exact_report_equal": true,
+      "before": "MATCH_FLOW frames=5564 clock=90.0166666666628 score=[0, 0] possession_changes=25 max_progress=[30.3190975189209, 45.1527519226074] ownership_frames=[1524, 2205, 1835] kicks=14 ai_passes=18 saves=1 shots=[1, 2] completed_passes=[6, 8] restarts={ \"Korner\": 1, \"Taç\": 1 }",
+      "after": "MATCH_FLOW frames=5564 clock=90.0166666666628 score=[0, 0] possession_changes=25 max_progress=[30.3190975189209, 45.1527519226074] ownership_frames=[1524, 2205, 1835] kicks=14 ai_passes=18 saves=1 shots=[1, 2] completed_passes=[6, 8] restarts={ \"Korner\": 1, \"Taç\": 1 }"
+    },
+    {
+      "seed": "8443555966804531989",
+      "exact_report_equal": true,
+      "before": "MATCH_FLOW frames=5483 clock=90.0166666666628 score=[1, 0] possession_changes=25 max_progress=[39.399055480957, 41.9061317443848] ownership_frames=[2114, 1835, 1534] kicks=8 ai_passes=19 saves=0 shots=[2, 1] completed_passes=[7, 6] restarts={ \"Santra\": 1 }",
+      "after": "MATCH_FLOW frames=5483 clock=90.0166666666628 score=[1, 0] possession_changes=25 max_progress=[39.399055480957, 41.9061317443848] ownership_frames=[2114, 1835, 1534] kicks=8 ai_passes=19 saves=0 shots=[2, 1] completed_passes=[7, 6] restarts={ \"Santra\": 1 }"
+    }
+  ],
+  "unchanged_regressions": {
+    "broadcast_hud": "46/46",
+    "device_match_probe": "26/26",
+    "mobile_readiness": "11/11",
+    "match_duration": "30/30",
+    "hud_ergonomics": "0 failures",
+    "hud_profiles": "0 failures",
+    "live_match": "exit 0",
+    "visual_quality": "0 failures"
+  }
+}

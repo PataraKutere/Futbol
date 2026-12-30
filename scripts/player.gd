@@ -405,7 +405,96 @@ func blocked_kick()->void:
 		kick_time=0.0
 		anim_bridge.clear()
 
+# Goal celebrations are a render-only overlay on the existing weighted skin.
+# Never call drive(), alter stamina, advance the locomotion/contact phase, or
+# change the CharacterBody transform from this path. Match restart owns its
+# normal clock and player positions; only the rig is temporarily presented
+# at its real pre-restart location.
+const CELEBRATION_DURATION:=0.90
+var celebration_style:=""
+var celebration_elapsed:=0.0
+var celebration_origin:=Vector3.ZERO
+var celebration_heading:=Vector3.FORWARD
+var celebration_slide:=0.0
+var celebration_yaw:=0.0
+var celebration_restore:Dictionary={}
+
+func begin_celebration(style:String,origin:Vector3,heading:Vector3,slide:float=0.0)->bool:
+	if is_keeper or style not in ["knee_slide","arms_wide","team_response"] or not is_instance_valid(rig):
+		return false
+	cancel_celebration()
+	var joints:Array[Vector3]=[]
+	for j in range(2):
+		joints.append_array([legs[j].rotation,knees[j].rotation,ankles[j].rotation,arms[j].rotation,elbows[j].rotation])
+	celebration_restore={"rig":rig.transform,"upper":upper_balance,"joints":joints}
+	celebration_style=style
+	celebration_origin=origin
+	celebration_heading=Vector3(heading.x,0,heading.z).normalized()
+	if celebration_heading.is_zero_approx(): celebration_heading=facing
+	celebration_yaw=atan2(-celebration_heading.x,-celebration_heading.z)
+	celebration_elapsed=0.0
+	celebration_slide=clampf(slide,0.0,0.85)
+	celebration_step(0.0)
+	return true
+
+func celebration_step(delta:float)->void:
+	if celebration_style=="": return
+	celebration_elapsed=minf(CELEBRATION_DURATION,celebration_elapsed+maxf(delta,0.0))
+	if celebration_elapsed>=CELEBRATION_DURATION:
+		cancel_celebration()
+		return
+	var t:=celebration_elapsed/CELEBRATION_DURATION
+	var w:=smoothstep(0.0,0.18,t)*(1.0-smoothstep(0.70,1.0,t))
+	var saved:Transform3D=celebration_restore.rig
+	var base_pose:Array=celebration_restore.joints
+	rig.transform=saved
+	var progress:=smoothstep(0.08,0.64,t)
+	# Render-only translation stays bounded inside the pitch, never affecting
+	# collision body, velocity, facing, contact tests or kickoff formation.
+	var world_visual:=celebration_origin+celebration_heading*celebration_slide*progress
+	rig.position=to_local(world_visual)
+	rig.rotation.y=celebration_yaw
+	var knees_down:=w if celebration_style=="knee_slide" else 0.0
+	rig.position.y-=0.49*knees_down*rig.scale.y
+	rig.rotation.x=-0.23*knees_down
+	upper_balance=Vector3(-0.08*w,0.0,0.0)
+	for j in range(2):
+		var lr:=float(2*j-1)
+		legs[j].rotation=Vector3(0.30*knees_down,0.0,lr*0.12*knees_down)
+		knees[j].rotation=Vector3(-1.60*knees_down,0.0,0.0)
+		ankles[j].rotation=Vector3(0.60*knees_down,0.0,0.0)
+		var spread:=1.47 if celebration_style!="team_response" else 0.95
+		var lift:=0.38 if celebration_style!="team_response" else 1.10
+		arms[j].rotation=Vector3(lift*w,0.0,lr*spread*w)
+		elbows[j].rotation=Vector3((0.20 if celebration_style!="team_response" else 0.78)*w,0.0,0.0)
+		# Fade the pose against the exact restart pose rather than advancing the
+		# ordinary locomotion clocks during a stoppage.
+		legs[j].rotation=Vector3(base_pose[j*5]).lerp(legs[j].rotation,w)
+		knees[j].rotation=Vector3(base_pose[j*5+1]).lerp(knees[j].rotation,w)
+		ankles[j].rotation=Vector3(base_pose[j*5+2]).lerp(ankles[j].rotation,w)
+		arms[j].rotation=Vector3(base_pose[j*5+3]).lerp(arms[j].rotation,w)
+		elbows[j].rotation=Vector3(base_pose[j*5+4]).lerp(elbows[j].rotation,w)
+	sync_skin()
+
+func cancel_celebration()->void:
+	if celebration_style=="": return
+	if not celebration_restore.is_empty() and is_instance_valid(rig):
+		rig.transform=celebration_restore.rig
+		upper_balance=celebration_restore.upper
+		var saved:Array=celebration_restore.joints
+		for j in range(2):
+			legs[j].rotation=saved[j*5]
+			knees[j].rotation=saved[j*5+1]
+			ankles[j].rotation=saved[j*5+2]
+			arms[j].rotation=saved[j*5+3]
+			elbows[j].rotation=saved[j*5+4]
+		sync_skin()
+	celebration_restore.clear()
+	celebration_style=""
+	celebration_elapsed=0.0
+
 func clear_tackle() -> void:
+	cancel_celebration()
 	keeper_hands=false
 	save_time=0.0
 	wall_time=0
@@ -628,6 +717,7 @@ func dribble_offset(heading:Vector3, pace:float) -> Vector3:
 	return heading*(lead+0.09*run*(1.0-stamina)+0.065*run*sin(2.0*cycle))+side*(0.12*run*cos(cycle))
 
 func animate(delta: float, pace: float) -> void:
+	cancel_celebration()
 	anim_bridge.update(delta,pace,dribble_weight)
 	gait=move_toward(gait,clampf(pace/3.0,0,1),delta*5.0)
 	var physics_run:=clampf(pace/7.4,0,1)
