@@ -138,9 +138,16 @@ func run()->void:
 	h.safe_bottom=16
 	var rect:Rect2=h.device_summary_rect()
 	check(rect.position.x>=h.inset and rect.end.x<=h.size.x-h.inset and rect.position.y>=h.safe_top and rect.end.y<=h.size.y-h.safe_bottom,"20:9 result panel respects actual safe insets")
-	h.touch(102,h.telemetry_button().get_center(),true)
-	check(not h.telemetry_enabled and h.device_probe==null and not Probe.session_opt_in,"explicit opt-out frees current measurement and prevents next-match sampling")
 	m.queue_free()
+	await process_frame
+	var next_match=load("res://main.tscn").instantiate()
+	root.add_child(next_match)
+	await process_frame
+	var next_hud=next_match.controls
+	check(next_hud.telemetry_enabled and next_hud.device_probe!=null and Probe.history().size()==2,"actual new match scene retains opt-in and two RAM results")
+	next_hud.touch(102,next_hud.telemetry_button().get_center(),true)
+	check(not next_hud.telemetry_enabled and next_hud.device_probe==null and not Probe.session_opt_in,"explicit opt-out frees current measurement and prevents next-match sampling")
+	next_match.queue_free()
 	await process_frame
 	Probe.completed_matches.clear()
 	Probe.match_serial=0

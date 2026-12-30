@@ -618,7 +618,7 @@ func _draw() -> void:
 	label_at("Kariyerim" if game and game.career_match else ("Ana Menü" if game and game.experimental_first_touch else "Futbolcum"),career_button().get_center(),16)
 	panel(telemetry_button(),navy)
 	label_at("Performans ✓" if telemetry_enabled else "Performans",telemetry_button().get_center(),15,mint)
-	if telemetry_enabled:
+	if telemetry_enabled and not (is_instance_valid(game) and game.finished and device_probe!=null and device_probe.completed):
 		draw_telemetry()
 	panel(Rect2(inset,16+safe_top,189,60),navy)
 	label_at(str(game.user.jersey_number if game else 9)+"   •   "+possession,Vector2(inset+94,37+safe_top),17)
