@@ -14,6 +14,9 @@ func run()->void:
 	var selected_minutes:=4
 	var direction_test:bool="--direction-test" in OS.get_cmdline_user_args()
 	var manual_pass_sequence:=0
+	var direction_log_cursor:=0
+	var verified_normal:=0
+	var verified_through:=0
 	var team_styles:=PackedStringArray()
 	for option in OS.get_cmdline_user_args():
 		if option.begins_with("--team-styles="):
@@ -122,15 +125,25 @@ func run()->void:
 		user_last_valid=true
 		user_ticks+=1
 		if frames%8!=0: continue
+		if direction_test:
+			# Track accepted non-fallback intents, not button presses that may
+			# have been rejected during a pending animation or restart.
+			if direction_log_cursor>m.pass_intent_log.size(): direction_log_cursor=0
+			while direction_log_cursor<m.pass_intent_log.size():
+				var intent:Dictionary=m.pass_intent_log[direction_log_cursor]
+				direction_log_cursor+=1
+				if not intent.user or intent.override_reason=="fallback_nearest": continue
+				if intent.action=="PAS": verified_normal+=1
+				elif intent.action=="ARA PAS": verified_through+=1
 		var offset:Vector3=m.ball.position-m.user.position
 		var gap:=Vector2(offset.x,offset.z)
 		if m.carrier==m.user:
 			m.controls.axis=Vector2(-signf(m.user.position.x)*0.30,-1).normalized()
 			m.controls.sprint=m.user.stamina>0.35 and m.clearance(m.user.position,0)>2.8
-			if m.cooldown<=0 and m.user.position.z<-28:
+			if m.cooldown<=0 and m.user.position.z<-28 and (not direction_test or (verified_normal>0 and verified_through>0)):
 				m.controls.shot_power=0.62
 				m.controls.actions.append("ŞUT")
-			elif m.cooldown<=0 and (m.clearance(m.user.position,0)<1.7 or (direction_test and m.held_time>1.05)) and (not direction_test or m.pending_kick.is_empty()):
+			elif m.cooldown<=0 and (m.clearance(m.user.position,0)<1.7 or (direction_test and (m.held_time>1.05 or verified_normal==0 or verified_through==0))) and (not direction_test or m.pending_kick.is_empty()):
 				if direction_test:
 					# Scripted one-athlete policy picks a visible teammate and
 					# points the actual joystick there. No forced score or contact.
@@ -148,6 +161,8 @@ func run()->void:
 						var heading:Vector3=m.flat(mate.position-m.ball.position).normalized()
 						m.controls.axis=Vector2(heading.dot(m.controls.camera_pitch_axis(Vector2.RIGHT)),heading.dot(m.controls.camera_pitch_axis(Vector2.DOWN)))
 					var action: String="PAS" if manual_pass_sequence%2==0 else "ARA PAS"
+					if verified_normal==0: action="PAS"
+					elif verified_through==0: action="ARA PAS"
 					manual_pass_sequence+=1
 					m.controls.kick_input_axis=m.controls.movement()
 					m.controls.capture_kick_axis()
