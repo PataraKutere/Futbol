@@ -57,6 +57,29 @@ func run()->void:
 	cam.position=center+Vector3(1.45,1.20,-2.62)
 	cam.look_at(center+Vector3(0,0.88,0))
 	await capture("04_weighted_strike")
+	# Real weighted locomotion poses at two parts of the swing, using the
+	# same production rig. Controlled animation fixture, not a live goal.
+	p.clear_tackle()
+	p.velocity=Vector3.FORWARD*4.8
+	p.facing=Vector3.FORWARD
+	p.rig.rotation.y=0.0
+	for i in 120: p.animate(1.0/60.0,4.8,Vector3.FORWARD*4.8)
+	cam.fov=38.0
+	cam.position=center+Vector3(1.45,0.62,-1.56)
+	cam.look_at(center+Vector3(0,0.43,0))
+	var early:=false
+	var late:=false
+	for i in 120:
+		p.animate(1.0/60.0,4.8,Vector3.FORWARD*4.8)
+		var pitch:float=p.locomotion.swing_roll(0)
+		if pitch< -0.13 and not early:
+			early=true
+			await capture("08_foot_recovery")
+		elif pitch>0.13 and not late:
+			late=true
+			await capture("09_foot_landing")
+		if early and late: break
+	if not early or not late: failures+=1
 	m.queue_free()
 	await process_frame
 	quit(failures)

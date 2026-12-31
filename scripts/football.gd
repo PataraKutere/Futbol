@@ -42,14 +42,31 @@ func _ready() -> void:
 	void vertex(){pos=VERTEX;}
 	void fragment(){
 		vec3 n=abs(normalize(pos));
-		vec3 axes=n*0.525731+n.yzx*0.850651;
-		float nearest=max(axes.x,max(axes.y,axes.z));
-		float aa=max(fwidth(nearest),0.002);
-		// Dark pentagonal patches with a finely stitched edge rather
-		// than flat, emissive painted dots. The normal is still the
-		// real rotating spherical geometry; no camera-dependent scaling.
-		float panel=smoothstep(0.943-aa,0.943+aa,nearest);
-		float rim=smoothstep(0.937-aa,0.937+aa,nearest)-smoothstep(0.948-aa,0.948+aa,nearest);
+		// Spherical Voronoi cells of the twelve icosahedral pentagon
+		// normals and twenty dual hexagon normals. Absolute coordinates
+		// exploit symmetry; runner-up scores give seams on white panels
+		// too, unlike circular patches painted onto a sphere.
+		vec3 p=n*0.525731+n.yzx*0.850651;
+		vec3 h=n*0.934172+n.yzx*0.356822;
+		float hdiag=(n.x+n.y+n.z)*0.577350;
+		float pmax=max(p.x,max(p.y,p.z));
+		float hmax=max(hdiag,max(h.x,max(h.y,h.z)));
+		float nearest=pmax-hmax;
+		float aa=max(fwidth(nearest),0.0015);
+		float panel=smoothstep(-aa,aa,nearest);
+		// Opposite-sign candidates across symmetry planes must also
+		// contribute, or a seam would disappear at an octant boundary.
+		vec3 pflip=p-2.0*min(n*0.525731,n.yzx*0.850651);
+		vec3 hflip=h-2.0*min(n*0.934172,n.yzx*0.356822);
+		float hdiagflip=hdiag-1.15470*min(n.x,min(n.y,n.z));
+		float psecond=max(min(max(p.x,p.y),p.z),min(p.x,p.y));
+		psecond=max(psecond,max(pflip.x,max(pflip.y,pflip.z)));
+		float hsecond=max(min(max(h.x,h.y),h.z),min(h.x,h.y));
+		hsecond=max(max(hsecond,min(hdiag,max(h.x,max(h.y,h.z)))),max(hdiagflip,max(hflip.x,max(hflip.y,hflip.z))));
+		float cell_gap=max(pmax,hmax)-max(min(pmax,hmax),max(psecond,hsecond));
+		// A fine continuous seam, derivative-filtered even on a tiny
+		// distant ball. It belongs to the rotating mesh material only.
+		float rim=1.0-smoothstep(0.0015,0.0045+fwidth(cell_gap),cell_gap);
 		vec3 q=normalize(pos)*145.0;
 		float grain=sin(q.x)*sin(q.y)*sin(q.z);
 		float detail=1.0-smoothstep(0.4,1.7,length(fwidth(q)));

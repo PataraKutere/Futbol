@@ -100,3 +100,16 @@ func foot(index:int)->Vector2:
 		return Vector2(1.0-2.0*f/maxf(stance,0.001),0.0)
 	var swing:float=(f-stance)/maxf(1.0-stance,0.001)
 	return Vector2(lerpf(-1.0,1.0,smoothstep(0,1,swing)),sin(swing*PI))
+
+# A planted ankle keeps its existing world anchor. Only the airborne
+# recovery boot rolls: toe-down at push-off, toe-up before landing. Both
+# ends taper to zero so it cannot pull the ground contact into the air.
+func swing_roll(index:int)->float:
+	var f:=fposmod(phase+float(index)*0.5,1.0)
+	if f<=stance or activity<=0.01: return 0.0
+	var swing:float=(f-stance)/maxf(1.0-stance,0.001)
+	var clearance:=sin(PI*swing)
+	var roll:=-sin(TAU*swing)*lerpf(0.24,0.40,run_blend)*clearance
+	# Avoid toe-down in a backward or lateral shuffle where the sole must
+	# stay more level. The visual only gait follows achieved direction.
+	return roll*activity*lerpf(0.30,1.0,smoothstep(0.1,0.8,direction.x))

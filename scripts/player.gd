@@ -1538,6 +1538,12 @@ func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> vo
 		swing+=0.060*pivot*foot.y*(0.45+0.55*outside)+0.025*departure*foot.y
 		pose_leg(j,forward,swing+0.032*tap,lateral)
 		ankles[j].rotation.y=(1-2*j)*tap*0.32+0.10*gait_turn*foot.y
+		# The true ankle bone articulates during foot recovery, while the
+		# world-locked stance boot, physical dribble tap and contact IK win.
+		if ordinary_pose and block_time<=0.0 and tap<0.15:
+			var roll:=locomotion.swing_roll(j)*(1.0-smoothstep(0.0,0.45,dribble_weight))
+			# Preserve toe clearance during a low walking stride.
+			ankles[j].rotation.x+=clampf(roll,-swing/0.21,swing/0.13)
 		arms[j].rotation.x=-foot.x*lerpf(0.25,0.92,run_blend)*motion*locomotion.direction.x
 		elbows[j].rotation.x=lerpf(0.12,1.03+0.26*foot.x,motion)
 	if is_keeper:

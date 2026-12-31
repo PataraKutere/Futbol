@@ -258,9 +258,24 @@ float hairline(vec3 p){
 	return p.y-h;
 }
 void fragment(){
-	ALBEDO=skin_tint.rgb;
-	ROUGHNESS=0.76;
-	SPECULAR=0.29;
+	// Subdued broad anatomical shading follows the weighted rest mesh.
+	// Skin tone selection remains the base, without any extra texture
+	// fetch, transparency or geometry. Fine detail vanishes at distance.
+	float footprint=max(fwidth(local.x),max(fwidth(local.y),fwidth(local.z)));
+	float body_detail=1.0-smoothstep(0.002,0.014,footprint);
+	float neck_shadow=smoothstep(1.40,1.48,local.y)*(1.0-smoothstep(1.50,1.565,local.y));
+	float elbow=1.0-smoothstep(0.015,0.085,abs(local.y-1.03));
+	elbow*=smoothstep(0.20,0.28,abs(local.x));
+	float knee=1.0-smoothstep(0.025,0.095,abs(local.y-0.49));
+	float joint_shade=max(neck_shadow*0.13,max(elbow*0.075,knee*0.10));
+	float form=smoothstep(-0.08,0.12,local.z);
+	ALBEDO=skin_tint.rgb*(1.0-joint_shade)*mix(vec3(1.055,1.025,1.01),vec3(0.91,0.94,0.97),form*0.8);
+	ALBEDO=mix(ALBEDO,ALBEDO*vec3(1.05,0.94,0.91),max(elbow,knee)*0.23);
+	float pores=sin(local.x*820.0)*sin(local.y*810.0)*sin(local.z*790.0);
+	float pore_detail=body_detail*(1.0-smoothstep(0.0003,0.0015,footprint));
+	ALBEDO*=1.0+pores*0.018*pore_detail;
+	ROUGHNESS=0.71+0.065*joint_shade+0.025*pore_detail*pores;
+	SPECULAR=0.34;
 	// No fine procedural speckle. The broad anatomical color masks work
 	// on existing weighted geometry and fade at broadcast distances.
 	if(local.y>1.525){
