@@ -78,6 +78,24 @@ func populate(atmosphere:Node3D) -> void:
 			for row in range(ROWS):
 				add_box(style_transforms,style_colors,Vector3(x,row*0.66+0.337,end*(57.2+row*1.8)),Vector3(1.6,0.035,1.7),stair)
 				add_box(style_transforms,style_colors,Vector3(x+0.9,row*0.66+0.68,end*(57.2+row*1.8)),Vector3(0.09,0.66,0.09),rails)
+	# Two technical-area shelters with bench backs, a low rear wall and
+	# roof ribs. Behind advertising and entirely outside the playable pitch.
+	# Reuse the existing architecture batch: no new materials or draw passes.
+	for side in [-1,1]:
+		for offset in [-10.0,10.0]:
+			var x:float=side*37.25
+			var z:float=offset
+			var charcoal:=Color("#263441")
+			var metallic:=Color("#637687")
+			add_box(style_transforms,style_colors,Vector3(x,1.92,z),Vector3(1.24,0.10,6.4),charcoal)
+			add_box(style_transforms,style_colors,Vector3(x+side*0.56,1.16,z),Vector3(0.12,1.47,6.4),charcoal)
+			add_box(style_transforms,style_colors,Vector3(x,0.17,z),Vector3(1.24,0.15,6.4),metallic)
+			add_box(style_transforms,style_colors,Vector3(x,0.62,z),Vector3(0.60,0.13,6.0),fascia)
+			add_box(style_transforms,style_colors,Vector3(x+side*0.25,0.93,z),Vector3(0.14,0.62,6.0),fascia)
+			for end in [-1,1]:
+				add_box(style_transforms,style_colors,Vector3(x,1.06,z+end*3.1),Vector3(1.16,1.70,0.10),metallic)
+			for rib in [-2.2,0.0,2.2]:
+				add_box(style_transforms,style_colors,Vector3(x,1.98,z+rib),Vector3(1.32,0.08,0.07),metallic)
 	var architecture:=create_batch("StadiumArchitecture",BoxMesh.new(),style_transforms,style_colors,false)
 	atmosphere.register_stand_material(architecture.material_override,Color.WHITE)
 	architecture_count=style_transforms.size()
@@ -153,11 +171,11 @@ func spectator_mesh() -> ArrayMesh:
 	var f:=Vector3(0.24,0.42,-0.11)
 	var g:=Vector3(0.24,0.42,0.14)
 	var j:=Vector3(-0.24,0.42,0.14)
-	quad(st,a,b,f,e,Color("#f6f3ec"))
+	quad(st,a,b,f,e,Color("#ddd8cd"))
 	quad(st,b,c,g,f,Color("#dbe1e8"))
 	quad(st,c,d,j,g,Color("#c8d0da"))
 	quad(st,d,a,e,j,Color("#dbe1e8"))
-	quad(st,e,f,g,j,Color("#f0f2f2"))
+	quad(st,e,f,g,j,Color("#d3d8dd"))
 	var top:=Vector3(0,0.77,0)
 	var bottom:=Vector3(0,0.40,0)
 	var belt:Array[Vector3]=[Vector3(-0.135,0.60,0),Vector3(0,0.60,0.135),Vector3(0.135,0.60,0),Vector3(0,0.60,-0.135)]

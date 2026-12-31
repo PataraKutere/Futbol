@@ -1,7 +1,8 @@
 shader_type spatial;
 render_mode cull_back;
 uniform vec4 grass : source_color;
-uniform vec4 marking_color : source_color = vec4(0.80,0.83,0.79,1.0);
+uniform vec4 marking_color : source_color = vec4(0.89,0.91,0.86,1.0);
+uniform bool runoff = false;
 varying vec2 field;
 
 void vertex(){
@@ -58,23 +59,41 @@ float paint_mask(vec2 p,float footprint){
 void fragment(){
 	float footprint=max(length(dFdx(field)),length(dFdy(field)));
 	float macro=soft_noise(field*0.23)-0.5;
-	float fade=1.0-smoothstep(0.025,0.15,footprint);
+	float fade=1.0-smoothstep(0.035,0.18,footprint);
 	float blades=(soft_noise(field*vec2(12.0,7.0))-0.5)*fade;
+	// Uneven blades/natural short-cut grass, not a repeating rigid grid.
+	// The middle-distance texture survives the broadcast view; close detail
+	// fades with pixel footprint instead of producing temporal sparkle.
+	float mid_fade=1.0-smoothstep(0.24,0.90,footprint);
+	float cut=(soft_noise(field*vec2(1.7,0.42))-0.5)*mid_fade;
 	float wear_coord=field.x/13.5;
 	float wear=exp(-wear_coord*wear_coord)*(0.55+0.45*cos(field.y*0.115));
-	// Goal mouths and centre stripe have a subtle worn patch; no new geometry.
-	vec2 goal_coord=vec2(field.x/5.8,(abs(field.y)-50.6)/4.0);
+	vec2 goal_coord=vec2(field.x/5.8,(abs(field.y)-50.6)/3.4);
 	float goal_wear=exp(-dot(goal_coord,goal_coord));
-	float centre_wear=exp(-dot(field,field)*0.018);
-	float mow=0.5-0.5*cos(field.y*0.837758);
-	float mow_detail=(soft_noise(field*vec2(1.7,0.42))-0.5)*(1.0-smoothstep(0.22,0.75,footprint));
-	float edge=smoothstep(22.0,34.0,abs(field.x));
-	vec3 base=grass.rgb*vec3(0.86,0.75,0.64);
-	base*=1.0+0.095*macro+0.085*blades-0.045*edge+0.026*mow_detail;
-	base=mix(base,base*vec3(1.035,1.06,1.025),mow*0.34);
-	base=mix(base,base*vec3(1.10,1.02,0.85),wear*0.13);
-	base=mix(base,base*vec3(1.19,1.03,0.78),max(goal_wear,centre_wear)*0.17);
-	float paint=paint_mask(field,footprint);
-	ALBEDO=mix(base,marking_color.rgb*(0.94+0.075*macro),paint);
-	ROUGHNESS=0.95;
+	float centre_wear=exp(-dot(field,field)*0.028);
+	float edge=smoothstep(24.0,34.0,abs(field.x));
+	// Earthier, less fluorescent palette with real mowing bands. World
+	// coordinates make both material batches and their shared ends seamless.
+	vec3 base=grass.rgb*vec3(0.64,0.58,0.48);
+	base*=1.0+0.20*macro+0.15*blades-0.07*edge+0.18*cut;
+	base=mix(base,base*vec3(1.20,1.08,0.77),wear*0.20);
+	base=mix(base,base*vec3(1.42,1.14,0.83),max(goal_wear,centre_wear)*0.29);
+	if(runoff){
+		// Muted perimeter, distinct service path and painted technical area.
+		// Existing mesh, no extra geometry, no collision or gameplay changes.
+		float outside=max(abs(field.x)-34.0,abs(field.y)-52.5);
+		float path=smoothstep(1.65,2.15,outside);
+		base=mix(base,vec3(0.049,0.071,0.066)*(1.0+0.15*macro),path);
+		vec2 bench=vec2(abs(field.x),abs(field.y+0.0));
+		float technical=box_edge(bench,vec2(34.94,10.0),vec2(0.66,3.5));
+		float dash=step(0.32,fract((field.x+field.y)*1.55));
+		float tech_paint=stripe(technical,0.035,footprint)*dash;
+		ALBEDO=mix(base,marking_color.rgb*0.72,tech_paint);
+	}else{
+		float paint=paint_mask(field,footprint);
+		// Slight wear in painted chalk but never a missing rule line.
+		ALBEDO=mix(base,marking_color.rgb*(0.93+0.11*macro),paint);
+	}
+	ROUGHNESS=0.94;
+	SPECULAR=0.12;
 }

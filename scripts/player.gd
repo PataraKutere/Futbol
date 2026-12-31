@@ -221,8 +221,8 @@ func kit(tint:Color) -> ShaderMaterial:
 			// Broad, subdued cloth drape; fade decorative pinstripe at distance.
 			float drape=0.5+0.5*cos(local.x*23.0+local.y*8.0+local.z*12.0);
 			float band_visibility=1.0-smoothstep(0.007,0.019,footprint);
-			ALBEDO=fabric_color*(0.96+0.038*band*band_visibility+0.027*drape)*(1.0-0.09*sides);
-			ALBEDO*=1.0-0.085*max(shoulder,side_seam);
+			ALBEDO=fabric_color*(0.94+0.048*band*band_visibility+0.055*drape)*(1.0-0.09*sides);
+			ALBEDO*=1.0-0.11*max(shoulder,side_seam);
 			vec3 edge_color=kit_pattern>0 ? second_color.rgb : clamp(team_color.rgb*1.10+vec3(0.075),vec3(0.0),vec3(1.0));
 			ALBEDO=mix(ALBEDO,edge_color,max(max(sleeve,collar),bottom)*0.80);
 			float weave=sin(local.x*520.0)*sin(local.y*520.0);

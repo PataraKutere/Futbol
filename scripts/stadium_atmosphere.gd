@@ -86,7 +86,7 @@ func apply_mode(requested:String) -> bool:
 		"sunset":
 			# Warm real low-angle sunlight and half-lit lamp banks.
 			set_sky(Color("#455e91"),Color("#efa66c"),Color("#424659"),Color("#ed9f6b"),19.0)
-			set_environment(Color("#d4d6e5"),0.62,1.10,Color("#c9a7a1"),0.0038)
+			set_environment(Color("#d4d6e5"),0.58,1.05,Color("#c9a7a1"),0.0038)
 			set_key(Vector3(-25,-43,0),Color("#ffe0ad"),1.00,1.28,true)
 			set_fill(Color("#d8e8ff"),0.20)
 			set_lamps(Color("#f5e5c1"),0.48)
@@ -94,14 +94,14 @@ func apply_mode(requested:String) -> bool:
 		"night":
 			# No false sun disk; asymmetric broad cool floodlight banks.
 			set_sky(Color("#081324"),Color("#1d3550"),Color("#081323"),Color("#182d42"),0.0)
-			set_environment(Color("#c2d3eb"),0.58,1.12,Color("#293e54"),0.0032)
+			set_environment(Color("#bdcce8"),0.49,1.02,Color("#293e54"),0.0032)
 			set_key(Vector3(-54,-36,0),Color("#e0ecff"),1.06,1.10,false)
 			set_fill(Color("#c7ddff"),0.34)
 			set_lamps(Color("#eaf3ff"),1.65)
 		_:
 			# Closest to the original day look, preserving familiar readability.
 			set_sky(Color("#4b80b4"),Color("#afcddd"),Color("#76929a"),Color("#b9d1da"),15.0)
-			set_environment(Color("#e2edff"),0.55,1.14,Color("#a3bdc7"),0.0017)
+			set_environment(Color("#e2edff"),0.49,1.04,Color("#a3bdc7"),0.0017)
 			set_key(Vector3(-56,-32,0),Color("#fff9ed"),1.10,1.0,true)
 			set_fill(Color.WHITE,0.0)
 			set_lamps(Color("#e6e8cd"),0.0)
@@ -146,7 +146,7 @@ func set_lamps(tint:Color,strength:float) -> void:
 # existing shared materials, not the grass, player kits, ball or pitch lines.
 func stand_tint() -> Color:
 	match mode:
-		"night": return Color(0.57,0.64,0.74,1.0)
+		"night": return Color(0.44,0.51,0.66,1.0)
 		"sunset": return Color(0.89,0.87,0.86,1.0)
 		_: return Color.WHITE
 

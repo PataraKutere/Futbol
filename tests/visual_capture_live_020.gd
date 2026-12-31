@@ -39,6 +39,7 @@ func run()->void:
 			var heading:=Vector2(delta.x,delta.z)
 			m.controls.axis=Vector2(0.12,-0.85) if m.carrier==m.user else heading.normalized()
 	m.set_physics_process(false)
+	m.ball.freeze=true
 	m.controls.axis=Vector2.ZERO
 	m.camera_step(1.0/60.0)
 	print("LIVE_VISUAL_020 actual clock=",m.clock," score=",m.score," players=",m.players.size())
@@ -47,6 +48,23 @@ func run()->void:
 	await capture("live_day_20x9")
 	m.apply_atmosphere("night")
 	await capture("live_night_20x9")
+	m.apply_atmosphere("sunset")
+	await capture("live_sunset_20x9")
+	m.apply_atmosphere("day")
+	var clock_before:float=m.clock
+	var ball_before:Vector3=m.ball.position
+	var rng_before:int=m.match_rng.state
+	m.controls.mode=1
+	m.previous_mode=-1
+	m.camera_step(0.0)
+	await capture("live_broadcast_20x9")
+	m.controls.mode=2
+	m.previous_mode=-1
+	m.camera_step(0.0)
+	await capture("live_close_20x9")
+	if not is_equal_approx(m.clock,clock_before) or m.ball.position!=ball_before or m.match_rng.state!=rng_before:
+		failed=true
+		push_error("LIVE_VISUAL_020 presentation altered simulation")
 	m.queue_free()
 	await process_frame
 	quit(1 if failed else 0)

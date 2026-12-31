@@ -363,8 +363,8 @@ jobs:
           done
           test "$(find build/visual-0.19.0 -name '*.png' | wc -l)" -eq 22
           timeout 150 xvfb-run -a -s "-screen 0 1600x720x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1600x720 --script res://tests/visual_capture_live_020.gd 2>&1 | tee /tmp/edo-live-visual.log
-          ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error|LIVE_VISUAL_020 (invalid|write failed)' /tmp/edo-live-visual.log
-          for view in live_day_20x9 live_night_20x9; do
+          ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error|LIVE_VISUAL_020 (invalid|write failed|presentation altered)' /tmp/edo-live-visual.log
+          for view in live_day_20x9 live_night_20x9 live_sunset_20x9 live_broadcast_20x9 live_close_20x9; do
             test -s "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_live_020/$view.png"
             cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_live_020/$view.png" "$RUNNER_TEMP/$view.png"
           done
@@ -378,7 +378,7 @@ jobs:
       - name: Encrypt menu visual proof for private QA
         run: |
           set -euo pipefail
-          tar -czf "$RUNNER_TEMP/edo-menu-proof.tar.gz" -C build/visual-0.19.0 01_career_selection_fixture.png 02_career_dashboard_fixture.png 03_broadcast_day.png 05_broadcast_night_incoming.png 06_broadcast_defense.png 07_broadcast_held_shot.png 04_set_piece.png -C "$RUNNER_TEMP" 01_templates_close.png 02_templates_threequarter.png 03_templates_back_kit.png settings_1280x576.png settings_1280x720.png live_day_20x9.png live_night_20x9.png 01_juggling_instruction.png 02_juggling_active.png 03_agility_ready.png 04_agility_active.png
+          tar -czf "$RUNNER_TEMP/edo-menu-proof.tar.gz" -C build/visual-0.19.0 01_career_selection_fixture.png 02_career_dashboard_fixture.png 03_broadcast_day.png 05_broadcast_night_incoming.png 06_broadcast_defense.png 07_broadcast_held_shot.png 04_set_piece.png -C "$RUNNER_TEMP" 01_templates_close.png 02_templates_threequarter.png 03_templates_back_kit.png settings_1280x576.png settings_1280x720.png live_day_20x9.png live_night_20x9.png live_sunset_20x9.png live_broadcast_20x9.png live_close_20x9.png 01_juggling_instruction.png 02_juggling_active.png 03_agility_ready.png 04_agility_active.png
           openssl cms -encrypt -binary -aes-256-gcm -outform DER -in "$RUNNER_TEMP/edo-menu-proof.tar.gz" -out build/edo-menu-proof.cms tools/edo_private_recipient.pem
           test -s build/edo-menu-proof.cms
           rm -f "$RUNNER_TEMP/edo-menu-proof.tar.gz"

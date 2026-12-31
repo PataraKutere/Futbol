@@ -551,13 +551,16 @@ func rectangle(x: float,z: float,w: float,h: float) -> void:
 
 func pitch() -> void:
 	var seat_batches: Dictionary={}
-	box(Vector3(0,-0.15,0),Vector3(80,0.3,120),Color("#265f39"),true)
+	var surround:=box(Vector3(0,-0.15,0),Vector3(80,0.3,120),Color("#265f39"),true)
+	surround.name="PitchRunoff"
+	# Applied after pitch batching: the original single collider and same mesh.
+	surround.set_meta("pitch_runoff",true)
 	for side in [-1,1]:
 		for j in range(12):
 			box(Vector3(side*36,0.52,j*8.5-46.75),Vector3(0.12,1.04,8.4),Color("135370") if j%2 else Color("128069"))
 	add_child(preload("res://scripts/stadium_ads.gd").create())
 	for i in range(14):
-		box(Vector3(0,0.002,-48.75+i*7.5),Vector3(68,0.008,7.5),Color("#367747") if i%2==0 else Color("#316d40"))
+		box(Vector3(0,0.002,-48.75+i*7.5),Vector3(68,0.008,7.5),Color("#367747") if i%2==0 else Color("#2b6239"))
 	# Regulation lines and spots are filtered in the shared turf shader.
 	for d in [-1,1]:
 		for x in [-34,34]:
@@ -574,19 +577,19 @@ func pitch() -> void:
 		for i in range(5):
 			var row_x: float=d*(39+i*1.8)
 			var row_y: float=i*0.66
-			box(Vector3(row_x,row_y,0),Vector3(1.8,0.64,108),Color("#606a70"))
+			box(Vector3(row_x,row_y,0),Vector3(1.8,0.64,108),Color("#485158"))
 			for block_index in range(9):
 				for seat_index in range(14):
 					var seat_z: float=-51.0+block_index*12.0+seat_index*0.72
 					var tint:Color=stadium_atmosphere.seat_tint(block_index,i,seat_index,true)
 					if not seat_batches.has(tint):
 						seat_batches[tint]=[]
-					seat_batches[tint].append(Transform3D(Basis.from_scale(Vector3(0.52,0.18,0.53)),Vector3(row_x,row_y+0.43,seat_z)))
-					seat_batches[tint].append(Transform3D(Basis.from_scale(Vector3(0.12,0.38,0.53)),Vector3(row_x+d*0.24,row_y+0.63,seat_z)))
+					seat_batches[tint].append(Transform3D(Basis.from_scale(Vector3(0.51,0.13,0.50)),Vector3(row_x,row_y+0.43,seat_z)))
+					seat_batches[tint].append(Transform3D(Basis.from_scale(Vector3(0.10,0.34,0.50)),Vector3(row_x+d*0.24,row_y+0.63,seat_z)))
 		# Grandstand roof, discrete access aisles, and floodlight columns (visual only).
-		box(Vector3(d*44.0,6.65,0),Vector3(10.0,0.22,112.0),Color("#43515c"))
+		box(Vector3(d*44.0,6.65,0),Vector3(10.0,0.22,112.0),Color("#303e4b"))
 		for z_support in [-48,-24,0,24,48]:
-			box(Vector3(d*48.4,3.4,z_support),Vector3(0.33,6.8,0.33),Color("#838e98"))
+			box(Vector3(d*48.4,3.4,z_support),Vector3(0.33,6.8,0.33),Color("#6f7e89"))
 		for z_light in [-43,43]:
 			box(Vector3(d*48.8,8.5,z_light),Vector3(0.35,17,0.35),Color("#818b96"))
 			box(Vector3(d*48.8,16.4,z_light),Vector3(0.4,1.2,4.4),Color("#273949"))
@@ -596,11 +599,11 @@ func pitch() -> void:
 	# Complete the visual bowl behind both goals. Existing seat/color batches
 	# absorb these distant simple boxes; no collision or additional gameplay area.
 	for end in [-1,1]:
-		box(Vector3(0,-0.35,end*61),Vector3(78,0.65,10),Color("#606a70"))
+		box(Vector3(0,-0.35,end*61),Vector3(78,0.65,10),Color("#485158"))
 		for row in range(5):
 			var row_z:float=end*(57.2+row*1.8)
 			var row_y:float=row*0.66
-			box(Vector3(0,row_y,row_z),Vector3(78,0.64,1.8),Color("#606a70"))
+			box(Vector3(0,row_y,row_z),Vector3(78,0.64,1.8),Color("#485158"))
 			for block in range(8):
 				for seat in range(8):
 					var seat_x:float=-36.4+block*9.7+seat*0.82
@@ -610,10 +613,10 @@ func pitch() -> void:
 					# End seats are farther from the broadcast camera: one box
 					# instead of the close-side two-piece individual seating.
 					seat_batches[tint].append(Transform3D(Basis.from_scale(Vector3(0.54,0.31,0.56)),Vector3(seat_x,row_y+0.48,row_z)))
-		box(Vector3(0,6.65,end*61),Vector3(78,0.22,10),Color("#43515c"))
+		box(Vector3(0,6.65,end*61),Vector3(78,0.22,10),Color("#303e4b"))
 		box(Vector3(0,4.4,end*66),Vector3(78,4.3,0.25),Color("#273949"))
 		for support in [-36,-18,0,18,36]:
-			box(Vector3(support,3.4,end*65.6),Vector3(0.33,6.8,0.33),Color("#838e98"))
+			box(Vector3(support,3.4,end*65.6),Vector3(0.33,6.8,0.33),Color("#6f7e89"))
 
 	var seat_batch_index:=0
 	for tint in seat_batches:
@@ -648,6 +651,12 @@ func _ready() -> void:
 	apply_atmosphere(ControlPreferences.get_atmosphere())
 	pitch()
 	batch_pitch()
+	var surround:=get_node("PitchRunoff") as MeshInstance3D
+	var grass_surround:=ShaderMaterial.new()
+	grass_surround.shader=preload("res://turf.gdshader")
+	grass_surround.set_shader_parameter("grass",Color("#2a5934"))
+	grass_surround.set_shader_parameter("runoff",true)
+	surround.material_override=grass_surround
 	ball = Football.new()
 	ball.name = "Ball"
 	add_child(ball)
@@ -742,9 +751,9 @@ func _ready() -> void:
 	shade.shader=Shader.new()
 	shade.shader.code="""shader_type spatial;
 	render_mode unshaded, blend_mix, depth_draw_never;
-	void fragment(){ALBEDO=vec3(0.01,0.035,0.02); ALPHA=0.46*(1.0-smoothstep(0.08,0.5,length(UV-vec2(0.5))));}"""
+	void fragment(){ALBEDO=vec3(0.012,0.026,0.017); float r=length((UV-vec2(0.5))*vec2(1.0,1.0)); ALPHA=0.26*(1.0-smoothstep(0.02,0.49,r))+0.30*(1.0-smoothstep(0.04,0.25,r));}"""
 	var plane:=PlaneMesh.new()
-	plane.size=Vector2(1.28,0.92)
+	plane.size=Vector2(1.16,0.84)
 	for athlete in active_roster:
 		var shadow:=MeshInstance3D.new()
 		shadow.mesh=plane
@@ -5971,13 +5980,13 @@ func camera_step(dt:float) -> void:
 	var zoom_near:=clampf(lead.length()*0.20,0,6)
 	var offset:=Vector3(0,12+zoom_near,16+zoom_near)
 	var aim:=center+Vector3(0,0,-2.5)
-	var lens:=58.0
+	var lens:=lerpf(54.0,58.0,smoothstep(5.0,23.0,lead.length()))
 	if mode==1:
 		var zoom:=clampf(lead.length()*0.22,0,9)
 		center=user.position+lead.limit_length(30)*0.5
 		offset=Vector3(22+zoom,19+zoom,0)
 		aim=center
-		lens=53
+		lens=lerpf(51.0,53.0,smoothstep(8.0,24.0,lead.length()))
 	elif mode==2:
 		center=user.position
 		offset=Vector3(0.65,2.8,5.1)
@@ -6068,7 +6077,7 @@ func batch_pitch() -> void:
 			part.visible=false
 			part.queue_free()
 		batch.multimesh=mm
-		if color==Color("#367747") or color==Color("#316d40"):
+		if color==Color("#367747") or color==Color("#2b6239"):
 			var turf:=ShaderMaterial.new()
 			turf.shader=preload("res://turf.gdshader")
 			turf.set_shader_parameter("grass",color)
@@ -6078,7 +6087,7 @@ func batch_pitch() -> void:
 			batch.material_override=stadium_atmosphere.lamp_material
 		else:
 			batch.material_override=material(color)
-			if color in [Color("#606a70"),Color("#43515c"),Color("#273949"),Color("#838e98"),Color("#818b96")]:
+			if color in [Color("#485158"),Color("#303e4b"),Color("#273949"),Color("#6f7e89"),Color("#818b96")]:
 				stadium_atmosphere.register_stand_material(batch.material_override,color)
 		batch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(batch)
