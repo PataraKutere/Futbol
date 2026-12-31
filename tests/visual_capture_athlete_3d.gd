@@ -106,6 +106,41 @@ func run()->void:
 		push_error("ATHLETE_3D_VULKAN off-ball gaze failed: attention=%s weighted_yaw=%s"%[p.visual_attention,gaze_yaw])
 	print("ATHLETE_3D_VULKAN off_ball_head_yaw=",gaze_yaw," carrier=",m.carrier)
 	await capture("11_head_ball_tracking")
+	# Capture actual new movement states of the same weighted production
+	# player. Frozen ball/actor positions make repeatable pose evidence,
+	# not a claim that the screenshots depict a real played match.
+	cam.fov=41.0
+	cam.position=center+Vector3(1.85,1.25,-2.50)
+	cam.look_at(center+Vector3(0,0.86,0))
+	m.ball.position=center+Vector3(0.22,0.12,-0.52)
+	p.clear_tackle()
+	p.dribble_weight=0.85
+	p.velocity=Vector3.FORWARD*6.0
+	for i in 45: p.animate(1.0/60.0,6.0,p.velocity)
+	var contacts:int=p.anim_bridge.contacts
+	p.begin_feint(Vector3.RIGHT)
+	for i in 7: p.animate(1.0/60.0,6.0,p.velocity)
+	if p.anim_bridge.technique!="step_over" or p.anim_bridge.contacts!=contacts:
+		failures+=1
+		push_error("ATHLETE_3D_VULKAN stepover pose or contact failed")
+	await capture("12_step_over")
+	p.clear_tackle()
+	p.velocity=Vector3.FORWARD
+	for i in 45: p.animate(1.0/60.0,1.0,p.velocity)
+	p.begin_feint(Vector3.RIGHT)
+	for i in 7: p.animate(1.0/60.0,1.0,p.velocity)
+	if p.anim_bridge.technique!="sole_roll" or p.anim_bridge.contacts!=contacts:
+		failures+=1
+		push_error("ATHLETE_3D_VULKAN sole roll pose or contact failed")
+	await capture("13_sole_roll")
+	p.clear_tackle()
+	p.kick_leg=1
+	p.begin_kick(0.72,0.55,"shot","PLASE",false,m.ball.position)
+	for i in 8: p.animate(1.0/60.0,1.0,p.velocity)
+	if p.anim_bridge.technique!="PLASE" or p.ankles[1].rotation.y<0.25 or p.anim_bridge.contacts!=contacts+1:
+		failures+=1
+		push_error("ATHLETE_3D_VULKAN curved finish pose or contact failed")
+	await capture("14_curved_finish")
 	m.queue_free()
 	await process_frame
 	quit(failures)
