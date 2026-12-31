@@ -70,6 +70,10 @@ func run() -> void:
 	a.position=Vector3(0,0.02,6)
 	b.position=Vector3(0,0.02,-6)
 	c.position=Vector3(0,0.02,-18)
+	# This is a legal passing chain: keep two defenders beyond the
+	# receivers (well wide of the route), not all in their opponent's half.
+	m.players[11].position=Vector3(24,0.02,-25)
+	m.players[21].position=Vector3(-24,0.02,-49)
 	var received:int=m.match_pass_completed[0]
 	check(await deliver(m,a,b),"first actual 12m pass received")
 	check(await deliver(m,b,c),"second actual 12m pass received")

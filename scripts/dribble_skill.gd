@@ -43,6 +43,11 @@ static func response(kind:String,direction:Vector3,facing:Vector3,actor_velocity
 		"chop_cut": touch_speed=3.30
 		"step_over": touch_speed=lerpf(4.5,6.4,smoothstep(3.0,7.4,pace))
 		_: touch_speed=lerpf(3.1,5.0,smoothstep(1.5,6.5,pace))
+	# In tight but still playable corridors, use a shorter contact rather
+	# than the open-space touch. No direction change or forced success.
+	var tight:=1.0-smoothstep(0.58,1.65,path_clearance)
+	var compact:=lerpf(0.86,0.68,smoothstep(0.65,1.35,skill))
+	touch_speed*=lerpf(1.0,compact,tight)
 	var desired:=direction*touch_speed+actor_velocity*0.13
 	var correction:=(incoming.lerp(desired,quality)-incoming).limit_length(8.0+3.0*clampf(skill,0.6,1.4))
 	var outgoing:=incoming+correction

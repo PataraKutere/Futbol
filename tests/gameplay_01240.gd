@@ -46,6 +46,10 @@ func setup()->void:
 func pass_case(d:float,moving:bool,action:String)->void:
 	setup()
 	var receiver:CharacterBody3D=m.players[3]
+	# The pass matrix measures legal, uncontested physical reception.
+	# Keep two wide defenders goal-side rather than flag every runner offside.
+	m.players[11].position=Vector3(28,0.02,-45)
+	m.players[21].position=Vector3(-28,0.02,-49)
 	receiver.position=Vector3(0,0.02,-d)
 	receiver.facing=Vector3.FORWARD
 	if moving: receiver.velocity=Vector3(3.0,0,0)

@@ -15,13 +15,20 @@ var direction:=Vector2(1,0) # forward, right
 # displacement, never from joystick intent; collision/stopping is visible.
 var load_transfer:=Vector2.ZERO
 var previous_local_velocity:=Vector2.ZERO
+# Visual pivot loading follows measured world travel, not camera/joystick
+# input. A body can turn its facing without actually changing trajectory;
+# that is not a planted change of direction.
+var previous_world_heading:=Vector3.ZERO
+var pivot_load:=0.0
+var pivot_side:=0.0
+const PIVOT_RESPONSE:=0.15
 const RESPONSE_TIME:=0.15
 const MAX_HALF_STRIDE:=0.39
 
 static func response(dt:float,seconds:float=RESPONSE_TIME)->float:
 	return 1.0-exp(-maxf(dt,0.0)*3.0/maxf(seconds,0.001))
 
-func update(dt:float,speed:float,local_direction:Vector2,turn_signal:float,body_depth_scale:float)->void:
+func update(dt:float,speed:float,local_direction:Vector2,turn_signal:float,body_depth_scale:float,world_heading:Vector3=Vector3.ZERO)->void:
 	var pace:=clampf(speed,0.0,15.0)
 	var scale:=maxf(0.1,body_depth_scale)
 	run_blend=smoothstep(2.0,7.4,pace)
@@ -42,6 +49,20 @@ func update(dt:float,speed:float,local_direction:Vector2,turn_signal:float,body_
 	previous_local_velocity=local_velocity
 	var load_target:=Vector2(clampf(acceleration.x/18.0,-1.0,1.0),clampf(acceleration.y/18.0,-1.0,1.0))
 	load_transfer=load_transfer.lerp(load_target,a)
+	var pivot_target:=0.0
+	if pace>0.55 and last_speed>0.55 and world_heading.length_squared()>0.5 and previous_world_heading.length_squared()>0.5 and dt>0.0:
+		var heading:=world_heading.normalized()
+		var angle:=previous_world_heading.angle_to(heading)
+		# Angular velocity is time-normalized so 60/120 FPS visual updates
+		# do not double the amount of body loading.
+		pivot_target=smoothstep(1.05,6.0,angle/dt)*smoothstep(0.55,2.7,minf(pace,last_speed))
+		if pivot_target>0.01:
+			var lateral:float=-previous_world_heading.cross(heading).y
+			if absf(lateral)<0.01: lateral=turn_signal if absf(turn_signal)>0.01 else pivot_side
+			pivot_side=lerpf(pivot_side,1.0 if lateral>=0.0 else -1.0,response(dt,0.09))
+	pivot_load=lerpf(pivot_load,pivot_target,response(dt,PIVOT_RESPONSE))
+	if pivot_load<0.006: pivot_side=0.0
+	previous_world_heading=world_heading.normalized() if pace>0.55 and world_heading.length_squared()>0.5 else Vector3.ZERO
 	var slowing:=clampf((last_speed-pace)/maxf(dt,0.0001)/18.0,0,1) if dt>0 else 0.0
 	brake=lerpf(brake,slowing,a)
 	last_speed=pace
@@ -49,6 +70,11 @@ func update(dt:float,speed:float,local_direction:Vector2,turn_signal:float,body_
 		direction=direction.lerp(local_direction.normalized(),a)
 	var desired_turn:=clampf(0.62*local_direction.y*activity+0.48*turn_signal,-1,1)
 	turn=lerpf(turn,desired_turn,a)
+
+func clear_pivot()->void:
+	previous_world_heading=Vector3.ZERO
+	pivot_load=0.0
+	pivot_side=0.0
 
 func foot(index:int)->Vector2:
 	# X = signed stance/swing position in [-1,1], Y = foot swing fraction.

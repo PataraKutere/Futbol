@@ -3,6 +3,8 @@ extends Node3D
 ## fill for dusk/night. No physics, weather, gameplay or career state changes.
 const MODES:Array[String]=["day","sunset","night"]
 const DEFAULT_MODE:="day"
+const Venue=preload("res://scripts/stadium_venue.gd")
+var venue_profile:Dictionary=Venue.neutral()
 var mode:=DEFAULT_MODE
 var world:WorldEnvironment
 var environment:Environment
@@ -13,6 +15,18 @@ var lamp_material:=StandardMaterial3D.new()
 var stand_materials:Array[Dictionary]=[]
 var sunset_light_step:=-1
 var detail:Node3D
+
+# Configure before attaching the node; all stand instances are built once.
+func configure_venue(session:Dictionary) -> void:
+	if is_inside_tree(): return
+	venue_profile=Venue.for_session(session)
+
+func seat_tint(block:int,row:int,seat:int,side_stand:bool=false) -> Color:
+	if not venue_profile.active or venue_profile.neutral:
+		# Preserve the exact historical neutral side-seat pattern.
+		if (seat+block+row*(3 if side_stand else 1))%19==0: return Color("#d7dde0")
+		return Color("#263f57") if (block+row)%3==0 else Color("#34728d")
+	return Venue.seat_tint(venue_profile,block,row,seat)
 
 func _ready() -> void:
 	world=WorldEnvironment.new()

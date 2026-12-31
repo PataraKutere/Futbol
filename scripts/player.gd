@@ -104,6 +104,13 @@ var redirect_visual_yaw:=0.0
 var impact_leg:=-1
 var windup_anchor:=Vector3.INF
 var impact_pose:Array[Vector3]=[]
+# A short visual support-foot plant at an accepted receive/kick contact.
+# No physics root motion or new physical contact; this anchor is separate
+# from the normal locomotion foot anchors.
+var contact_support_leg:=-1
+var contact_support_world:=Vector3.INF
+var contact_support_forward:=Vector3.FORWARD
+var contact_support_action:int=AnimBridge.Action.LOCOMOTION
 
 # Cosmetic moisture only; one per-mesh instance value, never kit/material duplication.
 var match_wear:=0.0
@@ -586,7 +593,8 @@ func begin_tackle(direction: Vector3, sliding: bool) -> bool:
 		d=facing
 	tackle_cooldown = 1.35 if sliding else 0.65
 	tackle_time = 0.25
-	anim_bridge.trigger(AnimBridge.Action.TACKLE,0.46 if sliding else 0.25,0.8 if sliding else 0.5)
+	if anim_bridge.trigger(AnimBridge.Action.TACKLE,0.46 if sliding else 0.25,0.8 if sliding else 0.5):
+		clear_contact_support()
 	if sliding:
 		slide_time=0.46
 		slide_recovery=0.40
@@ -636,6 +644,9 @@ func rest_pose()->void:
 	sync_skin()
 
 func lost_control()->void:
+	var cancel_pose:=anim_bridge.active in [AnimBridge.Action.RECEIVE,AnimBridge.Action.FEINT] or anim_bridge.windup_ticks>0
+	if cancel_pose:
+		start_pose_transition()
 	cancel_kick_windup()
 	clear_preparation()
 	keeper_hands=false
@@ -646,6 +657,7 @@ func lost_control()->void:
 
 func blocked_kick()->void:
 	if anim_bridge.active==AnimBridge.Action.SHOOT:
+		start_pose_transition()
 		kick_time=0.0
 		anim_bridge.clear()
 
@@ -738,6 +750,8 @@ func cancel_celebration()->void:
 	celebration_elapsed=0.0
 
 func clear_tackle() -> void:
+	locomotion.clear_pivot()
+	clear_contact_support()
 	clear_receive_visual()
 	cancel_kick_windup()
 	clear_preparation()
@@ -801,7 +815,8 @@ func begin_header(direction:Vector3,arrival:Vector3=Vector3.ZERO,incoming:Vector
 	header_direction=direction.normalized()
 	header_resolved=false
 	stamina=maxf(0.0,stamina-0.035*stamina_clock_scale)
-	anim_bridge.trigger(AnimBridge.Action.HEADER,HEADER_DURATION,0.8,signf(incoming_flat.dot(facing.cross(Vector3.UP))),header_form)
+	if anim_bridge.trigger(AnimBridge.Action.HEADER,HEADER_DURATION,0.8,signf(incoming_flat.dot(facing.cross(Vector3.UP))),header_form):
+		clear_contact_support()
 	return true
 
 func header_height() -> float:
@@ -963,6 +978,8 @@ func begin_receive(incoming:Vector3,softness:float,technique_name:String="instep
 			elif chosen=="outside_cushion": yaw_offset=float(1-2*receive_leg_override)*0.22
 			solve_ball_contact(receive_leg_override,contact_world,yaw_offset)
 		sync_skin()
+		if contact_world.is_finite() and chosen not in ["chest_trap","thigh_control"]:
+			plant_contact_support(1-receive_leg_override)
 
 # Fit an anatomical surface point to the accepted contact on this same tick.
 # The point is a bounded local proxy on the actual skinned torso/thigh bone;
@@ -1001,6 +1018,7 @@ func begin_feint(direction:Vector3) -> void:
 	elif velocity.length()>5.2: kind="step_over"
 	elif velocity.length()<2.2 and absf(side)>0.68: kind="sole_roll"
 	if anim_bridge.trigger(AnimBridge.Action.FEINT,0.24,0.8,1.0 if side>=0 else -1.0,kind):
+		clear_contact_support()
 		clear_foot_anchors()
 
 func piece_step(progress:float,contact:Vector2)->void:
@@ -1092,6 +1110,7 @@ func begin_kick(power: float, contact_distance:float=0.70,kind:String="shot",sty
 		pose_one_touch(0.0,1.0)
 		if contact_world.is_finite(): solve_ball_contact(redirect_pose_leg,contact_world,redirect_visual_yaw*0.28)
 		sync_skin()
+		if contact_world.is_finite() and not is_keeper: plant_contact_support(1-redirect_pose_leg)
 		return
 	# Same frame as the impulse: support leg planted, striking boot reaches
 	# the low ball, followed by distinct swing-through and recovery.
@@ -1105,6 +1124,7 @@ func begin_kick(power: float, contact_distance:float=0.70,kind:String="shot",sty
 	if contact_world.is_finite():
 		solve_ball_contact(kick_leg,contact_world)
 	sync_skin()
+	if contact_world.is_finite() and not is_keeper: plant_contact_support(1-kick_leg)
 
 # Two-link sagittal leg IK. Feet alternate planted and swing phases.
 func pose_leg(index: int, forward: float, lift: float, lateral:float=0.0) -> void:
@@ -1313,7 +1333,50 @@ func prepare_receive_pose(contact_world:Vector3,weight:float=0.45,incoming:Vecto
 		prepare_pressure=ReceivePose.pressure_weight(pressure_gap)
 		prepare_weight=clampf(weight,0,1)
 
+func clear_contact_support()->void:
+	contact_support_leg=-1
+	contact_support_world=Vector3.INF
+	contact_support_action=AnimBridge.Action.LOCOMOTION
+
+func plant_contact_support(index:int)->void:
+	if index<0 or index>1: return
+	athlete_skeleton.force_update_all_bone_transforms()
+	var ankle:=ankle_world(index)
+	# A support foot must be close to the ground, not caught mid-air in a
+	# sprint/tackle. Do not force an aerial stance into an impossible IK target.
+	if not ankle.is_finite() or absf(ankle.y-position.y)>0.16: return
+	contact_support_leg=index
+	contact_support_world=ankle
+	contact_support_forward=facing
+	contact_support_action=anim_bridge.active
+
+func blend_contact_support()->void:
+	if contact_support_leg<0: return
+	if anim_bridge.active!=contact_support_action or anim_bridge.impact_frame<0:
+		clear_contact_support()
+		return
+	var t:=anim_bridge.follow_progress()
+	if t>=0.42:
+		clear_contact_support()
+		return
+	var heading:=rig.global_basis.inverse()*contact_support_forward
+	var yaw:=atan2(-heading.x,-heading.z)
+	var index:=contact_support_leg
+	var before_hip:Vector3=legs[index].rotation
+	var before_knee:Vector3=knees[index].rotation
+	var before_ankle:Vector3=ankles[index].rotation
+	# Release before the body outruns the plant or turns far enough that
+	# locking the boot would twist its ankle. Existing recovery pose wins.
+	if absf(yaw)>0.70 or not solve_ankle(index,contact_support_world,yaw):
+		clear_contact_support()
+		return
+	var w:=1.0-smoothstep(0.14,0.42,t)
+	legs[index].rotation=Quaternion.from_euler(before_hip).slerp(Quaternion.from_euler(legs[index].rotation),w).get_euler()
+	knees[index].rotation=Quaternion.from_euler(before_knee).slerp(Quaternion.from_euler(knees[index].rotation),w).get_euler()
+	ankles[index].rotation=Quaternion.from_euler(before_ankle).slerp(Quaternion.from_euler(ankles[index].rotation),w).get_euler()
+
 func start_pose_transition()->void:
+	clear_contact_support()
 	impact_pose.clear()
 	impact_leg=-1
 	impact_target=Vector3.INF
@@ -1383,16 +1446,18 @@ func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> vo
 	var visual_pace:=planar.length() if actual_motion.is_finite() else pace
 	var actual_heading:=planar.normalized() if planar.length()>0.08 else facing
 	var local_heading:=Vector2(actual_heading.dot(facing),actual_heading.dot(facing.cross(Vector3.UP)))
-	locomotion.update(delta,visual_pace,local_heading,clampf(-turn_lean/0.18,-1,1),rig.scale.z)
+	locomotion.update(delta,visual_pace,local_heading,clampf(-turn_lean/0.18,-1,1),rig.scale.z,actual_heading)
 	var run_blend:=locomotion.run_blend
 	var motion:=locomotion.activity
 	var brake:=locomotion.brake
 	var gait_turn:=locomotion.turn
+	var pivot:=locomotion.pivot_load if not is_keeper and anim_bridge.active==AnimBridge.Action.LOCOMOTION and slide_phase()==SlidePhase.NONE and header_time<=0.0 and prepare_time<=0.0 and charge_pose<=0.02 and shield_weight<=0.01 else 0.0
+	var pivot_side:=locomotion.pivot_side
 	# A little hip lowering keeps planned foot targets within actual leg reach.
 	# Shoulders lean/counter-turn independently; stance legs compensate in sync_skin.
 	var reach_down:=sqrt(maxf(0.01,pow(THIGH+SHIN-0.014,2)-pow(locomotion.half_stride,2)))
 	var drop:=maxf(HIP_Y-0.055-reach_down,lerpf(0.022,0.065,run_blend)*motion)+0.010*motion
-	var bob_target:=(-drop+0.010*absf(sin(locomotion.phase*TAU))*motion-0.042*brake)*rig.scale.y
+	var bob_target:=(-drop+0.010*absf(sin(locomotion.phase*TAU))*motion-0.042*brake-0.042*pivot)*rig.scale.y
 	pelvis_bob=lerpf(pelvis_bob,bob_target,Locomotion.response(delta))
 	rig.position.y=pelvis_bob
 	if not is_keeper:
@@ -1401,6 +1466,9 @@ func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> vo
 	var upper_target:=Vector3(-lerpf(0.025,0.17,run_blend)*motion+0.18*brake,0.15*gait_turn-0.10*sin(locomotion.phase*TAU)*motion,-0.20*gait_turn+0.025*sin(locomotion.phase*TAU)*motion)
 	upper_target.x+=-0.045*locomotion.load_transfer.x
 	upper_target.z+=-0.06*locomotion.load_transfer.y
+	upper_target.x+=0.12*pivot
+	upper_target.y+=0.22*pivot*pivot_side
+	upper_target.z-=0.18*pivot*pivot_side
 	if is_keeper: upper_target=Vector3.ZERO
 	upper_balance=upper_balance.lerp(upper_target,Locomotion.response(delta))
 	kick_time=anim_bridge.remaining if anim_bridge.active in [AnimBridge.Action.PASS,AnimBridge.Action.SHOOT] else 0.0
@@ -1415,6 +1483,11 @@ func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> vo
 		var forward:=travel*locomotion.direction.x+0.075*tap
 		forward+=0.065*brake*maxf(foot.x,0.0)
 		var lateral:=clampf(travel*locomotion.direction.y,-0.29,0.29)+0.035*gait_turn*motion
+		# Only the swinging foot takes the wider, slightly higher recovery
+		# step; the world-anchored stance foot remains ground-controlled.
+		var outside:=0.5+0.5*float(2*j-1)*pivot_side
+		lateral+=pivot*foot.y*pivot_side*(0.035+0.085*outside)
+		swing+=0.060*pivot*foot.y*(0.45+0.55*outside)
 		pose_leg(j,forward,swing+0.032*tap,lateral)
 		ankles[j].rotation.y=(1-2*j)*tap*0.32+0.10*gait_turn*foot.y
 		arms[j].rotation.x=-foot.x*lerpf(0.25,0.92,run_blend)*motion*locomotion.direction.x
@@ -1433,7 +1506,7 @@ func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> vo
 			keeper_hold_pose(1.0)
 	if not is_keeper:
 		for j in range(2):
-			var spread:=0.11+0.24*brake+0.12*absf(gait_turn)
+			var spread:=0.11+0.24*brake+0.12*absf(gait_turn)+0.12*pivot
 			arms[j].rotation.z=lerpf(arms[j].rotation.z,(2*j-1)*spread,Locomotion.response(delta))
 	var stage:=slide_phase()
 	if stage!=SlidePhase.NONE:
@@ -1481,6 +1554,18 @@ func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> vo
 		ankles[kick_leg].rotation.x=lerpf(ankles[kick_leg].rotation.x,-0.24-0.32*sin(PI*minf(t*3.0,1.0)),blend)
 		arms[1-kick_leg].rotation.x=lerpf(arms[1-kick_leg].rotation.x,-follow*0.62,blend)
 		var turn:float=(1 if kick_leg==1 else -1)*blend
+		# A readable post-contact shoulder/torso counterrotation. The
+		# damped envelope is zero at impact and recovery; CMU swing and
+		# the physical contact-leg IK remain authoritative as before.
+		var transfer:=sin(PI*t)*blend
+		var torso_twist:=0.17 if is_pass else 0.38
+		if anim_bridge.cross: torso_twist=0.42
+		if technique=="PLASE": torso_twist*=0.78
+		elif technique=="DIŞ": torso_twist*=-0.70
+		upper_balance.y=lerpf(upper_balance.y,upper_target.y+float(2*kick_leg-1)*torso_twist,transfer)
+		upper_balance.z=lerpf(upper_balance.z,upper_target.z-float(2*kick_leg-1)*0.16,transfer)
+		upper_balance.x=lerpf(upper_balance.x,upper_target.x-(0.055 if is_pass else 0.13),transfer)
+		arms[kick_leg].rotation.x=lerpf(arms[kick_leg].rotation.x,0.32+0.26*transfer,transfer)
 		if anim_bridge.cross:
 			var arc:=sin(PI*t)*blend
 			legs[kick_leg].rotation.z+=turn*0.34*arc
@@ -1603,6 +1688,7 @@ func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> vo
 				arms[1-leg].rotation.z=lerpf(arms[1-leg].rotation.z,(1-2*leg)*(0.55+0.12*prepare_pressure),w)
 	apply_cmu_motion(visual_pace,delta)
 	blend_contact_followthrough()
+	blend_contact_support()
 	blend_secondary_pose(delta)
 	sync_skin()
 

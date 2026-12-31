@@ -45,6 +45,80 @@ static func contextual_policy(base:Dictionary,identity:String,goal_margin:int,el
 	result.tempo=float(result.tempo)*(1.0+tired*0.06-protecting*0.04)
 	return result
 
+# Opponent style shapes the same team's instructions. A pressing rival
+# requires earlier support, a low block requires width and a counter rival
+# requires rest defence. Score and fitness still govern the urgency.
+static func rival_policy(base:Dictionary,identity:String,rival:String,goal_margin:int,elapsed_fraction:float,fitness:float)->Dictionary:
+	var result:=contextual_policy(base,identity,goal_margin,elapsed_fraction,fitness)
+	var chase:float=result.chase
+	var protect:float=result.protect
+	result["support_radius"]=3.4
+	result["outlet_forward"]=1.0+chase*3.4-protect*2.2
+	result["rest_defence"]=0.0
+	result["wing_spread"]=0.0
+	result["defensive_width"]=1.0
+	match rival:
+		"PRESS":
+			result.support_radius=5.2
+			result.connect=float(result.connect)+1.25
+			result.outlet_forward=float(result.outlet_forward)-0.75
+		"LOW_BLOCK":
+			result.wing_spread=1.15
+			result.width=clampf(float(result.width)+0.07,0.90,1.28)
+			result.outlet_forward=float(result.outlet_forward)+1.2
+		"COUNTER":
+			result.rest_defence=2.6-chase*0.8+protect*0.7
+		"WIDE":
+			result.defensive_width=1.09+protect*0.025
+	return result
+
+# Two genuine angles, selected together to avoid pointing both helpers
+# toward the same grass. The first provides a recycle option; the second
+# opens a forward or opposite lane. Travel and defensive role matter.
+# No position snapping or ball/receiver assignment occurs here.
+static func pressure_support_plan(carrier:CharacterBody3D,players:Array[CharacterBody3D],user:CharacterBody3D,line:float,side:float,shape:Dictionary,previous:Dictionary={})->Dictionary:
+	var origin:=flat(carrier.position)
+	var legal:=maxf(0.0,line)-0.55
+	var forward:float=float(shape.get("outlet_forward",0.0))
+	var selected:Dictionary={}
+	var last_target:=Vector3.INF
+	for phase in range(2):
+		var best_score:float=-INF
+		var best:CharacterBody3D
+		var target:=Vector3.ZERO
+		var offsets:Array[Vector3]=[Vector3(-6.0,0,-side*3.5),Vector3(6.0,0,-side*3.5),Vector3(-8.0,0,-side*1.8),Vector3(8.0,0,-side*1.8)]
+		if phase==1:
+			offsets.assign([Vector3(-8.0,0,side*(3.0+forward)),Vector3(8.0,0,side*(3.0+forward)),Vector3(-5.0,0,-side*6.0),Vector3(5.0,0,-side*6.0)])
+		for offset in offsets:
+			var candidate:=origin+offset
+			candidate.x=clampf(candidate.x,-32.6,32.6)
+			candidate.z=clampf(side*minf(candidate.z*side,legal),-49.5,49.5)
+			var delta:=candidate-origin
+			# At a boundary the clamp cannot collapse the two lanes into one.
+			if delta.length()<4.0: continue
+			if last_target.is_finite() and (candidate.distance_to(last_target)<5.0 or delta.normalized().dot((last_target-origin).normalized())>0.62): continue
+			for p in players:
+				if p==carrier or p==user or p.team!=carrier.team or p.is_keeper or selected.has(p): continue
+				if p.stamina<0.20 or p.discipline_dismissed or p.slide_time>0.0 or p.slide_recovery>0.0: continue
+				var deep:=absf(p.home.z)>=27.0
+				# A centre-back/remote fullback is not an attacking triangle.
+				if deep and (absf(p.home.x)<20.0 or signf(p.home.x)!=signf(origin.x) or phase==1): continue
+				var travel:=flat(p.position-candidate).length()
+				if travel>16.0 or flat(p.position-origin).length()>19.0: continue
+				var value:float=lane_score(candidate,p,carrier,players)-travel*0.32+(p.stamina-0.5)*0.65
+				if deep: value-=1.3
+				if phase==1: value+=delta.z*side*(0.10+float(shape.get("chase",0.0))*0.18)
+				# Keep a still-useful route instead of swapping runners every refresh.
+				if previous.has(p) and Vector3(previous[p]).distance_to(candidate)<3.0: value+=0.80
+				if value>best_score:
+					best_score=value
+					best=p
+					target=candidate
+		if not is_instance_valid(best): break
+		selected[best]=target
+		last_target=target
+	return selected
+
 static func pressure_trigger(backward_alignment:float,ball_gap:float,carrier_speed:float,depth:float)->bool:
 	# Bad touch, slow reception or backward-facing build-up gives the press
 	# something real to attack. Don't chase blindly into the carrier's back.
@@ -57,7 +131,7 @@ static func contextual_pass_preference(policy_values:Dictionary,distance:float,g
 	return progressive+safe
 
 static func defensive_anchor(p:CharacterBody3D, b:Vector3, side:float, shape:Dictionary)->Vector3:
-	return Vector3(p.home.x*0.88+b.x*0.18,0,b.z*0.58-side*absf(p.home.z)*0.59+side*float(shape.depth))
+	return Vector3(p.home.x*0.88*float(shape.get("defensive_width",1.0))+b.x*0.18,0,b.z*0.58-side*absf(p.home.z)*0.59+side*float(shape.depth))
 
 static func pressing_score(p:CharacterBody3D, b:Vector3, side:float)->float:
 	var delta:=flat(b-p.position)

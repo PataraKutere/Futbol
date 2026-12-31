@@ -106,6 +106,10 @@ func run() -> void:
 		for i in range(m.players.size()):
 			m.players[i].position=Vector3(26,0,i*2)
 			m.players[i].velocity=Vector3.ZERO
+		# Legal 16m passing reception: two defenders goal-side but away
+		# from the actual trajectory. Keep every original physical assertion.
+		m.players[11].position=Vector3(26,0,-27)
+		m.players[21].position=Vector3(-26,0,-49)
 		m.user.position=Vector3(0,0,0.6)
 		m.user.facing=Vector3.FORWARD
 		receiver.position=Vector3(0,0,-16)

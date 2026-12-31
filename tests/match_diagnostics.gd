@@ -55,14 +55,36 @@ func run()->void:
 	check(m.likely_offside(runner,0),"runner beyond second defender is offside")
 	check(m.kick(passer,runner.position,m.pass_speed(15.0),0.12,0,"pass",runner),"physical offside pass accepted pending touch")
 	check(m.flagged.has(runner) and m.diagnostic_counts.offside_flagged_kicks[0]>0,"flagged runner recorded at kick")
+	var before_completions:int=m.match_pass_completed[0]
+	var before_ai_completions:int=m.diagnostic_counts.ai_pass_completed[0]
+	var contact_position:=Vector3.INF
+	var contact_receiver:=Vector3.INF
+	for i in range(180):
+		await physics_frame
+		contact_position=m.ball.position
+		contact_receiver=runner.position
+		m.update_carrier(1.0/60.0)
+		if m.restart!="": break
+	check(m.flat(contact_position-contact_receiver).length()<=1.48 and contact_position.y<0.48,"flagged runner reached actual playable pass")
+	check(m.restart=="Ofsayt" and m.diagnostic_counts.offside_calls[0]==1 and m.carrier==null,"real touch whistles before control")
+	check(m.diagnostic_counts.ai_pass_attempts[0]>=1 and m.match_pass_completed[0]==before_completions and m.diagnostic_counts.ai_pass_completed[0]==before_ai_completions,"illegal reception is not a completed pass")
+	# Retain the successful physical pass attribution check using a legal onside receiver.
+	m.restart=""
+	m.ball.freeze=false
+	passer.position=Vector3(0,0.02,-17)
+	passer.facing=Vector3.FORWARD
+	runner.position=Vector3(0,0.02,-26)
+	defender.position=Vector3(9,0,-35)
+	m.players[21].position=Vector3(0,0,-50.5)
+	m.reset_ball(Vector3(0,0.12,-17.65))
+	m.carrier=passer
+	m.cooldown=0
+	check(m.kick(passer,runner.position,m.pass_speed(9.0),0.12,0,"pass",runner),"legal physical pass accepted")
 	for i in range(180):
 		await physics_frame
 		m.update_carrier(1.0/60.0)
-		if m.carrier==runner: break
-	check(m.carrier==runner,"flagged runner reached actual pass")
-	m._physics_process(1.0/60.0)
-	check(m.restart=="Ofsayt" and m.diagnostic_counts.offside_calls[0]==1,"offside called on real touch, not just flag")
-	check(m.diagnostic_counts.ai_pass_attempts[0]>=1 and m.diagnostic_counts.ai_pass_completed[0]>=1,"AI physical pass attribution recorded")
+		if m.carrier==runner or m.restart!="": break
+	check(m.carrier==runner and m.restart=="" and m.match_pass_completed[0]==before_completions+1 and m.diagnostic_counts.ai_pass_completed[0]==before_ai_completions+1,"legal actual receipt increments completion exactly once")
 	# Explicit lane case with one open and one blocked path, no gameplay tuning.
 	m.restart=""
 	m.ball.freeze=false

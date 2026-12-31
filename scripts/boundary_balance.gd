@@ -69,3 +69,22 @@ static func reflected_velocity(incoming:Vector3,player_velocity:Vector3,normal:V
 	var result:=tangent*0.80-normal*vn*0.50+flat(player_velocity)*0.65
 	result=result.limit_length(flat(incoming).length()*0.96+1.0)
 	return result+Vector3.UP*clampf(absf(incoming.y)*0.28+absf(vn)*0.018,0.06,0.82)
+
+
+# Exact order of two whole-ball boundary crossings in a single physical
+# segment. Reject missing/discontinuous history instead of inferring a path
+# from velocity after impact or a test/restore teleport.
+static func first_corner_exit(previous:Vector3,current:Vector3,x_limit:float,z_limit:float,max_step:float)->Dictionary:
+	if not previous.is_finite() or not current.is_finite() or previous.distance_to(current)>max_step:
+		return {}
+	if absf(previous.x)>x_limit or absf(previous.z)>z_limit or absf(current.x)<=x_limit or absf(current.z)<=z_limit:
+		return {}
+	var sx:=signf(current.x)
+	var sz:=signf(current.z)
+	var dx:float=(current.x-previous.x)*sx
+	var dz:float=(current.z-previous.z)*sz
+	if dx<=0.0 or dz<=0.0: return {}
+	var tx:float=(x_limit-previous.x*sx)/dx
+	var tz:float=(z_limit-previous.z*sz)/dz
+	# An exact tie has no earlier touchline crossing; retain goal-line priority.
+	return {"goal_line":tz<=tx,"point":previous.lerp(current,minf(tx,tz))}

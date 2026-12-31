@@ -3,15 +3,20 @@ extends Node3D
 ## batch. Stable instance distribution (never uses match RNG), no collisions,
 ## animation/skeletons, light/shadow draw passes or per-frame CPU work.
 const ROWS:=5
+const Venue=preload("res://scripts/stadium_venue.gd")
 const PALETTE:Array[Color]=[
 	Color("#9ab0c5"),Color("#596d84"),Color("#a85555"),Color("#8594a9"),
 	Color("#c8ccd0"),Color("#526873"),Color("#7693a0"),Color("#ba9260"),
 	Color("#707c9e"),Color("#a9b2a6"),Color("#4f5d71")]
 var spectator_count:=0
 var architecture_count:=0
+var home_spectators:=0
+var visiting_spectators:=0
+var fascia_color:=Color.TRANSPARENT
 
 func populate(atmosphere:Node3D) -> void:
 	var crowd_mesh:=spectator_mesh()
+	var venue:Dictionary=atmosphere.venue_profile
 	var side_transforms:Array[Transform3D]=[]
 	var side_colors:Array[Color]=[]
 	var end_transforms:Array[Transform3D]=[]
@@ -23,21 +28,21 @@ func populate(atmosphere:Node3D) -> void:
 			for block in range(9):
 				for seat in range(14):
 					var h:=hash_seat(side,row,block,seat,13)
-					if h%100>=73:
+					if h%100>=int(venue.side_density):
 						continue
 					var z:float=-51.0+block*12.0+seat*0.72
 					var x:float=side*(39.0+row*1.8)
-					append_person(side_transforms,side_colors,Vector3(x,row*0.66+0.47,z),-side*PI*0.5,h)
+					append_person(side_transforms,side_colors,Vector3(x,row*0.66+0.47,z),-side*PI*0.5,h,venue,Venue.visiting_sector(venue,false,side,block))
 	for end in [-1,1]:
 		for row in range(ROWS):
 			for block in range(8):
 				for seat in range(8):
 					var h:=hash_seat(end,row,block,seat,91)
-					if h%100>=66:
+					if h%100>=int(venue.end_density):
 						continue
 					var x:float=-36.4+block*9.7+seat*0.82
 					var z:float=end*(57.2+row*1.8)
-					append_person(end_transforms,end_colors,Vector3(x,row*0.66+0.52,z),PI if end>0 else 0.0,h)
+					append_person(end_transforms,end_colors,Vector3(x,row*0.66+0.52,z),PI if end>0 else 0.0,h,venue,Venue.visiting_sector(venue,true,end,block))
 	var side_crowd:=create_batch("SideSpectators",crowd_mesh,side_transforms,side_colors,true)
 	var end_crowd:=create_batch("EndSpectators",crowd_mesh,end_transforms,end_colors,true)
 	atmosphere.register_stand_material(side_crowd.material_override,Color.WHITE)
@@ -46,9 +51,9 @@ func populate(atmosphere:Node3D) -> void:
 	var style_transforms:Array[Transform3D]=[]
 	var style_colors:Array[Color]=[]
 	var rails:=Color("#8493a0")
-	var fascia:=Color("#27394b")
+	var fascia:=Venue.fascia(venue)
 	var stair:=Color("#a4adb1")
-	var rear:=Color("#344653")
+	var rear:=Venue.rear(venue)
 	# Roof depth, underside lattice, front parapet and discrete concrete treads.
 	# All geometry is the same architecture MultiMesh with instance colors.
 	for side in [-1,1]:
@@ -76,19 +81,29 @@ func populate(atmosphere:Node3D) -> void:
 	var architecture:=create_batch("StadiumArchitecture",BoxMesh.new(),style_transforms,style_colors,false)
 	atmosphere.register_stand_material(architecture.material_override,Color.WHITE)
 	architecture_count=style_transforms.size()
+	fascia_color=style_colors[0]
 
 func hash_seat(side:int,row:int,block:int,seat:int,salt:int) -> int:
 	var n:int=(side+2)*17891+(row+1)*132607+(block+1)*9767+(seat+1)*28181+salt*3167
 	n=(n^(n>>13))*1274126177
 	return absi(n^(n>>16))
 
-func append_person(transforms:Array[Transform3D],colors:Array[Color],position:Vector3,yaw:float,h:int) -> void:
+func append_person(transforms:Array[Transform3D],colors:Array[Color],position:Vector3,yaw:float,h:int,venue:Dictionary,visiting:bool) -> void:
 	var height:float=0.90+float((h/100)%19)*0.012
 	var width:float=0.88+float((h/1700)%15)*0.018
 	var angle:=yaw+float((h/2519)%13-6)*0.023
 	var basis:=Basis(Vector3.UP,angle).scaled_local(Vector3(width,height,width))
 	transforms.append(Transform3D(basis,position))
-	colors.append(PALETTE[(h/10000)%PALETTE.size()])
+	var original:=PALETTE[(h/10000)%PALETTE.size()]
+	if visiting: visiting_spectators+=1
+	else: home_spectators+=1
+	if venue.active and (h/100)%100<76:
+		# Shirts keep realistic variety instead of a single monochrome wall.
+		var index:=0 if (h/9700)%3!=0 else 1
+		var club_color:Color=venue.visitor_colors[index] if visiting else (venue.primary if index==0 else venue.secondary)
+		colors.append(club_color.lerp(original,0.16+float((h/7300)%4)*0.045))
+	else:
+		colors.append(original)
 
 func add_box(transforms:Array[Transform3D],colors:Array[Color],position:Vector3,size:Vector3,color:Color) -> void:
 	transforms.append(Transform3D(Basis.from_scale(size),position))

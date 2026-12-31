@@ -12,6 +12,7 @@ const Selection=preload("res://scripts/career_selection.gd")
 const PlayerMatchAnalysis=preload("res://scripts/player_match_analysis.gd")
 const Depth=preload("res://scripts/career_depth.gd")
 const SeasonJourney=preload("res://scripts/career_season_journey.gd")
+const Management=preload("res://scripts/career_management.gd")
 const SKILL_KEYS:=["speed","shot","pass","dribble","defense","stamina","physical"]
 const CLUBS:=[
 	{"id":"marmara","name":"Altınordu","short":"ALT","level":"Yerel akademi","threshold":6.25,"salary":12500,"color":"#bd303b"},
@@ -47,7 +48,7 @@ const WEEKLY_DRILL_MAX_SECONDS:=60.0
 const WEEKLY_DRILL_XP_PER_HIT:=5
 
 static func fresh() -> Dictionary:
-	return {"save_version":SAVE_VERSION,"press_history":[],"story_pending":{},"story_history":[],"story_tactic":"","composure":50,"injury_risk":0.0,"injury_weeks":0,"rested_matches":0,"growth_window":[],"role_form":[],"selection_history":[],"season_role_form":{},"season_objective":{},"contract_promise":{},"season_archive":[],"season_journey":{},"season_journey_archive":[],"milestones":[],"coach_feedback":"","stage":"academy","club":"","trial_count":0,"trial_sum":0.0,"trial_engaged":0,"academy_matches":0,
+	return {"save_version":SAVE_VERSION,"press_history":[],"story_pending":{},"story_history":[],"story_tactic":"","composure":50,"injury_risk":0.0,"injury_weeks":0,"rested_matches":0,"growth_window":[],"role_form":[],"selection_history":[],"season_role_form":{},"season_objective":{},"contract_promise":{},"season_archive":[],"season_journey":{},"season_journey_archive":[],"agent_priority":"minutes","loan":{},"national_callup":{},"milestones":[],"coach_feedback":"","stage":"academy","club":"","trial_count":0,"trial_sum":0.0,"trial_engaged":0,"academy_matches":0,
 		"trust":45,"matches":0,"starts":0,"sub_apps":0,"goals":0,"assists":0,"rating_sum":0.0,
 		"contract":{},"last":{},"level":1,"xp":0,"skill_points":0,"training":{},"weekly_training_last":{},"league":{},"previous_season":{},"wallet":0,"earnings":0,"season_form":{},"negotiations":{},"transfers":[],"club_cup":{},"national":{},"national_caps":0,"national_goals":0,"national_assists":0,"trophies":[],"message":"Bir akademi seç ve sahada kendini göster."}
 
@@ -159,7 +160,15 @@ static func load_saved(path:String=FILE) -> Dictionary:
 		d.contract_promise=Depth.clean_promise(d.contract_promise,d.club,int(d.league.season))
 		var c:=club(d.club)
 		d.contract={"salary":clampi(int(d.contract.get("salary",c.salary)),1000,1000000),"seasons":clampi(int(d.contract.get("seasons",1)),1,4),"club":d.club}
+		d.loan=Management.clean_loan(d.loan,d.club,int(d.league.season),all_clubs().map(func(c):return c.id))
+		d.national_callup=Management.clean_callup(d.national_callup,int(d.league.season))
 		normalize_competitions(d)
+		if (d.national_callup.get("status","")=="accepted" and d.national.get("country","")!=d.national_callup.country) or (d.national_callup.get("status","")=="declined" and not str(d.national.get("country","")).is_empty()):
+			d.national_callup={}
+	else:
+		d.loan={}
+		d.national_callup={}
+	d.agent_priority=Management.clean_priority(d.agent_priority)
 	d.season_archive=Depth.clean_archive(d.season_archive)
 	d.season_journey_archive=SeasonJourney.clean_archive(d.season_journey_archive)
 	update_milestones(d)
@@ -331,6 +340,8 @@ static func competition_fixture(kind:String,base:Dictionary,state:Dictionary) ->
 		comp=Competitions.fresh(int(state.league.season))
 	var nation:String=comp.get("country","")
 	if kind=="national" and nation.is_empty():
+		var callup:=Management.clean_callup(state.get("national_callup",{}),int(state.league.season))
+		if callup.get("status","")=="declined": return {}
 		nation=str(base.get("country",""))
 		if not Competitions.eligible(state,nation,Profile.rating(effective_profile(base,state)),season_average(state)) or not national_selection(base,state).eligible:
 			return {}
@@ -338,6 +349,28 @@ static func competition_fixture(kind:String,base:Dictionary,state:Dictionary) ->
 
 static func national_selection(base:Dictionary,state:Dictionary)->Dictionary:
 	return Selection.national(state,base,Profile.rating(effective_profile(base,state)),season_average(state))
+
+static func national_callup(base:Dictionary,state:Dictionary)->Dictionary:
+	if state.stage!="professional": return {}
+	var decision:=Management.clean_callup(state.get("national_callup",{}),int(state.league.season))
+	if not decision.is_empty(): return decision
+	var comp:Dictionary=state.get("national",{})
+	if not str(comp.get("country","")).is_empty():
+		return {"country":str(comp.country),"status":"joined"}
+	var fixture:=competition_fixture("national",base,state)
+	return {"country":str(fixture.country),"status":"invited"} if not fixture.is_empty() else {}
+
+static func decide_callup(base:Dictionary,accept:bool)->bool:
+	ensure()
+	if not session.is_empty() or national_callup(base,current).get("status","")!="invited": return false
+	var fixture:=competition_fixture("national",base,current)
+	if fixture.is_empty(): return false
+	var next:=current.duplicate(true)
+	next.national_callup={"season":int(next.league.season),"week":int(next.league.round),"country":str(fixture.country),"status":"accepted" if accept else "declined"}
+	if accept: next.national.country=fixture.country
+	next.message="Milli takım davetini kabul ettin." if accept else "Bu sezonun milli takım davetini reddettin."
+	story_log(next,next.message)
+	return persist(next)
 
 static func begin_competition(kind:String,base:Dictionary) -> bool:
 	ensure()
@@ -349,6 +382,7 @@ static func begin_competition(kind:String,base:Dictionary) -> bool:
 	var next:=current.duplicate(true)
 	if kind=="national" and next.national.country.is_empty():
 		next.national.country=fixture.country
+		next.national_callup={"season":int(next.league.season),"week":int(next.league.round),"country":str(fixture.country),"status":"accepted"}
 		if not persist(next):
 			return false
 	session={"kind":kind,"club":current.club,"serial":current.matches+current.academy_matches+1}
@@ -361,6 +395,10 @@ static func trophy(state:Dictionary,kind:String,title:String,subject:String) -> 
 		if won.get("kind")==kind and int(won.get("season"))==season:
 			return
 	state.trophies.append({"kind":kind,"title":title,"subject":subject,"season":season})
+
+static func season_personal_awards(state:Dictionary)->void:
+	for kind in Management.personal_awards(state):
+		trophy(state,kind,str(Management.AWARDS[kind]),state.club)
 
 static func events() -> Dictionary:
 	return {"seconds":0.0,"goals":0,"assists":0,"shots":0,"pass_attempts":0,"pass_completed":0,"recoveries":0,
@@ -640,6 +678,7 @@ static func story_choice(state:Dictionary,choice:String) -> Dictionary:
 			next.message="Dinlendin. Takım sensiz %d-%d biten maçını simülasyonla oynadı; kişisel maç ve XP yazılmadı." % score
 			advance_depth(next,false,false,0.0,true)
 			SeasonJourney.record(next,int(state.league.round),"rest",{},str(Profile.current.get("role","")),0.0,{})
+			season_personal_awards(next)
 		else:
 			next.injury_weeks=maxi(1,int(next.injury_weeks))
 			next.injury_risk=clampf(float(next.injury_risk)+0.20,0.0,1.0)
@@ -932,6 +971,7 @@ static func apply_result(state:Dictionary,kind:String,e:Dictionary,role:String,s
 				var trust_before_depth:=int(next.trust)
 				advance_depth(next,float(e.get("seconds",0.0))>=1.0,kind=="starter",grade)
 				SeasonJourney.record(next,int(season.round),kind,e,role,grade,role_result)
+				season_personal_awards(next)
 				next.last.trust_change=int(next.last.trust_change)+int(next.trust)-trust_before_depth
 				# Real table movement is mentioned only at sporting checkpoints.
 				var row:=League.row_for(next.league,next.club)
@@ -994,6 +1034,7 @@ static func offers(base:Dictionary,state:Dictionary) -> Array:
 	if state.stage!="professional" or not state.league.get("finished",false):
 		return []
 	var out:Array=[]
+	if not state.get("loan",{}).is_empty(): return [Management.return_offer(state)]
 	var gen:=Profile.rating(effective_profile(base,state))
 	var average:=season_average(state)
 	var salary:int=state.contract.get("salary",club(state.club).salary)
@@ -1024,7 +1065,18 @@ static func offers(base:Dictionary,state:Dictionary) -> Array:
 		if negotiation.get("accepted",false):
 			proposed+=roundi(proposed*0.10)
 		out.append({"id":offer_id,"club":c.id,"kind":"transfer","salary":proposed,"years":2 if state.trust>=65 else 1,"bonus":roundi(proposed*0.5),"negotiated":negotiation.get("attempted",false),"counter_accepted":negotiation.get("accepted",false),"scout":scout,"recent":recent,"expectation":Depth.offer_role(gen,minimum_gen,average,int(state.trust),scout)})
+	out.append_array(Management.loan_candidates(state,base,gen,average,all_clubs()))
 	return out
+
+static func set_agent_priority(priority:String)->bool:
+	ensure()
+	if priority not in Management.PRIORITIES or not session.is_empty() or current.stage!="professional": return false
+	var next:=current.duplicate(true)
+	next.agent_priority=priority
+	return persist(next)
+
+static func agent_advice(base:Dictionary,state:Dictionary)->Dictionary:
+	return Management.recommend(offers(base,state),state,base,Profile.rating(effective_profile(base,state)))
 
 static func negotiate(base:Dictionary,offer_id:String) -> bool:
 	ensure()
@@ -1077,12 +1129,22 @@ static func accept_contract(base:Dictionary,offer_id:String) -> bool:
 	var old_club:String=next.club
 	var new_club:String=selected.club
 	var new_year:int=int(next.league.season)+1
+	var previous_loan:Dictionary=next.get("loan",{})
+	if selected.kind=="loan":
+		next.loan={"parent":old_club,"borrower":new_club,"season":new_year,"parent_salary":int(next.contract.salary),"parent_remaining":int(selected.parent_remaining),"parent_trust":int(next.trust)}
+	elif selected.kind=="return":
+		next.loan={}
 	next.club=new_club
 	next.contract={"salary":selected.salary,"seasons":selected.years,"club":new_club}
 	if new_club!=old_club:
-		next.transfers.append({"season":new_year,"from":old_club,"to":new_club,"salary":selected.salary,"years":selected.years})
+		next.transfers.append({"season":new_year,"from":old_club,"to":new_club,"salary":selected.salary,"years":selected.years,"kind":selected.kind})
 		var expectation:Dictionary=selected.get("expectation",{})
-		next.trust=Depth.signing_trust(int(next.trust),str(expectation.get("role","development")))
+		if selected.kind=="return":
+			next.trust=Management.return_trust(previous_loan,current,season_average(current))
+		elif selected.kind=="loan":
+			next.trust=clampi(roundi(float(next.trust)*0.7)+int(selected.depth_relief),50,72)
+		else:
+			next.trust=Depth.signing_trust(int(next.trust),str(expectation.get("role","development")))
 		next.role_form=[]
 		next.selection_history=[]
 	next.wallet=clampi(next.wallet+int(selected.bonus),0,2000000000)
@@ -1091,11 +1153,14 @@ static func accept_contract(base:Dictionary,offer_id:String) -> bool:
 	next.season_objective=Depth.new_objective(new_club,new_year)
 	next.contract_promise=Depth.new_promise(selected,new_club,new_year) if new_club!=old_club else {}
 	normalize_competitions(next)
+	next.national_callup={}
 	next.season_form={}
 	next.season_role_form={}
 	next.season_journey=SeasonJourney.new_tracker(new_club,new_year,str(base.get("role","")))
 	next.negotiations={}
 	next.message="Yeni kulübüne transfer oldun!" if new_club!=old_club else "Sözleşme kararı tamamlandı, yeni sezon başladı."
+	if selected.kind=="loan": next.message="Bir sezonluk kiralık transfer tamamlandı. Sonraki sezon bonservis kulübüne döneceksin."
+	elif selected.kind=="return": next.message="Kiralık sözleşme tamamlandı, bonservis kulübüne döndün."
 	if new_club!=old_club:
 		var contract_target:=Depth.expectation_text(selected)
 		if not contract_target.is_empty(): next.message+=" • "+contract_target

@@ -574,6 +574,8 @@ func render() -> void:
 				button(middle,"Güvenli pasla topu koru",decide_story.bind("safe"))
 			if not d.story_tactic.is_empty():
 				label(middle,"Maç hedefi: "+("Baskıda kilit pas" if d.story_tactic=="risk" else "En az 3 pas, %75 isabet ve en fazla 1 kayıp"),16,Color("#72eac3"))
+	if d.stage=="professional" and Career.national_callup(Profile.current,d).get("status","")=="invited":
+		button(middle,"MİLLİ TAKIM DAVETİN VAR",jump_to.bind("competitions")).name="CareerCallupNotice"
 	if d.stage!="offer" and not c.is_empty() and (d.stage=="academy" or not d.league.get("finished",false)):
 		var task:=Career.RoleForm.assignment(str(p.role),str(Career.session.get("kind",state)) if Career.session.has("resume") else state)
 		var objective_card:=panel(middle,1,10,true)
@@ -634,6 +636,7 @@ func render() -> void:
 	atmosphere_settings(content)
 	if d.stage=="professional":
 		var competitions:=panel(content)
+		section_links["competitions"]=competitions.get_parent()
 		label(competitions,"KUPALAR VE MİLLİ TAKIM",24)
 		for kind in ["club_cup","national"]:
 			var comp:Dictionary=d[kind]
@@ -646,9 +649,16 @@ func render() -> void:
 					label(card,"Mevki aday puanı %d/%d • %d/3 maç • %.1f/6 dk* • form %.1f/6,7" % [national.score,national.target,national.form.appearances,national.form.minutes,national.form.grade],16,Color("#adc5cd")).name="CareerNationalSelection"
 					label(card,"*Referans oyun süresi • "+("Davet eşiği geçildi" if national.eligible else "Kadro için performansını güçlendir"),13,MUTED)
 			var fixture:=Career.competition_fixture(kind,Profile.current,d)
-			if not fixture.is_empty():
+			var callup:=Career.national_callup(Profile.current,d) if is_national else {}
+			if is_national and callup.get("status","")=="invited":
+				label(card,"%s • milli takım daveti"%callup.country,18,MINT).name="CareerCallupStatus"
+				button(card,"Daveti kabul et",decide_callup.bind(true),true).name="CareerCallupAccept"
+				button(card,"Bu sezon daveti reddet",confirm_callup_decline).name="CareerCallupDecline"
+			elif is_national and callup.get("status","")=="declined":
+				label(card,"%s • bu sezon milli takım daveti reddedildi."%callup.country,16,MUTED).name="CareerCallupStatus"
+			elif not fixture.is_empty():
 				label(card,fixture.label+" • "+fixture.opponent_name,18)
-				button(card,"Milli maça çık" if is_national else "Kupa maçına çık",launch_competition.bind(kind),true)
+				button(card,"Milli maça çık" if is_national else "Kupa maçına çık",launch_competition.bind(kind),true).name="CareerCompetition_"+kind
 			elif comp.status=="active":
 				if is_national and comp.country.is_empty():
 					label(card,"Davet: en az 64 GEN, 65 güven, 6,7 sezon ortalaması ve 4. hafta.",16,Color("#adc5cd"))
@@ -662,6 +672,13 @@ func render() -> void:
 		label(competitions,"Ödül ve kupalar: %d" % d.trophies.size(),21)
 		for award in d.trophies.slice(-8):
 			label(competitions,"%d. sezon • %s" % [award.season,award.title],17,Color("#72eac3"))
+	if d.stage=="professional" and not d.league.finished:
+		var management:=panel(content)
+		section(management,"MENAJER VE SÖZLEŞME")
+		render_agent_priority(management,d)
+		label(management,"Menajerin sezon sonu yalnızca geçerli teklifleri seçtiğin önceliğe göre karşılaştırır.",15,MUTED)
+		if not d.get("loan",{}).is_empty():
+			label(management,"Kiralık oyuncu • Bonservis: %s • %d. sezon sonunda dönüş"%[Career.club(d.loan.parent).name,d.loan.season],17,MINT).name="CareerActiveLoan"
 	if d.stage=="professional" and d.league.finished:
 		var market:=panel(content)
 		section_links["market"]=market.get_parent()
@@ -670,22 +687,28 @@ func render() -> void:
 		var scout:=Career.RoleForm.scouting(d)
 		if scout.samples>0:
 			label(market,"Mevki gözlemi: %d maç • %d/100 performans • %d görev" % [scout.samples,scout.points,scout.tasks],17,Color("#72eac3"))
+		render_agent_priority(market,d)
+		var advice:=Career.agent_advice(Profile.current,d)
+		if not advice.is_empty():
+			label(market,"Menajer önerisi: %s • %s"%[Career.club(advice.club).name,advice.reason],16,MINT).name="CareerAgentAdvice"
 		for offer in Career.offers(Profile.current,d):
 			var offer_panel:=panel(market)
 			var club_data:=Career.club(offer.club)
-			var heading:String="Mevcut sözleşmeye devam" if offer.kind=="stay" else ("Sözleşmeni yenile" if offer.kind=="renew" else "Transfer teklifi")
+			var heading:String={"stay":"Mevcut sözleşmeye devam","renew":"Sözleşmeni yenile","transfer":"Transfer teklifi","loan":"Kiralık transfer","return":"Bonservis kulübüne dönüş"}.get(offer.kind,"Teklif")
 			label(offer_panel,heading+" • "+club_data.name,21,Color("#72eac3"))
 			if offer.kind=="transfer" and int(offer.get("scout",{}).get("samples",0))>=3:
 				label(offer_panel,"Mevki performansın izleme barajını geçti.",16,Color("#72eac3"))
+			if offer.kind=="loan":
+				label(offer_panel,loan_terms(offer),16,MUTED).name="CareerLoanTerms_"+str(offer.id).replace(":","_")
 			var recent:Dictionary=offer.get("recent",{})
-			if not recent.is_empty() and int(recent.form.fixtures)>0:
+			if recent.has("form") and int(recent.form.fixtures)>0:
 				label(offer_panel,"Son %d maç %.1f reyting (hedef %.1f) • %s" % [recent.form.appearances,recent.form.grade,recent.target,"Mevki ihtiyacı" if recent.need else "Rekabetçi kadro"],15,MUTED)
 			var expectation:=Career.Depth.expectation_text(offer)
 			if not expectation.is_empty():
 				label(offer_panel,expectation,16,MINT).name="CareerMarketExpectation_"+str(offer.id).replace(":","_")
 			label(offer_panel,"%d sezon • ₺%d / ay • ₺%d imza primi" % [offer.years,offer.salary,offer.bonus],17)
 			var delta:int=int(offer.salary)-int(d.contract.get("salary",0))
-			label(offer_panel,"Mevcut maaşa göre %+d ₺/ay • %s" % [delta,"Yeni kulüpte güven yeniden hesaplanır" if offer.kind=="transfer" else "Kulüp ve güven korunur"],16,Color("#adc5cd"))
+			label(offer_panel,"Mevcut maaşa göre %+d ₺/ay • %s" % [delta,"Yeni kulüpte güven yeniden hesaplanır" if offer.kind in ["transfer","loan","return"] else "Kulüp ve güven korunur"],16,Color("#adc5cd"))
 			var actions_row:=HBoxContainer.new()
 			offer_panel.add_child(actions_row)
 			var review:=button(actions_row,"Teklifi incele",review_market.bind(offer.id),true)
@@ -729,7 +752,7 @@ func render() -> void:
 		if not d.transfers.is_empty():
 			label(league_panel,"TRANSFER GEÇMİŞİ",20)
 			for entry in d.transfers.slice(-5):
-				label(league_panel,"%d. sezon: %s → %s | ₺%d/ay" % [entry.season,Career.club(entry.from).get("name",entry.from),Career.club(entry.to).get("name",entry.to),entry.salary],16)
+				label(league_panel,"%d. sezon: %s → %s | ₺%d/ay%s" % [entry.season,Career.club(entry.from).get("name",entry.from),Career.club(entry.to).get("name",entry.to),entry.salary,{"loan":" • kiralık","return":" • kiradan dönüş"}.get(entry.get("kind",""),"")],16)
 		if not d.league.history.is_empty():
 			label(league_panel,"Son haftanın diğer maçları",19)
 			for game in d.league.history[-1]:
@@ -925,6 +948,34 @@ func jump_to(section:String) -> void:
 	if is_instance_valid(target) and is_instance_valid(scroll):
 		scroll.ensure_control_visible.call_deferred(target)
 
+func render_agent_priority(parent:Control,state:Dictionary)->void:
+	var choice:=OptionButton.new()
+	choice.name="CareerAgentPriority"
+	choice.custom_minimum_size.y=44
+	choice.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	for display_name in Career.Management.PRIORITY_NAMES: choice.add_item(display_name)
+	choice.select(Career.Management.PRIORITIES.find(Career.Management.clean_priority(state.get("agent_priority","minutes"))))
+	choice.disabled=not Career.session.is_empty()
+	parent.add_child(choice)
+	choice.item_selected.connect(func(index:int):
+		if Career.set_agent_priority(Career.Management.PRIORITIES[index]):
+			# Defer to avoid freeing an OptionButton while its signal is active.
+			render.call_deferred()
+		else:
+			info.text="Menajer önceliği kaydedilemedi.")
+
+func loan_terms(offer:Dictionary)->String:
+	return "1 sezon kiralık • Bonservis: %s • Mevki rekabeti %d puan daha düşük. %s"%[Career.club(offer.parent).name,int(offer.depth_relief),"Ana sözleşme %d sezona uzatılır."%offer.parent_remaining if offer.parent_extension else "Ana sözleşme süresi korunur."]
+
+func decide_callup(accept:bool)->void:
+	if Career.decide_callup(Profile.current,accept):
+		render()
+	else:
+		info.text="Milli takım daveti artık geçerli değil."
+
+func confirm_callup_decline()->void:
+	show_market_dialog("Milli takım daveti","Bu sezonun milli kupa davetini reddedersin. Gelecek sezon performansına göre yeniden değerlendirilirsin.","Reddet",decide_callup.bind(false))
+
 func current_market_offer(id:String) -> Dictionary:
 	for offer in Career.offers(Profile.current,Career.current):
 		if offer.id==id:
@@ -937,7 +988,9 @@ func review_market(id:String) -> void:
 		info.text="Teklif artık geçerli değil veya aktif maç var."
 		return
 	var current_salary:int=int(Career.current.contract.get("salary",0))
-	var terms:="%s\n%d sezon • ₺%d / ay (%+d ₺/ay)\nİmza primi: ₺%d\n%s\nOnay yeni sezonu başlatır." % [Career.club(offer.club).get("name",offer.club),offer.years,offer.salary,int(offer.salary)-current_salary,offer.bonus,"Yeni kulüpte teknik direktör güveni yeniden hesaplanır." if offer.kind=="transfer" else "Mevcut kulüpte kalırsın."]
+	var terms:="%s\n%d sezon • ₺%d / ay (%+d ₺/ay)\nİmza primi: ₺%d\n%s\nOnay yeni sezonu başlatır." % [Career.club(offer.club).get("name",offer.club),offer.years,offer.salary,int(offer.salary)-current_salary,offer.bonus,"Yeni kulüpte teknik direktör güveni yeniden hesaplanır." if offer.kind in ["transfer","loan","return"] else "Mevcut kulüpte kalırsın."]
+	if offer.kind=="loan": terms+="\n"+loan_terms(offer)+" Sonraki sezon bonservis kulübüne dönüş yapılır."
+	elif offer.kind=="return": terms+="\nKiralık süre tamamlandı. Ana sözleşmenin kalan süresi ve maaşı geri yüklenir."
 	var expectation:=Career.Depth.expectation_text(offer)
 	if not expectation.is_empty():
 		terms+="\n"+expectation
