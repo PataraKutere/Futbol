@@ -53,7 +53,12 @@ func run()->void:
 	check(bool(soft_save.secured),"keeper secures aligned gentle ball")
 	check(not bool(hard_save.secured),"keeper cannot secure high energy descending ball")
 	check(Vector3(hard_save.velocity).length()<=Vector3(0,-15,-8).length()*0.62,"keeper deflection respects energy cap")
+	var invalid_sample:=Career.development_sample({"shots":0,"xg":2.0,"pass_attempts":4,"pass_completed":0,"key_passes":5,"fouls":-4},"ST")
+	check(float(invalid_sample.shot)==0.0 and float(invalid_sample.pass)==0.0 and float(invalid_sample.defense)==0.0,"career development requires actual events")
 	var m=load("res://main.tscn").instantiate()
+	var near_lead:Vector3=m.camera_tracking_lead(Vector3(0,0,-2),Vector3.ZERO,Vector3.FORWARD*20,Vector3.ZERO,true)
+	var far_lead:Vector3=m.camera_tracking_lead(Vector3(0,0,-20),Vector3.ZERO,Vector3.FORWARD*20,Vector3.ZERO,true)
+	check(near_lead==Vector3(0,0,-2) and is_equal_approx(far_lead.z,-22.0),"camera anticipation fades near player and remains bounded")
 	root.add_child(m)
 	for i in range(3): await physics_frame
 	m.set_physics_process(false)

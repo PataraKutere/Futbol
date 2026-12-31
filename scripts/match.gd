@@ -6154,9 +6154,18 @@ func live_camera_changed()->void:
 	camera_recovery_remaining=0.0
 	camera_step(0.0)
 
+static func camera_tracking_lead(ball_at:Vector3,user_at:Vector3,ball_velocity:Vector3,user_velocity:Vector3,free_ball:bool)->Vector3:
+	var separation:=Vector3(ball_at.x-user_at.x,0,ball_at.z-user_at.z)
+	if not free_ball: return separation
+	var relative:=ball_velocity-user_velocity
+	relative.y=0.0
+	# Small presentation-only look-ahead, fading out near the player.
+	# Camera axes and physical kick direction remain unchanged.
+	return separation+(relative*0.16).limit_length(2.0)*smoothstep(3.0,12.0,separation.length())
+
 func camera_step(dt:float) -> void:
 	var mode:int=controls.mode
-	var lead:=flat(ball.position-user.position)
+	var lead:=camera_tracking_lead(ball.position,user.position,ball.linear_velocity,user.velocity,carrier==null and restart=="")
 	var center:=user.position+lead.limit_length(16)*0.38
 	var zoom_near:=clampf(lead.length()*0.20,0,6)
 	var offset:=Vector3(0,10.6+zoom_near*0.84,14.7+zoom_near)

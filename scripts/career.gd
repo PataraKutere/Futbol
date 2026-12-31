@@ -543,14 +543,16 @@ static func development_sample(e:Dictionary,role:String) -> Dictionary:
 	var pressure:=clampi(int(e.get("pressured_passes",0)),0,attempts)
 	var pressure_ok:=clampi(int(e.get("pressured_completed",0)),0,mini(pressure,passes))
 	var accuracy:=float(passes)/maxi(1,attempts)
-	var key_passes:=maxi(0,int(e.get("key_passes",0)))
-	var xg:=maxf(0.0,float(e.get("xg",0.0)))
+	var key_passes:=clampi(int(e.get("key_passes",0)),0,passes)
 	var shots:=maxi(0,int(e.get("shots",0)))
+	# Legacy or incomplete reports cannot grant development for events
+	# that never occurred. Existing save fields and weights stay intact.
+	var xg:=clampf(float(e.get("xg",0.0)),0.0,float(shots))
 	var on_target:=clampi(int(e.get("on_target",0)),0,shots)
 	var stamina:=stamina_ratio(e)
 	var pass_score:=clampf((accuracy*0.45+minf(1.0,passes/6.0)*0.25+minf(1.0,key_passes/2.0)*0.15+float(pressure_ok)/maxi(1,pressure)*0.15)*minf(1.0,attempts/4.0),0.0,1.0)
 	var shot_score:=clampf(minf(1.0,xg/0.75)*0.5+float(on_target)/maxi(1,shots)*0.3+minf(1.0,shots/3.0)*0.2,0.0,1.0)
-	var defense_score:=clampf((int(e.get("recoveries",0))*0.18+int(e.get("saves",0))*0.25)-int(e.get("fouls",0))*0.12,0.0,1.0)
+	var defense_score:=clampf((maxi(0,int(e.get("recoveries",0)))*0.18+maxi(0,int(e.get("saves",0)))*0.25)-maxi(0,int(e.get("fouls",0)))*0.12,0.0,1.0)
 	var stamina_score:=clampf(stamina,0.0,1.0)*minf(1.0,float(e.get("seconds",0.0))/120.0)*minf(1.0,involved(e)/4.0)
 	# Position-aware defensive development; physical workload matters but standing idle cannot train stamina.
 	if role in ["GK","CB","LB","RB","DM"]:
