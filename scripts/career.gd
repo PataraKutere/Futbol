@@ -562,6 +562,7 @@ static func development_sample(e:Dictionary,role:String) -> Dictionary:
 static func evaluate_growth(state:Dictionary,e:Dictionary,role:String) -> void:
 	var window:=clean_growth(state.get("growth_window",[]))
 	window.append(development_sample(e,role))
+	window=window.slice(-GROWTH_MATCHES)
 	state.growth_window=window
 	if window.size()<GROWTH_MATCHES:
 		return
@@ -569,6 +570,9 @@ static func evaluate_growth(state:Dictionary,e:Dictionary,role:String) -> void:
 	var best:=""
 	var best_score:=0.65
 	for key in ["shot","pass","defense","stamina"]:
+		# A capped skill cannot consume the entire development window.
+		var bonus:=int(state.training.get(key,0))
+		if bonus>=64 or int(Profile.current.get(key,35))+bonus>=99: continue
 		var total:=0.0
 		var consistent:=0
 		for sample in window:
