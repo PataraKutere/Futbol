@@ -123,3 +123,50 @@ static func save_response(ball_at:Vector3,incoming:Vector3,goal:Vector3,side:flo
 	if punch: loft=clampf(2.4+ball_at.y*0.55,2.8,4.2)
 	var outgoing:Vector3=direction*retained+Vector3.UP*loft+keeper_velocity*0.18
 	return {"kind":"punch" if punch else "side","secured":false,"velocity":damp_parry(outgoing,incoming,ball_at,side,false,punch)}
+
+# Actual one-on-one approach along the ball-goal angle, only for an uncovered
+# dribbler. Stay short of the ball: this is positioning, not a capture radius.
+static func one_v_one_target(ball_at:Vector3,attacker_at:Vector3,attacker_facing:Vector3,side:float,covered:bool)->Vector3:
+	if covered or ball_at.y>0.38 or Vector2(ball_at.x-attacker_at.x,ball_at.z-attacker_at.z).length()>1.15: return Vector3.INF
+	var goal:=Vector3(0,0,-side*52.5)
+	var ray:=Vector3(ball_at.x,0,ball_at.z)-goal
+	var depth:=ray.z*side
+	if depth<2.8 or depth>20.0 or absf(ball_at.x)>14.0: return Vector3.INF
+	var goalward:Vector3=-ray.normalized()
+	if Vector3(attacker_facing.x,0,attacker_facing.z).normalized().dot(goalward)<0.40: return Vector3.INF
+	var advance:=minf(depth-2.0,lerpf(3.5,6.8,1.0-smoothstep(7.0,20.0,depth)))
+	advance*=lerpf(1.0,0.62,smoothstep(5.0,14.0,absf(ball_at.x)))
+	var point:=goal+ray*(advance/depth)
+	point.x=clampf(point.x,-3.15,3.15)
+	return point
+
+static func opponent_lane_gap(ball_at:Vector3,velocity:Vector3,opponents:Array[Vector3])->float:
+	var planar:=Vector3(velocity.x,0,velocity.z)
+	var speed:=planar.length()
+	if speed<1.0: return INF
+	var heading:=planar/speed
+	var nearest:=INF
+	for opponent in opponents:
+		var offset:=Vector3(opponent.x-ball_at.x,0,opponent.z-ball_at.z)
+		var along:=offset.dot(heading)
+		if along<0.35 or along>minf(5.0,speed*0.50): continue
+		nearest=minf(nearest,(offset-heading*along).length())
+	return nearest
+
+# Only at a proved contact. A small glove-angle correction can avoid an
+# immediately occupied loose-ball lane; no target search into goal or extra
+# energy, no change to a secured catch or verified near-post corner path.
+static func safer_parry(ball_at:Vector3,incoming:Vector3,outgoing:Vector3,side:float,punch:bool,opponents:Array[Vector3])->Vector3:
+	var planar:=Vector3(outgoing.x,0,outgoing.z)
+	if planar.length()<1.4 or planar.z*side<0.0 or opponent_lane_gap(ball_at,outgoing,opponents)>=0.85: return outgoing
+	var best:=outgoing
+	var best_gap:=opponent_lane_gap(ball_at,outgoing,opponents)
+	for angle in [-0.18,0.18,-0.33,0.33]:
+		var changed:=planar.rotated(Vector3.UP,angle)
+		if changed.z*side<0.0 or changed.x*planar.x<0.0: continue
+		var candidate:=damp_parry(changed+Vector3.UP*outgoing.y,incoming,ball_at,side,false,punch)
+		var gap:=opponent_lane_gap(ball_at,candidate,opponents)
+		if gap>best_gap+0.12:
+			best_gap=gap
+			best=candidate
+	return best

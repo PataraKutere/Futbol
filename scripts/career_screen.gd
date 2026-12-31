@@ -31,6 +31,12 @@ var portrait_mask:ShaderMaterial
 var safe_margin:MarginContainer
 var menu_stack:VBoxContainer
 var base_safe_top:=14
+var base_safe_bottom:=12
+var base_safe_left:=22
+var base_safe_right:=22
+var back_to_top:Button
+var navigation_tabs:Dictionary={}
+var active_navigation:="overview"
 
 var content:VBoxContainer
 var info:Label
@@ -72,22 +78,9 @@ func _ready() -> void:
 	margin.name="CareerSafeArea"
 	add_child(margin)
 	margin.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	var inset:=22
-	var safe_top:=14
-	var safe_bottom:=12
-	if OS.get_name()=="Android":
-		var safe:=DisplayServer.get_display_safe_area()
-		var screen:=DisplayServer.screen_get_size()
-		if screen.x>0 and safe.size.x>0:
-			inset=maxi(inset,ceili(maxi(safe.position.x,screen.x-safe.end.x)*size.x/screen.x)+12)
-		if screen.y>0 and safe.size.y>0:
-			safe_top=maxi(safe_top,ceili(safe.position.y*size.y/screen.y)+6)
-			safe_bottom=maxi(safe_bottom,ceili((screen.y-safe.end.y)*size.y/screen.y)+6)
-	for side in ["left","right"]:
-		margin.add_theme_constant_override("margin_"+side,inset)
-	base_safe_top=safe_top
-	margin.add_theme_constant_override("margin_top",safe_top)
-	margin.add_theme_constant_override("margin_bottom",safe_bottom)
+	# Android display insets are mapped to the logical viewport whenever
+	# it resizes, rather than assuming a fixed 16:9 orientation.
+	apply_safe_insets()
 	var stack:=VBoxContainer.new()
 	menu_stack=stack
 	stack.add_theme_constant_override("separation",12)
@@ -109,18 +102,18 @@ func _ready() -> void:
 	content.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	content.add_theme_constant_override("separation",12)
 	scroll.add_child(content)
-	var up:=button(self,"↑ Başa",func():scroll.scroll_vertical=0)
+	var up:=button(self,"↑ Başa",jump_to.bind("overview"))
+	back_to_top=up
 	up.name="CareerBackToTop"
 	up.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT)
-	up.offset_left=-float(inset+110)
-	up.offset_right=-float(inset)
-	up.offset_top=-float(safe_bottom+52)
-	up.offset_bottom=-float(safe_bottom+8)
 	up.z_index=20
+	apply_safe_insets()
 	# Keep the longstanding scene-level jump button index for native tests.
 	move_child(up,2)
 	up.hide()
-	scroll.get_v_scroll_bar().value_changed.connect(func(value):up.visible=value>120)
+	scroll.get_v_scroll_bar().value_changed.connect(func(value):
+		up.visible=value>120
+		sync_navigation_to_scroll())
 	resized.connect(apply_responsive)
 	render()
 
@@ -145,6 +138,13 @@ func label(parent:Control,value:String,px:int=16,color:Color=TEXT)->Label:
 	l.add_theme_color_override("font_color",color)
 	l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	parent.add_child(l)
+	return l
+
+func one_line(parent:Control,value:String,px:int=16,color:Color=TEXT)->Label:
+	var l:=label(parent,value,px,color)
+	l.autowrap_mode=TextServer.AUTOWRAP_OFF
+	l.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	l.tooltip_text=value
 	return l
 
 func button(parent:Control,value:String,callback:Callable,primary:bool=false)->Button:
@@ -211,13 +211,14 @@ func meter(parent:Control,value:float,maximum:float,fill:Color=MINT)->ProgressBa
 	parent.add_child(bar)
 	return bar
 
-func metric(parent:Control,value:String,title:String)->void:
+func metric(parent:Control,value:String,title:String)->Label:
 	var cell:=panel(parent,1,6,true)
 	var amount:=label(cell,value,22,TEXT)
 	amount.autowrap_mode=TextServer.AUTOWRAP_OFF
 	amount.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	var caption:=label(cell,title,13,MUTED)
 	caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	return amount
 
 func pair_labels(parent:Control,caption:String,value:String)->void:
 	var row:=HBoxContainer.new()
@@ -320,58 +321,121 @@ func avatar(parent:Control,extent:float)->TextureRect:
 	parent.add_child(image)
 	return image
 
+func apply_safe_insets()->void:
+	if not is_instance_valid(safe_margin): return
+	base_safe_left=22
+	base_safe_right=22
+	base_safe_top=14
+	base_safe_bottom=12
+	if OS.get_name()=="Android":
+		var safe:=DisplayServer.get_display_safe_area()
+		var screen:=DisplayServer.screen_get_size()
+		if screen.x>0 and safe.size.x>0:
+			base_safe_left=maxi(base_safe_left,ceili(safe.position.x*size.x/screen.x)+12)
+			base_safe_right=maxi(base_safe_right,ceili((screen.x-safe.end.x)*size.x/screen.x)+12)
+		if screen.y>0 and safe.size.y>0:
+			base_safe_top=maxi(base_safe_top,ceili(safe.position.y*size.y/screen.y)+6)
+			base_safe_bottom=maxi(base_safe_bottom,ceili((screen.y-safe.end.y)*size.y/screen.y)+6)
+	safe_margin.add_theme_constant_override("margin_left",base_safe_left)
+	safe_margin.add_theme_constant_override("margin_right",base_safe_right)
+	safe_margin.add_theme_constant_override("margin_top",base_safe_top+roundi(clampf((size.y-576.0)*0.18,0.0,34.0)))
+	safe_margin.add_theme_constant_override("margin_bottom",base_safe_bottom)
+	if is_instance_valid(back_to_top):
+		back_to_top.offset_left=-float(base_safe_right+110)
+		back_to_top.offset_right=-float(base_safe_right)
+		back_to_top.offset_top=-float(base_safe_bottom+52)
+		back_to_top.offset_bottom=-float(base_safe_bottom+8)
+
 func apply_responsive()->void:
 	var width:=size.x
 	if width<=0 and get_viewport()!=null: width=get_viewport_rect().size.x
-	if is_instance_valid(header): header.vertical=width<900
+	apply_safe_insets()
+	var usable_width:=width-float(base_safe_left+base_safe_right)
+	if is_instance_valid(header): header.vertical=usable_width<856.0
 	if is_instance_valid(dashboard):
-		dashboard.vertical=width<790
+		dashboard.vertical=usable_width<746.0
 		dashboard.custom_minimum_size.y=maxf(0.0,size.y*.736) if not dashboard.vertical else 0.0
-	if is_instance_valid(safe_margin):
-		safe_margin.add_theme_constant_override("margin_top",base_safe_top+roundi(clampf((size.y-576.0)*0.18,0.0,34.0)))
 	if is_instance_valid(menu_stack):
 		menu_stack.add_theme_constant_override("separation",12+roundi(clampf((size.y-576.0)*0.065,0.0,12.0)))
+	if is_instance_valid(scroll): sync_navigation_to_scroll.call_deferred()
 
-func navigation_button(parent:Control,title:String,callback:Callable,id:String)->Button:
+func navigation_button(parent:Control,title:String,callback:Callable,id:String,section_id:String="")->Button:
 	var nav:=button(parent,title,callback)
 	nav.name=id
 	nav.add_theme_font_size_override("font_size",14)
-	nav.custom_minimum_size.y=36
+	nav.custom_minimum_size=Vector2(72,44)
 	nav.size_flags_horizontal=Control.SIZE_SHRINK_END
+	if not section_id.is_empty():
+		nav.toggle_mode=true
+		var active:=glass(6,Color("#166951"))
+		active.shadow_size=0
+		active.border_color=Color("#6ff5b2")
+		active.set_border_width_all(2)
+		nav.add_theme_stylebox_override("pressed",active)
+		nav.add_theme_stylebox_override("hover_pressed",active)
+		nav.add_theme_color_override("font_pressed_color",Color("#e8fff5"))
+		navigation_tabs[section_id]=nav
+		nav.set_pressed_no_signal(active_navigation==section_id)
 	return nav
+
+func mark_navigation(section_id:String)->void:
+	active_navigation=section_id
+	for key in navigation_tabs:
+		var nav:Button=navigation_tabs[key]
+		if is_instance_valid(nav): nav.set_pressed_no_signal(str(key)==section_id and not nav.disabled)
+
+func sync_navigation_to_scroll()->void:
+	if not is_instance_valid(scroll): return
+	var best:="overview"
+	var best_y:=-1.0
+	var top:=float(scroll.scroll_vertical)+12.0
+	for key in navigation_tabs:
+		var target:Variant=section_links.get(key)
+		var nav:Button=navigation_tabs[key]
+		if is_instance_valid(target) and not nav.disabled and target.position.y<=top and target.position.y>=best_y:
+			best=str(key)
+			best_y=target.position.y
+	# Mark training when reaching the bottom, even on a short last panel.
+	var bar:=scroll.get_v_scroll_bar()
+	if top>12.0 and bar.value>=bar.max_value-bar.page-1.0 and section_links.has("training"):
+		best="training"
+	mark_navigation(best)
 
 func render_header(p:Dictionary,d:Dictionary,c:Dictionary)->void:
 	for child in header.get_children():
 		header.remove_child(child)
 		child.queue_free()
+	navigation_tabs.clear()
 	var identity:=HBoxContainer.new()
 	identity.name="CareerHeaderIdentity"
 	identity.add_theme_constant_override("separation",10)
 	identity.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	identity.size_flags_stretch_ratio=0.72
+	identity.size_flags_stretch_ratio=0.66
 	header.add_child(identity)
-	avatar(identity,44).name="CareerHeaderAvatar"
+	avatar(identity,46).name="CareerHeaderAvatar"
 	var words:=VBoxContainer.new()
 	words.add_theme_constant_override("separation",0)
 	words.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	identity.add_child(words)
 	label(words,"KARİYERİM",24,TEXT)
 	var club_text:=str(c.get("name","Akademi seç"))
-	label(words,str(p.first)+" "+str(p.last)+"  •  "+club_text,14,MUTED)
+	one_line(words,str(p.first)+" "+str(p.last)+"  •  "+club_text,14,MUTED)
 	var nav:=HFlowContainer.new()
 	nav.name="CareerNavigation"
 	nav.add_theme_constant_override("h_separation",6)
 	nav.add_theme_constant_override("v_separation",6)
 	nav.alignment=FlowContainer.ALIGNMENT_END
 	nav.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	nav.size_flags_stretch_ratio=1.8
+	nav.size_flags_stretch_ratio=1.95
 	header.add_child(nav)
-	navigation_button(nav,"Antrenman",jump_to.bind("training"),"CareerJumpTraining")
-	navigation_button(nav,"Kariyer Günlüğü",jump_to.bind("journey"),"CareerJumpJourney")
-	var league_btn:=navigation_button(nav,"Lig Tablosu",jump_to.bind("league"),"CareerJumpMarket")
+	navigation_button(nav,"Özet",jump_to.bind("overview"),"CareerJumpOverview","overview")
+	navigation_button(nav,"Antrenman",jump_to.bind("training"),"CareerJumpTraining","training")
+	navigation_button(nav,"Günlük",jump_to.bind("journey"),"CareerJumpJourney","journey").tooltip_text="Kariyer günlüğü ve maç ayrıntıları"
+	var league_btn:=navigation_button(nav,"Lig",jump_to.bind("league"),"CareerJumpMarket","league")
+	league_btn.tooltip_text="Lig tablosu ve sezon hedefleri"
 	league_btn.disabled=d.stage!="professional"
 	navigation_button(nav,"Futbolcum",func():SceneLoading.open(get_tree(),"res://creator.tscn"),"CareerEditProfile")
-	navigation_button(nav,"Kariyer Seç",select_slot,"CareerSelectSlot")
+	navigation_button(nav,"Kariyer seç",select_slot,"CareerSelectSlot")
 
 func atmosphere_settings(parent:Control)->void:
 	var atmosphere_row:=HBoxContainer.new()
@@ -410,6 +474,7 @@ func render() -> void:
 	dashboard.name="CareerDashboard"
 	dashboard.add_theme_constant_override("separation",12)
 	content.add_child(dashboard)
+	section_links["overview"]=dashboard
 	var left:=panel(dashboard,1,12)
 	left.get_parent().name="CareerProfileCard"
 	left.add_theme_constant_override("separation",5)
@@ -423,20 +488,22 @@ func render() -> void:
 	var player_row:=HBoxContainer.new()
 	player_row.add_theme_constant_override("separation",10)
 	left.add_child(player_row)
-	avatar(player_row,80).name="CareerPlayerAvatar"
+	avatar(player_row,76).name="CareerPlayerAvatar"
 	var player_labels:=VBoxContainer.new()
-	player_labels.add_theme_constant_override("separation",3)
+	player_labels.add_theme_constant_override("separation",1)
 	player_labels.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	player_row.add_child(player_labels)
-	label(player_labels,p.first+" "+p.last,22,TEXT)
-	label(player_labels,"%s • %d yaş • #%d" % [ROLE_NAMES.get(p.role,p.role),p.age,p.number],14,MUTED)
-	label(player_labels,"%d GEN" % Profile.rating(p),27,MINT).name="CareerOverall"
+	one_line(player_labels,p.first+" "+p.last,20,TEXT).name="CareerPlayerName"
+	one_line(player_labels,"%s • %d yaş • #%d" % [ROLE_NAMES.get(p.role,p.role),p.age,p.number],14,MUTED)
+	var overall:=label(player_labels,"%d GEN" % Profile.rating(p),36,MINT)
+	overall.autowrap_mode=TextServer.AUTOWRAP_OFF
+	overall.name="CareerOverall"
 	divider(left)
 	pair_labels(left,"Seviye %d" % d.level,"%d gelişim puanı" % d.skill_points)
 	var xp_bar:=meter(left,Career.xp_goal(d.level) if d.level>=99 else d.xp,Career.xp_goal(d.level),Color("#50cdb6"))
 	xp_bar.name="CareerXPBar"
 	label(left,"XP %d / %d" % [d.xp,Career.xp_goal(d.level)] if d.level<99 else "Azami seviye",13,MUTED)
-	pair_labels(left,"Teknik direktör güveni","%d / 100" % d.trust)
+	pair_labels(left,"TD güveni","%d / 100" % d.trust)
 	meter(left,d.trust,100,Color("#46da8a")).name="CareerTrustBar"
 	var state:=Career.selection(d)
 	var status:String={"trial":"Altyapı / seçme","offer":"Sözleşme teklifi","starter":"İlk 11","bench":"Yedek kulübesi","reserve":"Rezerv kadro"}[state]
@@ -473,8 +540,8 @@ func render() -> void:
 		club_words.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		club_words.add_theme_constant_override("separation",3)
 		club_row.add_child(club_words)
-		label(club_words,c.name,23,TEXT)
-		label(club_words,str(c.get("level","Kulüp")),14,MUTED)
+		one_line(club_words,c.name,22,TEXT)
+		one_line(club_words,str(c.get("level","Kulüp")),14,MUTED)
 		divider(middle)
 	if d.stage=="academy":
 		section(middle,"SEÇMELER")
@@ -485,7 +552,7 @@ func render() -> void:
 			label(middle,"Seçme: %d / 2  •  Gerekli ort. %.2f" % [d.trial_count,c.threshold],16)
 			var trial_button:=button(middle,"MAÇA DEVAM ET" if Career.session.has("resume") else "SEÇME MAÇINA ÇIK",launch,true)
 			trial_button.name="CareerMatchPrimary"
-			trial_button.custom_minimum_size.y=48
+			trial_button.custom_minimum_size.y=52
 			trial_button.disabled=not d.story_pending.is_empty() and not Career.session.has("resume")
 			if d.story_pending.get("kind","")=="injury":
 				label(middle,"SAĞLIK KARARI: Hafif sakatlık",20,Color("#ffcf83"))
@@ -501,14 +568,18 @@ func render() -> void:
 	elif d.stage=="offer":
 		label(middle,"İlk profesyonel sözleşme",20,Color("#72eac3"))
 		label(middle,"1 sezon\nAylık oyun içi maaş: ₺%d" % c.salary,20)
-		button(middle,"SÖZLEŞMEYİ İMZALA",accept,true).name="CareerMatchPrimary"
+		var agreement:=button(middle,"SÖZLEŞMEYİ İMZALA",accept,true)
+		agreement.name="CareerMatchPrimary"
+		agreement.custom_minimum_size.y=52
 	else:
 		pair_labels(middle,"Sözleşme","%d sezon • ₺%d/ay" % [d.contract.get("seasons",1),d.contract.get("salary",0)])
 		if d.league.finished and not Career.session.has("resume"):
 			section(middle,"SEZON SONU")
 			label(middle,"Sezon tamamlandı",22,MINT)
 			label(middle,"Transfer dönemi açıldı. Sözleşme tekliflerini değerlendirebilirsin.",16,MUTED)
-			button(middle,"TRANSFER TEKLİFLERİ",jump_to.bind("market"),true).name="CareerMatchPrimary"
+			var market_button:=button(middle,"TRANSFER TEKLİFLERİ",jump_to.bind("market"),true)
+			market_button.name="CareerMatchPrimary"
+			market_button.custom_minimum_size.y=52
 		else:
 			var resume:=Career.session.has("resume")
 			var fixture:Dictionary=Career.session if resume else League.next_fixture(d.league,d.club)
@@ -558,10 +629,13 @@ func render() -> void:
 				match_hint=str(sports_context.get("stake","Lig maçı"))+" • Rakip formu: "+recent_text
 			var match_button:=button(middle,"REZERV MAÇINA ÇIK" if is_reserve and not resume else "MAÇA DEVAM ET",launch,true)
 			match_button.name="CareerMatchPrimary"
-			match_button.custom_minimum_size.y=49
+			match_button.custom_minimum_size.y=52
 			match_button.add_theme_font_size_override("font_size",18)
 			match_button.disabled=not d.story_pending.is_empty() and not resume
-			label(middle,match_hint,13,MINT if not sports_context.is_empty() and not resume else MUTED).name="CareerFixtureStakes"
+			var stakes:=label(middle,match_hint,13,MINT if not sports_context.is_empty() and not resume else MUTED)
+			stakes.name="CareerFixtureStakes"
+			stakes.max_lines_visible=2
+			stakes.tooltip_text=match_hint
 			if d.story_pending.get("kind","")=="injury":
 				label(middle,"SAĞLIK KARARI: Hafif sakatlık",20,Color("#ffcf83"))
 				label(middle,"Dinlenirsen lig maçı sensiz simüle edilir. Oynarsan geçici olarak hız, fizik ve dayanıklılık düşer; risk artar.",16)
@@ -579,59 +653,92 @@ func render() -> void:
 	if d.stage!="offer" and not c.is_empty() and (d.stage=="academy" or not d.league.get("finished",false)):
 		var task:=Career.RoleForm.assignment(str(p.role),str(Career.session.get("kind",state)) if Career.session.has("resume") else state)
 		var objective_card:=panel(middle,1,10,true)
-		section(objective_card,"TEKNİK DİREKTÖR GÖREVİ")
+		section(objective_card,"TD GÖREVİ")
 		var coach_task:=label(objective_card,str(task.title),17,TEXT)
 		coach_task.name="CareerRoleTask"
 		label(objective_card,"%s: %d • Pozisyon kalitesi: ≥%d/100" % [task.metric,task.target,task.zone],14,MUTED)
 	section(right,"SON DEĞERLENDİRME")
-	if d.last.is_empty():
-		label(right,"Henüz tamamlanmış maç yok.",20,TEXT)
-		label(right,"Maçını tamamladığında performansın, pozisyon puanın ve teknik direktör yorumu burada görünecek.",16,MUTED)
+	var last:Dictionary=d.last
+	var e:Dictionary=last.get("stats",{})
+	var has_duration:=e.has("seconds")
+	# Legacy matches may have a real saved rating without a duration field.
+	# Do not invent 0 minutes or erase that evidence.
+	var played:=float(e.get("seconds",0.0))>=1.0 if has_duration else float(last.get("rating",0.0))>0.0
+	if last.is_empty():
+		var empty:=panel(right,1,12,true)
+		label(empty,"İlk maç bekleniyor",24,TEXT).name="CareerEvaluationEmpty"
+		label(empty,"Sahaya çıktığında maç puanın, katkın ve teknik direktör değerlendirmen burada yer alacak.",15,MUTED)
+	elif not played:
+		var unused:=panel(right,1,12,true)
+		label(unused,"Süre almadın" if has_duration else "Süre bilgisi yok",24,TEXT).name="CareerEvaluationNoMinutes"
+		var score:Array=last.get("score",[])
+		if score.size()>=2:
+			label(unused,"Takım skoru  %d - %d"%[score[0],score[1]],20,MINT).name="CareerLastScore"
+		label(unused,"Bu maçta kişisel performans puanı veya saha istatistiği oluşmadı.",15,MUTED)
+		var previous_feedback:=str(d.get("coach_feedback",""))
+		if not previous_feedback.is_empty(): label(unused,previous_feedback,14,TEXT)
 	else:
-		var e:Dictionary=d.last.stats
 		var grade_row:=HBoxContainer.new()
 		grade_row.add_theme_constant_override("separation",8)
 		right.add_child(grade_row)
-		var grade:=label(grade_row,"%.1f" % d.last.rating,39,MINT)
+		var rating_words:=VBoxContainer.new()
+		rating_words.add_theme_constant_override("separation",1)
+		rating_words.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		grade_row.add_child(rating_words)
+		label(rating_words,"MAÇ PUANI",12,MUTED)
+		var grade_line:=HBoxContainer.new()
+		grade_line.add_theme_constant_override("separation",3)
+		rating_words.add_child(grade_line)
+		var grade:=label(grade_line,"%.1f" % last.rating,40,MINT)
 		grade.autowrap_mode=TextServer.AUTOWRAP_OFF
 		grade.name="CareerLastRating"
+		var grade_scale:=label(grade_line,"/ 10",18,MUTED)
+		grade_scale.name="CareerRatingScale"
+		grade_scale.autowrap_mode=TextServer.AUTOWRAP_OFF
+		grade_scale.vertical_alignment=VERTICAL_ALIGNMENT_BOTTOM
 		grade_row.add_child(VSeparator.new())
 		var result_words:=VBoxContainer.new()
-		result_words.add_theme_constant_override("separation",2)
+		result_words.add_theme_constant_override("separation",1)
 		result_words.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		grade_row.add_child(result_words)
-		label(result_words,"MAÇ PUANI / 10",12,MUTED)
-		label(result_words,"%d - %d" % [d.last.score[0],d.last.score[1]],25,TEXT)
+		label(result_words,"SKOR",12,MUTED)
+		var score:Array=last.get("score",[])
+		label(result_words,"%d - %d" % [score[0],score[1]] if score.size()>=2 else "—",25,TEXT).name="CareerLastScore"
 		divider(right)
 		var numbers:=GridContainer.new()
 		numbers.columns=3
 		numbers.add_theme_constant_override("h_separation",6)
-		numbers.add_theme_constant_override("v_separation",6)
+		numbers.add_theme_constant_override("v_separation",5)
 		right.add_child(numbers)
-		metric(numbers,str(roundi(float(e.get("seconds",0))*90/240)),"Dk")
-		metric(numbers,str(e.get("goals",0)),"Gol")
-		metric(numbers,str(e.get("assists",0)),"Asist")
-		metric(numbers,"%d/%d"%[e.get("pass_completed",0),e.get("pass_attempts",0)],"Pas")
-		metric(numbers,str(e.get("shots",0)),"Şut")
-		metric(numbers,str(e.get("recoveries",0)),"Top kazanma")
-		var role_result:Dictionary=d.last.get("role_objective",{})
+		metric(numbers,str(roundi(float(e.get("seconds",0))*90/240)) if has_duration else "—","Dk").name="CareerMatchMinutes"
+		metric(numbers,str(e.get("goals",0)),"Gol").name="CareerMatchGoals"
+		metric(numbers,str(e.get("assists",0)),"Asist").name="CareerMatchAssists"
+		var attempts:=int(e.get("pass_attempts",0))
+		var passes:=metric(numbers,"%d/%d"%[e.get("pass_completed",0),attempts] if attempts>0 else "—","Pas")
+		passes.name="CareerMatchPasses"
+		passes.tooltip_text="Tamamlanan / denenen pas" if attempts>0 else "Pas denemesi yok"
+		metric(numbers,str(e.get("shots",0)),"Şut").name="CareerMatchShots"
+		var recoveries:=metric(numbers,str(e.get("recoveries",0)),"Top kazanma")
+		recoveries.name="CareerMatchRecoveries"
+		var role_result:Dictionary=last.get("role_objective",{})
 		if not role_result.is_empty() and bool(role_result.get("measured",false)):
 			var role_label:=label(right,"Pozisyon alma: %d/100 • %s" % [role_result.position,"Görev tamamlandı" if role_result.passed else "Görev gelişiyor"],14,MINT)
 			role_label.name="CareerPositionResult"
-		label(right,"Güven %+d  •  +%d XP  •  +%d gelişim puanı" % [d.last.get("trust_change",0),d.last.get("xp",0),d.last.get("earned_points",0)],14,MINT)
+		label(right,"Güven %+d  •  +%d XP  •  +%d gelişim puanı" % [last.get("trust_change",0),last.get("xp",0),last.get("earned_points",0)],14,MINT)
 		label(right,"Kayıp %d • xG %.2f • Kilit pas %d" % [e.get("losses",0),e.get("xg",0.0),e.get("key_passes",0)],13,MUTED)
 		var feedback:=str(d.get("coach_feedback",""))
-		var microcard:Dictionary=d.last.get("microcard",{})
+		var microcard:Dictionary=last.get("microcard",{})
 		if not feedback.is_empty() or not microcard.is_empty():
-			var coach:=panel(right,1,8,true)
+			var coach:=panel(right,1,7,true)
 			if not feedback.is_empty():
 				section(coach,"TEKNİK DİREKTÖR")
 				var feedback_preview:=label(coach,feedback,14,TEXT)
 				feedback_preview.max_lines_visible=2
+				feedback_preview.tooltip_text=feedback
 			if not microcard.is_empty():
 				if not feedback.is_empty(): divider(coach)
-				var preview:=label(coach,"MAÇ SONU • "+str(microcard.source)+" • "+str(microcard.context),13,MUTED)
-				preview.max_lines_visible=1
+				var preview:=one_line(coach,"MAÇ SONU • "+str(microcard.source)+" • "+str(microcard.context),13,MUTED)
+				preview.tooltip_text=str(microcard.text)
 	apply_responsive()
 	atmosphere_settings(content)
 	if d.stage=="professional":
@@ -872,6 +979,7 @@ func render() -> void:
 		upgrade.disabled=cost<=0 or d.skill_points<cost
 	info=label(content,d.message,17,Color("#adc5cd"))
 	animate_cards()
+	sync_navigation_to_scroll.call_deferred()
 
 func season_review_label(status:String)->String:
 	return {"active":"Devam ediyor","passed":"Başarıldı","missed":"Hedef gerçekleşmedi","insufficient":"Yeterli kişisel katılım yok"}.get(status,"Değerlendirme yok")
@@ -946,7 +1054,17 @@ func decide_story(choice:String) -> void:
 func jump_to(section:String) -> void:
 	var target:Variant=section_links.get(section)
 	if is_instance_valid(target) and is_instance_valid(scroll):
-		scroll.ensure_control_visible.call_deferred(target)
+		if section=="overview": scroll_to_heading(section)
+		else: scroll_to_heading.call_deferred(section)
+
+func scroll_to_heading(section:String)->void:
+	var target:Variant=section_links.get(section)
+	if not is_instance_valid(target) or not is_instance_valid(scroll): return
+	# These panels are direct content children; scroll to their heading,
+	# not the bottom of a tall panel (ensure_control_visible can do that).
+	scroll.scroll_vertical=0 if section=="overview" else maxi(0,roundi(target.position.y))
+	if navigation_tabs.has(section): mark_navigation(section)
+	else: sync_navigation_to_scroll()
 
 func render_agent_priority(parent:Control,state:Dictionary)->void:
 	var choice:=OptionButton.new()

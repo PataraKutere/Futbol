@@ -26,8 +26,11 @@ func run()->void:
 	var menu=load("res://entry.tscn").instantiate()
 	root.add_child(menu)
 	await process_frame
+	menu.open_settings()
+	await process_frame
+	await process_frame
 	var toggle=menu.find_child("GraphicsMSAA2x",true,false)
-	check(toggle is CheckButton and toggle.button_pressed==Pref.get_msaa_2x(),"actual menu option reflects preference")
+	check(toggle is CheckButton and toggle.is_visible_in_tree() and toggle.button_pressed==Pref.get_msaa_2x(),"actual menu option reflects preference")
 	var saved:=Pref.get_msaa_2x()
 	toggle.button_pressed=not saved
 	check(Pref.get_msaa_2x()!=saved and root.msaa_3d==(Viewport.MSAA_DISABLED if saved else Viewport.MSAA_2X),"real UI toggle persists and applies")
@@ -37,7 +40,10 @@ func run()->void:
 	bg.size=Vector2(900,460)
 	await process_frame
 	await process_frame
-	var menu_scroll:ScrollContainer=menu.find_child("MainMenuScroll",true,false)
+	var menu_scroll:ScrollContainer=menu.find_child("SettingsModalScroll",true,false)
+	menu_scroll.ensure_control_visible(toggle)
+	await process_frame
+	await process_frame
 	check(toggle.get_global_rect().end.x<=menu_scroll.get_global_rect().end.x,"narrow landscape keeps graphics control horizontally visible")
 	menu.queue_free()
 	await process_frame

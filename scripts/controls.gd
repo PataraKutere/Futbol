@@ -33,6 +33,8 @@ var shot_cancel_center:=Vector2.ZERO
 var shot_cancel_radius:=30.0
 var shot_cancel_min_travel:=100.0
 var shot_last_position:=Vector2.INF
+var shot_release_axis:=Vector3.ZERO
+var shot_axis_release_us:=0
 var chase_key_blocked:=false
 var live_last_us:=0
 var live_frame_ms:=0.0
@@ -428,6 +430,7 @@ func _input(event: InputEvent) -> void:
 					game.set_piece_fire()
 					return
 				shot_power = 0.55
+				kick_world_actions[actions.size()]=camera_pitch_axis(movement())
 				actions.append("ŞUT")
 			KEY_L:
 				if not defensive():
@@ -566,6 +569,10 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 			shot_last_position=Vector2.INF
 			if not gesture_cancelled:
 				shot_power = maxf(0.20,shot_hold)
+				var shot_axis:=camera_pitch_axis(movement())
+				if shot_axis.length()<=0.12 and stick_id==-1 and shot_axis_release_us>0 and Time.get_ticks_usec()-shot_axis_release_us<=120000:
+					shot_axis=shot_release_axis
+				kick_world_actions[actions.size()]=shot_axis
 				append_touch_action("ŞUT",input_event_us)
 			else:
 				style=""
@@ -576,6 +583,9 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 			# within one rendering/physics frame.
 			if pass_finger!=-1 and movement().length()>0.12: last_pass_axis=movement()
 			if cross_id!=-1 and movement().length()>0.12: last_cross_axis=movement()
+			if shot_finger!=-1 and movement().length()>0.12:
+				shot_release_axis=camera_pitch_axis(movement())
+				shot_axis_release_us=Time.get_ticks_usec()
 			stick_id = -1
 			axis = Vector2.ZERO
 		fingers.erase(id)
@@ -648,6 +658,8 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 				last_cross_axis=movement()
 			else:
 				shot_finger=id
+				shot_release_axis=Vector3.ZERO
+				shot_axis_release_us=0
 				shot_last_position=pos
 				shot_hold=0.0
 	elif action in ["İSTE","ORTA İSTE"]:
@@ -1074,6 +1086,8 @@ func clear_input() -> void:
 	shot_hold=0
 	cross_hold=0.0
 	last_cross_axis=Vector2.ZERO
+	shot_release_axis=Vector3.ZERO
+	shot_axis_release_us=0
 	gesture_cancelled=false
 
 func _notification(what:int) -> void:

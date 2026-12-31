@@ -83,7 +83,10 @@ func run()->void:
 		var expect_gen:=Profile.rating(Career.effective_profile(fixture.profile,fixture.career))
 		check(name_line.text==fixture.profile.first+" "+fixture.profile.last and role.text.contains("%d GEN"%expect_gen) and role.text.contains("Seviye %d"%fixture.career.level),"slot "+str(slot)+" real saved name, role, effective rating and level")
 		check(club.text==Career.club(fixture.career.club).name and xp.value==float(fixture.career.xp) and xp.max_value==float(Career.xp_goal(fixture.career.level)) and xp_text.text.contains("%d / %d"%[fixture.career.xp,Career.xp_goal(fixture.career.level)]),"slot "+str(slot)+" real club and XP progress")
-		check(menu.find_child("CareerSlotReset%d"%slot,true,false)!=null and menu.find_child("CareerSlotPlay%d"%slot,true,false).text.begins_with("DEVAM ET"),"occupied slot has continue and reset")
+		var reset_button:=menu.find_child("CareerSlotReset%d"%slot,true,false) as Button
+		var play_button:=menu.find_child("CareerSlotPlay%d"%slot,true,false) as Button
+		check(reset_button!=null and play_button.text.begins_with("DEVAM ET"),"occupied slot has continue and reset")
+		check(menu.find_child("SlotStage%d"%slot,true,false).text=="Akademi" and reset_button.custom_minimum_size.y>=44 and play_button.custom_minimum_size.y>=46 and play_button.get_theme_stylebox("normal").bg_color.get_luminance()>reset_button.get_theme_stylebox("normal").bg_color.get_luminance(),"actual stage metadata and safe secondary reset treatment")
 	var menu_heading:=menu.find_child("SlotName1",true,false) as Label
 	var heading_font:=menu_heading.get_theme_font("font") as FontFile
 	var ordinary_font: FontFile=preload("res://assets/hud/menu_theme.tres").default_font
@@ -101,6 +104,7 @@ func run()->void:
 	check(menu.find_child("CareerSlotPlay3",true,false).text.begins_with("YENİ KARİYER") and menu.find_child("CareerSlotReset3",true,false)==null and menu.find_child("SlotXP3",true,false)==null,"empty third slot has new-career control, no invented progress")
 	var backdrop:=menu.find_child("MenuStadiumBackdrop",true,false) as TextureRect
 	check(backdrop.texture!=null and menu.find_child("FutbolShield",true,false)!=null,"stadium backdrop or safe renderable fallback and original shield")
+	check(menu.find_children("*","Node3D",true,false).is_empty() and not menu.settings_overlay.visible,"lightweight 2D selector, no match scene/3D preview and settings hidden")
 	if ResourceLoader.exists(Entry.BACKDROP_PATH):
 		check(backdrop.texture.resource_path==Entry.BACKDROP_PATH and backdrop.texture.get_width()>=1280,"actual imported stadium backdrop used, not fallback")
 	var scroller:=menu.find_child("MainMenuScroll",true,false) as ScrollContainer
@@ -114,12 +118,14 @@ func run()->void:
 			var card:=menu.find_child("CareerSlot%d"%i,true,false) as Control
 			var play:=menu.find_child("CareerSlotPlay%d"%i,true,false) as Button
 			fits=fits and bounds.position.x<=card.get_global_rect().position.x and bounds.end.x>=card.get_global_rect().end.x and card.get_global_rect().encloses(play.get_global_rect()) and play.get_global_rect().size.y>=40.0
-		check(fits and bounds.encloses(menu.find_child("RenderFPSLimit",true,false).get_global_rect()),"safe slot card/action/header layout "+str(extent))
+		check(fits and bounds.encloses(menu.find_child("MenuSettings",true,false).get_global_rect()) and bounds.encloses(menu.find_child("GameVersion",true,false).get_global_rect()),"safe slot card/action/header layout "+str(extent))
 		if extent.x>=1280.0:
-			check(bounds.encloses(menu.find_child("FirstTouchLab",true,false).get_global_rect()),"all visible footer controls "+str(extent))
+			check(bounds.encloses(menu.list.get_global_rect()) and not menu.find_child("FirstTouchLab",true,false).is_visible_in_tree() and not menu.find_child("RenderFPSLimit",true,false).is_visible_in_tree(),"all three slots visible and settings/lab not crowding selector "+str(extent))
 	# Exercise actual destructive dialog only on isolated slot 1.
 	menu.find_child("CareerSlotReset1",true,false).pressed.emit()
-	check(is_instance_valid(menu.dialog) and menu.dialog.dialog_text.contains("Berat Demir"),"reset identifies specific saved player")
+	check(is_instance_valid(menu.dialog) and menu.dialog.dialog_text.contains("Berat Demir") and menu.dialog.dialog_text.contains("geri alınamaz") and menu.dialog.dialog_text.contains("devam eden maç"),"reset identifies specific player and explicitly warns about irreversible career/match deletion")
+	await process_frame
+	check(FileAccess.file_exists(Entry.slot_path(PBASE,1)) and FileAccess.file_exists(Entry.slot_path(CBASE,1)+".match") and menu.dialog.get_cancel_button().has_focus(),"opening reset neither deletes nor focuses destructive confirmation")
 	menu.dialog.canceled.emit()
 	await process_frame
 	check(FileAccess.file_exists(Entry.slot_path(PBASE,1)) and FileAccess.file_exists(Entry.slot_path(CBASE,1)+".match"),"cancel preserves profile, career, and match snapshot")

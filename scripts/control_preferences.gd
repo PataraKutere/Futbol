@@ -196,3 +196,29 @@ static func set_camera_mode(mode:int,path:String=FILE)->Error:
 	options.load(path)
 	options.set_value("presentation","camera_mode",mode)
 	return options.save(path)
+
+## Assist settings remain independent from profile/career and default to off
+## so an existing installation retains its exact manual control behavior.
+const ASSIST_KEYS:Array[String]=["pass","cross","shot"]
+const ASSIST_LABELS:Array[String]=["Kapalı","Az","Normal"]
+const ASSIST_OFF:=0
+const ASSIST_LOW:=1
+const ASSIST_NORMAL:=2
+static func get_assist(kind:String,path:String=FILE)->int:
+	if kind not in ASSIST_KEYS: return ASSIST_OFF
+	var options:=ConfigFile.new()
+	if options.load(path)!=OK: return ASSIST_OFF
+	var value:Variant=options.get_value("assist",kind,ASSIST_OFF)
+	return int(value) if value is int and value>=ASSIST_OFF and value<=ASSIST_NORMAL else ASSIST_OFF
+
+static func set_assist(kind:String,value:int,path:String=FILE)->Error:
+	if kind not in ASSIST_KEYS or value<ASSIST_OFF or value>ASSIST_NORMAL: return ERR_INVALID_PARAMETER
+	var options:=ConfigFile.new()
+	options.load(path)
+	options.set_value("assist",kind,value)
+	return options.save(path)
+
+static func get_assists(path:String=FILE)->Dictionary:
+	var result:Dictionary={}
+	for key in ASSIST_KEYS: result[key]=get_assist(key,path)
+	return result

@@ -31,6 +31,7 @@ class SlotGlass extends PanelContainer:
 
 var dialog:ConfirmationDialog
 var status:=Label.new()
+var settings_status:=Label.new()
 # Keep the normal paths exactly as before; independent test fixtures can
 # supply a separate base without ever writing to a user's real slots.
 var profile_slot_base:=Profile.FILE
@@ -47,8 +48,8 @@ var list:VBoxContainer
 var slot_wrap:MarginContainer
 var compact_height:=64.0
 var narrow:=false
-# The quick controls remain on the career screen. While the modal is open
-# the exact same widgets move into it (one signal/persistence route).
+# The main scene is solely a career selector. Preferences belong to one
+# persistent modal tree; showing it never reparents or duplicates widgets.
 var menu_margin:MarginContainer
 var menu_settings:PanelContainer
 var settings_button:Button
@@ -58,12 +59,10 @@ var settings_overlay:ColorRect
 var settings_safe:MarginContainer
 var settings_window:PanelContainer
 var settings_content:VBoxContainer
+var settings_scroll:ScrollContainer
 var settings_fps_row:HBoxContainer
 var settings_close_button:Button
 var settings_status_row:VBoxContainer
-var settings_index:=0
-var fps_index:=0
-var status_index:=0
 var settings_open:=false
 var control_layout_editor:Control
 var control_layout_button:Button
@@ -73,8 +72,9 @@ static func slot_path(base:String,n:int)->String:
 	return base if n==1 else base.get_basename()+"_"+str(n)+".json"
 
 func set_status(message:String)->void:
-	status.text=message
-	status.visible=not message.is_empty()
+	var target:=settings_status if settings_open else status
+	target.text=message
+	target.visible=not message.is_empty()
 
 func box(fill:Color,border:Color,radius:int=10,padding_x:float=10.0,padding_y:float=5.0)->StyleBoxFlat:
 	var style:=StyleBoxFlat.new()
@@ -202,42 +202,30 @@ func _ready()->void:
 	fit_label(title)
 	var subtitle:=text_label(brand,"EN DEĞERLİ OYUNCU  •  KARİYER",12,CYAN,true)
 	fit_label(subtitle)
-	var fps_choice:=OptionButton.new()
-	fps_choice.name="RenderFPSLimit"
-	menu_fps=fps_choice
-	fps_choice.custom_minimum_size=Vector2(112,40)
-	fps_choice.tooltip_text="Çizim FPS üst sınırı. Gerçek FPS, ekran yenileme hızı, ısınma ve donanıma bağlıdır. Fizik adımı değişmez."
-	for fps in ControlPreferences.RENDER_FPS_OPTIONS:
-		fps_choice.add_item("FPS: %d"%fps,fps)
-	fps_choice.select(ControlPreferences.RENDER_FPS_OPTIONS.find(ControlPreferences.get_render_fps(preference_path)))
-	tune_button(fps_choice)
-	head.add_child(fps_choice)
-	fps_choice.item_selected.connect(func(index:int):
-		var fps:=fps_choice.get_item_id(index)
-		if ControlPreferences.set_render_fps(fps,preference_path)==OK:
-			ControlPreferences.apply_render_fps(fps)
-			set_status("")
-		else:
-			fps_choice.select(ControlPreferences.RENDER_FPS_OPTIONS.find(ControlPreferences.get_render_fps(preference_path)))
-			set_status("FPS ayarı kaydedilemedi.")
-	)
 	var version:=text_label(head,ControlPreferences.version_label(),15,MINT,true)
 	version.name="GameVersion"
 	version.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	var jump:=Button.new()
 	jump.name="MenuSettings"
 	jump.text="AYARLAR"
-	jump.tooltip_text="Grafik, kontrol ve maç ayarlarını aç"
+	jump.tooltip_text="Kontrol, hedef yardımı, maç, grafik ve test araçları"
 	settings_button=jump
 	jump.custom_minimum_size=Vector2(94,40)
 	tune_button(jump)
 	head.add_child(jump)
 	var choose_wrap:=MarginContainer.new()
 	list.add_child(choose_wrap)
-	var choose:=text_label(choose_wrap,"KARİYER SEÇ",27,TEXT,true)
+	var intro:=VBoxContainer.new()
+	intro.add_theme_constant_override("separation",3)
+	choose_wrap.add_child(intro)
+	var choose:=text_label(intro,"KARİYER SEÇ",27,TEXT,true)
 	choose.name="CareerSelectionTitle"
 	choose.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	choose.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	var hint:=text_label(intro,"Kaldığın yerden devam et veya yeni futbolcunu oluştur.",14,MUTED)
+	hint.name="CareerSelectionHint"
+	hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	fit_label(hint)
 	slot_wrap=MarginContainer.new()
 	list.add_child(slot_wrap)
 	slot_column=VBoxContainer.new()
@@ -246,153 +234,12 @@ func _ready()->void:
 	slot_wrap.add_child(slot_column)
 	for i in range(1,4):
 		build_slot(i)
-	var settings:=glass(list,Color("#101f33df"),Color("#376781"),10,12,6)
-	settings.name="MenuSettingsPanel"
-	menu_settings=settings
-	settings_columns=BoxContainer.new()
-	settings_columns.add_theme_constant_override("separation",14)
-	settings.add_child(settings_columns)
-	var controls:=VBoxContainer.new()
-	controls.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	controls.add_theme_constant_override("separation",2)
-	settings_columns.add_child(controls)
-	var options:=HBoxContainer.new()
-	options.add_theme_constant_override("separation",7)
-	controls.add_child(options)
-	text_label(options,"Tuş boyutu",14,MUTED,true)
-	var slider:=HSlider.new()
-	slider.name="TouchButtonSize"
-	slider.min_value=ControlPreferences.MIN_PERCENT
-	slider.max_value=ControlPreferences.MAX_PERCENT
-	slider.step=5
-	slider.value=ControlPreferences.get_percent(preference_path)
-	slider.custom_minimum_size=Vector2(90,40)
-	slider.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	options.add_child(slider)
-	var value_label:=text_label(options,"%%%d"%roundi(slider.value),14,MINT,true)
-	value_label.name="TouchButtonPercent"
-	value_label.custom_minimum_size.x=45
-	slider.value_changed.connect(func(value:float):
-		value_label.text="%%%d"%roundi(value)
-		set_status("Kontrol ayarı kaydedilemedi." if ControlPreferences.set_percent(roundi(value),preference_path)!=OK else "")
-	)
-	var feel_row:=HBoxContainer.new()
-	feel_row.add_theme_constant_override("separation",7)
-	controls.add_child(feel_row)
-	text_label(feel_row,"Oynanış hissi",14,MUTED,true)
-	var selected:=OptionButton.new()
-	selected.name="FeelPreset"
-	selected.custom_minimum_size=Vector2(120,40)
-	selected.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	for preset in ControlPreferences.PRESETS: selected.add_item(preset)
-	selected.select(ControlPreferences.PRESETS.find(ControlPreferences.get_preset(preference_path)))
-	tune_button(selected)
-	feel_row.add_child(selected)
-	selected.item_selected.connect(func(index:int):
-		set_status("Kontrol ayarı kaydedilemedi." if ControlPreferences.set_preset(ControlPreferences.PRESETS[index],preference_path)!=OK else "")
-	)
-	var camera_row:=HBoxContainer.new()
-	camera_row.add_theme_constant_override("separation",7)
-	text_label(camera_row,"Maç kamerası",14,MUTED,true)
-	var camera_choice:=OptionButton.new()
-	camera_choice.name="MatchCameraMode"
-	camera_choice.custom_minimum_size=Vector2(120,40)
-	camera_choice.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	camera_choice.tooltip_text="Sonraki maçın varsayılan kamerası. Maç içinde üst kamera düğmesiyle geçici değiştirebilirsin."
-	for camera_label in ControlPreferences.CAMERA_MODES: camera_choice.add_item(camera_label)
-	camera_choice.select(ControlPreferences.get_camera_mode(preference_path))
-	tune_button(camera_choice)
-	camera_row.add_child(camera_choice)
-	camera_choice.item_selected.connect(func(index:int):
-		set_status("Kamera ayarı kaydedilemedi." if ControlPreferences.set_camera_mode(index,preference_path)!=OK else "")
-	)
-	var match_options:=VBoxContainer.new()
-	match_options.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	match_options.add_theme_constant_override("separation",2)
-	settings_columns.add_child(match_options)
-	var duration_row:=HBoxContainer.new()
-	duration_row.add_theme_constant_override("separation",7)
-	match_options.add_child(duration_row)
-	text_label(duration_row,"Maç süresi",14,MUTED,true)
-	var duration_choice:=OptionButton.new()
-	duration_choice.name="MatchDuration"
-	duration_choice.custom_minimum_size=Vector2(128,40)
-	duration_choice.tooltip_text="90 futbol dakikasına karşılık aktif maç süresi"
-	duration_choice.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	for minutes in MatchDuration.OPTIONS_MINUTES: duration_choice.add_item("%d dk aktif"%minutes,minutes)
-	duration_choice.select(MatchDuration.OPTIONS_MINUTES.find(ControlPreferences.get_match_minutes(preference_path)))
-	tune_button(duration_choice)
-	duration_row.add_child(duration_choice)
-	duration_choice.item_selected.connect(func(index:int):
-		set_status("Maç süresi kaydedilemedi." if ControlPreferences.set_match_minutes(duration_choice.get_item_id(index),preference_path)!=OK else "")
-	)
-	var atmosphere_row:=HBoxContainer.new()
-	atmosphere_row.add_theme_constant_override("separation",7)
-	match_options.add_child(atmosphere_row)
-	text_label(atmosphere_row,"Atmosfer",14,MUTED,true)
-	var atmosphere_choice:=OptionButton.new()
-	atmosphere_choice.name="MatchAtmosphere"
-	atmosphere_choice.custom_minimum_size=Vector2(128,40)
-	atmosphere_choice.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	for atmosphere_label_text in ControlPreferences.ATMOSPHERE_LABELS: atmosphere_choice.add_item(atmosphere_label_text)
-	atmosphere_choice.select(ControlPreferences.ATMOSPHERE_MODES.find(ControlPreferences.get_atmosphere(preference_path)))
-	tune_button(atmosphere_choice)
-	atmosphere_row.add_child(atmosphere_choice)
-	atmosphere_choice.item_selected.connect(func(index:int):
-		set_status("Stadyum atmosferi kaydedilemedi." if ControlPreferences.set_atmosphere(ControlPreferences.ATMOSPHERE_MODES[index],preference_path)!=OK else "")
-	)
-	var graphics:=VBoxContainer.new()
-	graphics.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	graphics.add_theme_constant_override("separation",3)
-	settings_columns.add_child(graphics)
-	var quality:=CheckButton.new()
-	quality.name="GraphicsMSAA2x"
-	quality.text="2× MSAA • FPS düşebilir"
-	quality.tooltip_text="Deneysel kenar yumuşatma; yüksek FPS için kapalı önerilir."
-	quality.custom_minimum_size.y=40
-	quality.add_theme_font_override("font",Bold)
-	quality.add_theme_color_override("font_color",TEXT)
-	quality.set_pressed_no_signal(ControlPreferences.get_msaa_2x(preference_path))
-	graphics.add_child(quality)
-	graphics.add_child(camera_row)
-	quality.toggled.connect(func(enabled:bool):
-		if ControlPreferences.set_msaa_2x(enabled,preference_path)==OK:
-			ControlPreferences.apply_msaa(get_viewport(),enabled)
-			set_status("")
-		else:
-			quality.set_pressed_no_signal(ControlPreferences.get_msaa_2x(preference_path))
-			set_status("Grafik ayarı kaydedilemedi.")
-	)
-	footer=BoxContainer.new()
-	footer.add_theme_constant_override("separation",10)
-	list.add_child(footer)
-	var guide:=Button.new()
-	guide.name="ControlGuide"
-	guide.text="KONTROL REHBERİ"
-	guide.custom_minimum_size.y=48
-	guide.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	tune_button(guide)
-	footer.add_child(guide)
-	var laboratory:=Button.new()
-	laboratory.name="FirstTouchLab"
-	laboratory.text="İlk Dokunuş Laboratuvarı • Deneysel / Kayıtsız"
-	laboratory.custom_minimum_size=Vector2(320,48)
-	laboratory.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	tune_button(laboratory)
-	laboratory.add_theme_color_override("font_color",Color("#ffe4a0"))
-	footer.add_child(laboratory)
-	laboratory.pressed.connect(open_first_touch_lab)
-	var guide_text:=text_label(list,"Hücum: kısa PAS normal, uzun PAS sert; ARA PAS • ORTA. Şut ve ortayı basılı tutup bırak.\nSavunma: KAY (kayarak), MÜDAHALE (ayakta), BASKI (basılı tut).\nTop sende değilken TOPA KOŞ’u tut; joystick öncelikli. İSTE: pas, KOŞU İSTE: derin pas.\nDuran top: yönü/temas noktasını seç; VUR tuşunu basılı tutup bırak.\nEDO bağımsız bir kariyer simülasyonudur; kulüplerle resmî bağlantısı yoktur.",15,MUTED)
-	guide_text.name="ControlGuideText"
-	guide_text.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	guide_text.custom_minimum_size.x=300
-	guide_text.hide()
-	guide.pressed.connect(func(): guide_text.visible=not guide_text.visible)
 	list.add_child(status)
 	status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	status.add_theme_color_override("font_color",Color("#ffd1b6"))
 	set_status("")
 	build_settings_overlay(bg)
+	build_settings_controls()
 	jump.pressed.connect(open_settings)
 	var relayout:=func():
 		var padding:=Vector4(24,12,24,12)
@@ -405,22 +252,20 @@ func _ready()->void:
 		for side in ["left","top","right","bottom"]:
 			margin.add_theme_constant_override("margin_"+side,roundi(padding[["left","top","right","bottom"].find(side)]))
 		var usable:=maxf(300.0,bg.size.x-padding.x-padding.z-14.0)
-		list.custom_minimum_size.x=minf(1290.0,usable)
-		var card_margin:=roundi(clampf((usable-1000.0)*0.48,0.0,130.0))
+		list.custom_minimum_size.x=minf(1120.0,usable)
+		var card_margin:=roundi(clampf((usable-1020.0)*0.16,0.0,48.0))
 		slot_wrap.add_theme_constant_override("margin_left",card_margin)
 		slot_wrap.add_theme_constant_override("margin_right",card_margin)
 		narrow=usable<760.0
-		settings_columns.vertical=settings_open or narrow
-		footer.vertical=usable<600.0
-		compact_height=clampf(0.15*bg.size.y-12.0,61.0,104.0)
+		compact_height=clampf(0.195*bg.size.y-10.0,76.0,132.0)
 		var roomy:=bg.size.y>=650
 		var roomy_space:=clampf((bg.size.y-650.0)/106.0,0.0,1.0)
-		center.size_flags_vertical=Control.SIZE_SHRINK_BEGIN if roomy else Control.SIZE_EXPAND_FILL
-		choose_wrap.add_theme_constant_override("margin_top",roundi(26.0*roomy_space))
-		choose_wrap.add_theme_constant_override("margin_bottom",roundi(52.0*roomy_space))
-		slot_wrap.add_theme_constant_override("margin_bottom",roundi(20.0*roomy_space))
-		list.add_theme_constant_override("separation",10 if roomy else 5)
-		slot_column.add_theme_constant_override("separation",11 if roomy else 5)
+		center.size_flags_vertical=Control.SIZE_EXPAND_FILL
+		choose_wrap.add_theme_constant_override("margin_top",roundi(16.0*roomy_space))
+		choose_wrap.add_theme_constant_override("margin_bottom",roundi(14.0*roomy_space))
+		slot_wrap.add_theme_constant_override("margin_bottom",roundi(12.0*roomy_space))
+		list.add_theme_constant_override("separation",12 if roomy else 9)
+		slot_column.add_theme_constant_override("separation",12 if roomy else 8)
 		header.custom_minimum_size.y=83 if roomy else 58
 		logo.custom_minimum_size=Vector2.ONE*(62 if roomy else 45)
 		choose.add_theme_font_size_override("font_size",32 if roomy else 26)
@@ -431,7 +276,7 @@ func _ready()->void:
 	bg.resized.connect(relayout)
 	relayout.call()
 
-# A real modal, not a scroll jump to already visible footer settings.
+# Dedicated settings modal. There are no hidden duplicates on the main menu.
 func build_settings_overlay(bg:Control)->void:
 	settings_overlay=ColorRect.new()
 	settings_overlay.name="SettingsOverlay"
@@ -474,6 +319,7 @@ func build_settings_overlay(bg:Control)->void:
 	hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	var scroll:=ScrollContainer.new()
 	scroll.name="SettingsModalScroll"
+	settings_scroll=scroll
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	scroll.follow_focus=true
@@ -482,37 +328,255 @@ func build_settings_overlay(bg:Control)->void:
 	settings_content.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	settings_content.add_theme_constant_override("separation",7)
 	scroll.add_child(settings_content)
-	settings_fps_row=HBoxContainer.new()
-	settings_fps_row.add_theme_constant_override("separation",12)
-	settings_content.add_child(settings_fps_row)
-	var fps_title:=text_label(settings_fps_row,"Görüntü FPS sınırı",15,MUTED,true)
-	fps_title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	var info:=text_label(settings_content,"FPS üst sınırıdır; gerçek hız cihaza bağlıdır. Oynanış hissi kamera ve tuş tepkisini ayarlar.",12,MUTED)
-	info.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	settings_status_row=VBoxContainer.new()
 	frame.add_child(settings_status_row)
+	settings_status_row.add_child(settings_status)
+	settings_status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	settings_status.add_theme_color_override("font_color",Color("#ffd1b6"))
+	settings_status.hide()
 	control_layout_editor=TouchLayoutEditor.new()
 	settings_overlay.add_child(control_layout_editor)
 	control_layout_editor.closed.connect(func(): settings_safe.show(); control_layout_button.grab_focus())
 	settings_overlay.hide()
+
+func settings_section(parent:Node,heading:String,node_name:String)->VBoxContainer:
+	var panel:=glass(parent,Color("#10263bef"),Color("#375b72"),10,13,11)
+	panel.name=node_name
+	var content:=VBoxContainer.new()
+	content.add_theme_constant_override("separation",6)
+	content.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	panel.add_child(content)
+	text_label(content,heading,15,CYAN,true)
+	return content
+
+func set_assist_setting(index:int,kind:String,choice:OptionButton)->void:
+	var result:=ControlPreferences.set_assist(kind,choice.get_item_id(index),preference_path)
+	if result!=OK:
+		choice.select(ControlPreferences.get_assist(kind,preference_path))
+	set_status("Yardım düzeyi kaydedilemedi." if result!=OK else "")
+
+func build_settings_controls()->void:
+	menu_settings=glass(settings_content,Color.TRANSPARENT,Color.TRANSPARENT,0,0,0)
+	menu_settings.name="MenuSettingsPanel"
+	settings_columns=BoxContainer.new()
+	settings_columns.add_theme_constant_override("separation",12)
+	menu_settings.add_child(settings_columns)
+	var left:=VBoxContainer.new()
+	left.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	left.add_theme_constant_override("separation",12)
+	settings_columns.add_child(left)
+	var right:=VBoxContainer.new()
+	right.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	right.add_theme_constant_override("separation",12)
+	settings_columns.add_child(right)
+	var controls:=settings_section(left,"KONTROLLER","SettingsControls")
+	var options:=HBoxContainer.new()
+	options.add_theme_constant_override("separation",7)
+	controls.add_child(options)
+	text_label(options,"Tuş boyutu",14,MUTED,true)
+	var slider:=HSlider.new()
+	slider.name="TouchButtonSize"
+	slider.min_value=ControlPreferences.MIN_PERCENT
+	slider.max_value=ControlPreferences.MAX_PERCENT
+	slider.step=5
+	slider.value=ControlPreferences.get_percent(preference_path)
+	slider.custom_minimum_size=Vector2(90,40)
+	slider.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	options.add_child(slider)
+	var value_label:=text_label(options,"%%%d"%roundi(slider.value),14,MINT,true)
+	value_label.name="TouchButtonPercent"
+	value_label.custom_minimum_size.x=45
+	slider.value_changed.connect(func(value:float):
+		var result:=ControlPreferences.set_percent(roundi(value),preference_path)
+		if result!=OK: slider.set_value_no_signal(ControlPreferences.get_percent(preference_path))
+		value_label.text="%%%d"%roundi(slider.value)
+		set_status("Kontrol ayarı kaydedilemedi." if result!=OK else "")
+	)
+	var feel_row:=HBoxContainer.new()
+	feel_row.add_theme_constant_override("separation",7)
+	controls.add_child(feel_row)
+	text_label(feel_row,"Oynanış hissi",14,MUTED,true)
+	var selected:=OptionButton.new()
+	selected.name="FeelPreset"
+	selected.custom_minimum_size=Vector2(120,40)
+	selected.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	for preset in ControlPreferences.PRESETS: selected.add_item(preset)
+	selected.select(ControlPreferences.PRESETS.find(ControlPreferences.get_preset(preference_path)))
+	tune_button(selected)
+	feel_row.add_child(selected)
+	selected.item_selected.connect(func(index:int):
+		var result:=ControlPreferences.set_preset(ControlPreferences.PRESETS[index],preference_path)
+		if result!=OK: selected.select(ControlPreferences.PRESETS.find(ControlPreferences.get_preset(preference_path)))
+		set_status("Kontrol ayarı kaydedilemedi." if result!=OK else "")
+	)
+	var assists:=settings_section(left,"HEDEF YARDIMI","SettingsAssists")
+	var assist_hint:=text_label(assists,"Pas, orta ve şut için ayrı yardım düzeyi. Kapalı: yön tamamen sende.",12,MUTED)
+	assist_hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	var assist_names:={"pass":"PAS","cross":"ORTA","shot":"ŞUT"}
+	var assist_nodes:={"pass":"PassAssist","cross":"CrossAssist","shot":"ShotAssist"}
+	for kind in ControlPreferences.ASSIST_KEYS:
+		var row:=HBoxContainer.new()
+		row.add_theme_constant_override("separation",7)
+		assists.add_child(row)
+		var label:=text_label(row,assist_names[kind],14,MUTED,true)
+		label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		var choice:=OptionButton.new()
+		choice.name=assist_nodes[kind]
+		choice.custom_minimum_size=Vector2(126,44)
+		choice.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		choice.tooltip_text="Kapalı: yardım yok. Az ve Normal: ayrı sınırlı hedef yardımı."
+		for level in ControlPreferences.ASSIST_LABELS.size():
+			choice.add_item(ControlPreferences.ASSIST_LABELS[level],level)
+		choice.select(ControlPreferences.get_assist(kind,preference_path))
+		tune_button(choice)
+		row.add_child(choice)
+		choice.item_selected.connect(set_assist_setting.bind(kind,choice))
+	var match_options:=settings_section(right,"MAÇ","SettingsMatch")
+	var duration_row:=HBoxContainer.new()
+	duration_row.add_theme_constant_override("separation",7)
+	match_options.add_child(duration_row)
+	text_label(duration_row,"Maç süresi",14,MUTED,true)
+	var duration_choice:=OptionButton.new()
+	duration_choice.name="MatchDuration"
+	duration_choice.custom_minimum_size=Vector2(128,40)
+	duration_choice.tooltip_text="90 futbol dakikasına karşılık aktif maç süresi"
+	duration_choice.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	for minutes in MatchDuration.OPTIONS_MINUTES: duration_choice.add_item("%d dk aktif"%minutes,minutes)
+	duration_choice.select(MatchDuration.OPTIONS_MINUTES.find(ControlPreferences.get_match_minutes(preference_path)))
+	tune_button(duration_choice)
+	duration_row.add_child(duration_choice)
+	duration_choice.item_selected.connect(func(index:int):
+		var result:=ControlPreferences.set_match_minutes(duration_choice.get_item_id(index),preference_path)
+		if result!=OK: duration_choice.select(MatchDuration.OPTIONS_MINUTES.find(ControlPreferences.get_match_minutes(preference_path)))
+		set_status("Maç süresi kaydedilemedi." if result!=OK else "")
+	)
+	var atmosphere_row:=HBoxContainer.new()
+	atmosphere_row.add_theme_constant_override("separation",7)
+	match_options.add_child(atmosphere_row)
+	text_label(atmosphere_row,"Atmosfer",14,MUTED,true)
+	var atmosphere_choice:=OptionButton.new()
+	atmosphere_choice.name="MatchAtmosphere"
+	atmosphere_choice.custom_minimum_size=Vector2(128,40)
+	atmosphere_choice.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	for atmosphere_label_text in ControlPreferences.ATMOSPHERE_LABELS: atmosphere_choice.add_item(atmosphere_label_text)
+	atmosphere_choice.select(ControlPreferences.ATMOSPHERE_MODES.find(ControlPreferences.get_atmosphere(preference_path)))
+	tune_button(atmosphere_choice)
+	atmosphere_row.add_child(atmosphere_choice)
+	atmosphere_choice.item_selected.connect(func(index:int):
+		var result:=ControlPreferences.set_atmosphere(ControlPreferences.ATMOSPHERE_MODES[index],preference_path)
+		if result!=OK: atmosphere_choice.select(ControlPreferences.ATMOSPHERE_MODES.find(ControlPreferences.get_atmosphere(preference_path)))
+		set_status("Stadyum atmosferi kaydedilemedi." if result!=OK else "")
+	)
+	var camera_row:=HBoxContainer.new()
+	camera_row.add_theme_constant_override("separation",7)
+	match_options.add_child(camera_row)
+	text_label(camera_row,"Maç kamerası",14,MUTED,true)
+	var camera_choice:=OptionButton.new()
+	camera_choice.name="MatchCameraMode"
+	camera_choice.custom_minimum_size=Vector2(120,40)
+	camera_choice.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	camera_choice.tooltip_text="Sonraki maçın varsayılan kamerası. Maç içinde üst kamera düğmesiyle geçici değiştirebilirsin."
+	for camera_label in ControlPreferences.CAMERA_MODES: camera_choice.add_item(camera_label)
+	camera_choice.select(ControlPreferences.get_camera_mode(preference_path))
+	tune_button(camera_choice)
+	camera_row.add_child(camera_choice)
+	camera_choice.item_selected.connect(func(index:int):
+		var result:=ControlPreferences.set_camera_mode(index,preference_path)
+		if result!=OK: camera_choice.select(ControlPreferences.get_camera_mode(preference_path))
+		set_status("Kamera ayarı kaydedilemedi." if result!=OK else "")
+	)
+	var graphics:=settings_section(right,"GRAFİK VE PERFORMANS","SettingsGraphics")
+	settings_fps_row=HBoxContainer.new()
+	settings_fps_row.add_theme_constant_override("separation",7)
+	graphics.add_child(settings_fps_row)
+	var fps_title:=text_label(settings_fps_row,"FPS üst sınırı",14,MUTED,true)
+	fps_title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var fps_choice:=OptionButton.new()
+	fps_choice.name="RenderFPSLimit"
+	menu_fps=fps_choice
+	fps_choice.custom_minimum_size=Vector2(112,40)
+	fps_choice.tooltip_text="Çizim FPS üst sınırı. Gerçek FPS, ekran yenileme hızı, ısınma ve donanıma bağlıdır. Fizik adımı değişmez."
+	for fps in ControlPreferences.RENDER_FPS_OPTIONS:
+		fps_choice.add_item("FPS: %d"%fps,fps)
+	fps_choice.select(ControlPreferences.RENDER_FPS_OPTIONS.find(ControlPreferences.get_render_fps(preference_path)))
+	tune_button(fps_choice)
+	fps_choice.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	settings_fps_row.add_child(fps_choice)
+	fps_choice.item_selected.connect(func(index:int):
+		var fps:=fps_choice.get_item_id(index)
+		if ControlPreferences.set_render_fps(fps,preference_path)==OK:
+			ControlPreferences.apply_render_fps(fps)
+			set_status("")
+		else:
+			fps_choice.select(ControlPreferences.RENDER_FPS_OPTIONS.find(ControlPreferences.get_render_fps(preference_path)))
+			set_status("FPS ayarı kaydedilemedi.")
+	)
+	var quality:=CheckButton.new()
+	quality.name="GraphicsMSAA2x"
+	quality.text="2× MSAA • FPS düşebilir"
+	quality.tooltip_text="Deneysel kenar yumuşatma; yüksek FPS için kapalı önerilir."
+	quality.custom_minimum_size.y=40
+	quality.add_theme_font_override("font",Bold)
+	quality.add_theme_color_override("font_color",TEXT)
+	quality.set_pressed_no_signal(ControlPreferences.get_msaa_2x(preference_path))
+	graphics.add_child(quality)
+	quality.toggled.connect(func(enabled:bool):
+		if ControlPreferences.set_msaa_2x(enabled,preference_path)==OK:
+			ControlPreferences.apply_msaa(get_viewport(),enabled)
+			set_status("")
+		else:
+			quality.set_pressed_no_signal(ControlPreferences.get_msaa_2x(preference_path))
+			set_status("Grafik ayarı kaydedilemedi.")
+	)
+	var info:=text_label(graphics,"Gerçek FPS cihazına ve ısınmaya bağlıdır. Fizik adımı değişmez.",12,MUTED)
+	info.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	var tools:=settings_section(right,"YARDIM VE TEST","SettingsTools")
+	footer=BoxContainer.new()
+	footer.add_theme_constant_override("separation",10)
+	tools.add_child(footer)
+	footer.vertical=true
+	var guide:=Button.new()
+	guide.name="ControlGuide"
+	guide.text="KONTROL REHBERİ"
+	guide.custom_minimum_size.y=48
+	guide.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	tune_button(guide)
+	footer.add_child(guide)
+	var laboratory:=Button.new()
+	laboratory.name="FirstTouchLab"
+	laboratory.text="İlk Dokunuş Laboratuvarı\nDeneysel / Kayıtsız"
+	laboratory.custom_minimum_size.y=54
+	laboratory.tooltip_text="Kariyere kayıt yapmadan deneysel ilk dokunuş maçını aç"
+	laboratory.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	laboratory.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	tune_button(laboratory)
+	laboratory.add_theme_color_override("font_color",Color("#ffe4a0"))
+	footer.add_child(laboratory)
+	laboratory.pressed.connect(open_first_touch_lab)
+	var guide_text:=text_label(tools,"Hücum: kısa PAS normal, uzun PAS sert; ARA PAS • ORTA. Şut ve ortayı basılı tutup bırak.\nSavunma: KAY (kayarak), MÜDAHALE (ayakta), BASKI (basılı tut).\nTop sende değilken TOPA KOŞ’u tut; joystick öncelikli. İSTE: pas, KOŞU İSTE: derin pas.\nDuran top: yönü/temas noktasını seç; VUR tuşunu basılı tutup bırak.\nEDO bağımsız bir kariyer simülasyonudur; kulüplerle resmî bağlantısı yoktur.",15,MUTED)
+	guide_text.name="ControlGuideText"
+	guide_text.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	guide_text.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	guide_text.hide()
+	guide.pressed.connect(func(): guide_text.visible=not guide_text.visible)
 
 func layout_settings(extent:Vector2,padding:Vector4)->void:
 	if not is_instance_valid(settings_window): return
 	var sides:Array[String]=["left","top","right","bottom"]
 	for i in sides.size():
 		settings_safe.add_theme_constant_override("margin_"+sides[i],roundi(padding[i]))
-	settings_window.custom_minimum_size=Vector2(minf(790.0,maxf(300.0,extent.x-padding.x-padding.z-18.0)),minf(470.0,maxf(240.0,extent.y-padding.y-padding.w-12.0)))
+	var window_width:=minf(1000.0,maxf(300.0,extent.x-padding.x-padding.z-18.0))
+	settings_window.custom_minimum_size=Vector2(window_width,minf(510.0,maxf(240.0,extent.y-padding.y-padding.w-12.0)))
+	if is_instance_valid(settings_columns):
+		settings_columns.vertical=window_width<780.0
 
 func open_settings()->void:
 	if settings_open or is_instance_valid(dialog) or get_tree().get_first_node_in_group("scene_loading_overlay")!=null: return
 	settings_open=true
-	settings_index=menu_settings.get_index()
-	fps_index=menu_fps.get_index()
-	status_index=status.get_index()
-	menu_fps.reparent(settings_fps_row,false)
-	menu_settings.reparent(settings_content,false)
-	status.reparent(settings_status_row,false)
-	settings_columns.vertical=true
+	settings_status.text=""
+	settings_status.hide()
+	settings_safe.show()
+	settings_scroll.scroll_vertical=0
 	menu_margin.mouse_behavior_recursive=Control.MOUSE_BEHAVIOR_DISABLED
 	menu_margin.focus_behavior_recursive=Control.FOCUS_BEHAVIOR_DISABLED
 	settings_overlay.show()
@@ -532,14 +596,7 @@ func close_settings()->void:
 	for control in settings_overlay.find_children("*","OptionButton",true,false):
 		control.get_popup().hide()
 	settings_overlay.hide()
-	menu_fps.reparent(menu_header_row,false)
-	menu_header_row.move_child(menu_fps,fps_index)
-	menu_settings.reparent(list,false)
-	list.move_child(menu_settings,settings_index)
-	status.reparent(list,false)
-	list.move_child(status,status_index)
 	settings_open=false
-	settings_columns.vertical=narrow
 	menu_margin.mouse_behavior_recursive=Control.MOUSE_BEHAVIOR_INHERITED
 	menu_margin.focus_behavior_recursive=Control.FOCUS_BEHAVIOR_INHERITED
 	settings_button.grab_focus()
@@ -619,6 +676,12 @@ func build_slot(i:int)->void:
 	club_line.tooltip_text=club_line.text
 	fit_label(club_line)
 	if occupied:
+		var stage_text:=str({"academy":"Akademi","professional":"Profesyonel","offer":"Sözleşme teklifi"}.get(str(state.get("stage","academy")),"Kariyer"))
+		var stage_label:=text_label(meta,stage_text,11,MUTED)
+		stage_label.name="SlotStage%d"%i
+		stage_label.tooltip_text=stage_text
+		fit_label(stage_label)
+	if occupied:
 		var level:=int(state.level)
 		var xp:=int(state.xp)
 		var goal:=Career.xp_goal(level)
@@ -643,7 +706,7 @@ func build_slot(i:int)->void:
 	var play:=Button.new()
 	play.name="CareerSlotPlay%d"%i
 	play.text="DEVAM ET  ›" if occupied else "YENİ KARİYER  +"
-	play.custom_minimum_size=Vector2(145,42)
+	play.custom_minimum_size=Vector2(164,46)
 	play.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	tune_button(play,true)
 	actions.add_child(play)
@@ -653,9 +716,14 @@ func build_slot(i:int)->void:
 		reset.name="CareerSlotReset%d"%i
 		reset.text="Sıfırla"
 		reset.tooltip_text="Bu kariyerin futbolcusunu ve ilerlemesini sil"
-		reset.custom_minimum_size=Vector2(88,42)
+		reset.custom_minimum_size=Vector2(82,44)
 		tune_button(reset)
-		reset.add_theme_color_override("font_color",Color("#ffc3ba"))
+		reset.add_theme_font_size_override("font_size",13)
+		reset.add_theme_color_override("font_color",Color("#ddb4b5"))
+		reset.add_theme_color_override("font_hover_color",Color("#ffc7c7"))
+		reset.add_theme_stylebox_override("normal",box(Color("#122333"),Color("#674d58"),8,10,6))
+		reset.add_theme_stylebox_override("hover",box(Color("#342430"),Color("#ad6973"),8,10,6))
+		reset.add_theme_stylebox_override("pressed",box(Color("#432a33"),Color("#d57e86"),8,10,6))
 		actions.add_child(reset)
 		reset.pressed.connect(confirm.bind(i,data.first+" "+data.last))
 
@@ -669,6 +737,7 @@ func refresh_slot(i:int)->void:
 	slot_column.move_child(slot_cards[i],i-1)
 
 func open_first_touch_lab()->void:
+	if not settings_open: return
 	if get_tree().get_first_node_in_group("scene_loading_overlay")!=null: return
 	FirstTouchLab.arm()
 	# Never call slot save/create/finish; these are only in-memory match inputs.
@@ -680,6 +749,7 @@ func open_first_touch_lab()->void:
 		set_status("Test maçı açılamadı.")
 
 func open_slot(i:int)->void:
+	if settings_open or is_instance_valid(dialog): return
 	if get_tree().get_first_node_in_group("scene_loading_overlay")!=null: return
 	FirstTouchLab.clear()
 	Profile.save_path=slot_path(profile_slot_base,i)
@@ -690,13 +760,19 @@ func open_slot(i:int)->void:
 	SceneLoading.open(get_tree(),"res://creator.tscn" if Profile.current.is_empty() else "res://career.tscn")
 
 func confirm(i:int,player_name:String)->void:
-	if is_instance_valid(dialog): return
+	if settings_open or is_instance_valid(dialog) or get_tree().get_first_node_in_group("scene_loading_overlay")!=null: return
 	dialog=ConfirmationDialog.new()
 	add_child(dialog)
-	dialog.title="Kariyeri sıfırla"
-	dialog.dialog_text="%02d   %s\nBu futbolcu ve tüm ilerlemesi silinecek."%[i,player_name]
-	dialog.ok_button_text="Sil"
+	dialog.title="Kariyeri kalıcı olarak sil"
+	dialog.dialog_text="%02d   %s\nBu futbolcu, kariyer ilerlemesi ve varsa devam eden maç kalıcı olarak silinecek.\nBu işlem geri alınamaz."%[i,player_name]
+	dialog.ok_button_text="Kariyeri sil"
 	dialog.cancel_button_text="Vazgeç"
+	dialog.theme=BroadcastTheme
+	tune_button(dialog.get_cancel_button(),true)
+	tune_button(dialog.get_ok_button())
+	dialog.get_ok_button().add_theme_color_override("font_color",Color("#ffc7c7"))
+	dialog.get_ok_button().add_theme_stylebox_override("normal",box(Color("#342430"),Color("#ad6973"),8,11,6))
+	dialog.get_ok_button().add_theme_stylebox_override("hover",box(Color("#432a33"),Color("#d57e86"),8,11,6))
 	dialog.canceled.connect(dialog.queue_free)
 	dialog.confirmed.connect(func():
 		dialog.queue_free()
@@ -709,6 +785,7 @@ func confirm(i:int,player_name:String)->void:
 		refresh_slot(i)
 	)
 	dialog.popup_centered()
+	dialog.get_cancel_button().grab_focus.call_deferred()
 
 func _notification(what:int)->void:
 	if what==NOTIFICATION_WM_GO_BACK_REQUEST:

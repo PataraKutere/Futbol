@@ -40,6 +40,8 @@ func run()->void:
 	root.add_child(menu)
 	current_scene=menu
 	for i in range(3): await process_frame
+	menu.open_settings()
+	for i in range(3): await process_frame
 	var choice:OptionButton=menu.find_child("RenderFPSLimit",true,false)
 	check(choice!=null and choice.item_count==3 and choice.get_item_id(0)==60 and choice.get_item_id(1)==90 and choice.get_item_id(2)==120 and Engine.max_fps==60,"actual entry menu defaults and exposes 60/90/120")
 	check(choice.get_item_id(choice.selected)==60 and choice.custom_minimum_size.y>=40,"real selector reflects cap and touch target")
@@ -49,15 +51,21 @@ func run()->void:
 		check(Pref.get_render_fps()==choice.get_item_id(i) and Engine.max_fps==choice.get_item_id(i),"menu choice applies real Engine.max_fps %d"%choice.get_item_id(i))
 	check(Engine.physics_ticks_per_second==physics_ticks and Engine.time_scale==time_scale and ProjectSettings.get_setting("application/run/max_fps")==60,"physics step/time scale and project default unchanged")
 	var bg:ColorRect=menu.get_child(0)
-	var scroller:ScrollContainer=menu.find_child("MainMenuScroll",true,false)
+	var scroller:ScrollContainer=menu.find_child("SettingsModalScroll",true,false)
 	for extent in [Vector2(1280,576),Vector2(1280,500),Vector2(900,460)]:
 		bg.size=extent
 		await process_frame
 		await process_frame
-		check(scroller.get_global_rect().encloses(choice.get_global_rect()),"FPS selector fully visible at "+str(extent))
+		scroller.ensure_control_visible(choice)
+		await process_frame
+		await process_frame
+		check(choice.is_visible_in_tree() and scroller.get_global_rect().encloses(choice.get_global_rect()),"FPS selector fully visible in actual settings at "+str(extent))
 	# Use real first-touch laboratory button and threaded loader, not a
 	# mocked scene change. The lab does not write a career save.
 	var lab:Button=menu.find_child("FirstTouchLab",true,false)
+	scroller.ensure_control_visible(lab)
+	await process_frame
+	await process_frame
 	lab.pressed.emit()
 	for i in range(600):
 		await process_frame
@@ -75,6 +83,8 @@ func run()->void:
 	check(reopened!=null and reopened.scene_file_path=="res://entry.tscn","actual threaded loader returns to menu")
 	var reopened_choice:OptionButton=reopened.find_child("RenderFPSLimit",true,false)
 	check(Engine.max_fps==120 and reopened_choice.get_item_id(reopened_choice.selected)==120,"real menu re-entry reapplies persisted cap")
+	reopened.open_settings()
+	await process_frame
 	reopened_choice.select(0)
 	reopened_choice.item_selected.emit(0)
 	check(Engine.max_fps==60 and Pref.get_render_fps()==60,"returning to 60 restores cap")

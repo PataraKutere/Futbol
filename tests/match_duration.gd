@@ -35,10 +35,19 @@ func run()->void:
 	var menu=load("res://entry.tscn").instantiate()
 	root.add_child(menu)
 	for i in range(3): await process_frame
+	var visible_slots:bool=menu.find_child("MainMenuScroll",true,false).get_global_rect().encloses(menu.list.get_global_rect())
+	menu.open_settings()
+	for i in range(3): await process_frame
 	var choice:OptionButton=menu.find_child("MatchDuration",true,false)
 	check(choice!=null and choice.item_count==3 and choice.get_item_id(0)==4 and choice.get_item_id(1)==6 and choice.get_item_id(2)==8,"actual main menu exposes 4/6/8 minutes")
 	var lab:Control=menu.find_child("FirstTouchLab",true,false)
-	check(root.get_visible_rect().encloses(choice.get_global_rect()) and root.get_visible_rect().encloses(lab.get_global_rect()) and root.get_visible_rect().encloses(lab.get_parent().get_global_rect()),"all menu controls fit the actual 20:9 game viewport")
+	var modal_scroll:ScrollContainer=menu.find_child("SettingsModalScroll",true,false)
+	modal_scroll.ensure_control_visible(choice)
+	for i in range(3): await process_frame
+	var choice_fits:=modal_scroll.get_global_rect().encloses(choice.get_global_rect())
+	modal_scroll.ensure_control_visible(lab)
+	for i in range(3): await process_frame
+	check(visible_slots and choice_fits and modal_scroll.get_global_rect().encloses(lab.get_global_rect()) and root.get_visible_rect().encloses(menu.settings_window.get_global_rect()),"all career slots and both scrollable settings controls fit actual 20:9 viewport")
 	choice.select(1)
 	choice.item_selected.emit(1)
 	check(Preferences.get_match_minutes()==6,"menu choice persists for next match")

@@ -1,0 +1,21 @@
+# EDO 0.20 — opt-in PAS / ARA PAS directional assistance
+
+The existing default **Kapalı** path is unchanged (same candidate selector, manual 32° corridor, contact impulse, speed profile, recipient lead, input and reception accounting). The new option is local control preference data, not career progression. It is captured once when the actual user command queues, alongside the camera-projected world vector and charge; there is no settings I/O in per-physics-frame prediction. Reset, canceled/expired action and consumed input clear the snapshot. Existing saves are unaffected.
+
+- **Az:** up to 12° of optional direction correction.
+- **Normal:** up to 22° of optional direction correction.
+- These stricter bounds describe *additional optional assistance*, not a replacement for existing manual controls. Assistance may recommend a real runner only for a weak, deliberate stick vector (length > .12 and < .78) and ordinary PAS / ARA PAS. Full analog direction, strong PAS charge, held SERT PAS, neutral input, aerial passes, kickoff and AI retain the original behavior exactly.
+- The 0.12.41 physical receiver intercept solver calculates the actual future meeting point and launch pace; the lane estimator uses that actor's actual predicted speed, including 0.19 career/pressure effects. Optional candidates must be legal/on-side, feasible, not physically blocked, have playable endpoint space, remain within the tighter captured cone, and materially improve ray fidelity or lane safety over the legacy choice. The recommended target remains within a similar range (difference ≤ max(3m,30% of prior target distance)); no nearest-body fallback, new speed multiplier, strong-charge alteration, or post-release ball/receiver correction.
+- With no viable assisted choice, the previous manual behavior remains exact. A deliberately empty ray outside the existing cone retains its original free-space direction. If an assisted receiver exits its captured tighter cone during the kick windup, the ball follows the original ray, never a different teammate. Actual possession still requires an existing physical boot contact and actual defending players can intercept.
+- Actual correction level/bound appear only in an assisted physical pass diagnostic. Baseline diagnostics stay unchanged.
+
+## Godot 4.8 actual physics and input verification (129/129 each at fixed render 60 and 120, physics unchanged)
+
+- In a same-input fixture, legacy chose the nearer teammate at 8° off the ray, while both opt-in modes chose the similar-range aligned real receiver and launched the ball at 0°. Strong input, high charge and SERT PAS outputs were exactly identical to legacy.
+- A real teammate 17° off the ray stays on legacy at Az; Normal uses its 22° bound. No candidate outside the manual cone is fabricated for any setting.
+- Actual touch capture with four camera yaws (0°,90°,180°,~24°) × PAS/ARA PAS gives a physical ~7° launch to the requested runner, respecting each bound. Camera and joystick changes after touch capture do not rotate buffered intent; changing the preference during cooldown does not change the already queued action. A runner crossing the captured 12° bound during windup leaves the original free ray, despite another teammate now in that ray.
+- Two real moving runner contacts had ball/boot gaps .893m (Az PAS) and .934m (Normal ARA PAS); both actually received, with no ball relocation.
+- Actual weak-player pressure fixture: legacy selected teammate 3, predicted lane risk .2435; Normal selected nearby-in-range teammate 4, whose actual skill-dependent forecast risk was .0634. Both real balls were received in this fixture; this is a safer-lane recommendation, not a guaranteed interception-prevention claim. A separate blocked-lane fixture was intercepted by the actual defender's boot even with Normal selected.
+- Locked tuning hash unchanged. Previous TUNING_LOCK 33/33, PASS_DIRECTION_0141 135/135, DRIVEN_PASS 113/113, PLAYER_SKILL_EFFECTS_019 221/221, LIVE_GROUND_PASS 176/176 at both 60/120, complete PASS_INTERCEPT 240/240 with moving gap max .00701m / timing error max .00842s. These are engine tests, not physical-device FPS or gameplay certification.
+
+No APK built for this package.

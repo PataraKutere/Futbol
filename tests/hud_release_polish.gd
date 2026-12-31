@@ -28,9 +28,12 @@ func run()->void:
 	var guide:Button=entry.find_child("ControlGuide",true,false)
 	var help:Label=entry.find_child("ControlGuideText",true,false)
 	check(scroller!=null and scroller.horizontal_scroll_mode==ScrollContainer.SCROLL_MODE_DISABLED,"main menu uses vertical scroll without horizontal drift")
-	check(not help.visible and guide.custom_minimum_size.y>=48,"optional guide does not consume initial menu space")
+	check(not help.visible and not guide.is_visible_in_tree() and guide.custom_minimum_size.y>=48,"optional guide does not consume initial menu space")
+	entry.open_settings()
+	await process_frame
+	await process_frame
 	guide.pressed.emit()
-	check(help.visible and help.text.contains("kayarak") and help.text.contains("ayakta") and help.text.contains("basılı tut"),"real guide clarifies contextual controls")
+	check(help.is_visible_in_tree() and help.text.contains("kayarak") and help.text.contains("ayakta") and help.text.contains("basılı tut"),"real guide clarifies contextual controls")
 	guide.pressed.emit()
 	check(not help.visible,"guide collapses")
 	var menu_bg:ColorRect=entry.get_child(0)
@@ -38,21 +41,30 @@ func run()->void:
 	await process_frame
 	await process_frame
 	var lab:Button=entry.find_child("FirstTouchLab",true,false)
-	var actual_list:VBoxContainer=lab.get_parent().get_parent()
-	check(scroller.get_global_rect().encloses(actual_list.get_global_rect()),"collapsed guide and all original menu controls fit standard 20:9 safe viewport")
+	var actual_list:VBoxContainer=entry.list
+	entry.close_settings()
+	await process_frame
+	await process_frame
+	check(scroller.get_global_rect().encloses(actual_list.get_global_rect()) and not lab.is_visible_in_tree(),"focused selector with guide/lab hidden fits standard 20:9 safe viewport")
 	menu_bg.size=Vector2(1280,500)
 	await process_frame
 	await process_frame
 	check(scroller.get_global_rect().encloses(actual_list.get_global_rect()),"compact menu also fits shorter 1280x500 viewport")
+	entry.open_settings()
+	await process_frame
+	await process_frame
+	var modal_scroll:ScrollContainer=entry.find_child("SettingsModalScroll",true,false)
+	modal_scroll.ensure_control_visible(guide)
+	await process_frame
 	guide.pressed.emit()
 	await process_frame
 	await process_frame
-	scroller.ensure_control_visible(help)
+	modal_scroll.ensure_control_visible(help)
 	await process_frame
-	check(scroller.get_v_scroll_bar().max_value>scroller.get_v_scroll_bar().page and scroller.scroll_vertical>0,"expanded optional help scrolls when viewport is short")
-	scroller.scroll_vertical+=2
+	check(modal_scroll.get_v_scroll_bar().max_value>modal_scroll.get_v_scroll_bar().page and modal_scroll.scroll_vertical>0,"expanded optional help scrolls when viewport is short")
+	modal_scroll.scroll_vertical+=2
 	await process_frame
-	check(scroller.get_global_rect().encloses(help.get_global_rect()),"expanded guide entirely visible after scroll")
+	check(modal_scroll.get_global_rect().encloses(help.get_global_rect()),"expanded guide entirely visible after scroll")
 	guide.pressed.emit()
 	menu_bg.size=Vector2(900,460)
 	await process_frame

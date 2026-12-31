@@ -72,6 +72,16 @@ var dribble_weight:=0.0
 var pelvis_bob:=0.0
 var anim_bridge:=AnimBridge.new()
 var locomotion:=Locomotion.new()
+# Direction changes are physical velocity phases, not animation locks.
+# Ordinary driving retains its original acceleration and speed envelope.
+enum TurnPhase {FREE,BRAKE,PLANT,DEPART}
+var turn_phase:int=TurnPhase.FREE
+var turn_elapsed:=0.0
+var turn_entry_speed:=0.0
+var turn_intent:=Vector3.ZERO
+var turn_severity:=0.0
+var turn_brake_time:=0.0
+var turn_plant_time:=0.0
 var upper_balance:=Vector3.ZERO
 var torso_bone:=-1
 var head_bone:=-1
@@ -755,6 +765,7 @@ func cancel_celebration()->void:
 	celebration_elapsed=0.0
 
 func clear_tackle() -> void:
+	clear_directional_turn()
 	locomotion.clear_pivot()
 	clear_contact_support()
 	clear_receive_visual()
@@ -1452,6 +1463,13 @@ func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> vo
 	var actual_heading:=planar.normalized() if planar.length()>0.08 else facing
 	var local_heading:=Vector2(actual_heading.dot(facing),actual_heading.dot(facing.cross(Vector3.UP)))
 	locomotion.update(delta,visual_pace,local_heading,clampf(-turn_lean/0.18,-1,1),rig.scale.z,actual_heading)
+	var ordinary_pose:=not is_keeper and anim_bridge.active==AnimBridge.Action.LOCOMOTION and slide_phase()==SlidePhase.NONE and header_time<=0.0 and prepare_time<=0.0 and charge_pose<=0.02 and shield_weight<=0.01
+	# Render stance communicates physical acceleration, never creates speed.
+	var departure:=locomotion.departure_load if ordinary_pose else 0.0
+	var planted_turn:=0.0
+	if ordinary_pose and turn_phase==TurnPhase.PLANT and visual_pace>0.35:
+		planted_turn=smoothstep(0.35,2.5,visual_pace)*turn_severity
+
 	var run_blend:=locomotion.run_blend
 	var motion:=locomotion.activity
 	var brake:=locomotion.brake
@@ -1462,7 +1480,7 @@ func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> vo
 	# Shoulders lean/counter-turn independently; stance legs compensate in sync_skin.
 	var reach_down:=sqrt(maxf(0.01,pow(THIGH+SHIN-0.014,2)-pow(locomotion.half_stride,2)))
 	var drop:=maxf(HIP_Y-0.055-reach_down,lerpf(0.022,0.065,run_blend)*motion)+0.010*motion
-	var bob_target:=(-drop+0.010*absf(sin(locomotion.phase*TAU))*motion-0.042*brake-0.042*pivot)*rig.scale.y
+	var bob_target:=(-drop+0.010*absf(sin(locomotion.phase*TAU))*motion-0.042*brake-0.042*pivot-0.022*planted_turn-0.012*departure)*rig.scale.y
 	pelvis_bob=lerpf(pelvis_bob,bob_target,Locomotion.response(delta))
 	rig.position.y=pelvis_bob
 	if not is_keeper:
@@ -1471,7 +1489,7 @@ func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> vo
 	var upper_target:=Vector3(-lerpf(0.025,0.17,run_blend)*motion+0.18*brake,0.15*gait_turn-0.10*sin(locomotion.phase*TAU)*motion,-0.20*gait_turn+0.025*sin(locomotion.phase*TAU)*motion)
 	upper_target.x+=-0.045*locomotion.load_transfer.x
 	upper_target.z+=-0.06*locomotion.load_transfer.y
-	upper_target.x+=0.12*pivot
+	upper_target.x+=0.12*pivot+0.05*planted_turn-0.075*departure
 	upper_target.y+=0.22*pivot*pivot_side
 	upper_target.z-=0.18*pivot*pivot_side
 	if is_keeper: upper_target=Vector3.ZERO
@@ -1486,13 +1504,13 @@ func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> vo
 		var tap:=dribble_weight*gait*pow(maxf(0,cos(physical_f*TAU)),4.0)
 		var travel:=foot.x*locomotion.half_stride*motion
 		var forward:=travel*locomotion.direction.x+0.075*tap
-		forward+=0.065*brake*maxf(foot.x,0.0)
+		forward+=(0.065*brake+0.045*planted_turn)*maxf(foot.x,0.0)
 		var lateral:=clampf(travel*locomotion.direction.y,-0.29,0.29)+0.035*gait_turn*motion
 		# Only the swinging foot takes the wider, slightly higher recovery
 		# step; the world-anchored stance foot remains ground-controlled.
 		var outside:=0.5+0.5*float(2*j-1)*pivot_side
 		lateral+=pivot*foot.y*pivot_side*(0.035+0.085*outside)
-		swing+=0.060*pivot*foot.y*(0.45+0.55*outside)
+		swing+=0.060*pivot*foot.y*(0.45+0.55*outside)+0.025*departure*foot.y
 		pose_leg(j,forward,swing+0.032*tap,lateral)
 		ankles[j].rotation.y=(1-2*j)*tap*0.32+0.10*gait_turn*foot.y
 		arms[j].rotation.x=-foot.x*lerpf(0.25,0.92,run_blend)*motion*locomotion.direction.x
@@ -1725,6 +1743,67 @@ var duel_pre_velocity:=Vector3.ZERO
 var duel_motion_frame:=-1
 var duel_body_contacts:Array[Dictionary]=[]
 
+func clear_directional_turn()->void:
+	turn_phase=TurnPhase.FREE
+	turn_elapsed=0.0
+	turn_entry_speed=0.0
+	turn_intent=Vector3.ZERO
+	turn_severity=0.0
+	turn_brake_time=0.0
+	turn_plant_time=0.0
+
+func can_plant_turn()->bool:
+	return not is_keeper and slide_time<=0.0 and slide_recovery<=0.0 and header_time<=0.0 and wall_time<=0.0 and shield_axis==Vector3.ZERO and charge_pose<=0.02 and prepare_time<=0.0 and anim_bridge.active==AnimBridge.Action.LOCOMOTION
+
+func directional_target(desired:Vector3,horizontal:Vector3,delta:float)->Vector3:
+	var magnitude:=desired.length()
+	var pace:=horizontal.length()
+	# Ignore small analog corrections and attempted motion blocked by a
+	# boundary or collider; instant response from standing is unchanged.
+	if not can_plant_turn() or magnitude<1.25 or delta<=0.0:
+		if turn_phase!=TurnPhase.FREE: clear_directional_turn()
+		return desired
+	var intent:=desired/magnitude
+	var motion_heading:=horizontal/pace if pace>0.05 else Vector3.ZERO
+	var alignment:=motion_heading.dot(intent)
+	if turn_phase==TurnPhase.FREE:
+		var threshold:=5.25*skill("speed")
+		if pace<threshold or locomotion.last_speed<threshold*0.92 or magnitude<threshold*0.77 or alignment>0.22:
+			return desired
+		turn_phase=TurnPhase.BRAKE
+		turn_elapsed=0.0
+		turn_entry_speed=pace
+		turn_intent=intent
+		turn_severity=clampf((acos(clampf(alignment,-1.0,1.0))-deg_to_rad(75.0))/deg_to_rad(105.0),0.0,1.0)
+		turn_brake_time=lerpf(0.10,0.16,turn_severity)
+		turn_plant_time=lerpf(0.06,0.085,turn_severity)
+	else:
+		# A new joystick destination remains live. Releasing/returning to
+		# the direction of travel aborts the old plant immediately.
+		if intent.dot(turn_intent)<0.70 and alignment>0.55:
+			clear_directional_turn()
+			return desired
+		turn_intent=intent
+	turn_elapsed+=delta
+	if turn_phase==TurnPhase.BRAKE:
+		if turn_elapsed+0.00001>=turn_brake_time:
+			turn_phase=TurnPhase.PLANT
+			turn_elapsed=maxf(0.0,turn_elapsed-turn_brake_time)
+	elif turn_phase==TurnPhase.PLANT:
+		if turn_elapsed+0.00001>=turn_plant_time:
+			turn_phase=TurnPhase.DEPART
+			turn_elapsed=maxf(0.0,turn_elapsed-turn_plant_time)
+			return desired
+	elif turn_phase==TurnPhase.DEPART:
+		if turn_elapsed>=0.24 or (pace>1.0 and alignment>0.90):
+			clear_directional_turn()
+		return desired
+	# Limit the target speed only during the loaded turn. CharacterBody
+	# remains responsible for collisions and move_and_slide; no teleport,
+	# root motion, forced stop, or extra speed/acceleration bonus.
+	var plant_speed:=minf(magnitude,turn_entry_speed*lerpf(0.55,0.25,turn_severity))
+	return intent*plant_speed
+
 func drive(direction: Vector3, sprint: bool, delta: float) -> void:
 	if discipline_dismissed: return
 	header_lock=maxf(0.0,header_lock-delta)
@@ -1753,6 +1832,7 @@ func drive(direction: Vector3, sprint: bool, delta: float) -> void:
 		stamina = minf(1.0, stamina+delta*0.035*skill("stamina")*stamina_clock_scale)
 	var target := d*speed
 	var horizontal := Vector3(velocity.x,0,velocity.z)
+	target=directional_target(target,horizontal,delta)
 	var accel := (14.0 if d.length()>0.12 else 20.0)*skill("physical")*sqrt(skill("speed"))
 	if horizontal.length()>1.0 and d.dot(horizontal.normalized()) < 0.15:
 		accel = 19.0
@@ -1779,6 +1859,16 @@ func drive(direction: Vector3, sprint: bool, delta: float) -> void:
 	position.x = clampf(position.x,-34.5,34.5)
 	position.z = clampf(position.z,-53,53)
 	var look:=shield_axis if shield_axis!=Vector3.ZERO else d
+	# During a loaded cut the hips track the achieved ground movement
+	# instead of yawing into the requested direction while skating sideways.
+	# The plant releases as momentum falls; departure is still responsive.
+	var actual_motion:=(position-movement_start)/maxf(delta,0.0001)
+	if turn_phase!=TurnPhase.FREE and shield_axis==Vector3.ZERO:
+		var achieved:=Vector3(actual_motion.x,0,actual_motion.z)
+		var facing_gate:=lerpf(2.9,2.35,turn_severity)
+		if achieved.length()>facing_gate:
+			var travel:=achieved.normalized()
+			if travel.dot(d.normalized())<0.72: look=travel
 	if look.length() > 0.12:
 		var angle := atan2(-look.x,-look.z)
 		var turn:float=wrapf(angle-rig.rotation.y,-PI,PI)
@@ -1789,7 +1879,7 @@ func drive(direction: Vector3, sprint: bool, delta: float) -> void:
 		turn_lean=move_toward(turn_lean,0,delta*0.8)
 	# Keep gameplay foot-contact timing tied to the legacy velocity;
 	# visual gait instead follows achieved travel after collisions/clamps.
-	animate(delta,Vector2(velocity.x,velocity.z).length(),(position-movement_start)/maxf(delta,0.0001))
+	animate(delta,Vector2(velocity.x,velocity.z).length(),actual_motion)
 
 func official() -> void:
 	if is_instance_valid(athlete_mesh):

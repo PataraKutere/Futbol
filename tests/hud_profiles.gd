@@ -40,8 +40,11 @@ func run()->void:
 	var main=load("res://entry.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
+	main.open_settings()
+	await process_frame
+	await process_frame
 	var select:OptionButton=main.find_child("FeelPreset",true,false)
-	check(select!=null and select.item_count==3,"actual main menu three choices")
+	check(select!=null and select.is_visible_in_tree() and select.item_count==3,"actual main menu three choices")
 	select.select(2)
 	select.item_selected.emit(2)
 	check(Preferences.get_preset()=="Sert","menu preset choice persists")

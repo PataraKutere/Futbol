@@ -10,6 +10,11 @@ var run_blend:=0.0
 var brake:=0.0
 var turn:=0.0
 var last_speed:=0.0
+# Achieved pace and acceleration drive take-off body language; neither
+# changes the physical sprint maximum or the legacy contact clock.
+var departure_load:=0.0
+enum Pace {IDLE,WALK,JOG,STRIDE,BURST}
+var pace_mode:int=Pace.IDLE
 var direction:=Vector2(1,0) # forward, right
 # Inertial load in local forward/lateral axes. Derived from actual measured
 # displacement, never from joystick intent; collision/stopping is visible.
@@ -63,8 +68,12 @@ func update(dt:float,speed:float,local_direction:Vector2,turn_signal:float,body_
 	pivot_load=lerpf(pivot_load,pivot_target,response(dt,PIVOT_RESPONSE))
 	if pivot_load<0.006: pivot_side=0.0
 	previous_world_heading=world_heading.normalized() if pace>0.55 and world_heading.length_squared()>0.5 else Vector3.ZERO
-	var slowing:=clampf((last_speed-pace)/maxf(dt,0.0001)/18.0,0,1) if dt>0 else 0.0
+	var pace_accel:=(pace-last_speed)/maxf(dt,0.0001) if dt>0.0 else 0.0
+	var slowing:=clampf(-pace_accel/18.0,0,1)
 	brake=lerpf(brake,slowing,a)
+	var departure_target:=smoothstep(1.1,12.0,pace_accel)*smoothstep(0.20,2.5,pace)
+	departure_load=lerpf(departure_load,departure_target,response(dt,0.12))
+	pace_mode=Pace.IDLE if pace<0.10 else (Pace.WALK if pace<1.9 else (Pace.JOG if pace<3.8 else (Pace.BURST if pace>=5.6 or departure_load>0.48 else Pace.STRIDE)))
 	last_speed=pace
 	if local_direction.length_squared()>0.02:
 		direction=direction.lerp(local_direction.normalized(),a)
@@ -75,6 +84,7 @@ func clear_pivot()->void:
 	previous_world_heading=Vector3.ZERO
 	pivot_load=0.0
 	pivot_side=0.0
+	departure_load=0.0
 
 func foot(index:int)->Vector2:
 	# X = signed stance/swing position in [-1,1], Y = foot swing fraction.

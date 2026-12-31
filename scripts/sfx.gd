@@ -24,6 +24,8 @@ var step_gap:=0.0
 var step_active:=false
 var step_previous:=Vector3.ZERO
 var step_has_previous:=false
+var step_previous_phase:=-1.0
+var stride_contact_count:=0
 var step_base_gain:=FOOTSTEP_VOLUME
 var remote_voices:Array[AudioStreamPlayer3D]=[]
 var remote_states:Array[Dictionary]=[]
@@ -138,15 +140,16 @@ func render_grass_step(variant:int) -> AudioStreamWAV:
 
 # One local controlled athlete's actual planar displacement after movement. Teleports,
 # idle, sliding and visually airborne headers must not be mistaken for step contacts.
-func footsteps(world_position:Vector3,grounded:bool,dt:float) -> void:
+func footsteps(world_position:Vector3,grounded:bool,dt:float,gait_phase:float=-1.0) -> bool:
 	if stoppage or not is_instance_valid(step_voice) or dt<=0.0:
-		return
+		return false
 	step_stale=0.0
 	step_gap+=dt
 	if not step_has_previous:
 		step_previous=world_position
 		step_has_previous=true
-		return
+		step_previous_phase=gait_phase
+		return false
 	var offset:=world_position-step_previous
 	step_previous=world_position
 	offset.y=0.0
@@ -155,14 +158,19 @@ func footsteps(world_position:Vector3,grounded:bool,dt:float) -> void:
 	if not grounded or pace<0.35 or travelled>maxf(1.4,dt*12.0):
 		# A restart or frame without meaningful travel must silence the local voice.
 		stop_footsteps(false)
-		return
+		return false
 	step_active=true
+	var planted:=false
+	if gait_phase>=0.0 and step_previous_phase>=0.0:
+		planted=phase_contact(step_previous_phase,gait_phase)
+	step_previous_phase=gait_phase
 	# Each threshold is one foot contact, not a timer tied to walking animation.
 	# Walking step length ~0.50 m, faster running/sprinting up to 1.22 m.
 	var stride:=lerpf(0.50,1.22,smoothstep(1.0,8.0,pace))
 	step_distance=minf(step_distance+travelled,stride*1.5)
-	if step_distance>=stride and step_gap>=0.125:
-		step_distance-=stride
+	if (planted and step_distance>=0.10 if gait_phase>=0.0 else step_distance>=stride) and step_gap>=0.125:
+		step_distance=0.0 if gait_phase>=0.0 else step_distance-stride
+		if gait_phase>=0.0: stride_contact_count+=1
 		step_gap=0.0
 		var variant:=step_rng.randi_range(0,FOOTSTEP_COUNT-2)
 		if variant>=last_step_variant and last_step_variant>=0:
@@ -175,6 +183,8 @@ func footsteps(world_position:Vector3,grounded:bool,dt:float) -> void:
 		step_voice.volume_db=step_base_gain+duck_now
 		if AudioServer.get_driver_name()!="Dummy":
 			step_voice.play()
+		return true
+	return false
 
 func stop_footsteps(reset_position:bool=true) -> void:
 	if is_instance_valid(step_voice):
@@ -183,62 +193,77 @@ func stop_footsteps(reset_position:bool=true) -> void:
 	step_distance=0.0
 	step_gap=0.0
 	step_stale=0.0
+	step_previous_phase=-1.0
 	if reset_position:
 		step_has_previous=false
 		stop_nearby_footsteps()
 
-# Budget is fixed at two nearby field players plus one local athlete, irrespective
-# of team size. Retain a slot for an athlete who is still selected to avoid re-triggering.
+# Budget is fixed at two nearby field players plus one local athlete.
+# Select only the two winners in roster order -- no candidate dictionaries,
+# sorted list or temporary arrays on every fixed physics step. Keep the old
+# exact Vector3.length comparison and strict ties (first roster member wins).
+var remote_pick_a:Node3D
+var remote_pick_b:Node3D
+var remote_distance_a:=INF
+var remote_distance_b:=INF
+
+func select_nearby(players:Array,controlled:Node3D)->void:
+	remote_pick_a=null
+	remote_pick_b=null
+	remote_distance_a=INF
+	remote_distance_b=INF
+	if not is_instance_valid(controlled): return
+	var listener:=controlled.global_position
+	for p in players:
+		if not is_instance_valid(p) or p==controlled: continue
+		var offset:Vector3=p.global_position-listener
+		offset.y=0.0
+		var distance:=offset.length()
+		if distance>REMOTE_RANGE: continue
+		if distance<remote_distance_a:
+			remote_pick_b=remote_pick_a
+			remote_distance_b=remote_distance_a
+			remote_pick_a=p
+			remote_distance_a=distance
+		elif distance<remote_distance_b:
+			remote_pick_b=p
+			remote_distance_b=distance
+
 func nearby_footsteps(players:Array,controlled:Node3D,dt:float) -> void:
 	if stoppage or not is_instance_valid(controlled) or dt<=0.0 or remote_voices.is_empty():
 		return
 	remote_stale=0.0
-	var nearest:Array=[]
-	for p in players:
-		if not is_instance_valid(p) or p==controlled:
-			continue
-		var offset:Vector3=p.global_position-controlled.global_position
-		offset.y=0.0
-		var distance:=offset.length()
-		if distance>REMOTE_RANGE:
-			continue
-		var candidate:Dictionary={"player":p,"distance":distance}
-		var index:=nearest.size()
-		for j in nearest.size():
-			if distance<float(nearest[j].distance):
-				index=j
-				break
-		if index<REMOTE_COUNT:
-			nearest.insert(index,candidate)
-			if nearest.size()>REMOTE_COUNT:
-				nearest.pop_back()
-	# Clear departing slots before assigning newly selected athletes.
+	select_nearby(players,controlled)
+	var first_id:=remote_pick_a.get_instance_id() if is_instance_valid(remote_pick_a) else 0
+	var second_id:=remote_pick_b.get_instance_id() if is_instance_valid(remote_pick_b) else 0
+	# Release departing slots before assigning new athletes. Retain the
+	# playing slot and its phase/variation for any athlete still selected.
 	for i in REMOTE_COUNT:
-		var keep:=false
-		for entry in nearest:
-			if int(remote_states[i].get("id",0))==entry.player.get_instance_id():
-				keep=true
-		if not keep:
-			clear_remote(i)
-	for entry in nearest:
-		var p:Node3D=entry.player
-		var instance_id:=p.get_instance_id()
-		var index:=-1
+		var id:=int(remote_states[i].get("id",0))
+		if id==0 or (id!=first_id and id!=second_id): clear_remote(i)
+	# Same distance-ordered update as the old sorted list, including the
+	# order of RNG reads for foot-contact variant and pitch.
+	if first_id!=0: bind_nearby(remote_pick_a,remote_distance_a,dt)
+	if second_id!=0: bind_nearby(remote_pick_b,remote_distance_b,dt)
+
+func bind_nearby(p:Node3D,distance:float,dt:float)->void:
+	var instance_id:=p.get_instance_id()
+	var index:=-1
+	for i in REMOTE_COUNT:
+		if int(remote_states[i].get("id",0))==instance_id:
+			index=i
+			break
+	if index<0:
 		for i in REMOTE_COUNT:
-			if int(remote_states[i].get("id",0))==instance_id:
+			if remote_states[i].is_empty():
 				index=i
 				break
-		if index<0:
-			for i in REMOTE_COUNT:
-				if remote_states[i].is_empty():
-					index=i
-					break
-			if index<0:
-				continue
-			remote_states[index]={"id":instance_id,"previous":p.global_position,"distance":0.0,"gap":0.0,"last":-1,"gain":-60.0,"variation":0.0}
-			remote_voices[index].global_position=p.global_position
-			continue
-		update_remote(index,p,float(entry.distance),dt)
+		if index<0: return
+		var at:=p.global_position
+		remote_states[index]={"id":instance_id,"previous":at,"distance":0.0,"gap":0.0,"last":-1,"gain":-60.0,"variation":0.0,"phase":float(p.locomotion.phase)}
+		remote_voices[index].global_position=at
+		return
+	update_remote(index,p,distance,dt)
 
 func update_remote(index:int,p:Node3D,distance:float,dt:float) -> void:
 	var state:Dictionary=remote_states[index]
@@ -254,12 +279,16 @@ func update_remote(index:int,p:Node3D,distance:float,dt:float) -> void:
 		voice.stop()
 		state.distance=0.0
 		state.gap=0.0
+		state.phase=float(p.locomotion.phase)
 		return
+	var gait_phase:float=p.locomotion.phase
+	var planted:=phase_contact(float(state.get("phase",gait_phase)),gait_phase)
+	state.phase=gait_phase
 	state.gap=float(state.gap)+dt
 	var stride:=lerpf(0.50,1.22,smoothstep(1.0,8.0,pace))
 	state.distance=minf(float(state.distance)+travelled,stride*1.5)
-	if float(state.distance)>=stride and float(state.gap)>=0.125:
-		state.distance=float(state.distance)-stride
+	if planted and float(state.distance)>=0.10 and float(state.gap)>=0.125:
+		state.distance=0.0
 		state.gap=0.0
 		var variant:=step_rng.randi_range(0,FOOTSTEP_COUNT-2)
 		if variant>=int(state.last) and int(state.last)>=0:
@@ -278,15 +307,30 @@ func update_remote(index:int,p:Node3D,distance:float,dt:float) -> void:
 		state.gain=lerpf(float(state.gain),remote_gain(distance)+float(state.variation),minf(1.0,dt*8.0))
 		voice.volume_db=float(state.gain)+duck_now
 
+# One full visual gait cycle contains two stance starts. Reject phase jumps
+# after teleports/restarts; the displacement filter still applies upstream.
+static func phase_contact(previous:float,current:float)->bool:
+	if previous<0.0 or current<0.0: return false
+	var advance:=fposmod(current-previous,1.0)
+	if advance<=0.00001 or advance>0.25: return false
+	return floori(previous*2.0)!=floori((previous+advance)*2.0)
+
 func remote_gain(distance:float) -> float:
 	return lerpf(-28.0,-48.0,smoothstep(0.0,REMOTE_RANGE,distance))
 
 func clear_remote(index:int) -> void:
-	if is_instance_valid(remote_voices[index]):
-		remote_voices[index].stop()
+	var voice:=remote_voices[index]
+	# Already idle/released slots need neither another stop command nor a
+	# newly allocated empty dictionary on every tick (especially stoppages).
+	if remote_states[index].is_empty() and (not is_instance_valid(voice) or not voice.playing): return
+	if is_instance_valid(voice): voice.stop()
 	remote_states[index]={}
 
 func stop_nearby_footsteps() -> void:
+	remote_pick_a=null
+	remote_pick_b=null
+	remote_distance_a=INF
+	remote_distance_b=INF
 	for i in remote_voices.size():
 		clear_remote(i)
 	remote_stale=0.0
@@ -360,6 +404,7 @@ func render_sound(key:String) -> AudioStreamWAV:
 	var clip:=AudioStreamWAV.new()
 	clip.format=AudioStreamWAV.FORMAT_16_BITS
 	clip.mix_rate=RATE
+	clip.loop_mode=AudioStreamWAV.LOOP_DISABLED
 	clip.data=data
 	return clip
 
@@ -385,8 +430,15 @@ func play(key:String) -> bool:
 
 # Genuine shots near the attacking goal can produce a crowd gasp. An ordinary
 # long-range strike or pass gets only its contact cue; priority events win.
-func ball_contact(kind:String,origin:Vector3,team:int)->void:
+func ball_contact(kind:String,origin:Vector3,team:int,impact_speed:float=-1.0)->void:
 	if not play(kind): return
+	if impact_speed>=0.0:
+		# A true ball impulse, not a charged UI button. Bounded gain and lower
+		# pitch give harder strikes weight without stacking another voice.
+		var weight:=smoothstep(12.0,29.0,impact_speed)
+		base_gains[kind]=lerpf(-12.0,-8.0,weight)
+		voices[kind].volume_db=float(base_gains[kind])+duck_now
+		voices[kind].pitch_scale=lerpf(1.05,0.93,weight)
 	var goal_z:float=-52.5 if team==0 else 52.5
 	if kind=="shot" and absf(origin.z-goal_z)<24.0 and absf(origin.x)<25.0 and duck_hold<=0.0:
 		play("gasp")

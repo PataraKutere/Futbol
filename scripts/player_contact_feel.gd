@@ -71,3 +71,30 @@ static func shoulder_response(actor_offset:Vector3,collision_normal:Vector3,acto
 	# longitudinal momentum; the ball continues through normal physics.
 	var outgoing:=(flat(incoming)-side*nudge).limit_length(8.5)
 	return {"velocity":outgoing,"force":force,"closing":closing}
+
+# The chest/thigh contact is a free-ball absorption, not a catch. Preserve
+# the old easy neutral technique; pace, glancing body contact and opponent
+# pressure leave a greater share of relative momentum in difficult cases.
+# Manual intent can redirect only part of that retained momentum.
+static func aerial_receive(incoming:Vector3,player_velocity:Vector3,facing:Vector3,offset:Vector3,manual:Vector3,skill:float,stamina:float,pressure_gap:float,chest:bool)->Dictionary:
+	var relative:=flat(incoming-player_velocity)
+	var speed:=relative.length()
+	var front:=flat(facing).normalized()
+	var approaching:=maxf(0.0,-relative.normalized().dot(front))
+	var pace:=smoothstep(7.0,22.0,speed)
+	var glancing:=1.0-approaching
+	var edge:=smoothstep(0.32,0.53,flat(offset).length())
+	var pressure:=1.0-smoothstep(0.80,2.25,pressure_gap)
+	var mastery:=clampf((skill-0.65)/0.70,0.0,1.0)
+	var fatigue:=1.0-clampf(stamina,0.0,1.0)
+	var demand:=clampf(pace*0.52+glancing*0.20+edge*0.12+pressure*0.16+fatigue*pace*0.10,0.0,1.0)
+	var retain:=clampf((0.13 if chest else 0.20)+demand*lerpf(0.36,0.10,mastery),0.10,0.54)
+	var residual:=relative*retain
+	var heading:=flat(manual).normalized()
+	if manual.length()>0.22 and speed>0.5:
+		var direction_quality:=lerpf(0.28,0.62,mastery)*(1.0-0.50*demand)
+		# A backwards/stationary touch cannot conjure more momentum than
+		# was retained by the actual contact. Strong input only sets aim.
+		residual=residual.lerp(heading*residual.length(),direction_quality)
+	var down:float=clampf((1.5 if chest else 1.0)+maxf(0.0,-incoming.y-2.0)*demand*0.18,1.0,3.2)
+	return {"velocity":flat(player_velocity)+residual+Vector3.DOWN*down,"quality":clampf(0.85-demand*lerpf(0.24,0.07,mastery),0.58,0.85)}

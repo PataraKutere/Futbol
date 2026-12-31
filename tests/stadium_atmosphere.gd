@@ -101,8 +101,11 @@ func run() -> void:
 	var profile_before:=FileAccess.get_sha256(Profile.save_path)
 	change_scene_to_file("res://entry.tscn")
 	check(await wait_scene("res://entry.tscn"),"actual entry menu")
+	current_scene.open_settings()
+	await process_frame
+	await process_frame
 	var choice:=current_scene.find_child("MatchAtmosphere",true,false) as OptionButton
-	check(choice!=null and choice.item_count==3 and choice.get_item_text(0)=="Gündüz","three Turkish atmosphere choices")
+	check(choice!=null and choice.is_visible_in_tree() and choice.item_count==3 and choice.get_item_text(0)=="Gündüz","three Turkish atmosphere choices")
 	if choice==null:
 		finish()
 		return

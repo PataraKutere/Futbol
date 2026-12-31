@@ -11,7 +11,6 @@ on:
         default: false
 permissions:
   contents: write
-  actions: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -20,15 +19,6 @@ jobs:
       GODOT_VERSION: 4.8
       TEST_KEYSTORE_B64: ${{ secrets.FUTBOL_TEST_KEYSTORE_B64 }}
     steps:
-      - name: Cancel previously started APK run after owner paused exports
-        if: github.event_name == 'push' && github.event.before == '3a5054575ef83f67fcef1dd76ff4f4c0a739512e'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          status=$(gh api repos/${{ github.repository }}/actions/runs/52958591775 --jq .status)
-          if [ "$status" != completed ]; then
-            gh api --method POST repos/${{ github.repository }}/actions/runs/52958591775/cancel
-          fi
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
@@ -105,16 +95,24 @@ jobs:
           godot --headless --fixed-fps 120 --script res://tests/motion_polish_0180.gd
           godot --headless --fixed-fps 60 --script res://tests/keeper_ground_0145.gd
           godot --headless --fixed-fps 60 --script res://tests/keeper_rebound_0190.gd
+          godot --headless --fixed-fps 60 --script res://tests/arc_press_keeper_0200.gd
           godot --headless --fixed-fps 60 --script res://tests/tackle_contact_0190.gd
           godot --headless --fixed-fps 60 --script res://tests/ai_aerial_0145.gd
           godot --headless --fixed-fps 60 --script res://tests/ai_cross_request_0151.gd
           godot --headless --fixed-fps 60 --script res://tests/chase_control_0145.gd
           godot --headless --fixed-fps 60 --script res://tests/shot_cancel_hud_0151.gd
+          godot --headless --fixed-fps 60 --script res://tests/shot_assist_0200.gd
+          godot --headless --fixed-fps 120 --script res://tests/shot_assist_0200.gd
+          godot --headless --fixed-fps 60 --script res://tests/cross_assist_0200.gd
+          godot --headless --fixed-fps 120 --script res://tests/cross_assist_0200.gd
+          godot --headless --fixed-fps 60 --script res://tests/pass_assist_020.gd
+          godot --headless --fixed-fps 120 --script res://tests/pass_assist_020.gd
           godot --headless --fixed-fps 60 --script res://tests/control_layout_0153.gd
           godot --headless --fixed-fps 60 --script res://tests/ai_restart_0145.gd
           godot --headless --fixed-fps 60 --script res://tests/entry_cards_0146.gd
           godot --headless --fixed-fps 60 --script res://tests/entry_settings_modal.gd
           godot --headless --fixed-fps 60 --script res://tests/career_dashboard_0146.gd
+          godot --headless --fixed-fps 60 --script res://tests/career_dashboard_0200.gd
           godot --headless --fixed-fps 60 --script res://tests/career_depth_0149.gd
           godot --headless --fixed-fps 60 --script res://tests/career_selection_0153.gd
           godot --headless --fixed-fps 60 --script res://tests/career_season_journey_017.gd
@@ -128,6 +126,11 @@ jobs:
           godot --headless --fixed-fps 60 --script res://tests/weekly_training_modes.gd
           godot --headless --fixed-fps 60 --script res://tests/practice_dribble_017.gd
           godot --headless --fixed-fps 60 --script res://tests/device_match_probe.gd
+          timeout 120 godot --headless --fixed-fps 60 --script res://tests/mobile_frame_work_020.gd -- --cadence=60 2>&1 | tee /tmp/mobile-frame-work-60.log
+          timeout 120 godot --headless --fixed-fps 120 --script res://tests/mobile_frame_work_020.gd -- --cadence=120 2>&1 | tee /tmp/mobile-frame-work-120.log
+          grep -F 'MOBILE_FRAME_WORK_020 19/19' /tmp/mobile-frame-work-60.log
+          grep -F 'MOBILE_FRAME_WORK_020 19/19' /tmp/mobile-frame-work-120.log
+          diff -u <(grep '^MOBILE_FRAME_SIGNATURE ' /tmp/mobile-frame-work-60.log) <(grep '^MOBILE_FRAME_SIGNATURE ' /tmp/mobile-frame-work-120.log)
           godot --headless --fixed-fps 60 --script res://tests/central_shot_contact.gd
           godot --headless --fixed-fps 60 --script res://tests/stadium_atmosphere.gd
           godot --headless --fixed-fps 60 --script res://tests/stadium_detail.gd
@@ -172,16 +175,19 @@ jobs:
           done
           godot --headless --script res://tests/tuning_lock.gd
           godot --headless --fixed-fps 60 --script res://tests/audio_priority.gd
+          godot --headless --fixed-fps 60 --script res://tests/contact_feedback.gd
           godot --headless --fixed-fps 60 --script res://tests/hud_ergonomics.gd
           godot --headless --fixed-fps 60 --script res://tests/render_quality.gd
           godot --headless --fixed-fps 60 --script res://tests/graphics_preference.gd
           godot --headless --fixed-fps 60 --script res://tests/render_fps_preference.gd
+          godot --headless --script res://tests/assist_preferences.gd
           godot --headless --fixed-fps 60 --script res://tests/set_piece_runs.gd
           godot --headless --fixed-fps 60 --script res://tests/match_diagnostics.gd
           godot --headless --fixed-fps 60 --script res://tests/rule_realism_018.gd
           godot --headless --fixed-fps 60 --script res://tests/corner_adaptation_018.gd
           godot --headless --fixed-fps 60 --script res://tests/corner_direct_return_019.gd
           godot --headless --fixed-fps 60 --script res://tests/event_opportunities_019.gd
+          godot --headless --fixed-fps 60 --script res://tests/byline_carry_020.gd
           godot --headless --fixed-fps 60 --script res://tests/pass_balance.gd
           godot --headless --fixed-fps 60 --script res://tests/live_ground_pass.gd
           godot --headless --fixed-fps 120 --script res://tests/live_ground_pass.gd
@@ -193,9 +199,13 @@ jobs:
           godot --headless --fixed-fps 60 --script res://tests/pass_direction_0141.gd
           godot --headless --fixed-fps 60 --script res://tests/receive_space_01242.gd
           godot --headless --fixed-fps 60 --script res://tests/motion_inertia_0130.gd
+          godot --headless --fixed-fps 60 --script res://tests/directional_movement_0200.gd
+          godot --headless --fixed-fps 120 --script res://tests/directional_movement_0200.gd
           godot --headless --fixed-fps 60 --script res://tests/ball_visual_size.gd
           godot --headless --fixed-fps 60 --script res://tests/clearance_performance.gd
           godot --headless --fixed-fps 60 --script res://tests/first_touch.gd
+          godot --headless --fixed-fps 60 --script res://tests/first_touch_020.gd
+          godot --headless --fixed-fps 120 --script res://tests/first_touch_020.gd
           godot --headless --fixed-fps 60 --script res://tests/receive_variation_0150.gd
           godot --headless --fixed-fps 60 --script res://tests/first_touch_lab.gd
           godot --headless --fixed-fps 60 --script res://tests/keeper_balance.gd
@@ -230,6 +240,7 @@ jobs:
           godot --headless --fixed-fps 60 --script res://tests/embedded_crests_0148.gd
           godot --headless --fixed-fps 60 --script res://tests/resource_cleanup_0180.gd
           godot --headless --fixed-fps 60 --script res://tests/career_dashboard_0146.gd
+          godot --headless --fixed-fps 60 --script res://tests/career_dashboard_0200.gd
           godot --headless --fixed-fps 60 --script res://tests/career_depth_0149.gd
           godot --headless --fixed-fps 60 --script res://tests/career_selection_0153.gd
           godot --headless --fixed-fps 60 --script res://tests/entry_cards_0146.gd
@@ -298,6 +309,12 @@ jobs:
           timeout 120 xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1280x720 --script res://tests/stadium_venue_018.gd -- --render-proof 2>&1 | tee /tmp/edo-stadium-018.log
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error' /tmp/edo-stadium-018.log
           grep -F 'STADIUM_VENUE_018 108/108' /tmp/edo-stadium-018.log
+          timeout 120 xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1280x720 --script res://tests/contact_feedback.gd -- --render-proof 2>&1 | tee /tmp/edo-contact-feedback.log
+          ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error' /tmp/edo-contact-feedback.log
+          grep -F 'CONTACT_FEEDBACK 25/25' /tmp/edo-contact-feedback.log
+          timeout 120 xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1280x720 --script res://tests/career_dashboard_0200.gd -- --render-proof 2>&1 | tee /tmp/edo-career-dashboard.log
+          ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error' /tmp/edo-career-dashboard.log
+          grep -F 'CAREER_DASHBOARD_0200 38/38' /tmp/edo-career-dashboard.log
           timeout 180 xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1920x1080 --script res://tests/visual_capture_027_hud.gd 2>&1 | tee /tmp/futbol-vulkan-hud.log
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error|VULKAN_HUD (missing|actual fixture pass rejected|screenshot save failed)' /tmp/futbol-vulkan-hud.log
           timeout 100 xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1280x720 --script res://tests/render_work_0190.gd -- --render-proof 2>&1 | tee /tmp/edo-render-work-0190.log

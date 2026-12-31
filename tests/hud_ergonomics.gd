@@ -23,9 +23,12 @@ func run()->void:
 	root.add_child(entry)
 	await process_frame
 	var version:Label=entry.find_child("GameVersion",true,false)
+	entry.open_settings()
+	await process_frame
+	await process_frame
 	var slider:HSlider=entry.find_child("TouchButtonSize",true,false)
 	check(version!=null and version.text=="Sürüm "+str(ProjectSettings.get_setting("application/config/version","")),"main menu version matches actual project metadata")
-	check(slider!=null and slider.min_value==85 and slider.max_value==115,"main menu thumb slider bounds")
+	check(slider!=null and slider.is_visible_in_tree() and slider.min_value==85 and slider.max_value==115,"main menu thumb slider bounds")
 	slider.value=115
 	check(Preferences.get_percent()==115,"slider persists selection")
 	check(entry.find_child("TouchButtonPercent",true,false).text=="%115","slider label shows saved percent")

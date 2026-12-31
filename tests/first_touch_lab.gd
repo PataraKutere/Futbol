@@ -33,11 +33,15 @@ func run()->void:
 		push_error("Menu did not open")
 		quit(1)
 		return
+	current_scene.open_settings()
+	for i in range(3): await process_frame
 	var button:Button=current_scene.find_child("FirstTouchLab",true,false)
-	check(is_instance_valid(button) and button.text.contains("Deneysel / Kayıtsız"),"explicit standalone experimental mode in real menu")
+	check(is_instance_valid(button) and button.is_visible_in_tree() and button.text.contains("Deneysel / Kayıtsız"),"explicit standalone experimental mode in real menu")
 	if not is_instance_valid(button):
 		quit(1)
 		return
+	current_scene.settings_scroll.ensure_control_visible(button)
+	for i in range(3): await process_frame
 	button.pressed.emit()
 	if not await wait_scene("res://main.tscn"):
 		push_error("Lab match did not open")
