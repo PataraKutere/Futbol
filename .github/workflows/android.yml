@@ -278,7 +278,10 @@ jobs:
           cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_entry_settings/settings_1280x720.png" "$RUNNER_TEMP/settings_1280x720.png"
           timeout 120 xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1280x720 --script res://tests/visual_capture_athlete_templates.gd 2>&1 | tee /tmp/edo-vulkan-templates.log
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error' /tmp/edo-vulkan-templates.log
-          grep 'ATHLETE_TEMPLATE_VULKAN close-up' /tmp/edo-vulkan-templates.log
+          for view in 01_templates_close 02_templates_threequarter 03_templates_back_kit; do
+            grep -F "ATHLETE_TEMPLATE_VULKAN $view (1280, 720) luma_span=" /tmp/edo-vulkan-templates.log
+            test -s "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_athlete_templates/$view.png"
+          done
           cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_athlete_templates/01_templates_close.png" "$RUNNER_TEMP/01_templates_close.png"
           cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_athlete_templates/02_templates_threequarter.png" "$RUNNER_TEMP/02_templates_threequarter.png"
           cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_athlete_templates/03_templates_back_kit.png" "$RUNNER_TEMP/03_templates_back_kit.png"
