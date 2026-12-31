@@ -74,7 +74,9 @@ func run()->void:
 	check(Pref.get_assist("pass",PATH)==Pref.ASSIST_OFF and Pref.get_assist("cross",PATH)==Pref.ASSIST_OFF and Pref.get_assist("shot",PATH)==Pref.ASSIST_OFF,"missing assist preferences preserve fully manual play")
 	var actual_levels:=true
 	for choice in [pas,orta,sut]:
-		actual_levels=actual_levels and choice.item_count==3 and choice.get_item_id(0)==0 and choice.get_item_id(1)==1 and choice.get_item_id(2)==2 and choice.get_item_text(0)=="Kapalı" and choice.get_item_text(1)=="Az" and choice.get_item_text(2)=="Normal"
+		var expected:=4 if choice==sut else 3
+		actual_levels=actual_levels and choice.item_count==expected and choice.get_item_id(0)==0 and choice.get_item_id(1)==1 and choice.get_item_id(2)==2 and choice.get_item_text(0)=="Kapalı" and choice.get_item_text(1)=="Az" and choice.get_item_text(2)=="Normal"
+	actual_levels=actual_levels and sut.get_item_id(3)==3 and sut.get_item_text(3)=="Otomatik"
 	check(actual_levels,"actual independent PAS/ORTA/ŞUT options use exact help labels and IDs")
 	for extent in [Vector2i(1280,576),Vector2i(1280,720),Vector2i(900,460),Vector2i(700,400)]:
 		root.size=extent
@@ -124,6 +126,9 @@ func run()->void:
 			sut.select(1)
 			sut.item_selected.emit(1)
 			check(Pref.get_assist("pass",PATH)==1 and Pref.get_assist("cross",PATH)==2 and Pref.get_assist("shot",PATH)==1,"actual three controls persist independently")
+			sut.select(3)
+			sut.item_selected.emit(3)
+			check(Pref.get_assists(PATH)=={"pass":1,"cross":2,"shot":3},"explicit automatic shot mode accepted by actual settings control only")
 			sut.select(0)
 			sut.item_selected.emit(0)
 			check(Pref.get_assist("pass",PATH)==1 and Pref.get_assist("cross",PATH)==2 and Pref.get_assist("shot",PATH)==0 and Pref.get_camera_mode(PATH)==3,"turning shot help off preserves pass/cross and camera")

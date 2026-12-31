@@ -27,11 +27,11 @@ func legacy(heading:Vector3)->Vector3:
 	var assisted:=Vector3(clampf(x,-3.25,3.25)-m.ball.position.x,0,goal.z).normalized()
 	return raw.lerp(assisted,Tuning.SHOT_ASSIST_BLEND).normalized()
 
-func setup(level:int)->void:
+func setup(level:int,origin:Vector3=ORIGIN)->void:
 	Pref.set_assist("shot",level)
 	m.set_physics_process(false)
 	m.cancel_kick_windup()
-	m.reset_ball(ORIGIN)
+	m.reset_ball(origin)
 	m.restart=""
 	m.finished=false
 	m.ball.freeze=false
@@ -49,7 +49,7 @@ func setup(level:int)->void:
 		p.clear_tackle()
 		p.slide_time=0.0
 		p.slide_recovery=0.0
-	m.user.position=ORIGIN+Vector3(0,-0.10,0.58)
+	m.user.position=origin+Vector3(0,-0.10,0.58)
 	m.user.facing=Vector3.FORWARD
 	m.user.identity["shot"]=60
 	m.user.stamina=1.0
@@ -224,14 +224,16 @@ func run()->void:
 	# Actual rigid-body travel, not a forecast or a velocity-only assertion.
 	# Disable match logic as in setup(), but keep the pitch and physics live.
 	for distance in [5.0,10.0,20.0,30.0,40.0]:
-		setup(3)
 		var start:=Vector3(0,0.12,GOAL_Z+distance)
-		m.reset_ball(start)
-		m.user.position=start+Vector3(0,-0.10,0.58)
-		m.ball.freeze=false
+		setup(3,start)
 		await physics_frame
+		var attempts:int=m.match_shots[0]
+		var contacts:int=m.user.anim_bridge.contacts
 		m.queue_user_kick("ŞUT",Vector3.ZERO,0.85)
+		check(not m.pending_kick.is_empty() and m.carrier==m.user,"legal charged shot queued at "+str(distance)+"m")
 		live=await release_shot()
+		check(live.length()>0.98 and m.match_shots[0]==attempts+1 and m.user.anim_bridge.contacts==contacts+1 and m.carrier==null,"one physical shot and boot contact at "+str(distance)+"m")
+		print("SHOT_FLIGHT launch range=",distance," actual=",m.ball.linear_velocity)
 		var crossed:=false
 		var crossing:=Vector3.INF
 		var last:Vector3=m.ball.position
@@ -244,6 +246,33 @@ func run()->void:
 				break
 			last=now
 		check(crossed and absf(crossing.x)<3.66 and crossing.y<2.44,"physical goal-mouth crossing from "+str(distance)+"m: "+str(crossing))
+	# Full automation is directional guidance, not maximum power, guaranteed
+	# accuracy, immunity to pressure or a replacement for career attributes.
+	var launches:Dictionary={}
+	for scenario in ["tap","charged","weak_clean","weak_press"]:
+		var start:=Vector3(0,0.12,GOAL_Z+40.0)
+		setup(3,start)
+		var weak:bool=str(scenario).begins_with("weak")
+		m.user.identity["shot"]=35 if weak else 60
+		m.user.stamina=0.55 if scenario=="weak_press" else 1.0
+		if scenario=="weak_press":
+			m.players[13].position=m.user.position+Vector3(0.85,0,0.10)
+		await physics_frame
+		var attempts:int=m.match_shots[0]
+		var contacts:int=m.user.anim_bridge.contacts
+		m.queue_user_kick("ŞUT",Vector3.ZERO,0.20 if scenario=="tap" else 0.85)
+		check(not m.pending_kick.is_empty(),"automatic "+scenario+" valid physical windup")
+		var proposed:Vector3=m.pending_kick.shot_world_direction
+		live=await release_shot()
+		launches[scenario]={"speed":m.flat(m.ball.linear_velocity).length(),"loft":m.ball.linear_velocity.y,"heading":live}
+		check(m.match_shots[0]==attempts+1 and m.user.anim_bridge.contacts==contacts+1 and live.dot(proposed)>0.995,"automatic "+scenario+" makes exactly one real aimed shot")
+	var tap:Dictionary=launches.tap
+	var full:Dictionary=launches.charged
+	var weak_clean:Dictionary=launches.weak_clean
+	var weak_press:Dictionary=launches.weak_press
+	check(full.speed>tap.speed+4.0 and full.loft>tap.loft+2.0,"auto shot preserves actual charge power and loft")
+	check(weak_clean.speed<full.speed-3.0 and weak_press.speed<weak_clean.speed-0.30,"auto long-range floor preserves skill progression and real nearby pressure")
+	print("AUTO_SHOT_ENERGY ",launches)
 	Pref.set_assist("shot",previous)
 	m.queue_free()
 	await process_frame

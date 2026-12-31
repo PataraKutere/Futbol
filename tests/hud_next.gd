@@ -29,7 +29,7 @@ func run()->void:
 	check(not h.actions.has("ŞUT"),"cancelled gesture never kicks")
 	h.touch(10,h.btns["ŞUT"]*h.size,true)
 	h._process(0.4)
-	h.touch(10,Vector2.ZERO,false)
+	h.touch(10,h.btns["ŞUT"]*h.size,false)
 	check(h.actions.has("ŞUT") and h.shot_power>=0.5,"normal hold/release still fires")
 	h.actions.clear()
 	scene.carrier=scene.user
@@ -37,7 +37,7 @@ func run()->void:
 	h.touch(11,h.btns["ORTA"]*h.size,true)
 	h._process(0.56)
 	check(h.cross_id==11 and h.cross_hold>0.6,"cross charges independently")
-	h.touch(11,Vector2.ZERO,false)
+	h.touch(11,h.btns["ORTA"]*h.size,false)
 	check(h.actions.has("ORTA") and h.cross_power>0.6,"cross reports release power")
 	h.actions.clear()
 	h.touch(12,h.btns["ŞUT"]*h.size,true)

@@ -4,6 +4,8 @@ const Career=preload("res://scripts/career.gd")
 const League=preload("res://scripts/league.gd")
 const Competitions=preload("res://scripts/competitions.gd")
 const Profile=preload("res://scripts/profile.gd")
+const Visual=preload("res://scripts/athlete_visuals.gd")
+const Athlete=preload("res://assets/athlete.glb")
 var failures := 0
 
 func check(ok: bool, label: String) -> void:
@@ -35,7 +37,30 @@ func run() -> void:
 				correct=true
 		check(correct and athlete.rig.find_children("*","Label3D",true,false).is_empty(),"shirt surface number "+str(athlete.jersey_number))
 	var other = match_scene.players[1]
-	check(match_scene.user.athlete_mesh.mesh==other.athlete_mesh.mesh,"shared imported athlete mesh")
+	# The old single resource equality no longer describes the intended
+	# 3-build roster. Stronger invariant: every NPC is exactly the cached
+	# imported/weighted variant for its build, all repeats share identity,
+	# and user-selected geometry still resolves to its original face mesh.
+	var source:=Athlete.instantiate()
+	var imported:Mesh=source.find_children("*","MeshInstance3D",true,false)[0].mesh
+	var variants:Dictionary={}
+	var shared:=true
+	var repeats:=0
+	for athlete in match_scene.players:
+		if athlete==match_scene.user: continue
+		var build:=Visual.npc_build(athlete.jersey_number,athlete.team)
+		var body:Mesh=athlete.athlete_mesh.mesh
+		shared=shared and body==Visual.npc_body(imported,build)
+		if variants.has(build):
+			repeats+=1
+			shared=shared and variants[build]==body
+		else:
+			variants[build]=body
+	check(shared and variants.size()==3 and repeats==18 and Visual.body_mesh_cache.size()==2 and variants[0]==imported,"21 NPCs share exactly 3 reusable weighted bodies; neutral remains imported")
+	var controlled=match_scene.user
+	var expected_user:Mesh=Visual.npc_body(imported,Visual.npc_build(controlled.jersey_number,controlled.team)) if controlled.identity.is_empty() else Visual.face_mesh(imported,clampi(int(controlled.identity.get("face",Visual.ai_face(controlled.jersey_number,controlled.team))),0,7))
+	check(controlled.athlete_mesh.mesh==expected_user,"controlled imported/body profile stays authoritative")
+	source.free()
 	var skeleton:Skeleton3D=match_scene.user.athlete_skeleton
 	check(skeleton.get_bone_count()==14 and match_scene.user.athlete_mesh.skin.get_bind_count()==14,"real imported Skin and Skeleton3D")
 	var mesh_arrays:Array=match_scene.user.athlete_mesh.mesh.surface_get_arrays(0)
@@ -113,7 +138,7 @@ func run() -> void:
 	hud.touch(2,hud.btns["ŞUT"]*hud.size,true)
 	hud._process(0.4)
 	check(hud.shot_finger==2 and hud.shot_hold>0.4,"shot charge")
-	hud.touch(2,Vector2.ZERO,false)
+	hud.touch(2,hud.btns["ŞUT"]*hud.size,false)
 	check(hud.actions.has("ŞUT") and hud.shot_power>0.4,"shot release")
 	hud.actions.clear()
 	var target: Vector3 = match_scene.pass_target(match_scene.user,true)

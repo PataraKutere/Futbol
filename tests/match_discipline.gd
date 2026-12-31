@@ -35,6 +35,13 @@ func run()->void:
 	check(Discipline.classify("late_slide",0.5,1.2,7.0,6.0,-0.9,false,true)==Discipline.RED,"excessive force late rear slide merits direct red")
 	check(Discipline.classify("late_slide",0.5,0.3,7.0,6.0,-0.9,true,true)==Discipline.NONE,"ball-first contact not labelled excessive-force red")
 	check(Discipline.resulting_card(Discipline.YELLOW,1)==Discipline.SECOND_YELLOW,"second yellow classified as dismissal")
+	check(Discipline.classify("late_slide",0.5,1.2,2.5,6.0,-0.9,false,true)==Discipline.NONE,"inconsistent closing speed cannot invent red")
+	check(Discipline.classify("late_slide",0.5,1.2,7.0,6.0,-1.5,false,true)==Discipline.NONE,"invalid rear angle cannot invent red")
+	check(Discipline.classify("other",0.5,1.2,7.0,6.0,-0.9,false,true)==Discipline.NONE,"unknown incident cannot invent red")
+	check(Discipline.classify("late_slide",NAN,1.2,7.0,6.0,-0.9,false,true)==Discipline.NONE,"nonfinite collision cannot invent red")
+	check(Discipline.clean_state({"yellow":{},"direct_red":"false"})=={"yellow":0,"dismissed":false,"direct_red":false},"malformed save fields do not crash or invent dismissal")
+	check(Discipline.clean_state({"yellow":2.0,"direct_red":false})=={"yellow":2,"dismissed":true,"direct_red":false},"legacy numeric JSON retains second-yellow dismissal")
+	check(Discipline.clean_state({"yellow":1,"direct_red":true})=={"yellow":1,"dismissed":true,"direct_red":true},"real direct dismissal survives restore")
 	Career.session={}
 	Profile.current={}
 	var m=load("res://main.tscn").instantiate()

@@ -205,17 +205,20 @@ const ASSIST_OFF:=0
 const ASSIST_LOW:=1
 const ASSIST_NORMAL:=2
 const ASSIST_AUTO:=3
+## The full automatic mode is a shooting option only. Other actions must
+## never display or accept a setting which their physical solver cannot honor.
+static func assist_max(kind:String)->int:
+	return ASSIST_AUTO if kind=="shot" else ASSIST_NORMAL
+
 static func get_assist(kind:String,path:String=FILE)->int:
 	if kind not in ASSIST_KEYS: return ASSIST_OFF
 	var options:=ConfigFile.new()
-	var fallback:=ASSIST_AUTO if kind=="shot" else ASSIST_OFF
-	var maximum:=ASSIST_AUTO if kind=="shot" else ASSIST_NORMAL
-	if options.load(path)!=OK: return fallback
-	var value:Variant=options.get_value("assist",kind,fallback)
-	return int(value) if value is int and value>=ASSIST_OFF and value<=maximum else fallback
+	if options.load(path)!=OK: return ASSIST_OFF
+	var value:Variant=options.get_value("assist",kind,ASSIST_OFF)
+	return int(value) if value is int and value>=ASSIST_OFF and value<=assist_max(kind) else ASSIST_OFF
 
 static func set_assist(kind:String,value:int,path:String=FILE)->Error:
-	if kind not in ASSIST_KEYS or value<ASSIST_OFF or value>(ASSIST_AUTO if kind=="shot" else ASSIST_NORMAL): return ERR_INVALID_PARAMETER
+	if kind not in ASSIST_KEYS or value<ASSIST_OFF or value>assist_max(kind): return ERR_INVALID_PARAMETER
 	var options:=ConfigFile.new()
 	options.load(path)
 	options.set_value("assist",kind,value)

@@ -87,7 +87,7 @@ func run() -> void:
 	h.axis=Vector2(0.21,-1).normalized()
 	h.touch(70,h.btns["ŞUT"]*h.size,true)
 	h._process(0.74)
-	h.touch(70,Vector2.ZERO,false)
+	h.touch(70,h.btns["ŞUT"]*h.size,false)
 	var peak:=0.0
 	for i in range(100):
 		await physics_frame

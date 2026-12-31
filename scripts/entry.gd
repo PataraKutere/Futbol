@@ -5,6 +5,7 @@ const Career=preload("res://scripts/career.gd")
 const Identity=preload("res://scripts/club_identity.gd")
 const ControlPreferences=preload("res://scripts/control_preferences.gd")
 const TouchLayoutEditor=preload("res://scripts/touch_layout_editor.gd")
+const ScreenInsets=preload("res://scripts/screen_insets.gd")
 const MatchDuration=preload("res://scripts/match_duration.gd")
 const FirstTouchLab=preload("res://scripts/first_touch_lab.gd")
 const DeviceProbe=preload("res://scripts/device_match_probe.gd")
@@ -67,6 +68,9 @@ var settings_status_row:VBoxContainer
 var settings_open:=false
 var control_layout_editor:Control
 var control_layout_button:Button
+var safe_relayout:Callable
+var last_safe_padding:=Vector4.ZERO
+var next_safe_area_us:=0
 
 
 static func slot_path(base:String,n:int)->String:
@@ -255,13 +259,8 @@ func _ready()->void:
 	build_settings_controls()
 	jump.pressed.connect(open_settings)
 	var relayout:=func():
-		var padding:=Vector4(24,12,24,12)
-		if OS.get_name()=="Android":
-			var safe:=DisplayServer.get_display_safe_area()
-			var screen:=DisplayServer.screen_get_size()
-			if screen.x>0 and screen.y>0 and safe.size.x>0 and safe.size.y>0:
-				var scale:=bg.size/Vector2(screen)
-				padding=Vector4(maxf(24,safe.position.x*scale.x+12),maxf(12,safe.position.y*scale.y+8),maxf(24,(screen.x-safe.end.x)*scale.x+12),maxf(12,(screen.y-safe.end.y)*scale.y+8))
+		var padding:=ScreenInsets.live_padding(bg.size,Vector4(24,12,24,12),Vector4(12,8,12,8))
+		last_safe_padding=padding
 		for side in ["left","top","right","bottom"]:
 			margin.add_theme_constant_override("margin_"+side,roundi(padding[["left","top","right","bottom"].find(side)]))
 		var usable:=maxf(300.0,bg.size.x-padding.x-padding.z-14.0)
@@ -287,7 +286,9 @@ func _ready()->void:
 			slot_cards[i].custom_minimum_size.y=compact_height
 			slot_rows[i].vertical=narrow
 	bg.resized.connect(relayout)
+	safe_relayout=relayout
 	relayout.call()
+	set_process(OS.get_name()=="Android")
 
 # Dedicated settings modal. There are no hidden duplicates on the main menu.
 func build_settings_overlay(bg:Control)->void:
@@ -437,8 +438,8 @@ func build_settings_controls()->void:
 		choice.name=assist_nodes[kind]
 		choice.custom_minimum_size=Vector2(126,44)
 		choice.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		choice.tooltip_text="Kapalı: yardım yok. Az ve Normal: ayrı sınırlı hedef yardımı."
-		for level in ControlPreferences.ASSIST_LABELS.size():
+		choice.tooltip_text="Kapalı: yardım yok. Az ve Normal: sınırlı hedef yardımı. Otomatik: şutta kale hedefi." if kind=="shot" else "Kapalı: yardım yok. Az ve Normal: ayrı sınırlı hedef yardımı."
+		for level in range(ControlPreferences.assist_max(kind)+1):
 			choice.add_item(ControlPreferences.ASSIST_LABELS[level],level)
 		choice.select(ControlPreferences.get_assist(kind,preference_path))
 		tune_button(choice)
@@ -710,7 +711,7 @@ func build_slot(i:int)->void:
 	club_line.tooltip_text=club_line.text
 	fit_label(club_line)
 	if occupied:
-		var stage_text:=str({"academy":"Akademi","professional":"Profesyonel","offer":"Sözleşme teklifi"}.get(str(state.get("stage","academy")),"Kariyer"))
+		var stage_text:=str({"academy":"Akademi","professional":"Profesyonel","offer":"Sözleşme teklifi","retired":"Emekli"}.get(str(state.get("stage","academy")),"Kariyer"))
 		var stage_label:=text_label(meta,stage_text,11,MUTED)
 		stage_label.name="SlotStage%d"%i
 		stage_label.tooltip_text=stage_text
@@ -739,7 +740,7 @@ func build_slot(i:int)->void:
 	row.add_child(actions)
 	var play:=Button.new()
 	play.name="CareerSlotPlay%d"%i
-	play.text="DEVAM ET  ›" if occupied else "YENİ KARİYER  +"
+	play.text=("KARİYER ARŞİVİ  ›" if state.get("stage","")=="retired" else "DEVAM ET  ›") if occupied else "YENİ KARİYER  +"
 	play.custom_minimum_size=Vector2(164,46)
 	play.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	tune_button(play,true)
@@ -793,6 +794,7 @@ func open_slot(i:int)->void:
 	Profile.current=Profile.load_saved(Profile.save_path)
 	Career.current={}
 	Career.session={}
+	Career.weekly_drill_ticket={}
 	SceneLoading.open(get_tree(),"res://creator.tscn" if Profile.current.is_empty() else "res://career.tscn")
 
 func confirm(i:int,player_name:String)->void:
@@ -822,6 +824,17 @@ func confirm(i:int,player_name:String)->void:
 	)
 	dialog.popup_centered()
 	dialog.get_cancel_button().grab_focus.call_deferred()
+
+func _process(_dt:float)->void:
+	# Some Android fullscreen/system-bar changes do not emit a resize.
+	var now:=Time.get_ticks_usec()
+	if now<next_safe_area_us or not safe_relayout.is_valid() or get_child_count()==0: return
+	next_safe_area_us=now+500000
+	var background:=get_child(0) as Control
+	if not is_instance_valid(background): return
+	var padding:=ScreenInsets.live_padding(background.size,Vector4(24,12,24,12),Vector4(12,8,12,8))
+	if not last_safe_padding.is_equal_approx(padding):
+		safe_relayout.call()
 
 func _notification(what:int)->void:
 	if what==NOTIFICATION_WM_GO_BACK_REQUEST:

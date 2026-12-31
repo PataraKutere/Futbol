@@ -4,7 +4,7 @@ extends RefCounted
 const League=preload("res://scripts/league.gd")
 const CLUB_RANK_TARGETS:={"kayisdagi":6,"atasehir":6,"marmara":5,"bogaz":5,"giresun":4,"liman":4,"anadolu":4,"birlik":3,"zirve":1}
 const ROLE_LABELS:={"starter":"İlk 11 adayı","rotation":"Rotasyon oyuncusu","development":"Gelişim oyuncusu"}
-const ARCHIVE_LIMIT:=12
+const ARCHIVE_LIMIT:=32 # enough for every season from age 16 through retirement
 const CLUB_BASE_POWER:={"kayisdagi":54,"atasehir":55,"marmara":56,"bogaz":59,"giresun":61,"liman":63,"anadolu":64,"birlik":70,"zirve":74}
 
 static func valid_numbers(raw:Dictionary,fields:Array)->bool:

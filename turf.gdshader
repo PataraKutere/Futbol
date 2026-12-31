@@ -24,6 +24,22 @@ float soft_noise(vec2 p){
 		mix(grain(i+vec2(0.0,1.0)),grain(i+vec2(1.0,1.0)),f.x),f.y);
 }
 
+// The same four lattice hashes used for color yield a continuous gradient.
+// Derive micro normals from those actual blade clumps, not unrelated
+// periodic sine waves that make close grass read as rippled plastic.
+vec3 blade_field(vec2 p){
+	vec2 i=floor(p), f=fract(p);
+	vec2 u=f*f*(3.0-2.0*f);
+	vec2 du=6.0*f*(1.0-f);
+	float a=grain(i);
+	float b=grain(i+vec2(1.0,0.0));
+	float c=grain(i+vec2(0.0,1.0));
+	float d=grain(i+vec2(1.0,1.0));
+	return vec3(mix(mix(a,b,u.x),mix(c,d,u.x),u.y),
+		mix(b-a,d-c,u.y)*du.x,
+		mix(c-a,d-b,u.x)*du.y);
+}
+
 // Exact box-filtered coverage of a thin paint stripe. At subpixel
 // distances it fades proportionally instead of alternating white pixels.
 float stripe(float d,float half_width,float pixel_width){
@@ -61,8 +77,14 @@ void fragment(){
 	float macro=soft_noise(field*0.23)-0.5;
 	float fade=1.0-smoothstep(0.035,0.18,footprint);
 	float blades=0.0;
+	vec2 blade_slope=vec2(0.0);
 	// Skip high-frequency noise when its contribution is exactly zero.
-	if(fade>0.0){ blades=(soft_noise(field*vec2(12.0,7.0))-0.5)*fade; }
+	// Color and normal detail share the same sample (no texture lookup).
+	if(fade>0.0){
+		vec3 detail=blade_field(field*vec2(12.0,7.0));
+		blades=(detail.x-0.5)*fade;
+		blade_slope=detail.yz;
+	}
 	// Uneven blades/natural short-cut grass, not a repeating rigid grid.
 	// The middle-distance texture survives the broadcast view; close detail
 	// fades with pixel footprint instead of producing temporal sparkle.
@@ -102,14 +124,19 @@ void fragment(){
 		float dash=step(0.32,fract((field.x+field.y)*1.55));
 		float tech_paint=stripe(technical,0.035,footprint)*dash;
 		ALBEDO=mix(base,marking_color.rgb*0.72,tech_paint);
+		relief*=1.0-0.85*tech_paint;
 	}else{
 		float paint=paint_mask(field,footprint);
 		// Slight wear in painted chalk but never a missing rule line.
 		ALBEDO=mix(base,marking_color.rgb*(0.93+0.11*macro),paint);
+		// Painted chalk is less glossy and the relief fades where blades
+		// are coated, retaining the already antialiased visible line.
+		relief*=1.0-0.85*paint;
 	}
 	NORMAL_MAP=vec3(0.5,0.5,1.0);
 	if(relief>0.0){
-		NORMAL_MAP.xy+=vec2(sin(field.x*18.0+macro*5.0),sin(field.y*23.0+cut*4.0))*relief;
+		// Long roller stripes lay blades subtly in opposite directions.
+		NORMAL_MAP.xy+=clamp(vec2(-blade_slope.x,blade_slope.y)*0.80+vec2(0.32*mower,0.0),vec2(-1.10),vec2(1.10))*relief;
 	}
 	NORMAL_MAP_DEPTH=0.55;
 	ROUGHNESS=0.94;

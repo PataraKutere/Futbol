@@ -1,7 +1,7 @@
 extends RefCounted
 
 const FILE:="user://career_v1.json"
-const SAVE_VERSION:=3
+const SAVE_VERSION:=3 # optional lifecycle fields; legacy wrapper and version remain intact
 const GROWTH_MATCHES:=3
 const MICROCARD_HISTORY:=12
 const League=preload("res://scripts/league.gd")
@@ -13,6 +13,7 @@ const PlayerMatchAnalysis=preload("res://scripts/player_match_analysis.gd")
 const Depth=preload("res://scripts/career_depth.gd")
 const SeasonJourney=preload("res://scripts/career_season_journey.gd")
 const Management=preload("res://scripts/career_management.gd")
+const Lifecycle=preload("res://scripts/career_lifecycle.gd")
 const Interview=preload("res://scripts/career_interview.gd")
 const SKILL_KEYS:=["speed","shot","pass","dribble","defense","stamina","physical"]
 const CLUBS:=[
@@ -49,7 +50,7 @@ const WEEKLY_DRILL_MAX_SECONDS:=60.0
 const WEEKLY_DRILL_XP_PER_HIT:=5
 
 static func fresh() -> Dictionary:
-	return {"save_version":SAVE_VERSION,"journey_story":Interview.fresh(),"press_history":[],"story_pending":{},"story_history":[],"story_tactic":"","composure":50,"injury_risk":0.0,"injury_weeks":0,"rested_matches":0,"growth_window":[],"role_form":[],"selection_history":[],"season_role_form":{},"season_objective":{},"contract_promise":{},"season_archive":[],"season_journey":{},"season_journey_archive":[],"agent_priority":"minutes","loan":{},"national_callup":{},"milestones":[],"coach_feedback":"","stage":"academy","club":"","trial_count":0,"trial_sum":0.0,"trial_engaged":0,"academy_matches":0,
+	return {"save_version":SAVE_VERSION,"start_age":0,"retirement":{},"journey_story":Interview.fresh(),"press_history":[],"story_pending":{},"story_history":[],"story_tactic":"","composure":50,"injury_risk":0.0,"injury_weeks":0,"rested_matches":0,"growth_window":[],"role_form":[],"selection_history":[],"season_role_form":{},"season_objective":{},"contract_promise":{},"season_archive":[],"season_journey":{},"season_journey_archive":[],"agent_priority":"minutes","loan":{},"national_callup":{},"milestones":[],"coach_feedback":"","stage":"academy","club":"","trial_count":0,"trial_sum":0.0,"trial_engaged":0,"academy_matches":0,
 		"trust":45,"matches":0,"starts":0,"sub_apps":0,"goals":0,"assists":0,"rating_sum":0.0,
 		"contract":{},"last":{},"level":1,"xp":0,"skill_points":0,"training":{},"weekly_training_last":{},"league":{},"previous_season":{},"wallet":0,"earnings":0,"season_form":{},"negotiations":{},"transfers":[],"club_cup":{},"national":{},"national_caps":0,"national_goals":0,"national_assists":0,"trophies":[],"message":"Bir akademi seç ve sahada kendini göster."}
 
@@ -93,11 +94,12 @@ static func load_saved(path:String=FILE) -> Dictionary:
 		var value=src.get(key,d[key])
 		if typeof(value)==typeof(d[key]) or (d[key] is int and value is float) or (d[key] is float and value is int):
 			d[key]=int(value) if d[key] is int else value
-	if not d.stage in ["academy","offer","professional"] or (d.club!="" and club(d.club).is_empty()):
+	if not d.stage in ["academy","offer","professional","retired"] or (d.club!="" and club(d.club).is_empty()):
 		return fresh()
 	if d.stage!="academy" and d.club=="":
 		return fresh()
 	d.save_version=SAVE_VERSION
+	d.start_age=Lifecycle.clean_start_age(d.start_age)
 	d.composure=clampi(d.composure,0,100)
 	d.injury_risk=clampf(d.injury_risk,0.0,1.0)
 	d.injury_weeks=clampi(d.injury_weeks,0,2)
@@ -155,7 +157,7 @@ static func load_saved(path:String=FILE) -> Dictionary:
 	d.weekly_training_last=clean_weekly_training(d.weekly_training_last)
 	d.wallet=clampi(d.wallet,0,2000000000)
 	d.earnings=clampi(d.earnings,0,2000000000)
-	if d.stage=="professional":
+	if d.stage in ["professional","retired"]:
 		d.league=League.restore(d.league,d.club)
 		d.season_objective=Depth.clean_objective(d.season_objective,d.club,int(d.league.season))
 		d.season_journey=SeasonJourney.clean_tracker(d.season_journey,d.club,int(d.league.season),int(d.league.round))
@@ -173,11 +175,15 @@ static func load_saved(path:String=FILE) -> Dictionary:
 	d.agent_priority=Management.clean_priority(d.agent_priority)
 	d.season_archive=Depth.clean_archive(d.season_archive)
 	d.season_journey_archive=SeasonJourney.clean_archive(d.season_journey_archive)
+	if d.stage=="retired":
+		d.retirement=Lifecycle.clean_retirement(d.retirement,d)
+		if d.retirement.is_empty(): d.stage="professional"
+	else: d.retirement={}
 	update_milestones(d)
 	return d
 
 static func save_resume() -> bool:
-	if not session.has("resume"):
+	if current.get("stage","")=="retired" or not session.has("resume"):
 		return false
 	var path:=save_path+".match"
 	var f:=FileAccess.open(path+".tmp",FileAccess.WRITE)
@@ -188,6 +194,7 @@ static func save_resume() -> bool:
 	return DirAccess.rename_absolute(path+".tmp",path)==OK
 
 static func load_resume() -> void:
+	if current.get("stage","")=="retired": return
 	var f:=FileAccess.open(save_path+".match",FileAccess.READ)
 	if not f:
 		return
@@ -210,6 +217,8 @@ static func ensure() -> void:
 	if current.is_empty():
 		current=load_saved(save_path)
 		load_resume()
+	if not Profile.current.is_empty() and Lifecycle.clean_start_age(current.get("start_age",0))==0:
+		current.start_age=Lifecycle.start_age(Profile.current,current)
 	if current.stage=="professional":
 		if current.league.is_empty():
 			current.league=League.fresh(current.club)
@@ -225,6 +234,10 @@ static func normalize_competitions(state:Dictionary) -> void:
 			state[key]=comp
 
 static func persist(next:Dictionary) -> bool:
+	# Only active-slot writes pin the start age; raw save/load of another
+	# slot never consults global Profile.current.
+	if not Profile.current.is_empty():
+		next.start_age=Lifecycle.start_age(Profile.current,next)
 	if not save(next,save_path):
 		return false
 	current=next
@@ -307,6 +320,7 @@ static func choose(id:String) -> bool:
 	return persist(next)
 
 static func selection(state:Dictionary) -> String:
+	if state.stage=="retired": return "retired"
 	if state.stage=="academy":
 		return "trial"
 	if state.stage=="offer":
@@ -320,7 +334,7 @@ static func selection(state:Dictionary) -> String:
 
 static func begin() -> bool:
 	ensure()
-	if not session.is_empty() or club(current.club).is_empty() or current.stage=="offer" or not current.get("story_pending",{}).is_empty():
+	if not session.is_empty() or club(current.club).is_empty() or current.stage in ["offer","retired"] or not current.get("story_pending",{}).is_empty():
 		return false
 	var kind:=selection(current)
 	if current.stage=="professional" and current.league.get("finished",false):
@@ -333,6 +347,43 @@ static func begin() -> bool:
 			return false
 		session.merge(fixture,true)
 	return true
+
+# A reserve appearance improves selection evidence but is not a league
+# fixture. The user may explicitly let the first team play a calendar week
+# without pretending the reserve player appeared or earned performance XP.
+static func advance_reserve_week() -> bool:
+	ensure()
+	if current.stage!="professional" or selection(current)!="reserve" or not session.is_empty() or not weekly_drill_ticket.is_empty() or not current.get("story_pending",{}).is_empty():
+		return false
+	var fixture:=League.next_fixture(current.league,current.club)
+	if fixture.is_empty(): return false
+	var next:=current.duplicate(true)
+	var home:String=next.club if fixture.home else fixture.opponent
+	var away:String=fixture.opponent if fixture.home else next.club
+	var power:int=Depth.CLUB_BASE_POWER.get(next.club,60)
+	var score:=League.simulated_fixture_score(next.league,home,away,power if fixture.home else 60,60 if fixture.home else power)
+	if not fixture.home: score.reverse()
+	var prior_round:=int(next.league.round)
+	next.league=League.advance(next.league,next.club,score)
+	if int(next.league.round)!=prior_round+1: return false
+	var salary:=int(next.contract.get("salary",0))
+	var wages:=salary if int(next.league.round)%4==0 else (roundi(salary*0.5) if next.league.round==League.WEEKS else 0)
+	next.wallet=clampi(int(next.wallet)+wages,0,2000000000)
+	next.earnings=clampi(int(next.earnings)+wages,0,2000000000)
+	next.message="A takımın sensiz %d-%d biten lig maçını oynadı. Kişisel maç veya XP yazılmadı."%score
+	if wages>0: next.message+=" • Maaş ₺%d"%wages
+	if next.league.finished:
+		var rows:=League.standings(next.league)
+		if not rows.is_empty() and rows[0].id==next.club:
+			trophy(next,"league","Lig şampiyonu",next.club)
+		if int(next.season_form.get("matches",0))>=10 and season_average(next)>=7.8:
+			trophy(next,"performance","Sezon performans ödülü",next.club)
+	advance_depth(next,false,false,0.0)
+	SeasonJourney.record(next,prior_round,"reserve_skip",{},str(Profile.current.get("role","")),0.0,{})
+	season_personal_awards(next)
+	story_log(next,next.message)
+	update_milestones(next)
+	return persist(next)
 
 static func competition_fixture(kind:String,base:Dictionary,state:Dictionary) -> Dictionary:
 	if state.stage!="professional" or not kind in ["club_cup","national"]:
@@ -465,9 +516,11 @@ static func effective_profile(base:Dictionary,state:Dictionary={}) -> Dictionary
 		return {}
 	var source:=current if state.is_empty() else state
 	var output:=base.duplicate(true)
+	output.age=Lifecycle.age(base,source)
+	var age_losses:=Lifecycle.decline(int(output.age))
 	var bonus:Dictionary=source.get("training",{})
 	for key in SKILL_KEYS:
-		output[key]=clampi(int(base.get(key,60))+clampi(int(bonus.get(key,0)),0,64),35,99)
+		output[key]=maxi(35,clampi(int(base.get(key,60))+clampi(int(bonus.get(key,0)),0,64),35,99)-int(age_losses.get(key,0)))
 	# Story choices affect actual match ratings without changing permanent training.
 	if int(source.get("injury_weeks",0))>0:
 		for key in ["speed","stamina","physical"]:
@@ -480,6 +533,7 @@ static func training_cost(base:Dictionary,key:String,state:Dictionary={}) -> int
 	if not key in SKILL_KEYS or base.is_empty():
 		return 0
 	var source:=current if state.is_empty() else state
+	if source.get("stage","")=="retired": return 0
 	var value:int=clampi(int(base.get(key,60))+int(source.get("training",{}).get(key,0)),35,99)
 	if value>=99:
 		return 0
@@ -620,10 +674,12 @@ static func career_milestone(state:Dictionary,id:String,title:String) -> void:
 	state.milestones=entries
 
 static func update_milestones(state:Dictionary) -> void:
-	if state.stage in ["offer","professional"]:
+	if state.stage in ["offer","professional","retired"]:
 		career_milestone(state,"academy_selection","Akademi seçmelerini geçtin")
-	if state.stage=="professional":
+	if state.stage in ["professional","retired"]:
 		career_milestone(state,"contract","İlk profesyonel sözleşme")
+	if state.stage=="retired":
+		career_milestone(state,"retirement","Profesyonel futbol kariyerini tamamladın")
 	if int(state.matches)>=1:
 		career_milestone(state,"debut","Profesyonel ligde ilk maç")
 	if int(state.goals)>=1:
@@ -712,13 +768,13 @@ static func choose_story(choice:String) -> bool:
 
 static func choose_interview(stamp:String,choice:String)->bool:
 	ensure()
-	if not session.is_empty(): return false
+	if not session.is_empty() or current.stage=="retired": return false
 	var next:=Interview.apply_choice(current,stamp,choice)
 	return not next.is_empty() and persist(next)
 
 static func prepare_briefing()->bool:
 	ensure()
-	if not session.is_empty(): return false
+	if not session.is_empty() or current.stage=="retired": return false
 	var next:=current.duplicate(true)
 	var id:=Interview.briefing_id(next,selection(next))
 	return not id.is_empty() and Interview.queue(next,id) and persist(next)
@@ -735,7 +791,7 @@ static func choose_half_briefing(choice:String,stats:Dictionary,score:Array)->bo
 
 static func set_interview_mode(mode:String)->bool:
 	ensure()
-	if not session.is_empty(): return false
+	if not session.is_empty() or current.stage=="retired": return false
 	var next:=Interview.set_mode(current,mode)
 	return not next.is_empty() and persist(next)
 
@@ -889,6 +945,7 @@ static func advance_depth(state:Dictionary,played:bool,started:bool,grade:float,
 
 static func apply_result(state:Dictionary,kind:String,e:Dictionary,role:String,score:Array) -> Dictionary:
 	var next:=state.duplicate(true)
+	if state.stage=="retired": return next
 	if kind in ["starter","bench"] and state.stage=="professional" and state.get("league",{}).get("finished",false):
 		return next
 	if kind in ["club_cup","national"]:
@@ -1033,7 +1090,7 @@ static func apply_result(state:Dictionary,kind:String,e:Dictionary,role:String,s
 	return next
 
 static func finish(e:Dictionary,role:String,score:Array) -> bool:
-	if session.is_empty():
+	if session.is_empty() or current.get("stage","")=="retired":
 		return false
 	var next:=apply_result(current,session.kind,e,role,score)
 	var trust_before:=int(next.trust)
@@ -1078,7 +1135,7 @@ static func season_average(state:Dictionary) -> float:
 	return float(state.rating_sum)/maxi(1,int(state.matches))
 
 static func offers(base:Dictionary,state:Dictionary) -> Array:
-	if state.stage!="professional" or not state.league.get("finished",false):
+	if state.stage!="professional" or not state.league.get("finished",false) or Lifecycle.must_retire(base,state):
 		return []
 	var out:Array=[]
 	if not state.get("loan",{}).is_empty(): return [Management.return_offer(state)]
@@ -1215,6 +1272,36 @@ static func accept_contract(base:Dictionary,offer_id:String) -> bool:
 	Interview.queue(next,"transfer" if new_club!=old_club else "renewal")
 	return persist(next)
 
+# Retirement is a normal season-end decision and a separate terminal stage;
+# no deletion, career reset, bonus XP or match result is produced.
+static func retire(base:Dictionary) -> bool:
+	ensure()
+	if base.is_empty() or not session.is_empty() or not weekly_drill_ticket.is_empty() or not Lifecycle.can_retire(base,current):
+		return false
+	var next:=current.duplicate(true)
+	next.start_age=Lifecycle.start_age(base,next)
+	var final_age:=Lifecycle.age(base,next)
+	var archived:=Depth.archive_result(next,season_average(next))
+	var archive:=Depth.clean_archive(next.get("season_archive",[]))
+	if not archived.is_empty() and not archive.any(func(record):return int(record.season)==int(archived.season) and str(record.club)==str(archived.club)):
+		archive.append(archived)
+	next.season_archive=archive.slice(-Depth.ARCHIVE_LIMIT)
+	SeasonJourney.archive_finished(next)
+	next.retirement={"age":final_age,"season":int(next.league.season),"club":str(next.club),"reason":"age_limit" if final_age>=Lifecycle.FINAL_AGE else "choice"}
+	next.story_pending={}
+	next.story_tactic=""
+	var story:=Interview.for_state(next)
+	story.pending={}
+	story.promise={}
+	next.journey_story=story
+	next.stage="retired"
+	next.message="%d yaşında futbol kariyerini tamamladın. Tüm kayıtların, kazancın, kupaların ve sezonların burada."%final_age
+	story_log(next,next.message)
+	update_milestones(next)
+	if not persist(next): return false
+	clear_resume()
+	return true
+
 static func new_season() -> bool:
 	ensure()
 	# Only explicit renewal/stay accepts the first offer. Transfers require selection.
@@ -1222,6 +1309,7 @@ static func new_season() -> bool:
 	return accept_contract(Profile.current,available[0].id) if not available.is_empty() else false
 
 static func abandon() -> bool:
+	if current.get("stage","")=="retired": return session.is_empty()
 	if session.is_empty():
 		return true
 	var next:=current.duplicate(true)

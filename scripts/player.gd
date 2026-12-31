@@ -386,7 +386,7 @@ func setup(side: int, start: Vector3, keeper: bool, number: int = 9, custom: Dic
 	head_bone=athlete_skeleton.find_bone("head")
 	athlete_mesh=athlete.find_children("*","MeshInstance3D",true,false)[0]
 	var original_body:Mesh=athlete_mesh.mesh
-	athlete_mesh.mesh=AthleteVisuals.face_mesh(original_body,face)
+	athlete_mesh.mesh=AthleteVisuals.npc_body(original_body,AthleteVisuals.npc_build(number,side)) if custom.is_empty() else AthleteVisuals.face_mesh(original_body,face)
 	for j in athlete_mesh.mesh.get_surface_count():
 		var material_name:String=athlete_mesh.mesh.surface_get_material(j).resource_name
 		match material_name:
@@ -448,10 +448,10 @@ func apply_cmu_motion(visual_pace:float,delta:float,action_base:bool=false)->voi
 	mocap_weight=0.0
 	var previous_pace:=mocap_previous_pace
 	mocap_previous_pace=visual_pace
-	if (anim_bridge.active!=AnimBridge.Action.LOCOMOTION and not action_base) or is_keeper or slide_phase()!=SlidePhase.NONE:
+	if not action_base and (anim_bridge.active!=AnimBridge.Action.LOCOMOTION or is_keeper or slide_phase()!=SlidePhase.NONE):
 		mocap_brake_elapsed=1.0
 		mocap_brake_latched=false
-	if discipline_dismissed or slide_phase()!=SlidePhase.NONE: return
+	if discipline_dismissed or (slide_phase()!=SlidePhase.NONE and not action_base): return
 	if is_keeper:
 		# Real overhead grab reference only AFTER a high two-handed punch.
 		# The contact frame/glove reach and ball outcome stay untouched.
@@ -462,7 +462,7 @@ func apply_cmu_motion(visual_pace:float,delta:float,action_base:bool=false)->voi
 				blend_cmu_upper("high_reach","motion",clampf((t-0.20)/0.75,0.0,1.0),w)
 				mocap_extra_frames+=1
 		return
-	if anim_bridge.active==AnimBridge.Action.HEADER and header_time>0.0 and header_form!="dive":
+	if not action_base and anim_bridge.active==AnimBridge.Action.HEADER and header_time>0.0 and header_form!="dive":
 		# A running leap supplies captured arm swing through takeoff and
 		# landing. Head angle, height and the real impact are not modified.
 		var t:=clampf(1.0-header_time/HEADER_DURATION,0.0,1.0)
@@ -508,7 +508,7 @@ func apply_cmu_motion(visual_pace:float,delta:float,action_base:bool=false)->voi
 		return
 	# Actual measured locomotion and eligible pose states only. Incoming
 	# touch preparation, wall, shielding and genuine action poses win.
-	if (anim_bridge.active!=AnimBridge.Action.LOCOMOTION and not action_base) or header_time>0 or wall_time>0 or charge_pose>0.02 or shield_weight>0.01 or signal_time>0 or prepare_time>0 or block_time>0:
+	if (anim_bridge.active!=AnimBridge.Action.LOCOMOTION and not action_base) or (header_time>0 and not action_base) or wall_time>0 or charge_pose>0.02 or shield_weight>0.01 or signal_time>0 or prepare_time>0 or block_time>0:
 		mocap_brake_elapsed=1.0
 		return
 	if visual_pace<0.18 or visual_pace>previous_pace+0.35:
@@ -810,10 +810,13 @@ func clear_tackle() -> void:
 	upper_balance=Vector3.ZERO
 	header_time=0.0
 	header_resolved=false
+	header_follow=0.0
 	if not is_keeper: jump_height=0.0
 
 var wall_time:=0.0
 var header_form:="jump_fwd"
+# Render-only, eased neck/torso reaction after the physics header resolves.
+var header_follow:=0.0
 
 func header_arc()->float:
 	return sin(PI*clampf(header_time/HEADER_DURATION,0,1))
@@ -829,6 +832,7 @@ func begin_header(direction:Vector3,arrival:Vector3=Vector3.ZERO,incoming:Vector
 	var local_ball:=arrival-position
 	var incoming_flat:=Vector3(incoming.x,0,incoming.z)
 	header_form="jump_fwd"
+	header_follow=0.0
 	if arrival!=Vector3.ZERO and local_ball.y<1.69*rig.scale.y+0.24 and local_ball.dot(facing)>0.38 and velocity.dot(facing)>1.6:
 		header_form="dive"
 	elif incoming_flat.length()>5 and absf(incoming_flat.normalized().dot(direction.normalized()))<0.58:
@@ -1599,27 +1603,42 @@ func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> vo
 				elbows[j].rotation.x=lerpf(elbows[j].rotation.x,0.86,jockey)
 			arms[j].rotation.z=lerpf(arms[j].rotation.z,(2*j-1)*spread,Locomotion.response(delta))
 	var stage:=slide_phase()
+	var aerial_action:=header_time>0.0 and not is_keeper and anim_bridge.active==AnimBridge.Action.HEADER
+	var defensive_action:=not is_keeper and (stage!=SlidePhase.NONE or (tackle_time>0.0 and anim_bridge.active==AnimBridge.Action.TACKLE))
+	# Preserve actual stride/mocap under the action. Abruptly switching off
+	# captured gait at slide/header/tackle entry used to jump a full radian,
+	# even at 120 Hz. No changes to the physical action clocks or velocity.
+	var action_gait:=aerial_action or defensive_action
+	if action_gait: apply_cmu_motion(visual_pace,delta,true)
 	if stage!=SlidePhase.NONE:
 		var down:=smoothstep(0.0,0.12,0.46-slide_time) if slide_time>0 else smoothstep(0.0,0.40,slide_recovery)
 		var push:=sin(PI*slide_recovery/0.40) if stage==SlidePhase.GETUP else 0.0
 		var contact:=0.0
 		if anim_bridge.active==AnimBridge.Action.TACKLE and anim_bridge.impact_frame>=0:
 			contact=1.0-smoothstep(0.0,7.0,float(anim_bridge.frame_index()-anim_bridge.impact_frame))
-		rig.rotation.x=0.46*down-0.38*push
-		rig.position.y=-0.53*down
-		legs[0].rotation.x=lerpf(0.95*down,1.17,contact)+0.32*push
-		legs[1].rotation.x=0.68*down+0.58*push
-		knees[0].rotation.x=-0.12*down-0.84*push
-		knees[1].rotation.x=-0.78*down-0.92*push
-		arms[0].rotation.z=-0.85*down
-		arms[1].rotation.z=0.85*down
-		arms[1].rotation.x=-0.55*push
-	elif tackle_time>0:
+		var weight:=maxf(maxf(down,push*0.82),contact)
+		rig.rotation.x=lerpf(rig.rotation.x,0.46*down-0.38*push,weight)
+		rig.position.y=lerpf(pelvis_bob,-0.53,down)
+		# One straight leading boot, one bent trailing leg, then asymmetric
+		# push off the grass. Blend the whole limb, including ankles, instead
+		# of replacing both thigh/knee angles at the first and last frame.
+		legs[0].rotation.x=lerpf(legs[0].rotation.x,lerpf(0.95,1.17,contact)+0.32*push,weight)
+		legs[1].rotation.x=lerpf(legs[1].rotation.x,0.68+0.58*push,weight)
+		knees[0].rotation.x=lerpf(knees[0].rotation.x,-0.12-0.84*push,weight)
+		knees[1].rotation.x=lerpf(knees[1].rotation.x,-0.78-0.92*push,weight)
+		ankles[0].rotation.x=lerpf(ankles[0].rotation.x,-0.35+0.16*push,weight)
+		ankles[1].rotation.x=lerpf(ankles[1].rotation.x,0.15+0.35*push,weight)
+		arms[0].rotation.z=lerpf(arms[0].rotation.z,-0.85,down)
+		arms[1].rotation.z=lerpf(arms[1].rotation.z,0.85,down)
+		arms[1].rotation.x=lerpf(arms[1].rotation.x,-0.55,push)
+		upper_balance=upper_balance.lerp(Vector3(0.09,-0.13,-0.10),down*0.55)
+	elif tackle_time>0 and anim_bridge.active==AnimBridge.Action.TACKLE:
 		var reach:=smoothstep(0.0,0.22,tackle_time) if anim_bridge.impact_frame>=0 else sin(PI*clampf(tackle_time/0.25,0,1))
-		legs[kick_leg].rotation.x=0.62*reach
-		knees[kick_leg].rotation.x=-0.28*reach
-		upper_balance.x=-0.22*reach
-		arms[1-kick_leg].rotation.z=(1-2*kick_leg)*0.74*reach
+		legs[kick_leg].rotation.x=lerpf(legs[kick_leg].rotation.x,0.62,reach)
+		knees[kick_leg].rotation.x=lerpf(knees[kick_leg].rotation.x,-0.28,reach)
+		ankles[kick_leg].rotation.x=lerpf(ankles[kick_leg].rotation.x,-0.26,reach)
+		upper_balance.x=lerpf(upper_balance.x,-0.22,reach)
+		arms[1-kick_leg].rotation.z=lerpf(arms[1-kick_leg].rotation.z,(1-2*kick_leg)*0.74,reach)
 	if block_time>0:
 		block_time=maxf(0,block_time-delta)
 		if stage==SlidePhase.NONE and anim_bridge.active==AnimBridge.Action.LOCOMOTION:
@@ -1745,24 +1764,51 @@ func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> vo
 			var joints:Array[Node3D]=[legs[j],knees[j],ankles[j],arms[j],elbows[j]]
 			for k in range(joints.size()):
 				joints[k].rotation=Quaternion.from_euler(base[j*5+k]).slerp(Quaternion.from_euler(joints[k].rotation),weight).get_euler()
-	elif header_time>0.0 and not is_keeper and anim_bridge.active==AnimBridge.Action.HEADER:
-		var t:=HEADER_DURATION-header_time
-		var arc:=sin(PI*clampf(t/HEADER_DURATION,0.0,1.0))
-		rig.position.y+=jump_height
-		rig.rotation.x=-0.23*arc
+	elif aerial_action:
+		var t:=clampf(1.0-header_time/HEADER_DURATION,0.0,1.0)
+		var arc:=sin(PI*t)
+		var weight:=smoothstep(0.0,0.14,t)*(1.0-smoothstep(0.68,1.0,t))
+		# header_height()/header_reach() are the already-authoritative
+		# collision proxy. Do not leave the normal running pelvis drop or
+		# large render-only body lunge in front of it at the contact apex.
+		# A forward/glancing jump rises upright before real impact; the
+		# diving header alone has a physics-matched pitch. Follow-through
+		# is still an original post-impact neck/torso action.
+		var align:=smoothstep(0.0,0.12,t)*(1.0-smoothstep(0.80,1.0,t))
+		rig.position.y+=jump_height-pelvis_bob*align
+		rig.rotation.x=0.0
+		upper_balance.x=lerpf(upper_balance.x,0.0,align)
+		upper_balance.z=lerpf(upper_balance.z,0.0,align)
 		if header_form=="dive":
 			rig.rotation.x=-0.4*arc
 			rig.position.y-=0.37*arc
 		elif header_form=="glance":
-			upper_balance.y=anim_bridge.side*0.69*arc
-			upper_balance.z=anim_bridge.side*0.24*arc
+			upper_balance.y=lerpf(upper_balance.y,anim_bridge.side*0.69*arc,weight)
+			upper_balance.z=lerpf(upper_balance.z,anim_bridge.side*0.065*arc,weight)
 		for j in range(2):
-			legs[j].rotation.x=0.30*arc
-			knees[j].rotation.x=-0.72*arc
-			arms[j].rotation.z=(2*j-1)*0.80*arc
-			arms[j].rotation.x=-0.63*arc
-		if header_resolved:
-			rig.rotation.x-=0.15*arc
+			var lead:=j==kick_leg
+			# Airborne knee tuck and asymmetrical counterbalance read as a
+			# genuine leap; diving header trails the legs behind the body.
+			var thigh:=0.40 if lead else 0.17
+			var knee:=-0.88 if lead else -0.54
+			if header_form=="dive":
+				thigh=-0.28 if lead else -0.39
+				knee=-0.37 if lead else -0.60
+			legs[j].rotation.x=lerpf(legs[j].rotation.x,thigh,weight)
+			knees[j].rotation.x=lerpf(knees[j].rotation.x,knee,weight)
+			ankles[j].rotation.x=lerpf(ankles[j].rotation.x,0.19 if header_form!="dive" else 0.32,weight)
+			arms[j].rotation.z=lerpf(arms[j].rotation.z,(2*j-1)*0.80,weight)
+			arms[j].rotation.x=lerpf(arms[j].rotation.x,-0.63,weight)
+			elbows[j].rotation.x=lerpf(elbows[j].rotation.x,0.83,weight)
+		# Running-leap arm reference contributes only during the jump;
+		# the base gait underneath is already evaluated once.
+		if header_form!="dive":
+			var reference:=0.55*smoothstep(0.04,0.22,t)*(1.0-smoothstep(0.74,0.98,t))
+			if reference>0.01:
+				blend_cmu_upper("run_leap","motion",t,reference,anim_bridge.side<0)
+				mocap_extra_frames+=1
+		header_follow=lerpf(header_follow,1.0 if header_resolved else 0.0,Locomotion.response(delta,0.09))
+		rig.rotation.x-=0.15*arc*header_follow
 	elif charge_pose>0.02 and not is_keeper and pace<3.5 and anim_bridge.active==AnimBridge.Action.LOCOMOTION:
 		legs[kick_leg].rotation.x=lerpf(legs[kick_leg].rotation.x,-0.52,charge_pose*0.8)
 		knees[kick_leg].rotation.x=lerpf(knees[kick_leg].rotation.x,-0.55,charge_pose)
@@ -1808,7 +1854,7 @@ func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> vo
 				upper_balance.z=lerpf(upper_balance.z,(2*leg-1)*0.16,w)
 				arms[1-leg].rotation.z=lerpf(arms[1-leg].rotation.z,(1-2*leg)*(0.55+0.12*prepare_pressure),w)
 	var curved_follow:=kick_time>0 and anim_bridge.windup_ticks<=0 and not anim_bridge.cross and anim_bridge.active in [AnimBridge.Action.PASS,AnimBridge.Action.SHOOT] and technique in ["PLASE","DIŞ"]
-	if anim_bridge.active!=AnimBridge.Action.FEINT and not curved_follow: apply_cmu_motion(visual_pace,delta)
+	if anim_bridge.active!=AnimBridge.Action.FEINT and not curved_follow and not action_gait: apply_cmu_motion(visual_pace,delta)
 	blend_contact_followthrough()
 	blend_contact_support()
 	blend_secondary_pose(delta)

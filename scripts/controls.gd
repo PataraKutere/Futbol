@@ -6,6 +6,7 @@ const League=preload("res://scripts/league.gd")
 const Identity=preload("res://scripts/club_identity.gd")
 const ControlPreferences=preload("res://scripts/control_preferences.gd")
 const TouchLayout=preload("res://scripts/touch_layout.gd")
+const ScreenInsets=preload("res://scripts/screen_insets.gd")
 const MatchDuration=preload("res://scripts/match_duration.gd")
 const DeviceProbe=preload("res://scripts/device_match_probe.gd")
 const AdaptiveGraphics=preload("res://scripts/adaptive_graphics.gd")
@@ -106,6 +107,7 @@ var hud := ""
 var status := ""
 var stamina := 1.0
 var shot_hold := 0.0
+var shot_pressed_us:=0
 var shot_power := 0.5
 var style:=""
 var gesture_origin:=Vector2.ZERO
@@ -124,9 +126,11 @@ var pass_request_at_press:=false
 var pass_haptic_sent:=false
 var cross_id:=-1
 var cross_hold:=0.0
+var cross_pressed_us:=0
 var cross_power:=0.5
 var pass_power:=0.5
 var kick_power_actions:Dictionary={}
+var kick_style_actions:Dictionary={}
 var kick_input_axis:=Vector2.ZERO
 var kick_input_captured:=false
 var kick_world_axis:=Vector3.ZERO
@@ -342,6 +346,9 @@ func sample_live_clock()->int:
 
 func _process(dt: float) -> void:
 	var now_us:=sample_live_clock()
+	if OS.get_name()=="Android" and now_us>=next_safe_area_us:
+		next_safe_area_us=now_us+500000
+		refresh_android_insets()
 	if is_instance_valid(game) and game.finished and (shot_finger!=-1 or cross_id!=-1 or pass_finger!=-1 or stick_id!=-1 or not fingers.is_empty()):
 		clear_input()
 	var is_piece:=sync_input_mode()
@@ -364,9 +371,9 @@ func _process(dt: float) -> void:
 				adaptive_graphics.apply(get_viewport())
 			adaptive_last_us=now_us
 	if shot_finger != -1 and not gesture_cancelled:
-		shot_hold = minf(1.0,shot_hold+dt/0.8)
+		shot_hold=charged_hold(shot_hold,shot_pressed_us,dt,now_us)
 	if cross_id!=-1:
-		cross_hold=minf(1.0,cross_hold+dt/0.8)
+		cross_hold=charged_hold(cross_hold,cross_pressed_us,dt,now_us)
 		var cross_axis:=movement()
 		if cross_axis.length()>0.12: last_cross_axis=cross_axis
 	update_pass_hold(dt)
@@ -385,9 +392,11 @@ func _process(dt: float) -> void:
 			score_flash=0.7
 		last_score=score_state
 	score_flash=maxf(0,score_flash-dt)
-	redraw_time+=dt
-	if redraw_time>=0.033 or shot_finger!=-1 or stick_id!=-1 or cross_id!=-1 or pass_finger!=-1:
-		redraw_time=0
+	# Controls still sample every incoming event; gameplay remains at 60 Hz.
+	# The retained CanvasItem changes at 30 Hz idle / up to 60 Hz while
+	# held. A 120 Hz render cap no longer rebuilds the full HUD 120 times/s.
+	if hud_redraw_due(dt,shot_finger!=-1 or stick_id!=-1 or cross_id!=-1 or pass_finger!=-1 or not fingers.is_empty() or piece_fire_id!=-1 or piece_aim_id!=-1 or piece_contact_id!=-1):
+		hud_redraw_requests+=1
 		queue_redraw()
 
 func _input(event: InputEvent) -> void:
@@ -451,29 +460,25 @@ func _input(event: InputEvent) -> void:
 					game.set_piece_fire()
 					return
 				shot_power = 0.55
-				kick_power_actions[actions.size()]=shot_power
 				kick_world_actions[actions.size()]=camera_pitch_axis(movement())
-				actions.append("ŞUT")
+				append_touch_action("ŞUT",0,"")
 			KEY_L:
 				if not defensive():
 					kick_input_axis=movement()
 					capture_kick_axis()
-					kick_power_actions[actions.size()]=0.5
-				actions.append("LOB")
+				append_touch_action("LOB",0,"")
 			KEY_C: cycle_live_camera()
 			KEY_F3: toggle_telemetry()
 			KEY_E:
 				if not defensive():
 					kick_input_axis=movement()
 					capture_kick_axis()
-				kick_power_actions[actions.size()]=0.5
-				actions.append("MÜDAHALE" if defensive() else "PAS")
+				append_touch_action("MÜDAHALE" if defensive() else "PAS",0,"",0.5)
 			KEY_Q:
 				if not defensive():
 					kick_input_axis=movement()
 					capture_kick_axis()
-					kick_power_actions[actions.size()]=0.5
-				actions.append("KAY" if defensive() else "ARA PAS")
+				append_touch_action("KAY" if defensive() else "ARA PAS",0,"")
 			KEY_F: actions.append("MÜDAHALE")
 			KEY_X: actions.append("KAY")
 			KEY_R: actions.append("RESET")
@@ -562,8 +567,10 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 		if blocked_touch_ids.has(id) or down_touch_ids.has(id):
 			return
 		down_touch_ids[id]=true
+		queue_redraw() # discrete touch feedback; drag redraws are budgeted
 	else:
 		down_touch_ids.erase(id)
+		queue_redraw()
 		if blocked_touch_ids.erase(id):
 			return
 	if not pressed:
@@ -584,8 +591,14 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 			reset_pass_hold()
 		if id==cross_id:
 			cross_id=-1
+			var displacement:=pos-gesture_origin
+			# A release position is an actual sample even if the OS coalesced
+			# every drag event. No imaginary path is inferred.
+			gesture_cancelled=displacement.length()>swipe_cancel_radius
 			if not gesture_cancelled:
-				cross_power=maxf(0.20,cross_hold)
+				style=swipe(displacement,true)
+			if not gesture_cancelled:
+				cross_power=maxf(0.20,charged_hold(cross_hold,cross_pressed_us,0.0,Time.get_ticks_usec()))
 				kick_input_axis=movement()
 				var preserve_axis:=kick_input_axis.length()<=0.12 and stick_id==-1 and cross_release_us>0 and Time.get_ticks_usec()-cross_release_us<=120000
 				if preserve_axis: kick_input_axis=last_cross_axis
@@ -593,24 +606,29 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 				if preserve_axis:
 					kick_world_axis=cross_release_world
 					kick_world_actions[actions.size()]=cross_release_world
-				append_touch_action("ORTA",input_event_us)
+				append_touch_action("ORTA",input_event_us,style)
+			else:
+				style=""
+			cross_pressed_us=0
 			gesture_cancelled=false
 		if id == shot_finger:
 			# A release on the target itself also cancels if the platform did
 			# not deliver the final drag. Only real drag events sweep a path;
 			# a release elsewhere is not evidence of an intermediate swipe.
 			try_cancel_shot_at(pos,false)
+			if not gesture_cancelled: style=swipe(pos-gesture_origin,false)
 			shot_finger = -1
 			shot_last_position=Vector2.INF
 			if not gesture_cancelled:
-				shot_power = maxf(0.20,shot_hold)
+				shot_power=maxf(0.20,charged_hold(shot_hold,shot_pressed_us,0.0,Time.get_ticks_usec()))
 				var shot_axis:=camera_pitch_axis(movement())
 				if shot_axis.length()<=0.12 and stick_id==-1 and shot_axis_release_us>0 and Time.get_ticks_usec()-shot_axis_release_us<=120000:
 					shot_axis=shot_release_axis
 				kick_world_actions[actions.size()]=shot_axis
-				append_touch_action("ŞUT",input_event_us)
+				append_touch_action("ŞUT",input_event_us,style)
 			else:
 				style=""
+			shot_pressed_us=0
 			gesture_cancelled=false
 			queue_redraw()
 		if id == stick_id:
@@ -702,6 +720,7 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 			if action=="ORTA":
 				cross_id=id
 				cross_hold=0.0
+				cross_pressed_us=Time.get_ticks_usec()
 				last_cross_axis=movement()
 				cross_release_world=Vector3.ZERO
 				cross_release_us=0
@@ -711,6 +730,7 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 				shot_axis_release_us=0
 				shot_last_position=pos
 				shot_hold=0.0
+				shot_pressed_us=Time.get_ticks_usec()
 	elif action in ["İSTE","ORTA İSTE"]:
 		append_touch_action(action,input_event_us)
 	elif action not in ["BASKI","TOPA KOŞ"]:
@@ -733,9 +753,13 @@ func cancel_finger(id:int) -> void:
 		reset_pass_hold()
 	if id==shot_finger:
 		shot_finger=-1
+		shot_pressed_us=0
+		shot_hold=0.0
 		shot_last_position=Vector2.INF
 	if id==cross_id:
 		cross_id=-1
+		cross_pressed_us=0
+		cross_hold=0.0
 	if id==stick_id:
 		stick_id=-1
 		axis=Vector2.ZERO
@@ -758,9 +782,24 @@ var modes := ControlPreferences.CAMERA_MODES
 var default_camera_mode:=ControlPreferences.DEFAULT_CAMERA_MODE
 var game: Node3D
 var redraw_time := 0.0
+var hud_redraw_requests:=0
+
+func hud_redraw_due(dt:float,responsive:bool)->bool:
+	var interval:=1.0/(60.0 if responsive else 30.0)
+	redraw_time+=maxf(0.0,dt)
+	if redraw_time+0.00000001<interval: return false
+	# Preserve residual time at 90 Hz and irregular render intervals. Drop
+	# missed redraws rather than catching up with duplicate work after a stall.
+	redraw_time=maxf(0.0,redraw_time-floorf((redraw_time+0.00000001)/interval)*interval)
+	return true
+
+func charged_hold(previous:float,pressed_us:int,dt:float,now_us:int)->float:
+	var elapsed:=float(maxi(0,now_us-pressed_us))*0.000001/0.8 if pressed_us>0 else 0.0
+	return clampf(maxf(previous+maxf(0.0,dt)/0.8,elapsed),0.0,1.0)
 var inset := 30.0
 var safe_top := 0.0
 var safe_bottom := 0.0
+var next_safe_area_us:=0
 var telemetry_enabled := false
 # Optional measurement, allocated only after explicit opt-in. Completed
 # results live in DeviceProbe RAM across two matches, never in career saves.
@@ -869,9 +908,16 @@ func kick_power(action_index:int,action:String)->float:
 	var fallback:=shot_power if action=="ŞUT" else (cross_power if action=="ORTA" else pass_power)
 	return float(kick_power_actions.get(action_index,fallback))
 
-func append_touch_action(action:String,input_event_us:int)->void:
+func kick_style(action_index:int)->String:
+	# Legacy/direct fixture injection has a global style but no queued
+	# snapshot. Production touch actions always store an exact style.
+	return str(kick_style_actions.get(action_index,style))
+
+func append_touch_action(action:String,input_event_us:int,action_style:String="",action_power:float=-1.0)->void:
 	if action in ["PAS","SERT PAS","ARA PAS","LOB","ORTA","ŞUT"]:
-		kick_power_actions[actions.size()]=0.5 if action in ["ARA PAS","LOB"] else kick_power(-1,action)
+		var fallback:=0.5 if action in ["ARA PAS","LOB"] else kick_power(-1,action)
+		kick_power_actions[actions.size()]=clampf(action_power,0.0,1.0) if action_power>=0.0 else fallback
+		kick_style_actions[actions.size()]=action_style
 	if telemetry_enabled and device_probe!=null and input_event_us>0:
 		device_probe.queue_action(actions.size(),action,input_event_us)
 	actions.append(action)
@@ -893,6 +939,7 @@ func clear_actions()->void:
 	kick_world_axis=Vector3.ZERO
 	kick_world_actions.clear()
 	kick_power_actions.clear()
+	kick_style_actions.clear()
 	if telemetry_enabled: device_discard_actions()
 
 func record_frame(dt: float) -> void:
@@ -948,14 +995,26 @@ func on_hud_resized()->void:
 	if not down_touch_ids.is_empty(): clear_input()
 	layout()
 
+func apply_safe_padding(next:Vector3)->bool:
+	if Vector3(inset,safe_top,safe_bottom).is_equal_approx(next): return false
+	inset=next.x
+	safe_top=next.y
+	safe_bottom=next.z
+	return true
+
+func refresh_android_insets()->void:
+	update_safe_padding(ScreenInsets.live_match_padding(size))
+
+func update_safe_padding(padding:Vector3)->void:
+	if not apply_safe_padding(padding): return
+	# System bars, cutout and orientation can change without a canvas resize.
+	# Quarantine an existing drag before moving the controls underneath it.
+	if not down_touch_ids.is_empty(): clear_input()
+	layout()
+
 func layout() -> void:
 	if OS.get_name()=="Android":
-		var safe:=DisplayServer.get_display_safe_area()
-		var screen:=DisplayServer.screen_get_size()
-		if screen.x>0 and screen.y>0 and safe.size.x>0 and safe.size.y>0:
-			inset=maxf(30,maxi(safe.position.x,screen.x-safe.end.x)*size.x/screen.x+12)
-			safe_top=maxf(0,safe.position.y)*size.y/screen.y
-			safe_bottom=maxf(0,screen.y-safe.end.y)*size.y/screen.y
+		apply_safe_padding(ScreenInsets.live_match_padding(size))
 	if size.x<=0 or size.y<=0:
 		return
 	var usable:=Vector2(size.x-inset*2,size.y-safe_top-safe_bottom)
@@ -1153,7 +1212,9 @@ func clear_input() -> void:
 	shot_last_position=Vector2.INF
 	sprint=false
 	shot_hold=0
+	shot_pressed_us=0
 	cross_hold=0.0
+	cross_pressed_us=0
 	last_cross_axis=Vector2.ZERO
 	cross_release_world=Vector3.ZERO
 	cross_release_us=0

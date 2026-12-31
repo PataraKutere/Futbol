@@ -105,7 +105,7 @@ func run()->void:
 	m.carrier=m.user
 	m.user.position=Vector3(0,0.02,0)
 	h.touch(10,h.btns["ORTA"]*h.size,true)
-	h.touch(10,Vector2.ZERO,false)
+	h.touch(10,h.btns["ORTA"]*h.size,false)
 	check(h.actions==["ORTA"],"central ORTA emits only a cross")
 	m.ball.position=Vector3(0,0.15,-0.4)
 	m.cooldown=0

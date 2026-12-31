@@ -23,6 +23,7 @@ const ROLE_NAMES={"ST":"Santrafor","LW":"Sol kanat","RW":"Sağ kanat","CM":"Orta
 const STADIUM_BACKGROUND="res://assets/hud/menu_stadium.webp"
 var header:BoxContainer
 var dashboard:BoxContainer
+var show_all_seasons:=false
 var portrait_view:SubViewport
 var portrait_player:CharacterBody3D
 var portrait_stage:Node3D
@@ -434,8 +435,9 @@ func render_header(p:Dictionary,d:Dictionary,c:Dictionary)->void:
 	navigation_button(nav,"Günlük",jump_to.bind("journey"),"CareerJumpJourney","journey").tooltip_text="Kariyer günlüğü ve maç ayrıntıları"
 	var league_btn:=navigation_button(nav,"Lig",jump_to.bind("league"),"CareerJumpMarket","league")
 	league_btn.tooltip_text="Lig tablosu ve sezon hedefleri"
-	league_btn.disabled=d.stage!="professional"
-	navigation_button(nav,"Futbolcum",func():SceneLoading.open(get_tree(),"res://creator.tscn"),"CareerEditProfile")
+	league_btn.disabled=d.stage not in ["professional","retired"]
+	var edit_button:=navigation_button(nav,"Futbolcum",func():SceneLoading.open(get_tree(),"res://creator.tscn"),"CareerEditProfile")
+	edit_button.disabled=d.stage=="retired"
 	navigation_button(nav,"Kariyer seç",select_slot,"CareerSelectSlot")
 
 func atmosphere_settings(parent:Control)->void:
@@ -495,7 +497,7 @@ func render() -> void:
 	player_labels.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	player_row.add_child(player_labels)
 	one_line(player_labels,p.first+" "+p.last,20,TEXT).name="CareerPlayerName"
-	one_line(player_labels,"%s • %d yaş • #%d" % [ROLE_NAMES.get(p.role,p.role),p.age,p.number],14,MUTED)
+	one_line(player_labels,"%s • %d yaş • #%d" % [ROLE_NAMES.get(p.role,p.role),p.age,p.number],14,MUTED).name="CareerAge"
 	var overall:=label(player_labels,"%d GEN" % Profile.rating(p),36,MINT)
 	overall.autowrap_mode=TextServer.AUTOWRAP_OFF
 	overall.name="CareerOverall"
@@ -507,9 +509,11 @@ func render() -> void:
 	pair_labels(left,"TD güveni","%d / 100" % d.trust)
 	meter(left,d.trust,100,Color("#46da8a")).name="CareerTrustBar"
 	var state:=Career.selection(d)
-	var status:String={"trial":"Altyapı / seçme","offer":"Sözleşme teklifi","starter":"İlk 11","bench":"Yedek kulübesi","reserve":"Rezerv kadro"}[state]
+	var status:String={"trial":"Altyapı / seçme","offer":"Sözleşme teklifi","starter":"İlk 11","bench":"Yedek kulübesi","reserve":"Rezerv kadro","retired":"Emekli"}[state]
 	var lineup:=panel(left,1,7,true)
 	pair_labels(lineup,"Kadro durumu",status)
+	if d.stage=="professional" and int(p.age)>30:
+		label(lineup,Career.Lifecycle.phase(int(p.age))+" • Hız/dayanıklılık yaşla azalır.",13,MUTED).name="CareerAgePhase"
 	if d.stage=="professional":
 		var comp:=Career.RoleForm.competition(d,str(p.role))
 		var depth:=Career.Selection.lineup(d,str(p.role),Career.RoleForm.starter(d,str(p.role)))
@@ -529,6 +533,9 @@ func render() -> void:
 		label(left,"Soğukkanlılık %d/100 • Sakatlık riski %d%%" % [d.composure,roundi(float(d.injury_risk)*100)],13,MUTED)
 		pair_labels(left,"Oyun içi bakiye","₺%d" % d.wallet)
 		pair_labels(left,"Piyasa değeri","₺%d" % Career.market_value(Profile.current,d))
+	elif d.stage=="retired":
+		pair_labels(left,"Kariyer kazancı","₺%d" % d.earnings)
+		pair_labels(left,"Milli maç / kupa","%d / %d" % [d.national_caps,d.trophies.size()])
 	section(middle,"KULÜBÜM")
 	if c.is_empty():
 		label(middle,"Akademini seç",23)
@@ -572,15 +579,29 @@ func render() -> void:
 		var agreement:=button(middle,"SÖZLEŞMEYİ İMZALA",accept,true)
 		agreement.name="CareerMatchPrimary"
 		agreement.custom_minimum_size.y=52
+	elif d.stage=="retired":
+		section(middle,"KARİYER TAMAMLANDI")
+		label(middle,"%d yaşında emekli oldun" % int(d.retirement.age),23,MINT).name="CareerRetiredSummary"
+		label(middle,"%d sezon • %d profesyonel maç • %d gol • %d asist" % [int(d.retirement.season),d.matches,d.goals,d.assists],17,TEXT)
+		label(middle,"Bu yuva artık bir kariyer arşivi. Geçmiş maç ve sezon verilerin korunur.",15,MUTED)
+		var archive_button:=button(middle,"KARİYER GEÇMİŞİ",jump_to.bind("journey"),true)
+		archive_button.name="CareerRetiredHistory"
+		archive_button.custom_minimum_size.y=52
 	else:
 		pair_labels(middle,"Sözleşme","%d sezon • ₺%d/ay" % [d.contract.get("seasons",1),d.contract.get("salary",0)])
 		if d.league.finished and not Career.session.has("resume"):
 			section(middle,"SEZON SONU")
 			label(middle,"Sezon tamamlandı",22,MINT)
-			label(middle,"Transfer dönemi açıldı. Sözleşme tekliflerini değerlendirebilirsin.",16,MUTED)
-			var market_button:=button(middle,"TRANSFER TEKLİFLERİ",jump_to.bind("market"),true)
-			market_button.name="CareerMatchPrimary"
-			market_button.custom_minimum_size.y=52
+			if Career.Lifecycle.must_retire(Profile.current,d):
+				label(middle,"Futbolculuk yaş sınırına geldin. Kariyer kayıtların silinmez.",16,MUTED)
+				button(middle,"KARİYERİ TAMAMLA",review_retirement,true).name="CareerRetireButton"
+			else:
+				label(middle,"Transfer dönemi açıldı. Sözleşme tekliflerini değerlendirebilirsin.",16,MUTED)
+				var market_button:=button(middle,"TRANSFER TEKLİFLERİ",jump_to.bind("market"),true)
+				market_button.name="CareerMatchPrimary"
+				market_button.custom_minimum_size.y=52
+				if Career.Lifecycle.can_retire(Profile.current,d):
+					button(middle,"Emekliliği değerlendir",review_retirement).name="CareerRetireButton"
 		else:
 			var resume:=Career.session.has("resume")
 			var fixture:Dictionary=Career.session if resume else League.next_fixture(d.league,d.club)
@@ -633,6 +654,8 @@ func render() -> void:
 			match_button.custom_minimum_size.y=52
 			match_button.add_theme_font_size_override("font_size",18)
 			match_button.disabled=not d.story_pending.is_empty() and not resume
+			if is_reserve and not resume and d.story_pending.is_empty():
+				button(middle,"A takımın haftasını simüle et",review_reserve_week).name="CareerReserveAdvance"
 			var stakes:=label(middle,match_hint,13,MINT if not sports_context.is_empty() and not resume else MUTED)
 			stakes.name="CareerFixtureStakes"
 			stakes.max_lines_visible=2
@@ -651,7 +674,7 @@ func render() -> void:
 				label(middle,"Maç hedefi: "+("Baskıda kilit pas" if d.story_tactic=="risk" else "En az 3 pas, %75 isabet ve en fazla 1 kayıp"),16,Color("#72eac3"))
 	if d.stage=="professional" and Career.national_callup(Profile.current,d).get("status","")=="invited":
 		button(middle,"MİLLİ TAKIM DAVETİN VAR",jump_to.bind("competitions")).name="CareerCallupNotice"
-	if d.stage!="offer" and not c.is_empty() and (d.stage=="academy" or not d.league.get("finished",false)):
+	if d.stage in ["academy","professional"] and not c.is_empty() and (d.stage=="academy" or not d.league.get("finished",false)):
 		var task:=Career.RoleForm.assignment(str(p.role),str(Career.session.get("kind",state)) if Career.session.has("resume") else state)
 		var objective_card:=panel(middle,1,10,true)
 		section(objective_card,"TD GÖREVİ")
@@ -741,7 +764,7 @@ func render() -> void:
 				var preview:=one_line(coach,"MAÇ SONU • "+str(microcard.source)+" • "+str(microcard.context),13,MUTED)
 				preview.tooltip_text=str(microcard.text)
 	var scene_pending:=Career.Interview.pending(d)
-	if not scene_pending.is_empty() and Career.session.is_empty():
+	if not scene_pending.is_empty() and Career.session.is_empty() and d.stage!="retired":
 		var event:Dictionary=Career.Interview.events()[scene_pending.event_id]
 		button(right,"RÖPORTAJ • "+str(event.title),open_interview,true).name="CareerInterviewButton"
 	apply_responsive()
@@ -791,7 +814,7 @@ func render() -> void:
 		label(management,"Menajerin sezon sonu yalnızca geçerli teklifleri seçtiğin önceliğe göre karşılaştırır.",15,MUTED)
 		if not d.get("loan",{}).is_empty():
 			label(management,"Kiralık oyuncu • Bonservis: %s • %d. sezon sonunda dönüş"%[Career.club(d.loan.parent).name,d.loan.season],17,MINT).name="CareerActiveLoan"
-	if d.stage=="professional" and d.league.finished:
+	if d.stage=="professional" and d.league.finished and not Career.Lifecycle.must_retire(Profile.current,d):
 		var market:=panel(content)
 		section_links["market"]=market.get_parent()
 		label(market,"TRANSFER VE SÖZLEŞME DÖNEMİ",24)
@@ -833,7 +856,7 @@ func render() -> void:
 				decline.disabled=not Career.session.is_empty()
 				if offer.get("negotiated",false):
 					label(offer_panel,"Karşı teklif kabul edildi." if offer.get("counter_accepted",false) else "Karşı teklif reddedildi; ilk teklif geçerli.",16)
-	if d.stage=="professional":
+	if d.stage in ["professional","retired"]:
 		var league_panel:=panel(content)
 		section_links["league"]=league_panel.get_parent()
 		label(league_panel,"LİG TABLOSU  •  %d. SEZON" % d.league.season,24)
@@ -874,17 +897,21 @@ func render() -> void:
 	var journey:=panel(content)
 	section_links["journey"]=journey.get_parent()
 	label(journey,"KARİYER YOLCULUĞU",24)
-	if d.stage=="professional": render_season_journey(journey,d,str(p.role))
+	if d.stage in ["professional","retired"]: render_season_journey(journey,d,str(p.role))
 	var archived:Array=d.get("season_archive",[])
 	if not archived.is_empty():
 		var seasons:=panel(journey,1,12,true)
 		section(seasons,"SEZON GEÇMİŞİ")
-		for entry in archived.slice(-6):
+		if archived.size()>6:
+			button(seasons,"Son altı sezonu göster" if show_all_seasons else "Kayıtlı tüm sezonları göster (%d)" % archived.size(),toggle_season_archive).name="CareerToggleSeasonHistory"
+		var displayed:=archived if show_all_seasons else archived.slice(-6)
+		var tracked_seasons:=Career.SeasonJourney.clean_archive(d.get("season_journey_archive",[]))
+		for entry in displayed:
 			var appearances_text:=" • %d kişisel maç" % int(entry.matches) if entry.get("appearances_known",false) else ""
 			var rating_text:=" • %.1f ort." % float(entry.average) if entry.get("average_known",false) else ""
 			var objective_text:String={"passed":" • Hedef başarılı","missed":" • Hedef kaçtı","insufficient":" • Katılım yetersiz"}.get(str(entry.get("objective","")),"")
 			label(seasons,"%d. sezon • %s • %d. sıra / %d puan%s%s%s" % [entry.season,Career.club(entry.club).get("name",entry.club),entry.rank,entry.points,appearances_text,rating_text,objective_text],16,TEXT).name="CareerArchivedSeason"+str(entry.season)
-			for tracked in Career.SeasonJourney.clean_archive(d.get("season_journey_archive",[])):
+			for tracked in tracked_seasons:
 				if int(tracked.season)==int(entry.season) and str(tracked.club)==str(entry.club):
 					var review:=Career.SeasonJourney.evaluate(tracked,true)
 					label(seasons,"Kişisel hedef • %s • %d/%d görev • %s" % [ROLE_NAMES.get(tracked.role,tracked.role),review.tasks_passed,review.goals.tasks,season_review_label(review.status)],15,MUTED).name="CareerArchivedPersonal"+str(entry.season)
@@ -934,7 +961,7 @@ func render() -> void:
 	story_mode.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	for text in ["Tüm sahneler","Sadece önemli sahneler","Kapalı"]: story_mode.add_item(text)
 	story_mode.select(Career.Interview.MODES.find(interview_story.mode))
-	story_mode.disabled=not Career.session.is_empty()
+	story_mode.disabled=not Career.session.is_empty() or d.stage=="retired"
 	settings.add_child(story_mode)
 	story_mode.item_selected.connect(func(index:int):
 		if Career.set_interview_mode(Career.Interview.MODES[index]): render.call_deferred())
@@ -942,7 +969,7 @@ func render() -> void:
 		label(interview_journal,"SAHA HEDEFİ • "+Career.Interview.goal_text(interview_story.promise.goal),16,MINT)
 	if not interview_story.pending.is_empty() and Career.session.is_empty():
 		button(interview_journal,"Röportajı aç",open_interview,true).name="CareerJournalInterviewButton"
-	elif Career.session.is_empty() and not Career.Interview.briefing_id(d,Career.selection(d)).is_empty():
+	elif d.stage!="retired" and Career.session.is_empty() and not Career.Interview.briefing_id(d,Career.selection(d)).is_empty():
 		# Optional narrative actions belong in the accessible story journal;
 		# don't add a fourth row to the fixed-height match dashboard.
 		button(interview_journal,"MAÇ BRİFİNGİ • İSTEĞE BAĞLI",open_briefing).name="CareerBriefingButton"
@@ -963,6 +990,7 @@ func render() -> void:
 	var drill_names:Dictionary={"pass":"Pas hedefi","shot":"Şut bölgesi","sprint":"Depar ve denge","dribble":"Çalım ve top kontrolü"}
 	var this_week:bool=not drill_last.is_empty() and drill_last.get("week_key","")==Career.weekly_drill_week_key(d)
 	var reward_status:="Bu haftanın ödüllü çalışması hazır: en çok 30 XP." if can_reward else ("Bu haftanın ödülü alındı • tekrarlar +0 XP." if this_week else "Şu anda ödüllü çalışma kapalı.")
+	if d.stage=="retired": reward_status="Kariyer tamamlandı. Antrenman sonuçları arşivde korunuyor."
 	if int(d.level)>=99 and can_reward:
 		reward_status="Azami seviye: çalışma tamamlanabilir, XP kazanılmaz."
 	var status_label:=label(drill_panel,reward_status,18,Color("#72eac3") if can_reward else Color("#adc5cd"))
@@ -991,7 +1019,7 @@ func render() -> void:
 			var free_button:=button(drill_panel,drill_names[mode]+" • Serbest çalışma",launch_weekly_drill.bind(mode,true))
 			free_button.name=ids[mode]+"Practice"
 			free_button.disabled=not can_practice
-	if not can_practice:
+	if not can_practice and d.stage!="retired":
 		label(drill_panel,"Kulüp seçimi, sakatlık, bekleyen kariyer kararı veya aktif maç antrenmanı engelleyebilir.",17,Color("#adc5cd"))
 	var training_panel:=panel(content)
 	label(training_panel,"FUTBOLCU GELİŞİMİ   •   %d puan" % d.skill_points,24)
@@ -1006,12 +1034,17 @@ func render() -> void:
 	for key in Career.SKILL_KEYS:
 		var value:int=p.get(key,60)
 		var cost:=Career.training_cost(Profile.current,key,d)
-		var title_text:String="%s  %d  →  %d   (%d puan)" % [names[key],value,value+1,cost] if cost>0 else "%s  %d  •  MAKS" % [names[key],value]
+		var title_text:String="%s  %d  →  %d   (%d puan)" % [names[key],value,value+1,cost] if cost>0 else "%s  %d  •  %s" % [names[key],value,"ARŞİV" if d.stage=="retired" else ("TAVAN" if int(p.age)>30 else "MAKS")]
 		var upgrade:=button(grid,title_text,train.bind(key))
 		upgrade.disabled=cost<=0 or d.skill_points<cost
 	info=label(content,d.message,17,Color("#adc5cd"))
 	animate_cards()
 	sync_navigation_to_scroll.call_deferred()
+
+func toggle_season_archive()->void:
+	show_all_seasons=not show_all_seasons
+	render()
+	jump_to.call_deferred("journey")
 
 func season_review_label(status:String)->String:
 	return {"active":"Devam ediyor","passed":"Başarıldı","missed":"Hedef gerçekleşmedi","insufficient":"Yeterli kişisel katılım yok"}.get(status,"Değerlendirme yok")
@@ -1057,11 +1090,11 @@ func render_season_journey(parent:Control,state:Dictionary,current_role:String)-
 		chart.name="CareerSeasonFormChart"
 		card.add_child(chart)
 		chart.setup(tracker,float(target.grade))
-		label(card,"Yeşil: hedef mevki • Mor: diğer mevki • Altın kesik çizgi: reyting hedefi • D: dinlenme • Y: süre almadı • K: kısa süre • ?: ölçüm yok",13,MUTED)
+		label(card,"Yeşil: hedef mevki • Mor: diğer mevki • Altın kesik çizgi: reyting hedefi • D: dinlenme • R: rezerv • Y: süre almadı • K: kısa süre • ?: ölçüm yok",13,MUTED)
 		var latest:Array=tracker.entries.slice(-3)
 		var texts:=PackedStringArray()
 		for item in latest:
-			var display:="Dinlendi" if item.kind=="rest" else ("Süre almadı" if float(item.seconds)<1.0 else ("Kısa süre" if float(item.seconds)<25.0 else ("Ölçüm yok" if float(item.grade)<3.0 else "%.1f"%float(item.grade))))
+			var display:="Dinlendi" if item.kind=="rest" else ("Rezervde kaldı" if item.kind=="reserve_skip" else ("Süre almadı" if float(item.seconds)<1.0 else ("Kısa süre" if float(item.seconds)<25.0 else ("Ölçüm yok" if float(item.grade)<3.0 else "%.1f"%float(item.grade)))))
 			texts.append("%d. hafta: %s" % [item.week,display])
 		label(card,"Son haftalar • "+"  |  ".join(texts),14,MUTED).name="CareerSeasonRecentWeeks"
 
@@ -1213,6 +1246,27 @@ func current_market_offer(id:String) -> Dictionary:
 		if offer.id==id:
 			return offer
 	return {}
+
+func review_reserve_week()->void:
+	show_market_dialog("Lig haftasını ilerlet","A takımın sıradaki lig maçını sen olmadan simüle eder. Bu maça kişisel puanın, golün veya XP'n yazılmaz. Rezerv maçına çıkarak forma için çalışmaya devam edebilirsin.","Haftayı simüle et",finish_reserve_week)
+
+func finish_reserve_week()->void:
+	if Career.advance_reserve_week():
+		render()
+	else:
+		info.text="Lig haftası şu anda ilerletilemiyor."
+
+func review_retirement()->void:
+	if not Career.Lifecycle.can_retire(Profile.current,Career.current) or not Career.session.is_empty():
+		return
+	var age:=Career.Lifecycle.age(Profile.current,Career.current)
+	show_market_dialog("Futbol kariyerini tamamla","%d yaşında emekliliği onaylıyorsun. Bu yuvada yeni maç veya sözleşme açılmaz; geçmişin, kazancın ve kupaların saklanır. Yeni kariyer için diğer yuvaları kullanabilirsin."%age,"Kariyeri tamamla",finish_retirement)
+
+func finish_retirement()->void:
+	if Career.retire(Profile.current):
+		render()
+	else:
+		info.text="Emeklilik kararı bu aşamada geçerli değil."
 
 func review_market(id:String) -> void:
 	var offer:=current_market_offer(id)

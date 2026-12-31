@@ -5,6 +5,7 @@ extends RefCounted
 const HEAD_REST := Vector3(0.0,1.52,0.0)
 static var hair_cache: Dictionary = {}
 static var face_mesh_cache: Dictionary = {}
+static var body_mesh_cache: Dictionary = {}
 static var hair_materials: Dictionary = {}
 static var skin_materials: Dictionary = {}
 const MAX_SKIN_MATERIALS:=96
@@ -100,6 +101,51 @@ static func face_mesh(body:Mesh,face:int)->Mesh:
 		mesh.surface_set_material(i,mat)
 	mesh.resource_name="AthleteFace_%d"%face
 	face_mesh_cache[face]=mesh
+	return mesh
+
+# Three deterministic build silhouettes for otherwise identical AI bodies.
+# All NPCs still have the same original physics capsule and skeleton; this
+# changes only the trunk silhouette, not contact surface depth, chest
+# anchor, shin, boot, joint spacing, collision radius or saved statistics.
+static func npc_build(number:int,side:int)->int:
+	return posmod(number*7+side*5,3)
+
+static func torso_shape(p:Vector3,build:int)->Vector3:
+	if build==0: return p
+	var trunk:=smoothstep(0.86,1.05,p.y)*(1.0-smoothstep(1.42,1.52,p.y))
+	var side:=1.0-smoothstep(0.18,0.29,absf(p.x))
+	var band:=0.65+0.35*smoothstep(1.05,1.34,p.y)
+	var width:float=-0.13 if build==1 else 0.14
+	return Vector3(p.x*(1.0+width*trunk*side*band),p.y,p.z)
+
+static func npc_body(body:Mesh,build:int)->Mesh:
+	if build<1 or build>2: return body
+	if body_mesh_cache.has(build): return body_mesh_cache[build]
+	var mesh:=ArrayMesh.new()
+	for i in body.get_surface_count():
+		var arrays:=body.surface_get_arrays(i)
+		var mat:=body.surface_get_material(i)
+		if mat.resource_name in ["shirt","shorts","skin"]:
+			var pos:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
+			var ns:PackedVector3Array=arrays[Mesh.ARRAY_NORMAL]
+			for v in pos.size():
+				var p:=pos[v]
+				var moved:=torso_shape(p,build)
+				if p==moved: continue
+				var n:=ns[v]
+				var tangent:=n.cross(Vector3.UP).normalized() if absf(n.y)<0.9 else n.cross(Vector3.RIGHT).normalized()
+				var bitangent:=n.cross(tangent).normalized()
+				const STEP:=0.00025
+				var dt:=torso_shape(p+tangent*STEP,build)-torso_shape(p-tangent*STEP,build)
+				var db:=torso_shape(p+bitangent*STEP,build)-torso_shape(p-bitangent*STEP,build)
+				ns[v]=dt.cross(db).normalized()
+				pos[v]=moved
+			arrays[Mesh.ARRAY_VERTEX]=pos
+			arrays[Mesh.ARRAY_NORMAL]=ns
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,[],{},body.surface_get_format(i)&Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
+		mesh.surface_set_material(i,mat)
+	mesh.resource_name="AthleteBuild_%d"%build
+	body_mesh_cache[build]=mesh
 	return mesh
 
 static func scalp_distance(p:Vector3,style:int) -> float:

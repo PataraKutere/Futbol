@@ -141,6 +141,75 @@ func run()->void:
 		failures+=1
 		push_error("ATHLETE_3D_VULKAN curved finish pose or contact failed")
 	await capture("14_curved_finish")
+	# Weighted defensive and aerial actions use the same authored clocks as
+	# actual players, with physics intentionally frozen for reproducible
+	# screenshots. A pose is not a fabricated collision or goal.
+	p.clear_tackle()
+	p.dribble_weight=0.0
+	p.velocity=Vector3.FORWARD*3.1
+	for i in 45: p.animate(1.0/60.0,3.1,p.velocity)
+	contacts=p.anim_bridge.contacts
+	p.begin_tackle(Vector3.FORWARD,false)
+	for i in 7:
+		p.tackle_time=maxf(0.0,p.tackle_time-1.0/60.0)
+		p.animate(1.0/60.0,3.1,p.velocity)
+	if p.anim_bridge.active!=p.AnimBridge.Action.TACKLE or p.anim_bridge.contacts!=contacts:
+		failures+=1
+		push_error("ATHLETE_3D_VULKAN standing tackle pose failed")
+	await capture("15_standing_tackle")
+	p.clear_tackle()
+	p.begin_tackle(Vector3.FORWARD,true)
+	for i in 28:
+		p.slide_time=maxf(0.0,p.slide_time-1.0/60.0)
+		p.animate(1.0/60.0,3.1,p.velocity)
+	for i in 10:
+		p.slide_recovery=maxf(0.0,p.slide_recovery-1.0/60.0)
+		p.animate(1.0/60.0,3.1,p.velocity)
+	if p.slide_phase()!=p.SlidePhase.GETUP or p.rig.position.y>=-0.20 or p.anim_bridge.contacts!=contacts:
+		failures+=1
+		push_error("ATHLETE_3D_VULKAN slide recovery pose failed")
+	await capture("16_slide_recovery")
+	p.clear_tackle()
+	p.header_lock=0.0
+	p.velocity=Vector3.FORWARD*3.1
+	for i in 45: p.animate(1.0/60.0,3.1,p.velocity)
+	p.begin_header(Vector3.FORWARD,center+Vector3(0.0,2.2,-0.5))
+	for i in 19:
+		p.header_time=maxf(0.0,p.header_time-1.0/60.0)
+		var jump_t:float=p.HEADER_DURATION-p.header_time
+		p.jump_height=maxf(0.0,p.JUMP_SPEED*jump_t-0.5*p.JUMP_GRAVITY*jump_t*jump_t)
+		p.animate(1.0/60.0,3.1,p.velocity)
+	if p.anim_bridge.active!=p.AnimBridge.Action.HEADER or p.rig.position.y<0.28 or p.anim_bridge.contacts!=contacts:
+		failures+=1
+		push_error("ATHLETE_3D_VULKAN airborne header pose failed")
+	m.ball.position=center+Vector3(0,2.15,-0.55)
+	cam.look_at(center+Vector3(0,1.12,0))
+	await capture("17_header_leap")
+	# Original shared NPC variants, preserving actual contact skeleton and
+	# physical capsules, are shown side by side using the production actors.
+	var lean:CharacterBody3D
+	var broad:CharacterBody3D
+	for actor in m.players:
+		if actor==p or actor.team!=0: continue
+		if actor.athlete_mesh.mesh.resource_name=="AthleteBuild_1": lean=actor
+		elif actor.athlete_mesh.mesh.resource_name=="AthleteBuild_2": broad=actor
+		if is_instance_valid(lean) and is_instance_valid(broad): break
+	if not is_instance_valid(lean) or not is_instance_valid(broad):
+		failures+=1
+		push_error("ATHLETE_3D_VULKAN shared NPC builds missing")
+	else:
+		p.position=center+Vector3(4,0,0)
+		m.ball.position=center+Vector3(0,0.12,3.0)
+		for actor in [lean,broad]:
+			actor.clear_tackle()
+			actor.position=center+Vector3(-0.46 if actor==lean else 0.46,0,0)
+			actor.rig.rotation.y=0.0
+			actor.facing=Vector3.FORWARD
+			actor.velocity=Vector3.ZERO
+			for i in 30: actor.animate(1.0/60.0,0.0,Vector3.ZERO)
+		cam.position=center+Vector3(0,1.22,-3.1)
+		cam.look_at(center+Vector3(0,0.91,0))
+		await capture("18_body_build_variation")
 	m.queue_free()
 	await process_frame
 	quit(failures)

@@ -280,7 +280,21 @@ func run()->void:
 	runner.position=Vector3(30,0.02,30)
 	await release()
 	check(m.flat(m.ball.linear_velocity).normalized().dot(base_launch)>0.995 and m.intended_receiver==null and m.last_pass_intent.override_reason=="cross_manual_fallback","receiver leaving corridor restores selected manual ray, no new recipient")
-	for mode in Pref.ASSIST_LABELS.size(): await mode_release(mode)
+	# Cross has three supported assistance modes; full automatic guidance
+	# belongs exclusively to shot settings. Verify rejection rather than
+	# accidentally reusing the previous valid preference as a fourth mode.
+	for mode in [Pref.ASSIST_OFF,Pref.ASSIST_LOW,Pref.ASSIST_NORMAL]: await mode_release(mode)
+	var previous_cross:=Pref.get_assist("cross")
+	check(Pref.set_assist("cross",Pref.ASSIST_AUTO)==ERR_INVALID_PARAMETER and Pref.get_assist("cross")==previous_cross,"unsupported automatic cross mode leaves preference unchanged")
+	setup(Vector3(18,0.12,-18),heading)
+	place_runner(heading,10.0)
+	var rejected:Dictionary=m.cross_plan(m.user,heading*SOFT,0.50,"",Pref.ASSIST_AUTO)
+	check(rejected==m.cross_plan(m.user,heading*SOFT,0.50,"",Pref.ASSIST_OFF),"unsupported cross plan is not silently automatic")
+	var retained:Dictionary=m.cross_plan(m.user,heading*SOFT,0.50,"",previous_cross)
+	m.queue_user_kick("ORTA",heading*SOFT,0.50)
+	check(not m.pending_kick.is_empty() and m.pending_kick.cross_assist.mode==previous_cross,"real release retains the last valid cross selection")
+	await release()
+	check(m.flat(m.ball.linear_velocity).normalized().dot(direction(retained))>0.995 and m.carrier==null,"invalid setting does not corrupt the next physical cross")
 	# Off at queue, then changing the preference while waiting cannot
 	# enable assistance retroactively.
 	setup(Vector3(18,0.12,-18),heading)

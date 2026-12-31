@@ -88,3 +88,26 @@ static func first_corner_exit(previous:Vector3,current:Vector3,x_limit:float,z_l
 	var tz:float=(z_limit-previous.z*sz)/dz
 	# An exact tie has no earlier touchline crossing; retain goal-line priority.
 	return {"goal_line":tz<=tx,"point":previous.lerp(current,minf(tx,tz))}
+
+# First complete-ball boundary intersection for one actual solver segment.
+# Return no synthetic point for teleports, absent samples or a previously
+# out-of-play ball. Goal and throw classification then use the same instant.
+static func first_line_exit(previous:Vector3,current:Vector3,x_limit:float,z_limit:float,max_step:float)->Dictionary:
+	if not previous.is_finite() or not current.is_finite() or previous.distance_to(current)>max_step:
+		return {}
+	if absf(previous.x)>x_limit or absf(previous.z)>z_limit:
+		return {}
+	var t_x:=INF
+	var t_z:=INF
+	if absf(current.x)>x_limit:
+		var side:=signf(current.x)
+		var delta:float=(current.x-previous.x)*side
+		if delta>0.0: t_x=(x_limit-previous.x*side)/delta
+	if absf(current.z)>z_limit:
+		var side:=signf(current.z)
+		var delta:float=(current.z-previous.z)*side
+		if delta>0.0: t_z=(z_limit-previous.z*side)/delta
+	var t:=minf(t_x,t_z)
+	if not is_finite(t) or t<0.0 or t>1.0: return {}
+	# Preserve goal-line priority in an exact simultaneous corner crossing.
+	return {"goal_line":t_z<=t_x,"point":previous.lerp(current,t),"fraction":t}

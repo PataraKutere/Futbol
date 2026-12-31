@@ -244,7 +244,11 @@ func _ready() -> void:
 	line_field("first","Ad")
 	line_field("last","Soyad")
 	choice("country","Milliyet",Profile.COUNTRIES)
-	numeric("age","Yaş",16,19)
+	numeric("age","Başlangıç yaşı",16,19)
+	if not fresh:
+		var age_field:=fields["age"] as SpinBox
+		age_field.editable=false
+		age_field.tooltip_text="Başlangıç yaşı sabit; yaşın kariyer sezonlarıyla ilerler."
 	numeric("height","Boy (cm)",155,200)
 	numeric("weight","Kilo (kg)",48,100)
 	choice("foot","Baskın ayak",["Sağ","Sol"])
@@ -1071,6 +1075,9 @@ func reset_to_draft()->void:
 	sync_draft_fields()
 
 func save_and_continue()->void:
+	if not fresh:
+		var stored:=Profile.load_saved(profile_path)
+		if not stored.is_empty(): data.age=stored.age
 	var p:=Profile.clean(data)
 	if p.first.is_empty() or p.last.is_empty():
 		info.text="Ad ve soyad gerekli."
