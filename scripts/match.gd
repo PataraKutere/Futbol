@@ -3979,9 +3979,11 @@ func team_step(dt: float) -> void:
 			target=receive_target(p)
 			if not goal_side_plan.is_empty() and goal_side_plan.get("defender")==p and goal_side_plan.get("attacker")==carrier:
 				target=goal_side_plan.point
-				# Once the runner arrives, close the physical ball rather than
-				# standing passively at the previously calculated station.
-				if flat(ball.position-target).length()<3.10 and flat(p.position-ball.position).length()<2.55:
+				# Reach the chosen goal-side station before shifting to the ball.
+				# An early moving target now triggers the real turn/brake plant,
+				# wasting the intercept window; take the final short approach
+				# only when the runner and defender are physically close.
+				if flat(ball.position-target).length()<1.55 and flat(p.position-ball.position).length()<1.35:
 					target=flat(ball.position)
 			elif is_instance_valid(carrier) and carrier.team!=p.team:
 				# Contain a running ball carrier goal-side; close the real ball

@@ -85,6 +85,7 @@ jobs:
           godot --headless --fixed-fps 60 --script res://tests/athlete_templates.gd
           godot --headless --fixed-fps 60 --script res://tests/athlete_surface_quality.gd
           godot --headless --script res://tests/creator_templates_0151.gd
+          godot --headless --fixed-fps 60 --script res://tests/creator_onboarding_0210.gd
           godot --headless --script res://tests/animation_bridge.gd
           python3 -c 'import hashlib,json; d=json.load(open("assets/cmu_motion_source.json")); assert hashlib.sha256(open("scripts/cmu_motion_data.gd","rb").read()).hexdigest()==d["generated_sha256"]'
           godot --headless --fixed-fps 60 --script res://tests/cmu_motion_0143.gd
@@ -361,10 +362,23 @@ jobs:
             cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_0146_${menu}/"*.png build/visual-0.19.0/
           done
           test "$(find build/visual-0.19.0 -name '*.png' | wc -l)" -eq 22
+          timeout 150 xvfb-run -a -s "-screen 0 1600x720x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1600x720 --script res://tests/visual_capture_live_020.gd 2>&1 | tee /tmp/edo-live-visual.log
+          ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error|LIVE_VISUAL_020 (invalid|write failed)' /tmp/edo-live-visual.log
+          for view in live_day_20x9 live_night_20x9; do
+            test -s "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_live_020/$view.png"
+            cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_live_020/$view.png" "$RUNNER_TEMP/$view.png"
+          done
+          timeout 240 xvfb-run -a -s "-screen 0 1280x720x24" godot --fixed-fps 60 --rendering-method mobile --rendering-driver vulkan --resolution 1280x720 --script res://tests/creator_onboarding_0210.gd -- --render-proof 2>&1 | tee /tmp/edo-creator-render.log
+          ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error|FAIL CREATOR_ONBOARDING' /tmp/edo-creator-render.log
+          grep -F 'CREATOR_ONBOARDING_0210 79/79' /tmp/edo-creator-render.log
+          for view in 01_juggling_instruction 02_juggling_active 03_agility_ready 04_agility_active; do
+            test -s "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_creator_onboarding/$view.png"
+            cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_creator_onboarding/$view.png" "$RUNNER_TEMP/$view.png"
+          done
       - name: Encrypt menu visual proof for private QA
         run: |
           set -euo pipefail
-          tar -czf "$RUNNER_TEMP/edo-menu-proof.tar.gz" -C build/visual-0.19.0 01_career_selection_fixture.png 02_career_dashboard_fixture.png -C "$RUNNER_TEMP" 01_templates_close.png 02_templates_threequarter.png 03_templates_back_kit.png settings_1280x576.png settings_1280x720.png
+          tar -czf "$RUNNER_TEMP/edo-menu-proof.tar.gz" -C build/visual-0.19.0 01_career_selection_fixture.png 02_career_dashboard_fixture.png 03_broadcast_day.png 05_broadcast_night_incoming.png 06_broadcast_defense.png 07_broadcast_held_shot.png 04_set_piece.png -C "$RUNNER_TEMP" 01_templates_close.png 02_templates_threequarter.png 03_templates_back_kit.png settings_1280x576.png settings_1280x720.png live_day_20x9.png live_night_20x9.png 01_juggling_instruction.png 02_juggling_active.png 03_agility_ready.png 04_agility_active.png
           openssl cms -encrypt -binary -aes-256-gcm -outform DER -in "$RUNNER_TEMP/edo-menu-proof.tar.gz" -out build/edo-menu-proof.cms tools/edo_private_recipient.pem
           test -s build/edo-menu-proof.cms
           rm -f "$RUNNER_TEMP/edo-menu-proof.tar.gz"

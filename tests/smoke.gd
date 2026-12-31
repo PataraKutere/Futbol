@@ -346,8 +346,13 @@ func run() -> void:
 			creator._process(1.0/60)
 			if creator.playing and creator.ready_touch() and attempt<6: creator.start_match()
 	check(not creator.playing and creator.hits==6 and creator.data.dribble==54 and creator.data.pass==52,"six successful timed touches set skills")
+	for frame in 24: creator._process(1.0/60)
 	creator.start_match()
 	for n in 10:
+		if n==5:
+			check(creator.drill==2 and not creator.playing,"shot waits for its own explicit start")
+			for frame in 24: creator._process(1.0/60)
+			creator.start_match()
 		creator.cursor.position.x=creator.gate.position.x if n<5 else 5.0
 		creator.start_match()
 		for frame in 45: creator._process(1.0/60)
