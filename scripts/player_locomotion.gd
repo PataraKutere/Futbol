@@ -40,12 +40,18 @@ static func response(dt:float,seconds:float=RESPONSE_TIME)->float:
 func update(dt:float,speed:float,local_direction:Vector2,turn_signal:float,body_depth_scale:float,world_heading:Vector3=Vector3.ZERO)->void:
 	var pace:=clampf(speed,0.0,15.0)
 	var scale:=maxf(0.1,body_depth_scale)
+	var travel:=local_direction.normalized() if local_direction.length_squared()>0.02 else Vector2.ZERO
 	run_blend=smoothstep(2.0,7.4,pace)
 	activity=smoothstep(0.08,0.75,pace)
 	# Each cycle contains two ground contacts. Accelerating adds both step
 	# length and cadence instead of speeding up a fixed, sliding animation.
 	var step_length:=lerpf(0.18,0.64,smoothstep(0.10,1.60,pace))
 	step_length=lerpf(step_length,1.40,smoothstep(1.9,7.4,pace))
+	# Defensive shuffles and backward runs use shorter, quicker steps.
+	# Preserve distance matching through cadence, not artificial foot speed.
+	var lateral_weight:=smoothstep(0.25,0.95,absf(travel.y))
+	var reverse_weight:=smoothstep(0.15,0.90,-travel.x)
+	step_length*=lerpf(1.0,0.74,maxf(lateral_weight,reverse_weight))
 	cadence=pace/(2.0*step_length) if pace>0.05 else 0.0
 	# Preserve speed matching by shortening stance, not by truncating feet
 	# at full extension. Small avatars scale their reach naturally.
@@ -83,7 +89,6 @@ func update(dt:float,speed:float,local_direction:Vector2,turn_signal:float,body_
 		direction=direction.lerp(local_direction.normalized(),a)
 	var desired_turn:=clampf(0.62*local_direction.y*activity+0.48*turn_signal,-1,1)
 	turn=lerpf(turn,desired_turn,a)
-	var travel:=local_direction.normalized() if local_direction.length_squared()>0.02 else Vector2.ZERO
 	backpedal=lerpf(backpedal,smoothstep(0.15,0.80,-travel.x)*activity,a)
 	side_shuffle=lerpf(side_shuffle,travel.y*smoothstep(0.25,0.80,absf(travel.y))*activity,a)
 

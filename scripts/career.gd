@@ -407,14 +407,14 @@ static func events() -> Dictionary:
 		"key_passes":0,"xg":0.0,"pressured_passes":0,"pressured_completed":0,"stamina_sum":0.0,"stamina_samples":0,"on_target":0,"offsides":0,"losses":0,"saves":0,"fouls":0,"distance":0.0,"position_seconds":0.0,"position_score_sum":0.0}
 
 static func involved(e:Dictionary) -> int:
-	return int(e.get("pass_completed",0))+int(e.get("recoveries",0))+int(e.get("shots",0))+int(e.get("saves",0))
+	return maxi(0,int(e.get("pass_completed",0)))+maxi(0,int(e.get("recoveries",0)))+maxi(0,int(e.get("shots",0)))+maxi(0,int(e.get("saves",0)))
 
 static func rating(e:Dictionary,role:String,result:int) -> float:
 	var duration:=float(e.get("seconds",0))
 	if duration<1.0:
 		return 0.0
-	var attempts:=int(e.get("pass_attempts",0))
-	var complete:=int(e.get("pass_completed",0))
+	var attempts:=maxi(0,int(e.get("pass_attempts",0)))
+	var complete:=clampi(int(e.get("pass_completed",0)),0,attempts)
 	var defensive:=role in ["GK","CB","LB","RB","DM"]
 	var grade:=5.8
 	grade+=minf(0.8,complete*0.10)
