@@ -1294,18 +1294,22 @@ func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, cur
 	ground_pass_active=ground_pass
 	chase_air_refresh=-1.0
 	var released_velocity:Vector3=ball.strike(d,clampf(strength,Tuning.KICK_MIN_SPEED,Tuning.KICK_MAX_SPEED),loft,curl,ground_pass)
-	if forecast_aerial and is_instance_valid(receiver):
+	if forecast_aerial and is_instance_valid(intended_receiver):
 		var flight:=SetPieceTarget.forecast(ball.position,released_velocity,ball.spin)
-		route_receive_target=flat(Vector3(flight.endpoint))
-		route_receive_remaining=float(flight.seconds)
-		aerial_route_active=true
+		if bool(flight.airborne) and float(flight.seconds)>0.0:
+			route_receive_target=flat(Vector3(flight.endpoint))
+			route_receive_remaining=float(flight.seconds)
+			# Keep the receiver eligible throughout the actual flight, plus
+			# the existing reception grace period, rather than ground range.
+			receive_window=maxf(receive_window,route_receive_remaining+0.75)
+			aerial_route_active=true
 	analysis_release(p,kind,target)
 	if kind=="shot":
 		if p!=user and volley: diag_inc("ai_volleys",p.team)
 		elif p!=user and (timed_release_style=="YÜKSEK" or ai_style=="YÜKSEK"): diag_inc("ai_air_shots",p.team)
 		# The recorded vector is the exact requested impulse velocity after the same
 		# engine speed/spin caps; no guessing from a power-slider percentage.
-		capture_shot(p,d*clampf(strength,Tuning.KICK_MIN_SPEED,Tuning.KICK_MAX_SPEED)+Vector3.UP*loft,curl,ai_style if ai_style!="" else shot_style_for(p))
+		capture_shot(p,released_velocity,ball.spin,ai_style if ai_style!="" else shot_style_for(p))
 	var pose_style:String=timed_release_style if releasing_windup else (queued_style if p==user and not queued_action.is_empty() else ai_style)
 	if hands:
 		pose_style=distribution
@@ -3025,9 +3029,10 @@ func ai_aerial_plan(p:CharacterBody3D,q:CharacterBody3D,requested:bool=false)->D
 	# At playable height, an opponent who can get to the real sampled
 	# flight before the ball makes this a bad lob. Higher arc clears feet.
 	var points:PackedVector3Array=forecast.points
+	var sample_times:PackedFloat32Array=forecast.sample_times
 	for i in range(2,points.size()):
 		var point:=points[i]
-		var elapsed:=minf(arrival,i*0.1)
+		var elapsed:=float(sample_times[i])
 		for defender in active_roster:
 			if defender.team==p.team: continue
 			if point.y>(2.55 if defender.is_keeper else 1.80): continue
