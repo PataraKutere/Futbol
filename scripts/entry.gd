@@ -293,7 +293,6 @@ func _ready()->void:
 	)
 	var camera_row:=HBoxContainer.new()
 	camera_row.add_theme_constant_override("separation",7)
-	controls.add_child(camera_row)
 	text_label(camera_row,"Maç kamerası",14,MUTED,true)
 	var camera_choice:=OptionButton.new()
 	camera_choice.name="MatchCameraMode"
@@ -348,15 +347,14 @@ func _ready()->void:
 	settings_columns.add_child(graphics)
 	var quality:=CheckButton.new()
 	quality.name="GraphicsMSAA2x"
-	quality.text="2× MSAA"
+	quality.text="2× MSAA • FPS düşebilir"
 	quality.tooltip_text="Deneysel kenar yumuşatma; yüksek FPS için kapalı önerilir."
 	quality.custom_minimum_size.y=40
 	quality.add_theme_font_override("font",Bold)
 	quality.add_theme_color_override("font_color",TEXT)
 	quality.set_pressed_no_signal(ControlPreferences.get_msaa_2x(preference_path))
 	graphics.add_child(quality)
-	var note:=text_label(graphics,"GRAFİK  •  FPS DÜŞEBİLİR",12,MUTED)
-	fit_label(note)
+	graphics.add_child(camera_row)
 	quality.toggled.connect(func(enabled:bool):
 		if ControlPreferences.set_msaa_2x(enabled,preference_path)==OK:
 			ControlPreferences.apply_msaa(get_viewport(),enabled)
