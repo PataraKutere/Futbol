@@ -27,16 +27,21 @@ static func reach_gap(athlete: Vector3, ball_at: Vector3, ball_velocity: Vector3
 	return flat(athlete).distance_to(nearest)
 
 static func rolling_travel(speed: float, drag: float, t: float) -> float:
-	var elapsed := minf(maxf(0.0, t), speed / maxf(drag, 0.01))
-	return maxf(0.0, speed * elapsed - 0.5 * drag * elapsed * elapsed)
+	var pace:=maxf(0.0,speed)
+	var duration:=maxf(0.0,t)
+	if drag<=0.0: return pace*duration
+	var elapsed:=minf(duration,pace/drag)
+	return maxf(0.0,pace*elapsed-0.5*drag*elapsed*elapsed)
 
 static func travel_distance(speed: float, vertical: float, height: float, t: float, ground_drag: float, air_drag: float, radius: float) -> float:
 	if height < radius + 0.055 and absf(vertical) < 0.8:
 		return rolling_travel(speed, ground_drag, t)
 	var airborne := maxf(0, (vertical + sqrt(maxf(0.0, vertical * vertical + 19.6 * maxf(0.0, height - radius)))) / 9.8)
-	var air_time := minf(t, airborne)
-	var speed_after := speed / (1.0 + air_drag * speed * air_time)
-	var distance_air := log(1.0 + air_drag * speed * air_time) / maxf(air_drag, 0.001)
+	var air_time:=clampf(t,0.0,airborne)
+	var pace:=maxf(0.0,speed)
+	var drag:=maxf(0.0,air_drag)
+	var speed_after:=pace/(1.0+drag*pace*air_time)
+	var distance_air:=pace*air_time if drag<0.000001 else log(1.0+drag*pace*air_time)/drag
 	return distance_air + rolling_travel(speed_after, ground_drag, maxf(0, t - air_time))
 
 static func approach_distance(offset: Vector3, velocity: Vector3, run_speed: float, accel: float, t: float) -> float:
