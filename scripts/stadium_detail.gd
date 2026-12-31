@@ -119,6 +119,13 @@ func populate(atmosphere:Node3D) -> void:
 		for x in range(-32,33,16):
 			add_box(style_transforms,style_colors,Vector3(x,8.12,end*65.4),Vector3(14.8,1.68,0.22),glass_blue)
 			add_box(style_transforms,style_colors,Vector3(x-7.65,8.12,end*65.22),Vector3(0.32,2.42,0.26),pillar)
+	# Press-box window mullions and horizontal transoms share the existing
+	# architecture batch. No transparent surfaces or new shadow pass.
+	for side in [-1,1]:
+		for z in range(-48,49,12):
+			for pane in [-3.6,0.0,3.6]:
+				add_box(style_transforms,style_colors,Vector3(side*48.61,8.12,z+pane),Vector3(0.08,1.72,0.075),upper_dark)
+			add_box(style_transforms,style_colors,Vector3(side*48.61,8.42,z),Vector3(0.08,0.075,10.9),upper_dark)
 	var architecture:=create_batch("StadiumArchitecture",BoxMesh.new(),style_transforms,style_colors,false)
 	atmosphere.register_stand_material(architecture.material_override,Color.WHITE)
 	architecture_count=style_transforms.size()

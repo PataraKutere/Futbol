@@ -18,10 +18,10 @@ static var boot_materials: Dictionary = {}
 # Stable cosmetic choices only. Do not alter the simulated player's attributes,
 # capsule, contact coordinates, skeleton dimensions or save data.
 static func ai_hair(number:int,side:int) -> int:
-	return [0,1,2,0,1,0,2,3][posmod(number*3+side*5,8)]
+	return [0,1,2,4,5,6,7,3][posmod(number*3+side*5,8)]
 
 static func ai_face(number:int,side:int) -> int:
-	return posmod(number*7+side*2,3)
+	return posmod(number*7+side*2,8)
 
 # Five original, stylized facial templates. Coefficients describe cheek width,
 # jaw width, chin prominence, nose projection and lower-face length. They are
@@ -271,8 +271,9 @@ void fragment(){
 	float form=smoothstep(-0.08,0.12,local.z);
 	ALBEDO=skin_tint.rgb*(1.0-joint_shade)*mix(vec3(1.055,1.025,1.01),vec3(0.91,0.94,0.97),form*0.8);
 	ALBEDO=mix(ALBEDO,ALBEDO*vec3(1.05,0.94,0.91),max(elbow,knee)*0.23);
-	float pores=sin(local.x*820.0)*sin(local.y*810.0)*sin(local.z*790.0);
 	float pore_detail=body_detail*(1.0-smoothstep(0.0003,0.0015,footprint));
+	float pores=0.0;
+	if(pore_detail>0.0){ pores=sin(local.x*820.0)*sin(local.y*810.0)*sin(local.z*790.0); }
 	ALBEDO*=1.0+pores*0.018*pore_detail;
 	ROUGHNESS=0.71+0.065*joint_shade+0.025*pore_detail*pores;
 	SPECULAR=0.34;
