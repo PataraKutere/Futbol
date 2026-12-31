@@ -3135,6 +3135,29 @@ func team_step(dt: float) -> void:
 	update_tactical_play()
 	var team_policy:=[tactical_policy(0),tactical_policy(1)]
 	var pressers := [nearest(0),nearest(1)]
+	# For a genuinely free rolling ball, choose the runner who can intercept
+	# its projected path, rather than the player nearest its stale position.
+	# Preserve the manual player's priority and the designated pass receiver.
+	if carrier==null and intended_receiver==null and ball.position.y<0.48 and flat(ball.linear_velocity).length()>2.5:
+		for side_index in range(2):
+			var primary:CharacterBody3D=pressers[side_index]
+			if not is_instance_valid(primary) or primary==user: continue
+			var v:=flat(ball.linear_velocity)
+			var speed:=v.length()
+			var look:=0.75
+			var travel:=GroundPass.travel(speed,look) if ground_pass_active and pass_awaited else maxf(0.0,speed*look-0.5*Football.GROUND_DRAG*look*look)
+			var point:=flat(ball.position)+v.normalized()*travel
+			if absf(point.x)>33.7 or absf(point.z)>52.0: continue
+			var best_gap:=INF
+			for candidate in active_roster:
+				if candidate.team!=side_index or candidate==user or candidate.is_keeper or not receive_eligible(candidate): continue
+				if flat(candidate.position-ball.position).length()>20.0: continue
+				var offset:=point-flat(candidate.position)
+				var gap:=offset.length()-FirstTouch.approach_distance(offset,candidate.velocity,receiving_run_speed(candidate),receiving_accel(candidate,offset),look)
+				if candidate==primary: gap-=1.20
+				if gap<best_gap:
+					best_gap=gap
+					pressers[side_index]=candidate
 	# Re-evaluate the support runner at 10 Hz, not every physics tick.
 	# Keep manual control and the original ball trajectory unchanged.
 	if carrier==null and ground_pass_active and pass_awaited and intended_receiver==null and is_instance_valid(release_player) and release_player==user and pressers[last_pass_side]==user:
