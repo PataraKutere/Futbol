@@ -1197,18 +1197,12 @@ func advance_kick_windup()->void:
 		receiver=cross_release.receiver
 		active_pass_intent=cross_release.intent
 		if not is_instance_valid(receiver): plan.erase("aerial_target")
-	var success:=kick(p,target,strength,plan.loft,plan.curl,plan.kind,receiver,plan.cross,plan.ground,bool(plan.aimed_ground),str(plan.style) if not manual_actor(p) else "")
+	var success:=kick(p,target,strength,plan.loft,plan.curl,plan.kind,receiver,plan.cross,plan.ground,bool(plan.aimed_ground),str(plan.style) if not manual_actor(p) else "",plan.has("aerial_target"))
 	active_pass_intent={}
 	releasing_windup=false
 	timed_release_style=""
 	timed_release_action=""
 	if success:
-		if plan.has("aerial_target") and is_instance_valid(receiver):
-			# Reforecast from the actual contact position and released velocity.
-			var flight:=SetPieceTarget.forecast(ball.position,ball.linear_velocity,ball.spin)
-			route_receive_target=flat(Vector3(flight.endpoint))
-			route_receive_remaining=float(flight.seconds)
-			aerial_route_active=true
 		windup_releases+=1
 		windup_last_ticks=plan.ticks
 		if plan.has("aim_deviation"): last_shot_deviation_deg=plan.aim_deviation
@@ -1217,7 +1211,7 @@ func advance_kick_windup()->void:
 		p.cancel_kick_windup()
 		windup_cancels+=1
 
-func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, curl: float = 0.0, kind:String="pass", receiver:CharacterBody3D=null,cross:bool=false, ground_pass:bool=false,aimed_ground:bool=false,ai_style:String="") -> bool:
+func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, curl: float = 0.0, kind:String="pass", receiver:CharacterBody3D=null,cross:bool=false, ground_pass:bool=false,aimed_ground:bool=false,ai_style:String="",forecast_aerial:bool=false) -> bool:
 	if not is_instance_valid(p) or p.discipline_dismissed: return false
 	if is_instance_valid(receiver) and receiver.discipline_dismissed: receiver=null
 	var hands:bool=p.is_keeper and carrier==p and p.keeper_hands and kind=="pass"
@@ -1299,7 +1293,12 @@ func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, cur
 		pass_intent_record(p,target,intended_receiver,heading,str(active_pass_intent.get("reason","fallback_nearest")),clampf(strength,Tuning.KICK_MIN_SPEED,Tuning.KICK_MAX_SPEED),str(active_pass_intent.get("action","PAS")))
 	ground_pass_active=ground_pass
 	chase_air_refresh=-1.0
-	ball.strike(d,clampf(strength,Tuning.KICK_MIN_SPEED,Tuning.KICK_MAX_SPEED),loft,curl,ground_pass)
+	var released_velocity:Vector3=ball.strike(d,clampf(strength,Tuning.KICK_MIN_SPEED,Tuning.KICK_MAX_SPEED),loft,curl,ground_pass)
+	if forecast_aerial and is_instance_valid(receiver):
+		var flight:=SetPieceTarget.forecast(ball.position,released_velocity,ball.spin)
+		route_receive_target=flat(Vector3(flight.endpoint))
+		route_receive_remaining=float(flight.seconds)
+		aerial_route_active=true
 	analysis_release(p,kind,target)
 	if kind=="shot":
 		if p!=user and volley: diag_inc("ai_volleys",p.team)

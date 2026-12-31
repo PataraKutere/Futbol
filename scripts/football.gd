@@ -91,11 +91,14 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	spin = move_toward(spin,0,state.step*1.8)
 	state.linear_velocity = Vector3(planar.x,velocity_now.y,planar.z).limit_length(MAX_SPEED)
 
-func strike(direction: Vector3, speed: float, loft: float, curl: float = 0.0, rolling_pass:bool=false) -> void:
+func strike(direction: Vector3, speed: float, loft: float, curl: float = 0.0, rolling_pass:bool=false) -> Vector3:
 	var desired := direction.normalized()*speed+Vector3.UP*loft
 	apply_central_impulse((desired-linear_velocity)*mass)
 	spin = clampf(curl,-Tuning.BALL_SPIN_MAX,Tuning.BALL_SPIN_MAX)
 	angular_velocity = Vector3.UP*spin+Vector3.UP.cross(direction)*speed/RADIUS*(1.0 if rolling_pass else 0.45)
+	# The physics server may publish linear_velocity on the next tick.
+	# Return the exact velocity requested by this impulse for flight forecasts.
+	return desired
 
 # A rebound is a physical impulse rather than a second kick. Retain a
 # little of the incoming spin, lose angular energy instead of manufacturing
