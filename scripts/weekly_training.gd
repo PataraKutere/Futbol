@@ -5,6 +5,9 @@ const Profile=preload("res://scripts/profile.gd")
 const Football=preload("res://scripts/football.gd")
 const Player=preload("res://scripts/player.gd")
 const Tuning=preload("res://scripts/match_tuning.gd")
+const DribbleSkill=preload("res://scripts/dribble_skill.gd")
+const GroundPass=preload("res://scripts/ground_pass_profile.gd")
+const AnimBridge=preload("res://scripts/player_anim_bridge.gd")
 const SceneLoading=preload("res://scripts/scene_loading.gd")
 const TARGETS:=[Vector2(-2,-8),Vector2(3,-10),Vector2(0,-13),Vector2(-4,-11),Vector2(4,-14),Vector2(-1.5,-15)]
 const HALF_GATE:=0.75
@@ -19,6 +22,12 @@ const SPRINT_MIN_SPEED:=5.6
 const BALANCE_MAX_SPEED:=0.85
 const BALANCE_HOLD:=0.40
 const BALL_HOME:=Vector3(0,Football.RADIUS+0.02,0)
+# Six bounded independent stations. Each begins behind a genuine collidable cone.
+const DRIBBLE_GATES:=[Vector2(-2.05,-3.2),Vector2(2.05,-3.6),Vector2(-2.35,-4.0),Vector2(2.35,-4.0),Vector2(-2.7,-4.4),Vector2(2.7,-4.4)]
+const DRIBBLE_GATE_HALF:=0.83
+const CONE_RADIUS:=0.36
+const SETTLE_SECONDS:=0.18
+
 var ticket:Dictionary={}
 var player:CharacterBody3D
 var ball:RigidBody3D
@@ -52,6 +61,20 @@ var move_buttons:Dictionary={}
 var course_age:=0.0
 var balance_hold:=0.0
 var started:=false
+var cone:StaticBody3D
+var skill_button:Button
+var dribble_carrier:=false
+var skill_move:Dictionary={}
+var skill_cooldown:=0.0
+var settle:=0.0
+var skill_contacts:=0
+var total_skill_contacts:=0
+var station_contact:=false
+var skill_attempts:=0
+var dribble_hint:Label
+var touch_move_ids:Dictionary={}
+var dribble_pad_buttons:Dictionary={}
+
 
 func _ready() -> void:
 	ticket=Career.weekly_drill_ticket.duplicate(true)
@@ -95,6 +118,12 @@ func _ready() -> void:
 	cam.look_at(Vector3(0,0,-7.5))
 	cam.fov=49
 	cam.current=true
+	if mode=="dribble":
+		# Keep this short station comfortably visible between the movement pad
+		# and action buttons, rather than zooming to an unused full pitch.
+		cam.position=Vector3(0,7.0,5.8)
+		cam.look_at(Vector3(0,0,-2.1))
+		cam.fov=54
 	player=Player.new()
 	var identity:=Career.effective_profile(Profile.current)
 	player.setup(0,Vector3(0,0,0.7),false,int(identity.get("number",9)),identity,Color(Career.club(Career.current.club).get("color","#277bad")))
@@ -104,7 +133,15 @@ func _ready() -> void:
 	if mode!="sprint":
 		ball=Football.new()
 		add_child(ball)
-		aim_line=box(self,Vector3.ZERO,Vector3(0.025,0.012,4),Color("#f8df83"))
+		if mode!="dribble":
+			aim_line=box(self,Vector3.ZERO,Vector3(0.025,0.012,4),Color("#f8df83"))
+		else:
+			setup_cone()
+			ball.contact_monitor=true
+			ball.max_contacts_reported=4
+			ball.body_entered.connect(func(body:Node):
+				if body==cone and mode=="dribble" and started and not finished and ready_delay<=0.0:
+					station_contact=true)
 	if mode=="shot":
 		for x in [-3.66,3.66]:
 			box(self,Vector3(x,1.22,SHOT_PLANE),Vector3(0.12,2.44,0.12),Color.WHITE)
@@ -149,11 +186,11 @@ func build_ui() -> void:
 	var v:=VBoxContainer.new()
 	v.add_theme_constant_override("separation",7)
 	panel.add_child(v)
-	title(v,{"pass":"PAS HEDEFİ","shot":"ŞUT BÖLGESİ","sprint":"DEPAR / DENGE"}.get(mode,"ANTRENMAN"),23)
+	title(v,{"pass":"PAS HEDEFİ","shot":"ŞUT BÖLGESİ","sprint":"DEPAR / DENGE","dribble":"ÇALIM PARKURU"}.get(mode,"ANTRENMAN"),23)
 	timer_label=title(v,"60 sn • "+("Serbest çalışma" if practice else "Haftalık XP"),19)
 	score=title(v,"",19)
 	target_label=title(v,"",15)
-	feedback=title(v,"Hedefi tamamla." if mode=="sprint" else "Yönü ve gücü ayarla; topu hedef bölgesinden geçir.",16)
+	feedback=title(v,"Hedefi tamamla." if mode=="sprint" else ("Topu sür, çalım yap ve sarı kapıdan geçir." if mode=="dribble" else "Yönü ve gücü ayarla; topu hedef bölgesinden geçir."),16)
 	if mode=="sprint":
 		var controls:=GridContainer.new()
 		controls.columns=3
@@ -177,6 +214,13 @@ func build_ui() -> void:
 				b.button_up.connect(func():move_buttons.erase(d))
 		sprint_button=button(v,"Depar: KAPALI","SprintToggle",toggle_sprint)
 		pass_button=button(v,"Parkura başla","PassButton",start_course)
+	elif mode=="dribble":
+		dribble_hint=title(v,"Sol/sağ yönü + ÇALIM • top ayağa yakın",15)
+		build_dribble_pad(layer)
+		skill_button=button(v,"ÇALIM","SkillButton",request_skill)
+		skill_button.disabled=true
+		sprint_button=button(v,"Depar: KAPALI","SprintToggle",toggle_sprint)
+		pass_button=button(v,"Parkura başla","PassButton",start_dribble)
 	else:
 		var aim_value:=title(v,"Yön: 0° (− sol / + sağ)",15)
 		aim=slider(v,"Aim",-35,35,0,0.25)
@@ -250,6 +294,9 @@ func reset_attempt() -> void:
 	flying=false
 	if mode=="sprint":
 		reset_course_gate()
+		return
+	if mode=="dribble":
+		reset_dribble_station()
 		return
 	ball.freeze=true
 	ball.position=BALL_HOME
@@ -326,8 +373,11 @@ func toggle_sprint() -> void:
 
 func course_direction() -> Vector3:
 	var resultant:=Vector2.ZERO
-	for key in move_buttons:
-		resultant+=key
+	# Touch ownership wins over mouse emulation of the same presses.
+	if touch_move_ids.is_empty():
+		for key in move_buttons: resultant+=key
+	else:
+		for d in touch_move_ids.values(): resultant+=d
 	if Input.is_physical_key_pressed(KEY_LEFT) or Input.is_physical_key_pressed(KEY_A):
 		resultant.x-=1
 	if Input.is_physical_key_pressed(KEY_RIGHT) or Input.is_physical_key_pressed(KEY_D):
@@ -404,6 +454,9 @@ func _physics_process(delta:float) -> void:
 	if mode=="sprint":
 		process_course(delta)
 		return
+	if mode=="dribble":
+		process_dribble(delta)
+		return
 	player.animate(delta,0.0)
 	if ready_delay>0.0:
 		ready_delay=maxf(0,ready_delay-delta)
@@ -443,7 +496,20 @@ func record_attempt(success:bool,reason:String="") -> void:
 	if attempts>=Career.WEEKLY_DRILL_ATTEMPTS:
 		finished=true
 		move_buttons.clear()
+		touch_move_ids.clear()
+		if mode=="dribble":
+			ball.freeze=true
+			skill_button.disabled=true
+			sprint_button.disabled=true
 		persist_result()
+	elif mode=="dribble":
+		ball.freeze=true
+		skill_move.clear()
+		move_buttons.clear()
+		touch_move_ids.clear()
+		skill_button.disabled=true
+		pass_button.disabled=true
+		ready_delay=0.75
 	elif mode=="sprint":
 		clear_gate()
 		reset_course_gate()
@@ -455,6 +521,7 @@ func finish_timeout(reason:String) -> void:
 	finished=true
 	flying=false
 	move_buttons.clear()
+	touch_move_ids.clear()
 	if ball!=null:
 		ball.freeze=true
 	if aim_line!=null:
@@ -466,6 +533,8 @@ func finish_timeout(reason:String) -> void:
 		loft.editable=false
 	if sprint_button!=null:
 		sprint_button.disabled=true
+	if skill_button!=null:
+		skill_button.disabled=true
 	pass_button.disabled=true
 	Career.cancel_weekly_drill(ticket)
 	feedback.text=reason
@@ -477,6 +546,8 @@ func persist_result() -> void:
 	saved=Career.complete_weekly_drill(ticket,hits,attempts)
 	if saved:
 		feedback.text="%d/6 hedef • Serbest çalışma • +0 XP" % hits if practice else "%d/6 hedef • Kazanılan XP: +%d" % [hits,Career.current.weekly_training_last.xp]
+		if mode=="dribble":
+			feedback.text+="\nGerçek çalım teması: %d / %d" % [total_skill_contacts,skill_attempts]
 		pass_button.text="Tamamlandı"
 		pass_button.disabled=true
 		quit_button.text="Kariyere dön"
@@ -500,5 +571,272 @@ func _exit_tree() -> void:
 func _notification(what:int) -> void:
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT:
 		move_buttons.clear()
+		touch_move_ids.clear()
+		if mode=="dribble":
+			sprinting=false
+			if is_instance_valid(sprint_button): sprint_button.text="Depar: KAPALI"
 	if what==NOTIFICATION_WM_GO_BACK_REQUEST:
 		leave()
+
+func flat(v:Vector3)->Vector3:
+	return Vector3(v.x,0.0,v.z)
+
+func setup_cone()->void:
+	cone=StaticBody3D.new()
+	cone.name="CourseCone"
+	cone.collision_layer=1
+	cone.collision_mask=0
+	add_child(cone)
+	var col:=CollisionShape3D.new()
+	var shape:=CylinderShape3D.new()
+	shape.radius=CONE_RADIUS
+	shape.height=0.70
+	col.shape=shape
+	col.position.y=0.35
+	cone.add_child(col)
+	var mesh:=MeshInstance3D.new()
+	var visual:=CylinderMesh.new()
+	visual.top_radius=0.08
+	visual.bottom_radius=CONE_RADIUS
+	visual.height=0.70
+	visual.radial_segments=24
+	mesh.mesh=visual
+	var material:=StandardMaterial3D.new()
+	material.albedo_color=Color("#f77f32")
+	mesh.material_override=material
+	cone.add_child(mesh)
+	mesh.position.y=0.35
+
+func build_dribble_pad(layer:CanvasLayer)->void:
+	var pad:=PanelContainer.new()
+	pad.name="DribbleMovement"
+	layer.add_child(pad)
+	pad.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	pad.offset_left=16
+	pad.offset_right=250
+	pad.offset_top=-172
+	pad.offset_bottom=-14
+	if OS.get_name()=="Android":
+		var safe:=DisplayServer.get_display_safe_area()
+		var screen:=DisplayServer.screen_get_size()
+		if screen.x>0 and safe.size.x>0:
+			var inset:=maxf(16.0,float(safe.position.x)*get_viewport().get_visible_rect().size.x/float(screen.x)+12.0)
+			pad.offset_left+=inset-16
+			pad.offset_right+=inset-16
+	var style:=StyleBoxFlat.new()
+	style.bg_color=Color("#112635e8")
+	style.set_corner_radius_all(14)
+	style.set_content_margin_all(8)
+	pad.add_theme_stylebox_override("panel",style)
+	var grid:=GridContainer.new()
+	grid.columns=3
+	grid.add_theme_constant_override("h_separation",4)
+	grid.add_theme_constant_override("v_separation",4)
+	pad.add_child(grid)
+	var dirs:=[Vector2(-1,-1),Vector2(0,-1),Vector2(1,-1),Vector2(-1,0),Vector2.ZERO,Vector2(1,0),Vector2(-1,1),Vector2(0,1),Vector2(1,1)]
+	# Text glyphs are labels, not platform emoji. Every direction has a
+	# dedicated button event and the real movement/physics path is shared.
+	var captions:=["SOL-İLERİ","İLERİ","SAĞ-İLERİ","SOL","Dur","SAĞ","SOL-GERİ","GERİ","SAĞ-GERİ"]
+	for i in range(dirs.size()):
+		var d:Vector2=dirs[i]
+		var b:=Button.new()
+		b.name="Move%d" % i
+		b.text=captions[i]
+		b.custom_minimum_size=Vector2(70,44)
+		b.add_theme_font_size_override("font_size",12)
+		b.disabled=d==Vector2.ZERO
+		grid.add_child(b)
+		dribble_pad_buttons[d]=b
+		if not b.disabled:
+			b.button_down.connect(func():move_buttons[d]=true)
+			b.button_up.connect(func():move_buttons.erase(d))
+
+func reset_dribble_station()->void:
+	# Only reset at a new scored/failed attempt, never while a ball is live.
+	ball.freeze=true
+	ball.position=BALL_HOME
+	ball.linear_velocity=Vector3.ZERO
+	ball.angular_velocity=Vector3.ZERO
+	ball.spin=0
+	previous=BALL_HOME
+	player.position=Vector3(0,0,0.7)
+	player.velocity=Vector3.ZERO
+	player.facing=Vector3.FORWARD
+	player.rig.rotation.y=0.0
+	player.anim_bridge.clear()
+	move_buttons.clear()
+	touch_move_ids.clear()
+	skill_move.clear()
+	skill_cooldown=0.0
+	settle=0.0
+	course_age=0.0
+	skill_contacts=0
+	station_contact=false
+	dribble_carrier=true
+	var target:Vector2=DRIBBLE_GATES[attempts]
+	gate.position=Vector3(target.x,0,target.y)
+	cone.position=Vector3(0,0,-1.35-0.08*attempts)
+	for x in [-DRIBBLE_GATE_HALF,DRIBBLE_GATE_HALF]:
+		box(gate,Vector3(x,0.36,0),Vector3(0.10,0.72,0.10),Color("#ffdb65"))
+	box(gate,Vector3(0,0.015,0),Vector3(DRIBBLE_GATE_HALF*2,0.02,0.13),Color("#8fefb4"))
+	pass_button.text="İstasyona başla"
+	pass_button.disabled=false
+	skill_button.disabled=true
+	started=false
+	update_score()
+	update_dribble_label()
+
+func start_dribble()->void:
+	if finished:
+		if not timed_out and not saved: persist_result()
+		return
+	if ready_delay>0.0 or started: return
+	started=true
+	ball.freeze=false
+	ball.sleeping=false
+	pass_button.disabled=true
+	pass_button.text="İstasyon başladı"
+	feedback.text="Turuncu engele değmeden topu sarı kapıdan geçir."
+	skill_button.disabled=false
+
+func update_dribble_label()->void:
+	target_label.text="İstasyon %d / 6 • %s • %.0f sn" % [attempts+1,"Sol kapı" if gate.position.x<0 else "Sağ kapı",maxf(0,COURSE_LEG_SECONDS-course_age)]
+	if is_instance_valid(dribble_hint):
+		dribble_hint.text="%s • Gerçek çalım teması: %d" % ["Top kontrolde" if dribble_carrier else "Top boşta: yaklaş",skill_contacts]
+
+func request_skill()->void:
+	if not started or finished or ready_delay>0.0 or not skill_move.is_empty() or skill_cooldown>0.0:
+		return
+	if not dribble_carrier or player.stamina<0.16 or ball.position.y>DribbleSkill.MAX_HEIGHT or flat(ball.position-player.position).length()>DribbleSkill.MAX_REACH:
+		feedback.text="Çalım için top ayağında ve enerjin yeterli olmalı."
+		return
+	var facing:=flat(player.facing).normalized()
+	var direction:=course_direction().normalized()
+	if direction.length()<0.12:
+		direction=DribbleSkill.choose_neutral(facing,flat(cone.position-player.position))
+	var pace:=flat(player.velocity).length()
+	var strength:float=player.skill("dribble")
+	player.begin_feint(direction)
+	if player.anim_bridge.active!=AnimBridge.Action.FEINT: return
+	var kind:String=player.anim_bridge.technique
+	skill_move={"direction":direction,"facing":facing,"kind":kind,"elapsed":0.0,"contacted":false}
+	skill_attempts+=1
+	player.stamina=maxf(0.0,player.stamina-DribbleSkill.stamina_cost(kind,pace,strength)*player.stamina_clock_scale)
+	skill_cooldown=DribbleSkill.recovery(strength,player.stamina)
+	feedback.text={"body_feint":"Vücut çalımı","chop_cut":"Keskin dönüş","step_over":"Bisiklet çalımı","sole_roll":"Tabanla çekme"}.get(kind,"Çalım")
+
+func advance_dribble_skill(delta:float)->void:
+	if skill_move.is_empty(): return
+	if not dribble_carrier or ball.freeze or player.anim_bridge.active!=AnimBridge.Action.FEINT:
+		skill_move.clear()
+		return
+	skill_move.elapsed+=delta
+	var t:float=skill_move.elapsed
+	if skill_move.contacted:
+		if t>=DribbleSkill.DURATION: skill_move.clear()
+		return
+	if t>DribbleSkill.CONTACT_CLOSE:
+		skill_move.clear()
+		feedback.text="Temas kaçtı; topa yaklaşarak tekrar dene."
+		return
+	if t<DribbleSkill.CONTACT_OPEN or ball.position.y>DribbleSkill.MAX_HEIGHT or flat(ball.position-player.position).length()>DribbleSkill.MAX_REACH:
+		return
+	if not GroundPass.boot_contact(player.position,player.facing,player.velocity,ball.position,ball.linear_velocity,delta): return
+	var direction:Vector3=skill_move.direction
+	var origin:=flat(ball.position)
+	var obstacle:=flat(cone.position)
+	var closest:=Geometry3D.get_closest_point_to_segment(obstacle,origin,origin+direction*1.05)
+	var path_gap:=maxf(0.0,closest.distance_to(obstacle)-CONE_RADIUS)
+	var ball_gap:=maxf(0.0,origin.distance_to(obstacle)-CONE_RADIUS)
+	var incoming:=flat(ball.linear_velocity)
+	var response:=DribbleSkill.response(skill_move.kind,direction,skill_move.facing,flat(player.velocity),incoming,player.skill("dribble"),player.stamina,path_gap,ball_gap)
+	ball.apply_central_impulse((Vector3(response.velocity)-incoming)*ball.mass)
+	player.anim_bridge.contact()
+	skill_move.contacted=true
+	settle=SETTLE_SECONDS
+	skill_contacts+=1
+	total_skill_contacts+=1
+	if response.contested:
+		dribble_carrier=false
+		skill_move.clear()
+		feedback.text="Engel yolunu kapattı; topu yeniden kontrol et."
+	else:
+		feedback.text="Gerçek top teması! Kapıya yönel."
+
+func process_dribble(delta:float)->void:
+	if ready_delay>0.0:
+		ready_delay=maxf(0.0,ready_delay-delta)
+		if ready_delay<=0.0: reset_attempt()
+		return
+	if not started: return
+	course_age+=delta
+	skill_cooldown=maxf(0.0,skill_cooldown-delta)
+	settle=maxf(0.0,settle-delta)
+	var direction:=course_direction()
+	player.dribble_weight=move_toward(player.dribble_weight,1.0 if dribble_carrier else 0.0,delta*10.0)
+	player.drive(direction,sprinting or Input.is_physical_key_pressed(KEY_SHIFT),delta)
+	for i in range(player.get_slide_collision_count()):
+		if player.get_slide_collision(i).get_collider()==cone: station_contact=true
+	# Actual physical position/body contact, never proximity alone or a fake RNG.
+	var gap:=flat(ball.position-player.position).length()
+	if dribble_carrier and (gap>2.0 or ball.position.y>0.55):
+		dribble_carrier=false
+	if not dribble_carrier and settle<=0.0 and gap<=1.10 and ball.position.y<0.48 and flat(ball.linear_velocity-player.velocity).length()<19.0*player.skill("dribble") and GroundPass.boot_contact(player.position,player.facing,player.velocity,ball.position,ball.linear_velocity,delta):
+		dribble_carrier=true
+		player.begin_receive(flat(ball.linear_velocity),0.9)
+	advance_dribble_skill(delta)
+	if dribble_carrier:
+		var pace:=flat(player.velocity).length()
+		var heading:Vector3=flat(player.velocity).normalized() if pace>1.2 else player.facing
+		var contact:=pow(absf(cos(player.phase*TAU)),4.0)
+		var control:=lerpf(1.0,0.72+contact*1.18,smoothstep(1.5,5.0,pace))
+		if gap>1.10: control=1.55
+		control*=1.0-smoothstep(0.0,SETTLE_SECONDS,settle)
+		if control>0.001:
+			ball.guide(player.position+player.dribble_offset(heading,pace),flat(player.velocity),delta*control)
+	skill_button.disabled=not dribble_carrier or skill_cooldown>0.0 or not skill_move.is_empty()
+	var now:Vector3=ball.position
+	if previous.z>gate.position.z and now.z<=gate.position.z:
+		var cross_at:=previous.lerp(now,(previous.z-gate.position.z)/(previous.z-now.z))
+		var on_gate:=absf(cross_at.x-gate.position.x)<=DRIBBLE_GATE_HALF-Football.RADIUS and cross_at.y<=0.45
+		var valid:=on_gate and dribble_carrier and gap<=1.4 and skill_contacts>0 and not station_contact
+		var reason:="Başarılı • çalım ve kontrollü kapı geçişi"
+		if not valid:
+			if station_contact: reason="Engele temas ettin; daha geniş dön."
+			elif not on_gate: reason="Top kapının dışında; yönünü düzelt."
+			elif skill_contacts==0: reason="Kapıdan önce gerçek ÇALIM teması gerekli."
+			else: reason="Topa yakın kal; kontrolü kaybettin."
+		record_attempt(valid,reason)
+		return
+	if course_age>=COURSE_LEG_SECONDS or absf(now.x)>8.5 or now.z< -8.0 or now.z>3.0 or now.y< -0.5 or absf(player.position.x)>9.0 or player.position.y< -0.5:
+		record_attempt(false,"Hedef tamamlanamadı; topa yakın ilerle.")
+		return
+	previous=now
+	update_dribble_label()
+
+func move_at(point:Vector2)->Vector2:
+	for d in dribble_pad_buttons:
+		if dribble_pad_buttons[d].get_global_rect().has_point(point): return d
+	return Vector2.ZERO
+
+func _input(event:InputEvent)->void:
+	# Real multi-touch: keep the movement finger independent of the
+	# skill finger even on Android, where GUI mouse emulation is single-pointer.
+	if mode!="dribble" or not started or finished or ready_delay>0.0: return
+	if event is InputEventScreenTouch:
+		if not event.pressed or event.canceled:
+			if touch_move_ids.erase(event.index):
+				move_buttons.clear()
+				get_viewport().set_input_as_handled()
+			return
+		var d:=move_at(event.position)
+		if d!=Vector2.ZERO:
+			move_buttons.clear()
+			touch_move_ids[event.index]=d
+			get_viewport().set_input_as_handled()
+		elif is_instance_valid(skill_button) and skill_button.get_global_rect().has_point(event.position):
+			request_skill()
+			get_viewport().set_input_as_handled()
+	elif event is InputEventScreenDrag and touch_move_ids.has(event.index):
+		touch_move_ids[event.index]=move_at(event.position)
+		get_viewport().set_input_as_handled()

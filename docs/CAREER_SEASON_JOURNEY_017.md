@@ -1,0 +1,10 @@
+# Personal season goals and form (EDO 0.17.0)
+
+The real career result reducer records each newly completed league fixture with week, actual role, reference participation time, career grade and the existing measured role-task result. It never adds simulated personal goals, shots or XP. Cup/reserve appearances do not enter the league ledger; unused bench, short cameos and injury-rest fixtures are marked without assigning a comparative grade.
+
+* The seasonal role is locked when the professional contract/new season begins. Existing careers without this feature begin tracking at the next fixture, not week one retroactively. The target scales to remaining league weeks: 50% qualifying appearances (at least 25 reference seconds), 33% completed role tasks and a role-appropriate average rating. Other-role ratings appear on the chart but do not meet the locked role target.
+* The journal exposes three progress bars, evidence counts, completed-season status (success/missed/insufficient participation), and a last-three versus preceding-three rated game trend. In the graph, gaps remain gaps, with explicit rest/unused/cameo markers, separate colours for roles and a dashed grade target.
+* Review is informational; the existing genuine performance/coach trust/XP/transfer systems remain unchanged. No new bonus, salary, rating change or forced selection is introduced.
+* The 14-fixture ledger and last 12 tracked seasons are optional fields in existing schema 3. Validation rejects future, malformed and duplicate weeks. On contract rollover the historical ledger is archived before the new seasonal target is initialized.
+
+Verification: new CAREER_SEASON_JOURNEY_017 67/67 including actual production Career.begin/finish and contract acceptance, migration, varied/unused/short/injury/cup cases, no duplicate and no save mutation from reading, actual journal navigation in 1280×576 and 960×540 SubViewports. Existing CAREER_DEPTH_0149 58/58, CAREER_SELECTION_0153 21/21, CAREER_ROLE_0142 26/26, CAREER_DASHBOARD_0146 59/59, CAREER_MICROCARDS 15/15, CAREER_STORY 24/24. Software Vulkan/physical POCO not available locally; CI can verify real graphics.

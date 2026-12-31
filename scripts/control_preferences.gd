@@ -176,3 +176,23 @@ static func reset_touch_layout(path:String=FILE)->Error:
 	options.load(path)
 	if options.has_section_key("touch","layout_v1"): options.erase_section_key("touch","layout_v1")
 	return options.save(path)
+
+
+# Default live camera selection is local presentation only. The HUD camera
+# pill cycles the current match; this setting defines the next match default.
+const CAMERA_MODES:Array[String]=["Takip","Yayın","Omuz","Taktik"]
+const CAMERA_LABELS:Array[String]=["TAKİP","YAYIN","OMUZ","TAKTİK"]
+const DEFAULT_CAMERA_MODE:=0
+
+static func get_camera_mode(path:String=FILE)->int:
+	var options:=ConfigFile.new()
+	if options.load(path)!=OK: return DEFAULT_CAMERA_MODE
+	var mode:Variant=options.get_value("presentation","camera_mode",DEFAULT_CAMERA_MODE)
+	return int(mode) if mode is int and mode>=0 and mode<CAMERA_MODES.size() else DEFAULT_CAMERA_MODE
+
+static func set_camera_mode(mode:int,path:String=FILE)->Error:
+	if mode<0 or mode>=CAMERA_MODES.size(): return ERR_INVALID_PARAMETER
+	var options:=ConfigFile.new()
+	options.load(path)
+	options.set_value("presentation","camera_mode",mode)
+	return options.save(path)

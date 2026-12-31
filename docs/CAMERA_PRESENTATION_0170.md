@@ -1,0 +1,8 @@
+# EDO 0.17.0 — live cameras and critical replay
+
+- Settings has a persistent **Maç kamerası** choice (Takip / Yayın / Omuz / Taktik); missing or invalid old config retains Takip. The HUD pill or C cycles the current match only. This deliberately does not overwrite the user's chosen next-match default. Coming off the bench restores that default.
+- Taktik uses a raised wider single Mobile-renderer camera, showing the controlled player with more space around the ball. Instant camera changes update the real view on the input event, avoiding an intervening stale joystick basis. Free-kick and replay cameras retain ownership until they finish.
+- The latest real critical event remains one bounded 4-second 12-Hz recording (49 frames maximum), interpolated from actual skeleton rotations, ball path and transforms. The replay angle pill/C changes the same current ghost frame among side, near-goal and tactical views. No new camera, rig, recording or clock reset on angle change.
+- The replay card identifies its actual event. Playback shows its recorded minute, team and measured kick speed/distance when such telemetry exists; an event without a measured kick displays no invented numbers. The event's snapshot is independent of later shot HUD data. Skip restores original camera, culling layers, match clock, restart wait and clean input.
+
+Validation: camera_presentation_0170 33/33; existing smoke, broadcast HUD 46/46, entry settings 40/40, match replay 28/28, pass direction 135/135, presentation polish 14/14, HUD profiles and set-piece tests all pass unchanged. The new test has a --render-proof path for actual Vulkan three-angle verification on CI; this local environment lacks a graphical Vulkan driver. No physical phone FPS claim.

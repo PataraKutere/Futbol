@@ -11,6 +11,7 @@ const RoleForm=preload("res://scripts/career_role.gd")
 const Selection=preload("res://scripts/career_selection.gd")
 const PlayerMatchAnalysis=preload("res://scripts/player_match_analysis.gd")
 const Depth=preload("res://scripts/career_depth.gd")
+const SeasonJourney=preload("res://scripts/career_season_journey.gd")
 const SKILL_KEYS:=["speed","shot","pass","dribble","defense","stamina","physical"]
 const CLUBS:=[
 	{"id":"marmara","name":"Altınordu","short":"ALT","level":"Yerel akademi","threshold":6.25,"salary":12500,"color":"#bd303b"},
@@ -41,12 +42,12 @@ static var session:Dictionary={}
 static var save_path:=FILE
 static var weekly_drill_ticket:Dictionary={}
 const WEEKLY_DRILL_ATTEMPTS:=6
-const WEEKLY_DRILL_MODES:=["pass","shot","sprint"]
+const WEEKLY_DRILL_MODES:=["pass","shot","sprint","dribble"]
 const WEEKLY_DRILL_MAX_SECONDS:=60.0
 const WEEKLY_DRILL_XP_PER_HIT:=5
 
 static func fresh() -> Dictionary:
-	return {"save_version":SAVE_VERSION,"press_history":[],"story_pending":{},"story_history":[],"story_tactic":"","composure":50,"injury_risk":0.0,"injury_weeks":0,"rested_matches":0,"growth_window":[],"role_form":[],"selection_history":[],"season_role_form":{},"season_objective":{},"contract_promise":{},"season_archive":[],"milestones":[],"coach_feedback":"","stage":"academy","club":"","trial_count":0,"trial_sum":0.0,"trial_engaged":0,"academy_matches":0,
+	return {"save_version":SAVE_VERSION,"press_history":[],"story_pending":{},"story_history":[],"story_tactic":"","composure":50,"injury_risk":0.0,"injury_weeks":0,"rested_matches":0,"growth_window":[],"role_form":[],"selection_history":[],"season_role_form":{},"season_objective":{},"contract_promise":{},"season_archive":[],"season_journey":{},"season_journey_archive":[],"milestones":[],"coach_feedback":"","stage":"academy","club":"","trial_count":0,"trial_sum":0.0,"trial_engaged":0,"academy_matches":0,
 		"trust":45,"matches":0,"starts":0,"sub_apps":0,"goals":0,"assists":0,"rating_sum":0.0,
 		"contract":{},"last":{},"level":1,"xp":0,"skill_points":0,"training":{},"weekly_training_last":{},"league":{},"previous_season":{},"wallet":0,"earnings":0,"season_form":{},"negotiations":{},"transfers":[],"club_cup":{},"national":{},"national_caps":0,"national_goals":0,"national_assists":0,"trophies":[],"message":"Bir akademi seç ve sahada kendini göster."}
 
@@ -154,11 +155,13 @@ static func load_saved(path:String=FILE) -> Dictionary:
 	if d.stage=="professional":
 		d.league=League.restore(d.league,d.club)
 		d.season_objective=Depth.clean_objective(d.season_objective,d.club,int(d.league.season))
+		d.season_journey=SeasonJourney.clean_tracker(d.season_journey,d.club,int(d.league.season),int(d.league.round))
 		d.contract_promise=Depth.clean_promise(d.contract_promise,d.club,int(d.league.season))
 		var c:=club(d.club)
 		d.contract={"salary":clampi(int(d.contract.get("salary",c.salary)),1000,1000000),"seasons":clampi(int(d.contract.get("seasons",1)),1,4),"club":d.club}
 		normalize_competitions(d)
 	d.season_archive=Depth.clean_archive(d.season_archive)
+	d.season_journey_archive=SeasonJourney.clean_archive(d.season_journey_archive)
 	update_milestones(d)
 	return d
 
@@ -636,6 +639,7 @@ static func story_choice(state:Dictionary,choice:String) -> Dictionary:
 					trophy(next,"performance","Sezon performans ödülü",next.club)
 			next.message="Dinlendin. Takım sensiz %d-%d biten maçını simülasyonla oynadı; kişisel maç ve XP yazılmadı." % score
 			advance_depth(next,false,false,0.0,true)
+			SeasonJourney.record(next,int(state.league.round),"rest",{},str(Profile.current.get("role","")),0.0,{})
 		else:
 			next.injury_weeks=maxi(1,int(next.injury_weeks))
 			next.injury_risk=clampf(float(next.injury_risk)+0.20,0.0,1.0)
@@ -927,6 +931,7 @@ static func apply_result(state:Dictionary,kind:String,e:Dictionary,role:String,s
 				update_story(next,e,grade,meaningful,score)
 				var trust_before_depth:=int(next.trust)
 				advance_depth(next,float(e.get("seconds",0.0))>=1.0,kind=="starter",grade)
+				SeasonJourney.record(next,int(season.round),kind,e,role,grade,role_result)
 				next.last.trust_change=int(next.last.trust_change)+int(next.trust)-trust_before_depth
 				# Real table movement is mentioned only at sporting checkpoints.
 				var row:=League.row_for(next.league,next.club)
@@ -964,6 +969,7 @@ static func sign_offer() -> bool:
 	next.contract={"salary":c.salary,"seasons":1,"club":current.club}
 	next.league=League.fresh(current.club)
 	next.season_objective=Depth.new_objective(current.club,int(next.league.season))
+	next.season_journey=SeasonJourney.new_tracker(current.club,int(next.league.season),str(Profile.current.get("role","")))
 	normalize_competitions(next)
 	next.trust=clampi(next.trust,48,72)
 	next.message="İlk profesyonel sözleşmeni imzaladın. Forma rekabeti başladı."
@@ -1067,6 +1073,7 @@ static func accept_contract(base:Dictionary,offer_id:String) -> bool:
 	if not archived.is_empty():
 		archive.append(archived)
 		next.season_archive=archive.slice(-Depth.ARCHIVE_LIMIT)
+	SeasonJourney.archive_finished(next)
 	var old_club:String=next.club
 	var new_club:String=selected.club
 	var new_year:int=int(next.league.season)+1
@@ -1086,6 +1093,7 @@ static func accept_contract(base:Dictionary,offer_id:String) -> bool:
 	normalize_competitions(next)
 	next.season_form={}
 	next.season_role_form={}
+	next.season_journey=SeasonJourney.new_tracker(new_club,new_year,str(base.get("role","")))
 	next.negotiations={}
 	next.message="Yeni kulübüne transfer oldun!" if new_club!=old_club else "Sözleşme kararı tamamlandı, yeni sezon başladı."
 	if new_club!=old_club:

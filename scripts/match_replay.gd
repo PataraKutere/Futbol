@@ -12,6 +12,9 @@ var ring_sources:Array[Node3D]=[]
 var clip:Array[Dictionary]=[]
 var clip_sources:Array[Node3D]=[]
 var clip_title:="GOL"
+var clip_context:Dictionary={}
+const ANGLE_LABELS:Array[String]=["YAN", "KALE", "TAKTİK"]
+var angle_index:=0
 var clip_clock:=-100.0
 var last_sample:=-100.0
 var active:=false
@@ -34,6 +37,7 @@ func clear_history(clear_clip:bool=false)->void:
 	if clear_clip:
 		clip.clear()
 		clip_sources.clear()
+		clip_context.clear()
 		clip_clock=-100.0
 
 func roster(players:Array,official:Node3D)->Array[Node3D]:
@@ -90,7 +94,7 @@ func capture(clock:float,players:Array,official:Node3D,ball:Node3D,force:bool=fa
 		ring.pop_front()
 	last_sample=clock
 
-func mark_event(title:String,clock:float,players:Array,official:Node3D,ball:Node3D)->void:
+func mark_event(title:String,clock:float,players:Array,official:Node3D,ball:Node3D,context:Dictionary={})->void:
 	capture(clock,players,official,ball,true)
 	if ring.size()<2 or clock-float(ring[0].clock)<0.16: return
 	# Only one bounded clip, not a growing archive or part of career saves.
@@ -98,6 +102,8 @@ func mark_event(title:String,clock:float,players:Array,official:Node3D,ball:Node
 	clip_sources=ring_sources.duplicate()
 	clip_title=title
 	clip_clock=clock
+	# One event context only: no archive or artificial statistics.
+	clip_context=context.duplicate(true)
 
 func available(clock:float)->bool:
 	if clip.size()<2 or clock-clip_clock>CLIP_MAX_AGE: return false
@@ -149,6 +155,7 @@ func start_playback(clock:float,camera:Camera3D,ball:Node3D,live_nodes:Array,bud
 	ghost_root.add_child(replay_camera)
 	replay_camera.make_current()
 	active=true
+	angle_index=0
 	elapsed=0.0
 	playback_duration=minf(maxf(0.32,float(clip.back().clock)-float(clip[0].clock)),budget)
 	var end:Vector3=Transform3D(clip.back().ball).origin
@@ -187,12 +194,37 @@ func _apply_frame(sample_clock:float)->void:
 			skeleton.set_bone_pose_rotation(j,qa.slerp(qb,blend))
 			offset+=4
 	ghost_ball.global_transform=Transform3D(a.ball).interpolate_with(Transform3D(b.ball),blend)
-	# A low, oblique sideline view of the actual ball from a different angle.
-	# Bounds keep the camera inside the stadium even for a goal-line finish.
+	apply_angle()
+
+# Same ghost frame, different actual viewpoint. No additional camera or
+# recorded transforms, no physics, no replay-clock reset.
+func apply_angle()->void:
+	if not is_instance_valid(replay_camera) or not is_instance_valid(ghost_ball): return
 	var point:=ghost_ball.global_position
 	var camera_pos:=Vector3(clampf(point.x+camera_side*21.0,-32,32),7.0,clampf(point.z+camera_depth_offset,-50,50))
+	var aim:=point+Vector3(0,0.8,0)
+	var lens:=53.0
+	match angle_index:
+		1:
+			# In front of the goal-line or behind the attacking path;
+			# stay inside playable stadium bounds instead of clipping net.
+			var end:=Transform3D(clip.back().ball).origin
+			var side:float=-1.0 if end.z<0.0 else 1.0
+			camera_pos=Vector3(clampf(point.x+camera_side*6.0,-30,30),5.8,clampf(point.z+side*15.0,-51.0,51.0))
+			if absf(camera_pos.z-point.z)<6.0: camera_pos.z=clampf(point.z-side*12.0,-51,51)
+			lens=58.0
+		2:
+			camera_pos=Vector3(clampf(point.x+camera_side*12.0,-32,32),27.0,clampf(point.z+camera_depth_offset,-50,50))
+			lens=66.0
 	replay_camera.global_position=camera_pos
-	replay_camera.look_at(point+Vector3(0,0.8,0))
+	replay_camera.fov=lens
+	replay_camera.look_at(aim)
+
+func cycle_angle()->bool:
+	if not active: return false
+	angle_index=(angle_index+1)%ANGLE_LABELS.size()
+	apply_angle()
+	return true
 
 func stop_playback()->void:
 	active=false

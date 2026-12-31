@@ -1,6 +1,7 @@
 extends Control
 const SceneLoading=preload("res://scripts/scene_loading.gd")
 const MatchAnalysisView=preload("res://scripts/match_analysis_view.gd")
+const FormChart=preload("res://scripts/career_form_chart.gd")
 var last_match_analysis_overlay:Control
 const ControlPreferences=preload("res://scripts/control_preferences.gd")
 
@@ -738,6 +739,7 @@ func render() -> void:
 	var journey:=panel(content)
 	section_links["journey"]=journey.get_parent()
 	label(journey,"KARİYER YOLCULUĞU",24)
+	if d.stage=="professional": render_season_journey(journey,d,str(p.role))
 	var archived:Array=d.get("season_archive",[])
 	if not archived.is_empty():
 		var seasons:=panel(journey,1,12,true)
@@ -747,6 +749,11 @@ func render() -> void:
 			var rating_text:=" • %.1f ort." % float(entry.average) if entry.get("average_known",false) else ""
 			var objective_text:String={"passed":" • Hedef başarılı","missed":" • Hedef kaçtı","insufficient":" • Katılım yetersiz"}.get(str(entry.get("objective","")),"")
 			label(seasons,"%d. sezon • %s • %d. sıra / %d puan%s%s%s" % [entry.season,Career.club(entry.club).get("name",entry.club),entry.rank,entry.points,appearances_text,rating_text,objective_text],16,TEXT).name="CareerArchivedSeason"+str(entry.season)
+			for tracked in Career.SeasonJourney.clean_archive(d.get("season_journey_archive",[])):
+				if int(tracked.season)==int(entry.season) and str(tracked.club)==str(entry.club):
+					var review:=Career.SeasonJourney.evaluate(tracked,true)
+					label(seasons,"Kişisel hedef • %s • %d/%d görev • %s" % [ROLE_NAMES.get(tracked.role,tracked.role),review.tasks_passed,review.goals.tasks,season_review_label(review.status)],15,MUTED).name="CareerArchivedPersonal"+str(entry.season)
+					break
 	if not d.last.is_empty():
 		var full_review:=panel(journey,1,12,true)
 		section(full_review,"SON MAÇIN AYRINTILARI")
@@ -787,11 +794,11 @@ func render() -> void:
 	var drill_panel:=panel(content)
 	section_links["training"]=drill_panel.get_parent()
 	label(drill_panel,"HAFTALIK SAHA ANTRENMANLARI",24)
-	label(drill_panel,"Pas hedefi, şut bölgesi veya depar/denge parkuru seç. En çok 60 saniye, altı hedef. Haftanın ilk tamamlanan çalışmasında isabet başına 5 XP (toplam en çok 30 XP); sonraki tekrarlar ödülsüz." ,17,Color("#adc5cd"))
+	label(drill_panel,"Pas, şut, depar/denge veya fiziksel çalım parkurunu seç. En çok 60 saniye, altı hedef. Haftanın ilk tamamlanan çalışmasında isabet başına 5 XP (toplam en çok 30 XP); sonraki tekrarlar ödülsüz." ,17,Color("#adc5cd"))
 	var drill_last:Dictionary=d.get("weekly_training_last",{})
 	var can_reward:=Career.weekly_drill_available(d)
 	var can_practice:=Career.weekly_drill_access(d)
-	var drill_names:Dictionary={"pass":"Pas hedefi","shot":"Şut bölgesi","sprint":"Depar ve denge"}
+	var drill_names:Dictionary={"pass":"Pas hedefi","shot":"Şut bölgesi","sprint":"Depar ve denge","dribble":"Çalım ve top kontrolü"}
 	var this_week:bool=not drill_last.is_empty() and drill_last.get("week_key","")==Career.weekly_drill_week_key(d)
 	var reward_status:="Bu haftanın ödüllü çalışması hazır: en çok 30 XP." if can_reward else ("Bu haftanın ödülü alındı • tekrarlar +0 XP." if this_week else "Şu anda ödüllü çalışma kapalı.")
 	if int(d.level)>=99 and can_reward:
@@ -809,12 +816,19 @@ func render() -> void:
 		result_bar.show_percentage=false
 		result_bar.custom_minimum_size.y=8
 		drill_panel.add_child(result_bar)
-	var ids:Dictionary={"pass":"WeeklyDrillButton","shot":"WeeklyShotButton","sprint":"WeeklySprintButton"}
+	var ids:Dictionary={"pass":"WeeklyDrillButton","shot":"WeeklyShotButton","sprint":"WeeklySprintButton","dribble":"WeeklyDribbleButton"}
 	for mode in Career.WEEKLY_DRILL_MODES:
 		var caption: String=drill_names[mode]+(" • XP kazan" if can_reward else " • Serbest çalışma")
 		var drill_button:=button(drill_panel,caption,launch_weekly_drill.bind(mode,not can_reward),can_reward)
 		drill_button.name=ids[mode] if can_reward else ids[mode]+"Practice"
 		drill_button.disabled=not can_practice
+	# A player may practise without consuming an available weekly reward.
+	if can_reward:
+		label(drill_panel,"SERBEST ÇALIŞMA • XP yok, haftalık hakkın korunur",19,Color("#adc5cd"))
+		for mode in Career.WEEKLY_DRILL_MODES:
+			var free_button:=button(drill_panel,drill_names[mode]+" • Serbest çalışma",launch_weekly_drill.bind(mode,true))
+			free_button.name=ids[mode]+"Practice"
+			free_button.disabled=not can_practice
 	if not can_practice:
 		label(drill_panel,"Kulüp seçimi, sakatlık, bekleyen kariyer kararı veya aktif maç antrenmanı engelleyebilir.",17,Color("#adc5cd"))
 	var training_panel:=panel(content)
@@ -835,6 +849,58 @@ func render() -> void:
 		upgrade.disabled=cost<=0 or d.skill_points<cost
 	info=label(content,d.message,17,Color("#adc5cd"))
 	animate_cards()
+
+func season_review_label(status:String)->String:
+	return {"active":"Devam ediyor","passed":"Başarıldı","missed":"Hedef gerçekleşmedi","insufficient":"Yeterli kişisel katılım yok"}.get(status,"Değerlendirme yok")
+
+func render_season_journey(parent:Control,state:Dictionary,current_role:String)->void:
+	var card:=panel(parent,1,12,true)
+	card.get_parent().name="CareerPersonalSeasonCard"
+	section(card,"KİŞİSEL SEZON HEDEFİ VE FORM")
+	var tracker:=Career.SeasonJourney.tracker_for(state,current_role)
+	if tracker.is_empty():
+		label(card,"Bu sezonun maç bazlı kişisel form verisi kaydedilmemiş.",15,MUTED).name="CareerSeasonNoData"
+		return
+	var report:=Career.SeasonJourney.evaluate(tracker,bool(state.league.get("finished",false)))
+	var target:Dictionary=report.goals
+	var status:=season_review_label(str(report.status))
+	var tone:=MINT if report.status=="passed" or (report.status=="active" and report.achieved) else (Color("#e9c76e") if report.status!="active" else TEXT)
+	label(card,"%d. sezon • %s • %s" % [tracker.season,ROLE_NAMES.get(tracker.role,tracker.role),status],20,tone).name="CareerPersonalSeasonStatus"
+	if int(tracker.start_week)>1:
+		label(card,"Takip %d. haftadan başladı; önceki haftalara kişisel veri eklenmedi." % tracker.start_week,14,MUTED).name="CareerSeasonPartialCoverage"
+	if str(tracker.role)!=current_role:
+		label(card,"Hedef sezon başındaki mevkiye bağlı; diğer mevki maçları grafikte mor görünür.",14,MUTED)
+	label(card,str(target.role_title)+" • Tamamlanan mevki görevleri",17,TEXT)
+	pair_labels(card,"En az 25 sn* • hedef mevkide maç", "%d / %d" % [report.role_rated,target.appearances])
+	meter(card,report.role_rated,target.appearances).name="CareerSeasonAppearanceProgress"
+	pair_labels(card,str(target.metric)+" • görev başarısı","%d / %d" % [report.tasks_passed,target.tasks])
+	meter(card,report.tasks_passed,target.tasks).name="CareerSeasonTaskProgress"
+	pair_labels(card,"Hedef mevkide ort. reyting",("%0.1f" % report.average if int(report.role_rated)>0 else "—")+" / %.1f"%target.grade)
+	meter(card,report.average,target.grade).name="CareerSeasonRatingProgress"
+	label(card,"*Referans oyun süresi; 4/6/8 dk maçlarının reytingleri aynı ölçekle kayıtlı.",13,MUTED)
+	label(card,"%d lig haftası • %d kişisel maç • %d ölçülen mevki görevi" % [report.fixtures,report.appearances,report.position_measured],14,MUTED).name="CareerSeasonEvidence"
+	if report.status!="active":
+		var meaning:="Lig sezonu tamamlandı. Kişisel hedef sonuçları bu gerçek maç kayıtlarından hesaplandı."
+		if report.status=="insufficient": meaning="Katılım veya mevki ölçümü hedefi değerlendirmek için yetersizdi; eksik reytingler sıfır sayılmaz."
+		label(card,meaning,14,MUTED)
+	divider(card)
+	section(card,"LİG FORM GRAFİĞİ")
+	var trend:Variant=report.trend
+	label(card,"Son 3 maç / önceki 3 maç reyting farkı: "+("%+.1f"%float(trend) if trend!=null else "6 ölçümlü maç bekleniyor"),15,TEXT).name="CareerSeasonTrend"
+	if int(report.rated)==0:
+		label(card,"İlk ölçümlü lig maçından sonra form grafiği oluşur.",15,MUTED).name="CareerSeasonFirstSample"
+	if not tracker.entries.is_empty():
+		var chart:=FormChart.new()
+		chart.name="CareerSeasonFormChart"
+		card.add_child(chart)
+		chart.setup(tracker,float(target.grade))
+		label(card,"Yeşil: hedef mevki • Mor: diğer mevki • Altın kesik çizgi: reyting hedefi • D: dinlenme • Y: süre almadı • K: kısa süre • ?: ölçüm yok",13,MUTED)
+		var latest:Array=tracker.entries.slice(-3)
+		var texts:=PackedStringArray()
+		for item in latest:
+			var display:="Dinlendi" if item.kind=="rest" else ("Süre almadı" if float(item.seconds)<1.0 else ("Kısa süre" if float(item.seconds)<25.0 else ("Ölçüm yok" if float(item.grade)<3.0 else "%.1f"%float(item.grade))))
+			texts.append("%d. hafta: %s" % [item.week,display])
+		label(card,"Son haftalar • "+"  |  ".join(texts),14,MUTED).name="CareerSeasonRecentWeeks"
 
 func animate_cards() -> void:
 	var card_index:=0

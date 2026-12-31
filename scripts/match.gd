@@ -748,6 +748,7 @@ func _ready() -> void:
 		restore_match()
 	camera.position = user.position+Vector3(0,9.5,12.8)
 	camera.look_at(user.position+Vector3(0,0,-3.5))
+	if controls.mode!=0 and restart=="": camera_step(0.0)
 
 func reset_ball(at: Vector3) -> void:
 	cancel_skill_move("restart")
@@ -4269,7 +4270,7 @@ func enter_from_bench() -> void:
 	user.velocity=Vector3.ZERO
 	on_field=true
 	controls.clear_input()
-	controls.mode=0
+	controls.mode=controls.default_camera_mode
 	previous_mode=-1
 	notice="Oyuna girdin! Kendini göster."
 	notice_time=4
@@ -4938,7 +4939,22 @@ func replay_available()->bool:
 	return (finished or restart!="") and match_replay.available(clock)
 
 func record_replay_event(title:String)->void:
-	if is_instance_valid(match_replay): match_replay.mark_event(title,clock,players,referee,ball)
+	if not is_instance_valid(match_replay): return
+	# Preserve event time and real shot telemetry now, not whichever shot
+	# later happens to be in the live HUD. A goal without a recorded kick
+	# has only event time: do not fabricate a speed or shooter.
+	var context:Dictionary={"time":match_clock_text()}
+	if not active_shot.is_empty():
+		context["distance_m"]=active_shot.distance_m
+		context["speed_kmh"]=active_shot.speed_kmh
+		context["team"]=active_shot.team
+	if title=="GOL":
+		var attack:=0 if ball.position.z<0.0 else 1
+		context["team"]=attack
+		if not active_shot.is_empty() and int(active_shot.team)!=attack:
+			context.erase("distance_m")
+			context.erase("speed_kmh")
+	match_replay.mark_event(title,clock,players,referee,ball,context)
 
 func start_replay()->bool:
 	if not replay_available(): return false
@@ -5220,6 +5236,14 @@ var camera_recovery_remaining:=0.0
 var camera_recovery_from:=Transform3D.IDENTITY
 var camera_recovery_fov:=58.0
 var camera_recovery_mode:=-1
+# A live camera mode switch should update the actual projection immediately.
+# Duran top and replay own their own cameras: preferences apply after exit.
+func live_camera_changed()->void:
+	if restart!="" or replay_running() or finished or not on_field: return
+	previous_mode=-1
+	camera_recovery_remaining=0.0
+	camera_step(0.0)
+
 func camera_step(dt:float) -> void:
 	var mode:int=controls.mode
 	var lead:=flat(ball.position-user.position)
@@ -5239,6 +5263,14 @@ func camera_step(dt:float) -> void:
 		offset=Vector3(0.65,2.8,5.1)
 		aim=center+Vector3(0,1,-4)+lead.limit_length(4)*0.26
 		lens=68
+	elif mode==3:
+		# Wide tactical camera stays behind the playing direction: stable
+		# screen-to-pitch axes, greater field coverage, no extra render pass.
+		var wide_zoom:=clampf(lead.length()*0.19,0,7)
+		center=user.position+lead.limit_length(32)*0.40
+		offset=Vector3(0,27+wide_zoom,23+wide_zoom*0.7)
+		aim=center+Vector3(0,0,-2.8)
+		lens=66.0
 	if not on_field:
 		center=ball.position
 		aim=ball.position

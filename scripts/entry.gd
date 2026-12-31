@@ -291,6 +291,22 @@ func _ready()->void:
 	selected.item_selected.connect(func(index:int):
 		set_status("Kontrol ayarı kaydedilemedi." if ControlPreferences.set_preset(ControlPreferences.PRESETS[index],preference_path)!=OK else "")
 	)
+	var camera_row:=HBoxContainer.new()
+	camera_row.add_theme_constant_override("separation",7)
+	controls.add_child(camera_row)
+	text_label(camera_row,"Maç kamerası",14,MUTED,true)
+	var camera_choice:=OptionButton.new()
+	camera_choice.name="MatchCameraMode"
+	camera_choice.custom_minimum_size=Vector2(120,40)
+	camera_choice.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	camera_choice.tooltip_text="Sonraki maçın varsayılan kamerası. Maç içinde üst kamera düğmesiyle geçici değiştirebilirsin."
+	for camera_label in ControlPreferences.CAMERA_MODES: camera_choice.add_item(camera_label)
+	camera_choice.select(ControlPreferences.get_camera_mode(preference_path))
+	tune_button(camera_choice)
+	camera_row.add_child(camera_choice)
+	camera_choice.item_selected.connect(func(index:int):
+		set_status("Kamera ayarı kaydedilemedi." if ControlPreferences.set_camera_mode(index,preference_path)!=OK else "")
+	)
 	var match_options:=VBoxContainer.new()
 	match_options.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	match_options.add_theme_constant_override("separation",2)

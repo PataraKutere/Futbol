@@ -242,6 +242,8 @@ func _ready() -> void:
 	touch_layout_profile=ControlPreferences.get_touch_layout()
 	feel_preset=ControlPreferences.get_preset()
 	camera_response_rate=ControlPreferences.camera_response(feel_preset)
+	default_camera_mode=ControlPreferences.get_camera_mode()
+	mode=default_camera_mode
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -379,9 +381,10 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 	if is_instance_valid(game) and game.has_method("replay_running") and game.replay_running():
-		if event is InputEventScreenTouch: touch(event.index,event.position,event.pressed)
+		if event is InputEventScreenTouch: touch(event.index,event.position,event.pressed and not event.canceled)
 		elif event is InputEventKey and event.pressed and not event.echo:
-			game.skip_replay()
+			if event.keycode==KEY_C: game.match_replay.cycle_angle()
+			else: game.skip_replay()
 			get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_T:
@@ -431,7 +434,7 @@ func _input(event: InputEvent) -> void:
 					kick_input_axis=movement()
 					capture_kick_axis()
 					actions.append("LOB")
-			KEY_C: mode=(mode+1)%3
+			KEY_C: cycle_live_camera()
 			KEY_F3: toggle_telemetry()
 			KEY_E:
 				if not defensive():
@@ -513,7 +516,11 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 		return
 	if is_instance_valid(game) and game.has_method("replay_running") and game.replay_running():
 		if pressed:
-			game.skip_replay()
+			if down_touch_ids.has(id) or blocked_touch_ids.has(id): return
+			if replay_angle_rect().has_point(pos):
+				game.match_replay.cycle_angle()
+				queue_redraw()
+			else: game.skip_replay()
 			down_touch_ids[id]=true
 			blocked_touch_ids[id]=true
 		else:
@@ -590,7 +597,7 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 			get_tree().call_deferred("change_scene_to_file","res://creator.tscn")
 		return
 	if camera_button().has_point(pos):
-		mode=(mode+1)%3
+		cycle_live_camera()
 		return
 	if is_instance_valid(game) and game.finished:
 		if finish_button().has_point(pos): append_touch_action("PAS",input_event_us)
@@ -686,7 +693,8 @@ func movement() -> Vector2:
 	return v.normalized()*maxf(0,(v.length()-touch_deadzone)/maxf(0.01,1.0-touch_deadzone))
 
 var mode := 0
-var modes := ["Takip","Yayın","Omuz"]
+var modes := ControlPreferences.CAMERA_MODES
+var default_camera_mode:=ControlPreferences.DEFAULT_CAMERA_MODE
 var game: Node3D
 var redraw_time := 0.0
 var inset := 30.0
@@ -715,6 +723,14 @@ func top_pill(index:int)->Rect2:
 		x-=widths[j]*top_scale
 		if j>index: x-=gap
 	return Rect2(x,safe_top+70.0*top_scale,widths[index]*top_scale,34.0*top_scale)
+
+# Keep the active pitch view and directional input in the same basis even
+# when a camera button and a pass release are delivered within one tick.
+func cycle_live_camera()->void:
+	mode=(mode+1)%ControlPreferences.CAMERA_MODES.size()
+	if is_instance_valid(game) and game.has_method("live_camera_changed"):
+		game.live_camera_changed()
+	queue_redraw()
 
 func camera_button() -> Rect2:
 	return top_pill(0)
@@ -1321,7 +1337,7 @@ func draw_runtime_status()->void:
 		var r:Rect2=items[i]
 		broadcast_panel(r,i==2 and telemetry_enabled)
 	var c:=camera_button().get_center()
-	hud_text(["TAKİP","YAYIN","OMUZ"][mode],c-Vector2(6*sc,0),hud_font_size(14,sc),Color.WHITE,true,camera_button().size.x-20*sc)
+	hud_text(ControlPreferences.CAMERA_LABELS[clampi(mode,0,ControlPreferences.CAMERA_LABELS.size()-1)],c-Vector2(6*sc,0),hud_font_size(14,sc),Color.WHITE,true,camera_button().size.x-20*sc)
 	var arrow:=camera_button().end-Vector2(12,17)*sc
 	draw_colored_polygon(PackedVector2Array([arrow+Vector2(-4,-2)*sc,arrow+Vector2(4,-2)*sc,arrow+Vector2(0,4)*sc]),Color("#a3b6c6"))
 	hud_text("ANA MENÜ" if not is_instance_valid(game) or not game.career_match else "KARİYERİM",career_button().get_center()-Vector2(8*sc,0),hud_font_size(14,sc),Color.WHITE,true,career_button().size.x-22*sc)
@@ -1428,14 +1444,36 @@ func replay_button_rect()->Rect2:
 	var extent:=Vector2(minf(170*top_scale,size.x-2*inset),34*top_scale)
 	return Rect2(Vector2(size.x*0.5,top_mid().y+118*top_scale)-extent*0.5,extent)
 
+func replay_angle_rect()->Rect2:
+	return Rect2(Vector2(inset,safe_top+24*top_scale),Vector2(132,40)*top_scale)
+
+func replay_event_detail()->String:
+	var data:Dictionary=game.match_replay.clip_context
+	var result:=str(data.get("time",""))
+	if data.has("team"):
+		var ids:=broadcast_team_ids()
+		var side:int=clampi(int(data.team),0,1)
+		var fallback:="MAV" if side==0 else "KIR"
+		var name:=Identity.short_for(ids[side],fallback)
+		result+=" • "+name
+	if data.has("distance_m") and data.has("speed_kmh"):
+		result+=" • %.1f m • %.0f km/sa"%[float(data.distance_m),float(data.speed_kmh)]
+	return result
+
 func draw_replay_overlay()->void:
 	var sc:=top_scale
-	var r:=Rect2(Vector2(size.x*0.5-120*sc,safe_top+20*sc),Vector2(240,54)*sc)
+	var width:=minf(328*sc,maxf(80,size.x-2*inset-282*sc))
+	var r:=Rect2(Vector2((size.x-width)*0.5,safe_top+20*sc),Vector2(width,76*sc))
 	broadcast_panel(r,true)
-	hud_text("TEKRAR • "+str(game.match_replay.clip_title),r.get_center()-Vector2(0,7*sc),hud_font_size(17,sc),MINT,true,r.size.x-12*sc)
-	var bar:=Rect2(r.position+Vector2(12,42)*sc,Vector2(216,4)*sc)
+	hud_text("TEKRAR • "+str(game.match_replay.clip_title),r.position+Vector2(width*0.5,16*sc),hud_font_size(17,sc),MINT,true,r.size.x-12*sc)
+	var detail:=replay_event_detail()
+	hud_text(detail,r.position+Vector2(width*0.5,41*sc),hud_font_size(13,sc),Color("#cbdde6"),true,r.size.x-12*sc)
+	var bar:=Rect2(r.position+Vector2(12*sc,62*sc),Vector2(width-24*sc,4*sc))
 	draw_rect(bar,Color("#263947"))
 	draw_rect(Rect2(bar.position,Vector2(bar.size.x*game.match_replay.progress(),bar.size.y)),MINT)
+	var angle:=replay_angle_rect()
+	broadcast_panel(angle,true)
+	hud_text("AÇI • "+str(game.match_replay.ANGLE_LABELS[game.match_replay.angle_index]),angle.get_center(),hud_font_size(13,sc),Color.WHITE,true,angle.size.x-8*sc)
 	var skip:=Rect2(Vector2(size.x-inset-132*sc,safe_top+24*sc),Vector2(132,40)*sc)
 	broadcast_panel(skip,true)
 	hud_text("GEÇ  ▸",skip.get_center(),hud_font_size(16,sc),Color.WHITE,true)
@@ -1470,7 +1508,7 @@ func _draw() -> void:
 	if is_instance_valid(game) and game.has_method("replay_available") and game.replay_available():
 		var replay_rect:=replay_button_rect()
 		broadcast_panel(replay_rect,true)
-		hud_text("TEKRAR  ▸",replay_rect.get_center(),hud_font_size(15,top_scale),MINT,true)
+		hud_text("TEKRAR • "+str(game.match_replay.clip_title),replay_rect.get_center(),hud_font_size(13,top_scale),MINT,true,replay_rect.size.x-12*top_scale)
 	if telemetry_enabled and not (is_instance_valid(game) and game.finished and device_probe!=null and device_probe.completed):
 		draw_telemetry()
 	if game and not piece_active() and not match_finished: radar()
