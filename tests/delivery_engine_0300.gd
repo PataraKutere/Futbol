@@ -6,6 +6,7 @@ const Touch=preload("res://scripts/first_touch_balance.gd")
 const Tactical=preload("res://scripts/team_tactical_ai.gd")
 const Bridge=preload("res://scripts/player_anim_bridge.gd")
 const Locomotion=preload("res://scripts/player_locomotion.gd")
+const Visual=preload("res://scripts/athlete_visuals.gd")
 const Keeper=preload("res://scripts/keeper_balance.gd")
 const Discipline=preload("res://scripts/match_discipline.gd")
 const Career=preload("res://scripts/career.gd")
@@ -42,6 +43,14 @@ func run()->void:
 	var far:=Tactical.lane_projection(Vector3.ZERO,Vector3(0,0,-24),Vector3(2,0,-16),Vector3.LEFT*4)
 	check(far.x<near.x,"distant lane anticipates more opponent movement")
 	check(Tactical.lane_projection(Vector3.ZERO,Vector3.ZERO,Vector3.RIGHT,Vector3.LEFT)==Vector3.RIGHT,"degenerate tactical lane")
+	var npc_faces:Dictionary={}
+	var npc_hair:Dictionary={}
+	for team in range(2):
+		for number in range(1,12):
+			npc_faces[Visual.ai_face(number,team)]=true
+			npc_hair[Visual.ai_hair(number,team)]=true
+	check(npc_faces.size()==3 and not npc_faces.has(3),"NPCs retain shared body geometry")
+	check(npc_hair.size()==4 and npc_hair.has(3),"NPC scalp budget retains three meshes and bald style")
 	var gait_forward:=Locomotion.new()
 	var gait_reverse:=Locomotion.new()
 	gait_forward.update(1.0/60.0,3.0,Vector2.RIGHT,0.0,1.0)

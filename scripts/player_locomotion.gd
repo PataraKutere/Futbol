@@ -59,9 +59,10 @@ func update(dt:float,speed:float,local_direction:Vector2,turn_signal:float,body_
 	half_stride=pace*stance/(2.0*cadence*scale) if cadence>0 else 0.0
 	phase=fposmod(phase+maxf(0.0,dt)*cadence,1.0)
 	var a:=response(dt)
-	var local_velocity:=local_direction.normalized()*pace if local_direction.length_squared()>0.02 else Vector2.ZERO
-	var acceleration:=(local_velocity-previous_local_velocity)/maxf(dt,0.001)
-	previous_local_velocity=local_velocity
+	var local_velocity:=travel*pace
+	# A zero-time visual refresh is not a physical acceleration sample.
+	var acceleration:=(local_velocity-previous_local_velocity)/dt if dt>0.0001 else Vector2.ZERO
+	if dt>0.0001: previous_local_velocity=local_velocity
 	var load_target:=Vector2(clampf(acceleration.x/18.0,-1.0,1.0),clampf(acceleration.y/18.0,-1.0,1.0))
 	load_transfer=load_transfer.lerp(load_target,a)
 	var pivot_target:=0.0

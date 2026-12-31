@@ -17,11 +17,13 @@ static var boot_materials: Dictionary = {}
 
 # Stable cosmetic choices only. Do not alter the simulated player's attributes,
 # capsule, contact coordinates, skeleton dimensions or save data.
+# Match NPCs share the original body and three scalp meshes. All eight
+# authored customization styles remain available to the career player.
 static func ai_hair(number:int,side:int) -> int:
-	return [0,1,2,4,5,6,7,3][posmod(number*3+side*5,8)]
+	return [0,1,2,0,1,0,2,3][posmod(number*3+side*5,8)]
 
 static func ai_face(number:int,side:int) -> int:
-	return posmod(number*7+side*2,8)
+	return posmod(number*7+side*2,3)
 
 # Five original, stylized facial templates. Coefficients describe cheek width,
 # jaw width, chin prominence, nose projection and lower-face length. They are
