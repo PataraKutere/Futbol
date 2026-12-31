@@ -79,6 +79,11 @@ void fragment(){
 	// coordinates make both material batches and their shared ends seamless.
 	vec3 base=grass.rgb*vec3(0.64,0.58,0.48);
 	base*=1.0+0.20*macro+0.15*blades-0.07*edge+0.18*cut;
+	// Long mower passes and subtle blade lay visible in the broadcast
+	// view. Fade at the pixel footprint; do not add meshes or texture reads.
+	float mower=sin(field.y*0.5984);
+	float mower_fade=1.0-smoothstep(0.9,2.4,footprint);
+	base*=1.0+0.065*mower*mower_fade;
 	base=mix(base,base*vec3(1.20,1.08,0.77),wear*0.20);
 	base=mix(base,base*vec3(1.42,1.14,0.83),max(goal_wear,centre_wear)*0.29);
 	// Subtle physical blade-normal variation makes a low camera view

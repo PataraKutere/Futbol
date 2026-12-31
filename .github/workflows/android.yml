@@ -277,6 +277,7 @@ jobs:
           run_suite godot --headless --fixed-fps 60 --script res://tests/pass_interception_01241.gd
           run_suite godot --headless --fixed-fps 60 --script res://tests/ground_intercept_fair_0149.gd
           run_suite godot --headless --fixed-fps 60 --script res://tests/delivery_engine_0300.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/integrated_delivery_0320.gd
           run_suite godot --headless --fixed-fps 60 --script res://tests/pass_direction_0141.gd
           run_suite godot --headless --fixed-fps 60 --script res://tests/receive_space_01242.gd
           run_suite godot --headless --fixed-fps 60 --script res://tests/motion_inertia_0130.gd

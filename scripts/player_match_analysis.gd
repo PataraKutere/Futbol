@@ -174,4 +174,26 @@ static func coach_lines(data:Dictionary,stats:Dictionary,kind:String,grade:float
 	if position>=0:
 		var advice:String={"ST":"Topa göre ileri koşu ve ceza sahası tehdidini koru.","LW":"Sol çizgide genişliği koru, uygun anda içe kat et.","RW":"Sağ çizgide genişliği koru, uygun anda içe kat et.","CM":"Topun yakınında güvenli destek üçgenini koru.","DM":"Savunma önünde pas koridorlarını kapat.","LB":"Sol kanatta destek verirken savunma kademesini kaybetme.","RB":"Sağ kanatta destek verirken savunma kademesini kaybetme.","CB":"Topa göre savunma hattında dengeli kal.","GK":"Kale ve top arasındaki doğru pozisyonu koru."}.get(role,"Takım şekline göre alanını koru.")
 		result.append("Konum örneği hedefin altında: "+advice if position<int(task.zone) else "Kaydedilen konum örneği hedefle uyumlu.")
+	var attempts:=int(data.get("pass_attempts",0))
+	var completed:=int(data.get("pass_completed",0))
+	if attempts>=5:
+		var accuracy:=roundi(float(completed)/attempts*100.0)
+		result.append("Pas isabeti: %d%% (%d/%d)."%[accuracy,completed,attempts])
+		if accuracy<65:
+			var intercepted:=0
+			var outside:=0
+			var offside:=0
+			for row in data.get("passes",[]):
+				match str(row.get("result","")):
+					"intercepted": intercepted+=1
+					"out": outside+=1
+					"offside": offside+=1
+			if intercepted>=2 and intercepted>=maxi(outside,offside):
+				result.append("Rakip paslarını kesti: daha açık koridor veya destek pası dene.")
+			elif outside>=2 and outside>=offside:
+				result.append("Çizgi dışına giden paslar: yönü ve gücü daha kısa tut.")
+			elif offside>=2:
+				result.append("Ofsayt: derin koşuya pası daha erken bırak.")
+			else:
+				result.append("Topu tutabileceğin kısa pas seçeneklerini değerlendir.")
 	return result

@@ -58,26 +58,18 @@ static func forecast(origin:Vector3,velocity:Vector3,spin:float) -> Dictionary:
 	var previous:=p
 	for i in range(240):
 		previous=p
-		var flat_v:=Vector3(v.x,0,v.z)
-		if airborne:
-			flat_v=Delivery.planar_step(flat_v,false,spin,dt)
-			v=Vector3(flat_v.x,v.y-9.8*dt,flat_v.z).limit_length(Football.MAX_SPEED)
-		else:
-			flat_v=Delivery.planar_step(flat_v,true,spin,dt)
-			v=Vector3(flat_v.x,0,flat_v.z)
+		v=Delivery.flight_step(v,spin,dt,damping,airborne)
 		spin=move_toward(spin,0,dt*1.8)
-		# RigidBody3D uses COMBINE mode: default world damping remains with linear_damp=0.
-		v*=maxf(0.0,1.0-damping*dt)
 		p+=v*dt
 		elapsed+=dt
 		if airborne and p.y<=Football.RADIUS and v.y<0:
-			var frac:=clampf((previous.y-Football.RADIUS)/maxf(0.00001,previous.y-p.y),0.0,1.0)
+			var frac:=Delivery.ground_fraction(previous,p)
 			p=previous.lerp(p,frac)
 			elapsed-=dt*(1.0-frac)
 			break
 		if not airborne:
 			p.y=Football.RADIUS
-		if absf(p.x)>34.2 or absf(p.z)>52.7 or (not airborne and (flat_v.length()<0.2 or elapsed>=2.5)):
+		if absf(p.x)>34.2 or absf(p.z)>52.7 or (not airborne and (v.length()<0.2 or elapsed>=2.5)):
 			break
 		if i%6==5 and points.size()<DOT_COUNT-1:
 			points.append(p)

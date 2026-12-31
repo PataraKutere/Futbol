@@ -160,9 +160,10 @@ static func mark_assignments(players:Array[CharacterBody3D], team:int, carrier:C
 		var anchor:=defensive_anchor(p,b,side,shape)
 		for q in players:
 			if q.team==team or q==carrier or q.is_keeper or q.discipline_dismissed: continue
+			if flat(q.position-anchor).length()>=11.0: continue
 			var predicted:=marking_projection(q.position,q.velocity,anchor)
 			var gap:=flat(predicted-anchor).length()
-			if gap>=9.0 or flat(q.position-anchor).length()>=11.0: continue
+			if gap>=9.0: continue
 			var threat:=clampf(-predicted.z*side/45.0,0.0,1.0)
 			pairs.append({"defender":p,"opponent":q,"cost":gap-threat*1.1})
 	pairs.sort_custom(func(a,b_pair):return float(a.cost)<float(b_pair.cost))
@@ -192,6 +193,8 @@ static func lane_score(target:Vector3,p:CharacterBody3D,carrier:CharacterBody3D,
 	var origin:=flat(carrier.position)
 	var path:=target-origin
 	var length_squared:=maxf(0.01,path.length_squared())
+	var lane_length:=path.length()
+	var lane_axis:=path/lane_length if lane_length>=0.01 else Vector3.ZERO
 	for q in players:
 		if q==p or q==carrier or q.discipline_dismissed: continue
 		var projected:=flat(q.position+q.velocity*0.24)
@@ -199,7 +202,11 @@ static func lane_score(target:Vector3,p:CharacterBody3D,carrier:CharacterBody3D,
 			if not q.is_keeper: spacing=minf(spacing,projected.distance_to(target))
 		else:
 			open=minf(open,projected.distance_to(target))
-			var lane_position:=lane_projection(origin,target,q.position,q.velocity)
+			var lane_position:=flat(q.position)
+			if lane_length>=0.01:
+				var along:=clampf(flat(q.position-origin).dot(lane_axis),0.0,lane_length)
+				var arrival:=clampf(along/18.0,0.0,0.65)
+				lane_position+=flat(q.velocity).limit_length(8.0)*arrival
 			var t:=clampf((lane_position-origin).dot(path)/length_squared,0.0,1.0)
 			if t>0.12 and t<0.92:
 				lane=minf(lane,lane_position.distance_to(origin+path*t))

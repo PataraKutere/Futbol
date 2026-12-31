@@ -55,3 +55,44 @@ static func launch_for_distance(distance:float,time:float,damping:float=0.1)->fl
 	var t:=maxf(0.01,time)
 	var scale:=t if damping<=0.0001 else (1.0-exp(-damping*t))/damping
 	return (exp(Tuning.BALL_AIR_DRAG*maxf(0.0,distance))-1.0)/(Tuning.BALL_AIR_DRAG*scale)
+
+# One free-flight velocity step for previews and airborne receiving. The
+# ball rigid body remains authoritative for contacts, collision and bounce.
+static func flight_step(velocity:Vector3,spin:float,dt:float,damping:float,airborne:bool)->Vector3:
+	var planar:=planar_step(Vector3(velocity.x,0,velocity.z),not airborne,spin,dt)
+	var stepped:=Vector3(planar.x,velocity.y-9.8*dt if airborne else 0.0,planar.z)
+	if airborne: stepped=stepped.limit_length(Tuning.BALL_MAX_SPEED)
+	return stepped*maxf(0.0,1.0-damping*dt)
+
+# The first interception of the pitch plane, not the first sampled dot.
+static func ground_fraction(before:Vector3,after:Vector3)->float:
+	return clampf((before.y-Tuning.BALL_RADIUS)/maxf(0.00001,before.y-after.y),0.0,1.0)
+
+# Keep the original screen direction when a requested pass reaches a line.
+static func bounded_ray(origin:Vector3,heading:Vector3,distance:float,x_limit:float,z_limit:float)->Vector3:
+	var ray:=Vector3(heading.x,0,heading.z).normalized()
+	var extent:=maxf(0.0,distance)
+	if absf(ray.x)>0.000001:
+		extent=minf(extent,maxf(0.0,(signf(ray.x)*x_limit-origin.x)/ray.x))
+	if absf(ray.z)>0.000001:
+		extent=minf(extent,maxf(0.0,(signf(ray.z)*z_limit-origin.z)/ray.z))
+	return Vector3(origin.x,0,origin.z)+ray*extent
+
+# Find the actual crossing of an airborne curved trajectory through a
+# goal/keeper plane, without predicting through a ground bounce or a wall.
+static func airborne_plane(origin:Vector3,velocity:Vector3,spin:float,plane:float,damping:float,horizon:float=1.5)->Vector3:
+	if absf(velocity.z)<0.001 or (plane-origin.z)*velocity.z<=0.0: return Vector3.INF
+	var p:=origin
+	var v:=velocity
+	var dt:=1.0/60.0
+	for i in range(ceili(horizon/dt)):
+		var before:=p
+		v=flight_step(v,spin,dt,damping,true)
+		spin=move_toward(spin,0.0,dt*1.8)
+		p+=v*dt
+		if (before.z-plane)*(p.z-plane)<=0.0 and absf(p.z-before.z)>0.000001:
+			var t:=clampf((plane-before.z)/(p.z-before.z),0.0,1.0)
+			var crossing:=before.lerp(p,t)
+			return crossing if crossing.y>=Tuning.BALL_RADIUS else Vector3.INF
+		if p.y<Tuning.BALL_RADIUS or absf(p.x)>34.2: break
+	return Vector3.INF

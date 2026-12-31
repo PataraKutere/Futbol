@@ -1109,6 +1109,8 @@ func windup_pose()->void:
 	if windup_anchor.is_finite():
 		solve_ankle(1-kick_leg,windup_anchor)
 
+var kick_visual_yaw:=0.0
+
 func begin_kick(power: float, contact_distance:float=0.70,kind:String="shot",style:String="",cross:bool=false,contact_world:Vector3=Vector3.INF,outgoing_world:Vector3=Vector3.ZERO) -> void:
 	var length:=kick_follow_time(power,kind,style,cross)
 	var action:=AnimBridge.Action.PASS if kind=="pass" else AnimBridge.Action.SHOOT
@@ -1131,6 +1133,10 @@ func begin_kick(power: float, contact_distance:float=0.70,kind:String="shot",sty
 	kick_time=length
 	kick_power=power
 	kick_contact_distance=clampf(contact_distance,0.35,1.40)
+	kick_visual_yaw=0.0
+	if outgoing_world.length_squared()>0.01 and not is_keeper:
+		var local_heading:=rig.global_basis.inverse()*outgoing_world.normalized()
+		kick_visual_yaw=clampf(atan2(-local_heading.x,-local_heading.z),-0.75,0.75)
 	if is_keeper and style in ["roll_short","throw_out"]:
 		release_pose(style,1)
 		sync_skin()
@@ -1653,6 +1659,11 @@ func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> vo
 		upper_balance.y=lerpf(upper_balance.y,upper_target.y+float(2*kick_leg-1)*torso_twist,transfer)
 		upper_balance.z=lerpf(upper_balance.z,upper_target.z-float(2*kick_leg-1)*0.16,transfer)
 		upper_balance.x=lerpf(upper_balance.x,upper_target.x-(0.055 if is_pass else 0.13),transfer)
+		# Actual outgoing angle drives a restrained shoulder and boot finish;
+		# no change to facing, collision or the planted support-foot anchor.
+		upper_balance.y+=kick_visual_yaw*0.28*transfer
+		legs[kick_leg].rotation.z+=kick_visual_yaw*0.22*transfer
+		ankles[kick_leg].rotation.y+=kick_visual_yaw*0.36*transfer
 		arms[kick_leg].rotation.x=lerpf(arms[kick_leg].rotation.x,0.32+0.26*transfer,transfer)
 		if anim_bridge.cross:
 			var arc:=sin(PI*t)*blend

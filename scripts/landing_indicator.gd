@@ -2,6 +2,7 @@ extends Node3D
 # Fixed-size integration and one reusable unshaded mesh; no per-frame allocations
 # of geometry. Forecast uses the same gravity, spin decay and drag as Football.
 const Football=preload("res://scripts/football.gd")
+const Delivery=preload("res://scripts/delivery_engine.gd")
 var ring:MeshInstance3D
 var material:StandardMaterial3D
 var forecast_time:=0.0
@@ -18,17 +19,13 @@ static func predict(origin:Vector3,velocity:Vector3,spin:float) -> Dictionary:
 	if p.y<=Football.RADIUS+0.055 and v.y<=0.8:
 		return {"point":Vector3(p.x,0,p.z),"seconds":0.0}
 	for i in range(240):
-		var planar:=Vector3(v.x,0,v.z)
-		planar*=maxf(0.0,1.0-Football.AIR_DRAG*planar.length()*dt)
-		planar+=Vector3.UP.cross(planar)*spin*(0.052 if absf(spin)>3.0 else 0.028)*dt
+		v=Delivery.flight_step(v,spin,dt,damping,true)
 		spin=move_toward(spin,0,dt*1.8)
-		v=Vector3(planar.x,v.y-9.8*dt,planar.z).limit_length(Football.MAX_SPEED)
-		v*=maxf(0.0,1.0-damping*dt)
 		var before:=p
 		p+=v*dt
 		t+=dt
 		if p.y<=Football.RADIUS and v.y<0.0:
-			var a:=clampf((before.y-Football.RADIUS)/maxf(0.00001,before.y-p.y),0.0,1.0)
+			var a:=Delivery.ground_fraction(before,p)
 			var hit:=before.lerp(p,a)
 			return {"point":Vector3(hit.x,0,hit.z),"seconds":t-dt+dt*a}
 	return {"point":Vector3(p.x,0,p.z),"seconds":t}
@@ -95,3 +92,12 @@ func show_restart_target(spot:Vector3,velocity:Vector3) -> void:
 		return
 	show_restart(point)
 	scale=Vector3(1.25,0.025,1.25)
+
+# Named ground-pass reception: a small mint ring is the actual destination,
+# not a new target pick or a guarantee of possessing the ball.
+func show_receive(point:Vector3,seconds:float)->void:
+	position=Vector3(point.x,0.045,point.z)
+	var radius:=lerpf(0.40,0.74,smoothstep(0.05,1.7,seconds))
+	scale=Vector3(radius,0.025,radius)
+	material.albedo_color=Color(0.35,0.92,0.72,0.80)
+	show()

@@ -115,6 +115,10 @@ var pass_hold:=0.0
 var pass_pressed_us:=0
 var pass_origin:=Vector2.ZERO
 var last_pass_axis:=Vector2.ZERO
+var pass_release_world:=Vector3.ZERO
+var pass_release_us:=0
+var cross_release_world:=Vector3.ZERO
+var cross_release_us:=0
 var pass_cancelled:=false
 var pass_request_at_press:=false
 var pass_haptic_sent:=false
@@ -511,6 +515,8 @@ func reset_pass_hold()->void:
 	pass_request_at_press=false
 	pass_haptic_sent=false
 	last_pass_axis=Vector2.ZERO
+	pass_release_world=Vector3.ZERO
+	pass_release_us=0
 
 func update_pass_hold(dt:float)->void:
 	if pass_finger==-1: return
@@ -568,8 +574,12 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 			if not pass_cancelled and not defensive() and not (is_instance_valid(game) and game.finished):
 				pass_power=clampf(maxf(pass_hold,float(Time.get_ticks_usec()-pass_pressed_us)*0.000001)/0.8,0.20,1.0)
 				kick_input_axis=movement()
-				if kick_input_axis.length()<=0.12: kick_input_axis=last_pass_axis
+				var preserve_axis:=kick_input_axis.length()<=0.12 and stick_id==-1 and pass_release_us>0 and Time.get_ticks_usec()-pass_release_us<=120000
+				if preserve_axis: kick_input_axis=last_pass_axis
 				capture_kick_axis()
+				if preserve_axis:
+					kick_world_axis=pass_release_world
+					kick_world_actions[actions.size()]=pass_release_world
 				append_touch_action("SERT PAS" if held_pass_action()=="SERT PAS" else "PAS",input_event_us)
 			reset_pass_hold()
 		if id==cross_id:
@@ -577,8 +587,12 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 			if not gesture_cancelled:
 				cross_power=maxf(0.20,cross_hold)
 				kick_input_axis=movement()
-				if kick_input_axis.length()<=0.12: kick_input_axis=last_cross_axis
+				var preserve_axis:=kick_input_axis.length()<=0.12 and stick_id==-1 and cross_release_us>0 and Time.get_ticks_usec()-cross_release_us<=120000
+				if preserve_axis: kick_input_axis=last_cross_axis
 				capture_kick_axis()
+				if preserve_axis:
+					kick_world_axis=cross_release_world
+					kick_world_actions[actions.size()]=cross_release_world
 				append_touch_action("ORTA",input_event_us)
 			gesture_cancelled=false
 		if id == shot_finger:
@@ -602,8 +616,15 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 		if id == stick_id:
 			# Preserve the final directed sample even when both fingers lift
 			# within one rendering/physics frame.
-			if pass_finger!=-1 and movement().length()>0.12: last_pass_axis=movement()
-			if cross_id!=-1 and movement().length()>0.12: last_cross_axis=movement()
+			var final_axis:=movement()
+			if pass_finger!=-1 and final_axis.length()>0.12:
+				last_pass_axis=final_axis
+				pass_release_world=camera_pitch_axis(final_axis)
+				pass_release_us=Time.get_ticks_usec()
+			if cross_id!=-1 and final_axis.length()>0.12:
+				last_cross_axis=final_axis
+				cross_release_world=camera_pitch_axis(final_axis)
+				cross_release_us=Time.get_ticks_usec()
 			if shot_finger!=-1 and movement().length()>0.12:
 				shot_release_axis=camera_pitch_axis(movement())
 				shot_axis_release_us=Time.get_ticks_usec()
@@ -668,6 +689,8 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 		pass_pressed_us=Time.get_ticks_usec()
 		pass_origin=pos
 		last_pass_axis=movement()
+		pass_release_world=Vector3.ZERO
+		pass_release_us=0
 		pass_cancelled=false
 		pass_request_at_press=requesting_pass()
 		pass_haptic_sent=false
@@ -680,6 +703,8 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 				cross_id=id
 				cross_hold=0.0
 				last_cross_axis=movement()
+				cross_release_world=Vector3.ZERO
+				cross_release_us=0
 			else:
 				shot_finger=id
 				shot_release_axis=Vector3.ZERO
@@ -1130,6 +1155,8 @@ func clear_input() -> void:
 	shot_hold=0
 	cross_hold=0.0
 	last_cross_axis=Vector2.ZERO
+	cross_release_world=Vector3.ZERO
+	cross_release_us=0
 	shot_release_axis=Vector3.ZERO
 	shot_axis_release_us=0
 	gesture_cancelled=false

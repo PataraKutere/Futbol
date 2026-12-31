@@ -1165,6 +1165,16 @@ func advance_kick_windup()->void:
 		target.x=clampf(target.x,-33.0,33.0)
 		target.z=clampf(target.z,-50.0,50.0)
 		strength=clampf(pass_speed_for_actor(p,target,plan.action=="ARA PAS",plan.action=="SERT PAS")*float(plan.speed_ratio),GroundPass.MIN_SPEED,GroundPass.MAX_SPEED)
+	if bool(plan.get("lob_route",false)):
+		if not is_instance_valid(receiver): plan.erase("aerial_target")
+		var lob_aim:=pass_aim(p,receiver,bool(plan.get("lob_through",plan.route_through)),true) if is_instance_valid(receiver) else target
+		if not is_instance_valid(receiver) and bool(plan.pass_intent.get("manual",false)):
+			lob_aim=directed_space(flat(ball.position),plan.pass_intent.heading,flat(target-ball.position).length())
+		var lob:=lob_launch(p,lob_aim)
+		target=lob_aim
+		strength=lob.speed
+		plan.loft=lob.lift
+		if is_instance_valid(receiver): plan["aerial_target"]=target
 	if plan.has("release_ray"):
 		target=ball.position+Vector3(plan.release_ray)*float(plan.release_range)
 	elif plan.kind=="shot" and plan.has("shot_world_direction"):
@@ -1189,6 +1199,11 @@ func advance_kick_windup()->void:
 			receiver=null
 			active_pass_intent["reason"]="assist_cone_replan" if int(active_pass_intent.get("assist_level",0))>0 else "manual_cone_replan"
 			if plan.ground: strength=minf(pass_speed_for_actor(p,target,plan.action=="ARA PAS",plan.action=="SERT PAS"),maxf(GroundPass.MIN_SPEED,GroundPass.edge_speed(flat(target-ball.position).length(),3.0)))
+			elif bool(plan.get("lob_route",false)):
+				var fallback_lob:=lob_launch(p,target)
+				strength=fallback_lob.speed
+				plan.loft=fallback_lob.lift
+				plan.erase("aerial_target")
 	if plan.has("cross_assist"):
 		# Direction-only assistance uses the queued camera heading and
 		# same recipient. Validation may restore the original launch ray.
@@ -1213,7 +1228,7 @@ func advance_kick_windup()->void:
 
 func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, curl: float = 0.0, kind:String="pass", receiver:CharacterBody3D=null,cross:bool=false, ground_pass:bool=false,aimed_ground:bool=false,ai_style:String="",forecast_aerial:bool=false) -> bool:
 	if not is_instance_valid(p) or p.discipline_dismissed: return false
-	if is_instance_valid(receiver) and receiver.discipline_dismissed: receiver=null
+	if is_instance_valid(receiver) and not receive_eligible(receiver): receiver=null
 	var hands:bool=p.is_keeper and carrier==p and p.keeper_hands and kind=="pass"
 	ground_pass=ground_pass and kind=="pass" and not hands and not cross and absf(curl)<0.001 and loft<=0.30 and ball.position.y<0.20
 	var reach:=1.40 if carrier==p else 1.10
@@ -1267,7 +1282,7 @@ func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, cur
 		diag_inc("user_pass_attempts" if p==user else "ai_pass_attempts",p.team)
 		var nearest_target:=INF
 		for teammate in ([] if aimed_ground or bool(active_pass_intent.get("manual",false)) or bool(active_pass_intent.get("no_auto_receiver",false)) else active_roster):
-			if teammate==p or teammate.team!=p.team:
+			if teammate==p or teammate.team!=p.team or not receive_eligible(teammate):
 				continue
 			var predicted:=flat(teammate.position+teammate.velocity*0.35)
 			var gap:=predicted.distance_squared_to(flat(target))
@@ -1288,22 +1303,25 @@ func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, cur
 	keeper_contact_latched.assign([false,false])
 	if diagnostics_enabled:
 		trace_log().kick(clock,kind,ball.position,ball.linear_velocity,p.team,p.jersey_number,target,d*clampf(strength,Tuning.KICK_MIN_SPEED,Tuning.KICK_MAX_SPEED)+Vector3.UP*loft,intended_receiver.jersey_number if is_instance_valid(intended_receiver) else -1)
-	if kind=="pass":
-		var heading:Vector3=active_pass_intent.get("heading",flat(target-ball.position).normalized())
-		pass_intent_record(p,target,intended_receiver,heading,str(active_pass_intent.get("reason","fallback_nearest")),clampf(strength,Tuning.KICK_MIN_SPEED,Tuning.KICK_MAX_SPEED),str(active_pass_intent.get("action","PAS")))
 	ground_pass_active=ground_pass
 	chase_air_refresh=-1.0
 	var released_velocity:Vector3=ball.strike(d,clampf(strength,Tuning.KICK_MIN_SPEED,Tuning.KICK_MAX_SPEED),loft,curl,ground_pass)
-	if forecast_aerial and is_instance_valid(intended_receiver):
+	var observed_target:=target
+	if (forecast_aerial or (cross and manual_actor(p))) and is_instance_valid(intended_receiver):
 		var flight:=SetPieceTarget.forecast(ball.position,released_velocity,ball.spin)
 		if bool(flight.airborne) and float(flight.seconds)>0.0:
-			route_receive_target=flat(Vector3(flight.endpoint))
-			route_receive_remaining=float(flight.seconds)
-			# Keep the receiver eligible throughout the actual flight, plus
-			# the existing reception grace period, rather than ground range.
-			receive_window=maxf(receive_window,route_receive_remaining+0.75)
-			aerial_route_active=true
-	analysis_release(p,kind,target)
+			observed_target=flat(Vector3(flight.endpoint))
+			# Off-mode crosses retain their existing free receiver chase.
+			# Both modes observe the same physical flight endpoint.
+			receive_window=maxf(receive_window,float(flight.seconds)+0.75)
+			if forecast_aerial:
+				route_receive_target=observed_target
+				route_receive_remaining=float(flight.seconds)
+				aerial_route_active=true
+	if kind=="pass":
+		var heading:Vector3=active_pass_intent.get("heading",flat(target-ball.position).normalized())
+		pass_intent_record(p,target,intended_receiver,heading,str(active_pass_intent.get("reason","fallback_nearest")),clampf(strength,Tuning.KICK_MIN_SPEED,Tuning.KICK_MAX_SPEED),str(active_pass_intent.get("action","PAS")),observed_target)
+	analysis_release(p,kind,observed_target)
 	if kind=="shot":
 		if p!=user and volley: diag_inc("ai_volleys",p.team)
 		elif p!=user and (timed_release_style=="YÜKSEK" or ai_style=="YÜKSEK"): diag_inc("ai_air_shots",p.team)
@@ -1320,7 +1338,7 @@ func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, cur
 		if strength>=24.0*p.skill("shot"): pose_style="GÜÇ"
 		elif lateral>0.40: pose_style="DIŞ"
 		elif lateral< -0.20: pose_style="PLASE"
-	p.begin_kick(clampf(strength/Tuning.KICK_MAX_SPEED,0,1),flat(p.position-ball.position).length(),kind,pose_style,cross,ball.position,d if redirect else Vector3.ZERO)
+	p.begin_kick(clampf(strength/Tuning.KICK_MAX_SPEED,0,1),flat(p.position-ball.position).length(),kind,pose_style,cross,ball.position,d)
 	sounds.ball_contact("shot" if kind=="shot" else "pass",ball.position,p.team,strength)
 	if p==user: impact=1.0 if kind=="shot" else 0.42
 	last_touch = p.team
@@ -1363,12 +1381,12 @@ func inside_pass_cone(point:Vector3,heading:Vector3,min_alignment:float=MANUAL_P
 	var path:=flat(point-ball.position)
 	return path.length_squared()>0.01 and path.normalized().dot(heading)>=min_alignment
 
-func pass_intent_record(p:CharacterBody3D,target:Vector3,receiver:CharacterBody3D,heading:Vector3,reason:String,speed:float,action:String)->void:
+func pass_intent_record(p:CharacterBody3D,target:Vector3,receiver:CharacterBody3D,heading:Vector3,reason:String,speed:float,action:String,observed_target:Vector3=Vector3.INF)->void:
 	if heading.length_squared()<0.01: heading=flat(target-ball.position).normalized()
-	var point:=flat(target)
-	var alignment:=clampf(flat(point-ball.position).normalized().dot(heading),-1.0,1.0)
+	var point:=flat(observed_target) if observed_target.is_finite() else flat(target)
+	var alignment:=clampf(flat(target-ball.position).normalized().dot(heading),-1.0,1.0)
 	var lead:=point.distance_to(flat(receiver.position)) if is_instance_valid(receiver) else 0.0
-	last_pass_intent={"aim_dir_cam":BoundaryTrace.v3(heading),"chosen_id":players.find(receiver) if is_instance_valid(receiver) else -1,"lead_offset_m":lead,"override_reason":reason,"action":action,"angle_deg":rad_to_deg(acos(alignment)),"target":BoundaryTrace.v3(point),"launch_speed":speed,"clock":clock,"team":p.team,"user":p==user}
+	last_pass_intent={"aim_dir_cam":BoundaryTrace.v3(heading),"chosen_id":players.find(receiver) if is_instance_valid(receiver) else -1,"lead_offset_m":lead,"launch_target":BoundaryTrace.v3(flat(target)),"override_reason":reason,"action":action,"angle_deg":rad_to_deg(acos(alignment)),"target":BoundaryTrace.v3(point),"launch_speed":speed,"clock":clock,"team":p.team,"user":p==user}
 	# Legacy/off diagnostics stay identical. Opt-in assistance reports
 	# the setting and angular bound used for this physical release only.
 	if int(active_pass_intent.get("assist_level",0))>0:
@@ -1488,7 +1506,7 @@ func pass_aim(p:CharacterBody3D, best:CharacterBody3D, through:bool,lob:bool=fal
 		# its earlier aim while ground-only calibration is evaluated separately.
 		var aim:=flat(best.position)
 		for iteration in range(3):
-			var flight:=clampf(0.65+flat(aim-ball.position).length()*0.038,0.65,2.35)
+			var flight:float=lob_launch(p,aim).seconds
 			var lead:=flat(best.velocity)*flight*(0.95 if through else 0.55)
 			aim=flat(best.position)+reachable_lead(best,lead,flight)
 			aim.x=clampf(aim.x,-32.5,32.5)
@@ -1647,16 +1665,24 @@ func play_pass_impl(p: CharacterBody3D, through: bool, intent: Vector3 = Vector3
 		var residual:=4.5 if through else (4.0 if driven else 2.5)
 		speed=minf(speed,maxf(GroundPass.MIN_SPEED,GroundPass.edge_speed(flat(aim-ball.position).length(),residual)))
 	if lob:
-		var dist:=flat(aim-ball.position).length()
-		var duration:=clampf(0.65+dist*0.038,0.65,2.35)
-		if manual_actor(p): duration=clampf(duration*SkillEffects.delivery_time_scale(p.skill("pass")),0.65,2.35)
-		var damping:=float(ProjectSettings.get_setting("physics/3d/default_linear_damp",0.1))
-		var launch:=Delivery.launch_for_distance(dist,duration,damping)
-		var lift:=Delivery.loft_for_height(Football.RADIUS-ball.position.y,duration,damping)
-		if timed: return schedule_kick(p,aim,clampf(launch,3.0,28.0),lift,0,"pass",receiver)
-		return kick(p,aim,clampf(launch,3.0,28.0),lift,0,"pass",receiver)
+		var launch:=lob_launch(p,aim)
+		if timed:
+			var accepted:=schedule_kick(p,aim,launch.speed,launch.lift,0,"pass",receiver)
+			if accepted and not pending_kick.is_empty() and manual_actor(p):
+				pending_kick["lob_route"]=true
+				pending_kick["lob_through"]=through
+				if is_instance_valid(receiver): pending_kick["aerial_target"]=aim
+			return accepted
+		return kick(p,aim,launch.speed,launch.lift,0,"pass",receiver,false,false,false,"",manual_actor(p) and is_instance_valid(receiver))
 	if timed: return schedule_kick(p,aim,speed,Tuning.PASS_GROUND_LOFT if not through else Tuning.PASS_THROUGH_LOFT,0.0,"pass",receiver,false,true,"",false,false,manual_actor(p))
 	return kick(p,aim,speed,Tuning.PASS_GROUND_LOFT if not through else Tuning.PASS_THROUGH_LOFT,0.0,"pass",receiver,false,true,manual_actor(p))
+
+func lob_launch(p:CharacterBody3D,aim:Vector3)->Dictionary:
+	var dist:=flat(aim-ball.position).length()
+	var duration:=clampf(0.65+dist*0.038,0.65,2.35)
+	if manual_actor(p): duration=clampf(duration*SkillEffects.delivery_time_scale(p.skill("pass")),0.65,2.35)
+	var damping:=float(ProjectSettings.get_setting("physics/3d/default_linear_damp",0.1))
+	return {"speed":clampf(Delivery.launch_for_distance(dist,duration,damping),3.0,28.0),"lift":Delivery.loft_for_height(Football.RADIUS-ball.position.y,duration,damping),"seconds":duration}
 
 const ShotAssist=preload("res://scripts/shot_assist.gd")
 var queued_shot_assist:=0
@@ -1809,7 +1835,7 @@ func cross_plan(p:CharacterBody3D,manual:Vector3,power:float,technique:String,as
 		if is_instance_valid(receiver):
 			direction=flat(receiver.position+receiver.velocity*0.65-origin).normalized()
 	if direction.length_squared()<0.01: direction=Vector3.FORWARD if p.team==0 else Vector3.BACK
-	var target:Vector3=origin+direction*distance
+	var target:Vector3=Delivery.bounded_ray(origin,direction,distance,33.0,51.0) if manual.length()>0.12 else origin+direction*distance
 	target.x=clampf(target.x,-33.0,33.0)
 	target.z=clampf(target.z,-51.0,51.0)
 	distance=maxf(1.0,origin.distance_to(target))
@@ -2185,7 +2211,8 @@ func update_carrier(delta: float) -> void:
 			# A defending outfield player must meet the same swept receiving-foot
 			# contact envelope as the intended ground recipient. No possession
 			# from broad body proximity alone; genuine legal cuts still work.
-			if (ground_pass_active and pass_awaited and (receiver or (not p.is_keeper and p.team!=last_pass_side) or release_player==user and p.team==last_pass_side and p!=release_player)) or (receiver and p==user and aerial_cushioned):
+			var landed_lob:bool=pass_awaited and aerial_route_active and last_pass_intent.get("action","")=="LOB" and not p.is_keeper and ball.position.y<0.30
+			if (ground_pass_active and pass_awaited and (receiver or (not p.is_keeper and p.team!=last_pass_side) or release_player==user and p.team==last_pass_side and p!=release_player)) or (receiver and p==user and aerial_cushioned) or landed_lob:
 				contact=contact and GroundPass.boot_contact(p.position,p.facing,p.velocity,ball.position,ball.linear_velocity,delta)
 			if contact and incoming<=max_incoming and ball.linear_velocity.y<2.0:
 				if not receiver and defer_central_shot_claim(p):
@@ -2197,7 +2224,8 @@ func update_carrier(delta: float) -> void:
 		if is_instance_valid(carrier):
 			if offside_contact(carrier,"foot_receive"): return
 			var expected_receiver:bool=carrier==intended_receiver and receive_window>0.0
-			var measured_ground_contact:bool=(ground_pass_active and pass_awaited and (expected_receiver or release_player==user and carrier.team==last_pass_side and carrier!=release_player)) or (carrier==user and expected_receiver and aerial_cushioned)
+			var landed_lob_contact:bool=pass_awaited and aerial_route_active and last_pass_intent.get("action","")=="LOB" and not carrier.is_keeper and ball.position.y<0.30
+			var measured_ground_contact:bool=(ground_pass_active and pass_awaited and (expected_receiver or release_player==user and carrier.team==last_pass_side and carrier!=release_player)) or (carrier==user and expected_receiver and aerial_cushioned) or landed_lob_contact
 			if pass_awaited and last_pass_side>=0:
 				finish_pass_observation("intended" if carrier==intended_receiver else ("other_team" if carrier.team!=last_pass_side else "other_receiver"))
 				if carrier.team==last_pass_side and carrier!=release_player:
@@ -3262,6 +3290,11 @@ func keeper_depth(b:Vector3, side:float) -> float:
 	return Tuning.keeper_depth(b,side)
 
 func forecast_crossing(b:Vector3, v:Vector3, plane:float) -> Vector3:
+	# Curled airborne shots use the same integration as the ball and the
+	# delivery preview. Retain the calibrated ground/bounce approximation.
+	if absf(ball.spin)>3.0 and (b.y>0.30 or v.y>1.25):
+		var exact:=Delivery.airborne_plane(b,v,ball.spin,plane,float(ProjectSettings.get_setting("physics/3d/default_linear_damp",0.1)))
+		if exact.is_finite(): return exact
 	var t:=clampf((plane-b.z)/v.z,0,1.5) if absf(v.z)>0.01 else 0.0
 	var drag:=Football.AIR_DRAG*flat(v).length()
 	if drag>0.001:
@@ -4545,12 +4578,17 @@ func resume_play(dt:float) -> void:
 		if plan.kind=="pass":
 			var estimate:=SetPieceTarget.forecast(spot,plan.velocity,plan.spin)
 			var best:=INF
+			var endpoint:=flat(Vector3(estimate.endpoint))
+			var flight_seconds:=float(estimate.seconds)
 			for teammate in active_roster:
-				if teammate==taker or teammate.team!=taker.team or teammate.is_keeper: continue
-				var gap:=flat(teammate.position-estimate.endpoint).length_squared()
-				if gap<best:
+				if teammate==taker or teammate.team!=taker.team or teammate.is_keeper or not receive_eligible(teammate): continue
+				if absf(endpoint.x)>33.7 or absf(endpoint.z)>52.0: continue
+				var predicted:=flat(teammate.position)+reachable_lead(teammate,flat(teammate.velocity)*flight_seconds,flight_seconds)
+				var gap:=predicted.distance_squared_to(endpoint)
+				if gap<best and lane_intercept_time(teammate,endpoint)<=flight_seconds+0.65:
 					best=gap
 					target=teammate
+			active_pass_intent={"heading":Vector3(plan.direction),"manual":true,"action":"DURAN TOP","reason":"set_piece_lock"}
 	if plan.has("mode") and restart in ["Serbest vuruş","Ofsayt","Korner"]:
 		var aim_direction:=flat(Vector3(plan.aim)-spot).normalized()
 		if aim_direction.length_squared()>0.01:
@@ -4559,7 +4597,7 @@ func resume_play(dt:float) -> void:
 			taker.rig.rotation.y=atan2(-aim_direction.x,-aim_direction.z)
 	if restart=="Santra":
 		active_pass_intent={"heading":plan.get("intent",flat(plan.aim-spot).normalized()),"reason":"kickoff_lock","manual":bool(plan.get("manual",false)),"action":"SANTRA"}
-	var accepted:=kick(taker,plan.aim,plan.power,plan.lift,float(plan.get("spin",0.0)),plan.kind,target,false,bool(plan.get("ground",false)),restart=="Santra" and bool(plan.get("manual",false)))
+	var accepted:=kick(taker,plan.aim,plan.power,plan.lift,float(plan.get("spin",0.0)),plan.kind,target,false,bool(plan.get("ground",false)),restart=="Santra" and bool(plan.get("manual",false)),"",active and piece_engaged and plan.kind=="pass" and is_instance_valid(target))
 	active_pass_intent={}
 	if not accepted:
 		ball.freeze=true
@@ -5938,7 +5976,11 @@ func _physics_process(delta: float) -> void:
 		wear_update_at=clock+1.0
 	if not active_shot.is_empty() and clock-float(active_shot.clock)>8.0:
 		finish_shot_contact("control")
-	if is_instance_valid(landing_indicator): landing_indicator.update_ball(ball,delta)
+	if is_instance_valid(landing_indicator):
+		if ground_pass_active and pass_awaited and carrier==null and route_receive_remaining>0.08 and route_receive_target.is_finite() and (intended_receiver==user or (release_player==user and is_instance_valid(intended_receiver))):
+			landing_indicator.show_receive(route_receive_target,route_receive_remaining)
+		else:
+			landing_indicator.update_ball(ball,delta)
 	if career_match:
 		if not on_field and not user_dismissed and regulation_clock()>=sub_at+clampf(float(score[0]-score[1])*8.0,-16.0,16.0)*MatchDuration.scale(match_duration_seconds):
 			enter_from_bench()
