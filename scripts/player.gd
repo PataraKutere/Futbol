@@ -237,7 +237,8 @@ func kit(tint:Color) -> ShaderMaterial:
 				vec4 logo=texture(club_badge_tex,badge_uv);
 				ALBEDO=mix(ALBEDO,logo.rgb,logo.a);
 			}
-			ROUGHNESS=mix(0.83,0.71,damp)-weave_visibility*0.018*weave;
+			// Retain the established dry/wet roughness range. The weave stays in ALBEDO.
+			ROUGHNESS=mix(0.78,0.69,damp);
 			SPECULAR=0.27;
 		}"""
 		fabric.shader=shirt_shader
