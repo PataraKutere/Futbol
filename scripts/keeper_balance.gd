@@ -100,10 +100,13 @@ static func save_response(ball_at:Vector3,incoming:Vector3,goal:Vector3,side:flo
 	var normal:=Vector3(outward*lerpf(0.12,0.96,clampf(absf(lateral)*0.8+edge*0.35,0.0,1.0)),0,side).normalized()
 	var reflected:=relative-1.35*minf(0.0,relative.dot(normal))*normal
 	var planar:=Vector3(reflected.x,0,reflected.z)
-	var secured:=direct and absf(lateral)<0.85 and ball_at.y<0.48 and absf(goal.x)<2.45 and speed<21.5
+	var contact_speed:=relative.length()
+	# A steeply descending ball can have little horizontal speed but still
+	# carry too much energy to secure. Use full relative contact speed.
+	var secured:=direct and absf(lateral)<0.85 and ball_at.y<0.48 and absf(goal.x)<2.45 and contact_speed<21.5
 	if secured:
-		return {"kind":"hold" if speed>=12.0 else "catch","secured":true,"velocity":Vector3(keeper_velocity.x,0,keeper_velocity.z)*0.40+Vector3(0,0,side)*0.55}
-	if direct and edge<0.50 and ball_at.y>=0.48 and ball_at.y<0.98 and speed<13.0 and absf(lateral)<0.52:
+		return {"kind":"hold" if contact_speed>=12.0 else "catch","secured":true,"velocity":Vector3(keeper_velocity.x,0,keeper_velocity.z)*0.40+Vector3(0,0,side)*0.55}
+	if direct and edge<0.50 and ball_at.y>=0.48 and ball_at.y<0.98 and contact_speed<13.0 and absf(lateral)<0.52:
 		return {"kind":"catch","secured":true,"velocity":Vector3(keeper_velocity.x,0,keeper_velocity.z)*0.35+Vector3(0,0,side)*0.45}
 	# Preserve the verified near-post corner path; ordinary saves do not
 	# use its minimum speed or its fixed longitudinal component.
