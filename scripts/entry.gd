@@ -117,7 +117,7 @@ func tune_button(button:BaseButton,primary:=false)->void:
 	button.add_theme_color_override("font_hover_color",Color("#102b34") if primary else Color.WHITE)
 	button.add_theme_color_override("font_pressed_color",Color("#102b34") if primary else MINT)
 	button.add_theme_color_override("font_focus_color",Color("#102b34") if primary else CYAN)
-	var normal:=box(Color("#61deb8") if primary else Color("#142b3eeb"),Color("#8bf2cd") if primary else Color("#527e98"),8,11,6)
+	var normal:=box(Color("#56d8b5") if primary else Color("#142b3eeb"),Color("#a0f7dd") if primary else Color("#527e98"),8,11,6)
 	button.add_theme_stylebox_override("normal",normal)
 	button.add_theme_stylebox_override("hover",box(Color("#8df6d2") if primary else Color("#1b3c53"),CYAN,8,11,6))
 	button.add_theme_stylebox_override("pressed",box(Color("#44c8a4") if primary else Color("#10394b"),MINT,8,11,6))
@@ -692,7 +692,7 @@ func build_slot(i:int)->void:
 		bar.max_value=goal
 		bar.value=xp if level<99 else goal
 		bar.show_percentage=false
-		bar.custom_minimum_size.y=6
+		bar.custom_minimum_size.y=7
 		bar.add_theme_stylebox_override("background",box(Color("#091624"),Color("#36546b"),3,0,0))
 		bar.add_theme_stylebox_override("fill",box(MINT,MINT,3,0,0))
 		meta.add_child(bar)

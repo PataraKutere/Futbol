@@ -39,6 +39,9 @@ func run()->void:
 	check(inside(h.profile_rect(),h) and inside(h.score_rect(h.top_mid()),h) and inside(h.radar_rect(),h),"20:9 profile/score/minimap safe bounds")
 	check(h.profile_rect().end.x<h.score_rect(h.top_mid()).position.x and h.score_rect(h.top_mid()).end.x<h.camera_button().position.x,"three broadcast header groups never overlap")
 	check(h.camera_button().end.x<h.career_button().position.x and h.career_button().end.x<h.telemetry_button().position.x and inside(h.telemetry_button(),h),"right-side functional pills horizontal with safe inset")
+	# Header readability improved without touching action radii or geometry.
+	var legacy_scale:=clampf(minf((h.size.y-h.safe_top-h.safe_bottom)/756.0+0.04,(h.size.x-h.inset*2.0)/1120.0),0.52,1.12)
+	check(h.top_scale>legacy_scale*1.10 and h.camera_button().size.y>legacy_scale*34.0,"wide phone broadcast card and touch labels have larger readable scale")
 	check(h.btns.has("ORTA") and not h.btns.has("LOB") and h.btns.size()==5,"single reference ORTA aerial action")
 	for key in h.btns:
 		var center:Vector2=h.btns[key]*h.size

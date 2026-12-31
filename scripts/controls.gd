@@ -734,7 +734,7 @@ func top_pill(index:int)->Rect2:
 	for j in range(2,index-1,-1):
 		x-=widths[j]*top_scale
 		if j>index: x-=gap
-	return Rect2(x,safe_top+70.0*top_scale,widths[index]*top_scale,34.0*top_scale)
+	return Rect2(x,safe_top+70.0*top_scale,widths[index]*top_scale,38.0*top_scale)
 
 # Keep the active pitch view and directional input in the same basis even
 # when a camera button and a pass release are delivered within one tick.
@@ -896,7 +896,9 @@ func layout() -> void:
 		return
 	var usable:=Vector2(size.x-inset*2,size.y-safe_top-safe_bottom)
 	hud_scale=clampf(minf(usable.y/756.0,usable.x/1235.0),0.52,1.18)
-	top_scale=clampf(minf(usable.y/756.0+0.04,usable.x/1120.0),0.52,1.12)
+	# More readable broadcast text on wide phones. Width bound leaves
+	# breathing room between all three header groups even at 16:9.
+	top_scale=clampf(minf(usable.y/680.0+0.055,usable.x/1160.0),0.52,1.10)
 	touch_layout_mode=layout_context()
 	var safe_rect:=Rect2(Vector2(inset,safe_top),usable)
 	# Turnovers switch context often; resolve only once per actual display,
@@ -1220,7 +1222,7 @@ func draw_circle_action(key:String)->void:
 		draw_arc(center,r*0.98,-PI*0.5,-PI*0.5+maxf(0.01,progress)*TAU,28,control_tint(tint,key),3.0*hud_scale,true)
 	var caption:=circle_caption(key,action,pressed)
 	var icon_name:=caption if ICONS.has(caption) else action
-	var ink:=Color("#d3e3ea") if enabled else Color("#76909da0")
+	var ink:=Color("#eff7f9") if enabled else Color("#8da4b1a6")
 	if pressed: ink=Color.WHITE
 	ink=control_tint(ink,key)
 	var icon_size:=r*0.86
@@ -1241,7 +1243,7 @@ func draw_chase_button()->void:
 	var r:=button_radius("TOPA KOŞ")*feedback
 	# Identical circular skin/size vocabulary to ŞUT, not a text pill.
 	primitive_sprite(center,r*1.16,HudPrimitives.body_region(broadcast_atmosphere(),enabled,held),control_tint(Color.WHITE,"TOPA KOŞ"))
-	var ink:=control_tint(Color.WHITE if held else (Color("#d3e3ea") if enabled else Color("#76909da0")),"TOPA KOŞ")
+	var ink:=control_tint(Color.WHITE if held else (Color("#eff7f9") if enabled else Color("#8da4b1a6")),"TOPA KOŞ")
 	var icon_size:=Vector2.ONE*r*0.86
 	var at:=center-Vector2(0,r*0.19)
 	draw_texture_rect(ICONS["TOPA KOŞ"],Rect2(at-icon_size*0.5,icon_size),false,ink)
@@ -1254,7 +1256,7 @@ func draw_skill_button()->void:
 	var center:=skill_button.get_center()
 	var r:=button_radius("ÇALIM")*(ControlPreferences.press_scale(feel_preset) if held else 1.0)
 	primitive_sprite(center,r*1.16,HudPrimitives.body_region(broadcast_atmosphere(),enabled,held),control_tint(Color.WHITE,"ÇALIM"))
-	var ink:=control_tint(Color.WHITE if held else (Color("#d3e3ea") if enabled else Color("#76909da0")),"ÇALIM")
+	var ink:=control_tint(Color.WHITE if held else (Color("#eff7f9") if enabled else Color("#8da4b1a6")),"ÇALIM")
 	var icon_size:=Vector2.ONE*r*0.86
 	draw_texture_rect(ICONS["ÇALIM"],Rect2(center-Vector2(0,r*0.19)-icon_size*0.5,icon_size),false,ink)
 	hud_text("ÇALIM",center+Vector2(0,r*0.46),hud_font_size(16,r/46.0),ink,true,r*1.75)
@@ -1309,19 +1311,19 @@ func draw_profile_card()->void:
 	draw_player_avatar(avatar,21*sc)
 	var number:=int(game.user.jersey_number) if is_instance_valid(game) and is_instance_valid(game.user) else 9
 	var name_text:="%d • %s"%[number,player_display_name()]
-	hud_text(name_text,rect.position+Vector2(190,22)*sc,hud_font_size(17,sc),Color.WHITE,true,248*sc)
+	hud_text(name_text,rect.position+Vector2(190,22)*sc,hud_font_size(18,sc),Color.WHITE,true,248*sc)
 	var identity:Dictionary=game.user.identity if is_instance_valid(game) and is_instance_valid(game.user) else {}
 	var role:=str(ROLE_NAMES.get(str(identity.get("role","ST")),str(identity.get("role","ST"))))
 	var gen:=Profile.rating(identity)
 	var role_rect:=Rect2(rect.position+Vector2(194,37)*sc,Vector2(143,22)*sc)
 	broadcast_panel(role_rect)
-	hud_text("%s • %d GEN"%[role,gen],role_rect.get_center(),hud_font_size(13,sc),Color("#b9cbd6"),false,role_rect.size.x-7*sc)
+	hud_text("%s • %d GEN"%[role,gen],role_rect.get_center(),hud_font_size(13.5,sc),Color("#d5e4eb"),true,role_rect.size.x-7*sc)
 	var stamina_value:float=clampf(float(game.user.stamina),0,1) if is_instance_valid(game) and is_instance_valid(game.user) else stamina
 	var a:=rect.position+Vector2(68,48)*sc
 	var b:=rect.position+Vector2(183,48)*sc
-	draw_line(a,b,Color("#304857"),7*sc,true)
+	draw_line(a,b,Color("#304857"),8*sc,true)
 	if stamina_value>0.0:
-		draw_line(a,a.lerp(b,stamina_value),Color("#4bdb9f") if stamina_value>0.25 else Color("#e7ac5c"),7*sc,true)
+		draw_line(a,a.lerp(b,stamina_value),Color("#4bdb9f") if stamina_value>0.25 else Color("#e7ac5c"),8*sc,true)
 	var current:=current_possession_label()
 	var badge:=Rect2(rect.position+Vector2(0,80)*sc,Vector2(139,33)*sc)
 	broadcast_panel(badge,current[0]=="TOP SENDE")
@@ -1352,13 +1354,13 @@ func draw_runtime_status()->void:
 		broadcast_panel(r,i==2 and telemetry_enabled)
 	var c:=camera_button().get_center()
 	hud_text(ControlPreferences.CAMERA_LABELS[clampi(mode,0,ControlPreferences.CAMERA_LABELS.size()-1)],c-Vector2(6*sc,0),hud_font_size(14,sc),Color.WHITE,true,camera_button().size.x-20*sc)
-	var arrow:=camera_button().end-Vector2(12,17)*sc
+	var arrow:=camera_button().end-Vector2(12,19)*sc
 	draw_colored_polygon(PackedVector2Array([arrow+Vector2(-4,-2)*sc,arrow+Vector2(4,-2)*sc,arrow+Vector2(0,4)*sc]),Color("#a3b6c6"))
 	hud_text("ANA MENÜ" if not is_instance_valid(game) or not game.career_match else "KARİYERİM",career_button().get_center()-Vector2(8*sc,0),hud_font_size(14,sc),Color.WHITE,true,career_button().size.x-22*sc)
-	var hamburger:=career_button().end-Vector2(14,17)*sc
+	var hamburger:=career_button().end-Vector2(14,19)*sc
 	for j in [-1,0,1]: draw_line(hamburger+Vector2(-5,j*4)*sc,hamburger+Vector2(5,j*4)*sc,Color("#a3b6c6"),1.2,true)
 	hud_text("PERFORMANS",telemetry_button().get_center()-Vector2(8*sc,0),hud_font_size(14,sc),MINT if telemetry_enabled else Color.WHITE,true,telemetry_button().size.x-22*sc)
-	var bolt:=telemetry_button().end-Vector2(14,17)*sc
+	var bolt:=telemetry_button().end-Vector2(14,19)*sc
 	draw_texture_rect(ICONS["DEPAR"],Rect2(bolt-Vector2(7,9)*sc,Vector2(14,18)*sc),false,MINT if telemetry_enabled else Color("#a5b9c8"))
 
 func summary_visible()->bool:
@@ -1732,6 +1734,7 @@ func draw_broadcast(mid:Vector2) -> void:
 	score_poly(at,[Vector2(132,1),Vector2(239,1),Vector2(224,54),Vector2(146,54)],Color("#101c2c"))
 	score_poly(at,[Vector2(239,1),Vector2(291,1),Vector2(277,54),Vector2(224,54)],away_color.darkened(0.55))
 	score_poly(at,[Vector2(291,1),Vector2(361,1),Vector2(369,8),Vector2(369,47),Vector2(361,54),Vector2(277,54)],away_color.darkened(0.16))
+	draw_line(at+Vector2(12,3)*sc,at+Vector2(358,3)*sc,Color(0.87,0.95,1.0,0.24),1.1*sc,true)
 	draw_line(at+Vector2(7,4)*sc,at+Vector2(7,51)*sc,Color("#4d9bff"),5*sc,true)
 	draw_line(at+Vector2(363,4)*sc,at+Vector2(363,51)*sc,Color("#ff6266"),5*sc,true)
 	if home_art!=null: draw_team_crest(home_art,at+Vector2(27,27)*sc,29*sc)
@@ -1743,7 +1746,7 @@ func draw_broadcast(mid:Vector2) -> void:
 	hud_text(str(scores[1]),at+Vector2(260,28)*sc,hud_font_size(34,sc),score_color,true)
 	if clock_text.is_empty(): clock_text="%02d:%02d"%[elapsed/60,elapsed%60]
 	hud_text(clock_text,at+Vector2(185,19)*sc,hud_font_size(18 if clock_text.length()>5 else 23,sc),Color.WHITE,true)
-	hud_text(half_label,at+Vector2(185,41)*sc,hud_font_size(12,sc),Color("#c4d0df"),false)
+	hud_text(half_label,at+Vector2(185,41)*sc,hud_font_size(13,sc),Color("#d4e3ec"),true)
 	if is_instance_valid(game):
 		for team in [0,1]:
 			var booked:int=game.discipline_yellow_totals[team]

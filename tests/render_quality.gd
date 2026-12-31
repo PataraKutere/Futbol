@@ -68,6 +68,9 @@ func run() -> void:
 	check(Loader.open(self,"res://entry.tscn")==OK,"open real threaded loading")
 	var overlay=get_first_node_in_group("scene_loading_overlay")
 	check(overlay!=null and is_equal_approx(overlay.mask.modulate.a,0.0) and overlay.mask.color==Loader.NAVY,"short navy transition starts transparent")
+	var logo:=overlay.find_child("LoadingEDOLogo",true,false) as TextureRect
+	var context:=overlay.find_child("LoadingContext",true,false) as Label
+	check(logo!=null and logo.texture!=null and logo.custom_minimum_size.x>=50.0 and context!=null and context.text=="KARİYER","actual branded loading panel matches destination")
 	check(Loader.open(self,"res://entry.tscn")==ERR_BUSY,"duplicate navigation blocked")
 	var loaded:=false
 	var ready:=false

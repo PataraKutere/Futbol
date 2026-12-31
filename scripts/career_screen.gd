@@ -18,7 +18,7 @@ const UI_BOLD=preload("res://assets/hud/fonts/Inter-MenuBold.ttf")
 const TEXT=Color("#eaf1fc")
 const MUTED=Color("#9bafc8")
 const MINT=Color("#63f1ad")
-const GREEN=Color("#1aab63")
+const GREEN=Color("#1ca78d")
 const ROLE_NAMES={"ST":"Santrafor","LW":"Sol kanat","RW":"Sağ kanat","CM":"Orta saha","DM":"Ön libero","LB":"Sol bek","CB":"Stoper","RB":"Sağ bek","GK":"Kaleci"}
 const STADIUM_BACKGROUND="res://assets/hud/menu_stadium.webp"
 var header:BoxContainer
@@ -125,8 +125,8 @@ func glass(padding:float=14.0,background:Color=Color(0.055,0.105,0.18,0.88))->St
 	style.set_border_width_all(1)
 	style.set_corner_radius_all(13)
 	style.shadow_color=Color(0,0.02,0.06,0.3)
-	style.shadow_size=3
-	style.shadow_offset=Vector2(0,2)
+	style.shadow_size=4
+	style.shadow_offset=Vector2(0,3)
 	for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]:
 		style.set_content_margin(side,padding)
 	return style
@@ -157,10 +157,10 @@ func button(parent:Control,value:String,callback:Callable,primary:bool=false)->B
 	b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	for state in ["normal","hover","pressed","disabled","focus"]:
 		var style:=StyleBoxFlat.new()
-		style.bg_color=(Color("#159b57") if state=="normal" else Color("#21b76b")) if primary else (Color("#172b42") if state=="normal" else Color("#253e58"))
+		style.bg_color=(Color("#087f69") if state=="normal" else Color("#16967f")) if primary else (Color("#172b42") if state=="normal" else Color("#253e58"))
 		if state=="disabled": style.bg_color=Color("#233346")
 		if state=="focus": style.bg_color=Color.TRANSPARENT
-		style.border_color=Color("#62d99e91") if primary else Color("#667e9c75")
+		style.border_color=Color("#72e7cfb8") if primary else Color("#667e9c75")
 		style.set_border_width_all(1 if state!="focus" else 2)
 		style.set_corner_radius_all(8)
 		style.content_margin_left=10

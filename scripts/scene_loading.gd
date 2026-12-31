@@ -13,9 +13,12 @@ var last_fraction:=-1.0
 var tip:Label
 var tip_age:=0.0
 var tip_index:=0
-const NAVY:=Color("#081b27")
-const GLASS:=Color("#102e39")
+const NAVY:=Color("#081622")
+const GLASS:=Color("#102638")
 const MINT:=Color("#71ead0")
+const TITLE_FONT=preload("res://assets/hud/fonts/Inter-MenuBold.ttf")
+const TEXT_FONT=preload("res://assets/hud/fonts/Inter-MenuRegular.ttf")
+const LOGO=preload("res://assets/hud/menu_logo.svg")
 const TRANSITION_IN:=0.16
 const TRANSITION_OUT:=0.20
 var mask:ColorRect
@@ -45,7 +48,7 @@ func set_actual_progress(fraction:float) -> void:
 	progress_tween=create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	progress_tween.tween_property(bar,"value",reported_progress*100.0,0.18)
 
-const TIPS=["Sert yerden pasta ilk dokunuşa dikkat et.","Şutu aşağı kaydırarak plase dene.","Hava topunda sarı halkayı takip edip zamanında zıpla.","Depar yorgunluğu artırır; kısa yürüyüşlerle nefeslen."]
+const TIPS=["Sert yerden pasta ilk dokunuşa dikkat et.","Şutu aşağı kaydırarak plase dene.","Hava topunda sarı halkayı takip edip zamanında zıpla.","Depar yorgunluğu artırır; kısa yürüyüşlerle nefeslen.","Kariyer röportajındaki kararların sahadaki hedeflere yansır."]
 
 static func open(tree:SceneTree,path:String) -> Error:
 	if tree.get_first_node_in_group("scene_loading_overlay")!=null:
@@ -81,13 +84,38 @@ func _ready() -> void:
 	top.custom_minimum_size.y=3.0
 	top.color=MINT
 	column.add_child(top)
+	var brand_row:=HBoxContainer.new()
+	brand_row.name="LoadingBrandRow"
+	brand_row.alignment=BoxContainer.ALIGNMENT_CENTER
+	brand_row.add_theme_constant_override("separation",12)
+	column.add_child(brand_row)
+	var logo:=TextureRect.new()
+	logo.name="LoadingEDOLogo"
+	logo.texture=LOGO
+	logo.custom_minimum_size=Vector2(58,58)
+	logo.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	logo.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	brand_row.add_child(logo)
+	var titles:=VBoxContainer.new()
+	titles.alignment=BoxContainer.ALIGNMENT_CENTER
+	brand_row.add_child(titles)
 	var title:=Label.new()
-	title.text=str(ProjectSettings.get_setting("application/config/brand_name","FUTBOL"))+("   /   MAÇ GÜNÜ" if target=="res://main.tscn" else "   /   KARİYER")
+	title.text=str(ProjectSettings.get_setting("application/config/brand_name","FUTBOL"))
+	title.add_theme_font_override("font",TITLE_FONT)
 	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size",30)
 	title.add_theme_color_override("font_color",Color("#edf4ef"))
-	column.add_child(title)
+	titles.add_child(title)
+	var stage:=Label.new()
+	stage.name="LoadingContext"
+	stage.text="MAÇ GÜNÜ" if target=="res://main.tscn" else ("SAHA ANTRENMANI" if target=="res://training.tscn" else ("FUTBOLCUNU OLUŞTUR" if target=="res://creator.tscn" else "KARİYER"))
+	stage.add_theme_font_override("font",TITLE_FONT)
+	stage.add_theme_font_size_override("font_size",14)
+	stage.add_theme_color_override("font_color",MINT)
+	titles.add_child(stage)
 	phase=Label.new()
+	phase.add_theme_font_override("font",TEXT_FONT)
 	phase.text="Kaynak yükleme hazırlanıyor"
 	phase.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	phase.add_theme_color_override("font_color",MINT)
@@ -110,10 +138,12 @@ func _ready() -> void:
 	bar.add_theme_stylebox_override("fill",fill)
 	column.add_child(bar)
 	percent=Label.new()
+	percent.add_theme_font_override("font",TITLE_FONT)
 	percent.text="Kaynaklar bekleniyor"
 	percent.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(percent)
 	tip=Label.new()
+	tip.add_theme_font_override("font",TEXT_FONT)
 	tip.text=TIPS[0]
 	tip.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	tip.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
