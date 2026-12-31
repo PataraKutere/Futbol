@@ -22,6 +22,18 @@ func run()->void:
 	check(ends.multimesh.instance_count>330 and ends.multimesh.instance_count<490,"end stands visibly occupied")
 	var person_triangles:int=(side.multimesh.mesh as ArrayMesh).surface_get_array_len(0)/3
 	check(person_triangles==18 and ends.multimesh.mesh==side.multimesh.mesh,"same compact 18-triangle person resource")
+	var geometry:Array=(side.multimesh.mesh as ArrayMesh).surface_get_arrays(0)
+	var vertices:PackedVector3Array=geometry[Mesh.ARRAY_VERTEX]
+	var normals:PackedVector3Array=geometry[Mesh.ARRAY_NORMAL]
+	var head_width:=0.0
+	var max_head_y:=0.0
+	var normal_ok:=true
+	for i in vertices.size():
+		normal_ok=normal_ok and absf(normals[i].length()-1.0)<0.01
+		if i>=30:
+			head_width=maxf(head_width,absf(vertices[i].x)*2.0)
+			max_head_y=maxf(max_head_y,vertices[i].y)
+	check(head_width>=0.16 and head_width<0.21 and max_head_y<0.70 and normal_ok,"actual smaller human head and smooth unit normals without extra geometry")
 	var triangle_budget:=int(detail.spectator_count*person_triangles+detail.architecture_count*12)
 	check(triangle_budget<31000,"extra geometry under 31k triangles")
 	for batch in [side,ends,architecture]:

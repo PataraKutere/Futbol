@@ -99,10 +99,12 @@ func apply_mode(requested:String) -> bool:
 			set_fill(Color("#c7ddff"),0.34)
 			set_lamps(Color("#eaf3ff"),1.65)
 		_:
-			# Closest to the original day look, preserving familiar readability.
-			set_sky(Color("#4b80b4"),Color("#afcddd"),Color("#76929a"),Color("#b9d1da"),15.0)
-			set_environment(Color("#e2edff"),0.49,1.04,Color("#a3bdc7"),0.0017)
-			set_key(Vector3(-56,-32,0),Color("#fff9ed"),1.10,1.0,true)
+			# Warm oblique daylight reveals the actual face/kit relief instead
+			# of leaving front views entirely in shadow. The same single
+			# shadowed key light and small sky preserve the mobile budget.
+			set_sky(Color("#4376ae"),Color("#a6c6df"),Color("#748b90"),Color("#b3c9d4"),15.0)
+			set_environment(Color("#e8effb"),0.55,1.02,Color("#a0b9c6"),0.0015)
+			set_key(Vector3(-52,145,0),Color("#fff5e5"),1.12,1.0,true)
 			set_fill(Color.WHITE,0.0)
 			set_lamps(Color("#e6e8cd"),0.0)
 	refresh_stand_materials()

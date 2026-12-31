@@ -5903,6 +5903,10 @@ func _physics_process(delta: float) -> void:
 		# preserving XP, rating, injury and minute display formulas.
 		record_career_active_tick(delta)
 	if period_clock_step(true): return
+	# Only visual gaze follows the real ball; physical player facing and
+	# competitive AI decisions are still controlled by drive/team_step.
+	for athlete in active_roster:
+		athlete.visual_attention_target=ball.position if athlete!=carrier else Vector3.INF
 	referee.drive((flat(ball.position-referee.position)+Vector3(7,0,5)).limit_length(),false,delta)
 	cooldown = maxf(0,cooldown-delta)
 	notice_time = maxf(0,notice_time-delta)

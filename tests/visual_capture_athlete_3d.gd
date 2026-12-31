@@ -80,6 +80,21 @@ func run()->void:
 			await capture("09_foot_landing")
 		if early and late: break
 	if not early or not late: failures+=1
+	p.clear_tackle()
+	p.velocity=Vector3.ZERO
+	p.facing=Vector3.FORWARD
+	p.rig.rotation.y=0.0
+	for i in 30: p.animate(1.0/60.0,0.0,Vector3.ZERO)
+	cam.fov=34.0
+	cam.position=center+Vector3(0.20,1.56,-1.17)
+	cam.look_at(center+Vector3(0,1.45,0))
+	await capture("10_head_neutral")
+	m.ball.freeze=true
+	m.ball.position=center+Vector3(7.0,0.12,-5.0)
+	p.visual_attention_target=m.ball.position
+	for i in 60: p.animate(1.0/60.0,0.0,Vector3.ZERO)
+	if absf(p.visual_attention.x)<0.35: failures+=1
+	await capture("11_head_ball_tracking")
 	m.queue_free()
 	await process_frame
 	quit(failures)

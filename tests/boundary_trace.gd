@@ -152,6 +152,16 @@ func run()->void:
 	var before_duplicate:int=monitor.trail.size()
 	monitor.event(0.6,"control",Vector3(20,0.12,0),Vector3.LEFT,0,{"player":8})
 	check(monitor.trail.size()==before_duplicate,"duplicate contact hook in one tick does not duplicate evidence")
+	# Consecutive possessions close the first wide episode before the
+	# opposing team's later release, not at a potentially unrelated exit.
+	monitor=Trace.new()
+	monitor.begin(0.0,"first_attack",Vector3(29,0.12,0),Vector3.RIGHT*4,0)
+	monitor.sample(0.2,Vector3(30,0.12,0),Vector3.LEFT*4,1,1)
+	check(monitor.attempt_counts.intercepted==1 and monitor.attempts[-1].team==0 and monitor.active.is_empty(),"opposing control closes first attack while still wide")
+	monitor.kick(0.3,"pass",Vector3(30,0.12,0),Vector3.ZERO,1,7,Vector3(40,0,0),Vector3.RIGHT*12,-1)
+	check(not monitor.active.is_empty() and monitor.active.team==1,"next accepted release starts independent team possession")
+	monitor.crossed(0.8,"Taç",Vector3(34.2,0.12,0),Vector3.RIGHT*8,1,0)
+	check(monitor.exit_counts["Taç"]==1 and monitor.attempt_counts.crossing==1 and monitor.attempts[-1].team==1,"only second episode owns its actual line exit")
 	# Fast scalar/sample overhead measured in a headless observer-only loop.
 	monitor=Trace.new()
 	var start:=Time.get_ticks_usec()

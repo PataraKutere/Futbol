@@ -85,6 +85,10 @@ var turn_plant_time:=0.0
 var upper_balance:=Vector3.ZERO
 var torso_bone:=-1
 var head_bone:=-1
+# Visual-only ball awareness. Neither physical body facing nor contact
+# direction is derived from the weighted head bone.
+var visual_attention_target:=Vector3.INF
+var visual_attention:=Vector2.ZERO
 # World-space visual stance anchors. Never write the CharacterBody or phase.
 var planted:Array[bool]=[false,false]
 var plant_anchor:Array[Vector3]=[Vector3.ZERO,Vector3.ZERO]
@@ -563,7 +567,8 @@ func sync_skin() -> void:
 	var compensate:=upper.inverse()
 	if torso_bone>=0: athlete_skeleton.set_bone_pose_rotation(torso_bone,upper)
 	if head_bone>=0:
-		athlete_skeleton.set_bone_pose_rotation(head_bone,Quaternion.from_euler(-upper_balance*0.58))
+		var glance:=visual_attention if anim_bridge.active==AnimBridge.Action.LOCOMOTION and prepare_time<=0.0 and slide_phase()==SlidePhase.NONE and header_time<=0.0 else Vector2.ZERO
+		athlete_skeleton.set_bone_pose_rotation(head_bone,Quaternion.from_euler(-upper_balance*0.58+Vector3(glance.y,glance.x,0.0)))
 	for i in range(2):
 		# Identical setter order and rotations, but no temporary joint arrays
 		# or inner Variant loop on every one of 22 athletes' physics ticks.
@@ -765,6 +770,8 @@ func cancel_celebration()->void:
 	celebration_elapsed=0.0
 
 func clear_tackle() -> void:
+	visual_attention_target=Vector3.INF
+	visual_attention=Vector2.ZERO
 	clear_directional_turn()
 	locomotion.clear_pivot()
 	clear_contact_support()
@@ -1470,6 +1477,21 @@ func dribble_offset(heading:Vector3, pace:float) -> Vector3:
 	var lead:=lerpf(0.46,0.76,run)/skill("dribble")
 	return heading*(lead+0.09*run*(1.0-stamina)+0.065*run*sin(2.0*cycle))+side*(0.12*run*cos(cycle))
 
+func update_visual_attention(delta:float,ordinary_pose:bool,pace:float)->void:
+	var desired:=Vector2.ZERO
+	if ordinary_pose and visual_attention_target.is_finite() and dribble_weight<0.20:
+		var offset:=visual_attention_target-position
+		var planar:=Vector2(offset.x,offset.z).length()
+		if planar>1.6 and planar<42.0:
+			# Watch the ball, not the camera. Bounded yaw is independent of
+			# locomotion, and sprinting has a smaller natural glance.
+			var local:=rig.global_basis.inverse()*offset
+			var angle:=atan2(-local.x,-local.z)
+			var range_weight:=lerpf(1.0,0.55,smoothstep(3.0,7.0,pace))
+			desired.x=clampf(angle,-0.52,0.52)*range_weight
+			desired.y=clampf(atan2(local.y-1.45,planar),-0.13,0.13)*range_weight
+	visual_attention=visual_attention.lerp(desired,Locomotion.response(delta,0.24))
+
 func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> void:
 	cancel_celebration()
 	anim_bridge.update(delta,pace,dribble_weight)
@@ -1484,6 +1506,7 @@ func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> vo
 	var local_heading:=Vector2(actual_heading.dot(facing),actual_heading.dot(facing.cross(Vector3.UP)))
 	locomotion.update(delta,visual_pace,local_heading,clampf(-turn_lean/0.18,-1,1),rig.scale.z,actual_heading)
 	var ordinary_pose:=not is_keeper and anim_bridge.active==AnimBridge.Action.LOCOMOTION and slide_phase()==SlidePhase.NONE and header_time<=0.0 and prepare_time<=0.0 and charge_pose<=0.02 and shield_weight<=0.01
+	update_visual_attention(delta,ordinary_pose,visual_pace)
 	# Render stance communicates physical acceleration, never creates speed.
 	var departure:=locomotion.departure_load if ordinary_pose else 0.0
 	var planted_turn:=0.0

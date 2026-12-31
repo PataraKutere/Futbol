@@ -180,34 +180,46 @@ func quad(st:SurfaceTool,a:Vector3,b:Vector3,c:Vector3,d:Vector3,color:Color) ->
 		st.set_color(color)
 		st.add_vertex(p)
 
+# Keep the exact 18 triangles per spectator and two shared batches.
+# Explicit ellipsoid normals avoid the hard diamond lighting on the old
+# head; smaller seated human proportions and vertex-color hair give
+# more believable silhouettes at broadcast distance.
 func spectator_mesh() -> ArrayMesh:
 	var st:=SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# A compact seated torso (10 triangles) plus a faceted head (8).
-	# Shoulder taper and rounded/octagonal head retain a human silhouette at
-	# stadium distances without dozens of meshes or expensive billboards.
-	var a:=Vector3(-0.16,0.0,-0.13)
-	var b:=Vector3(0.16,0.0,-0.13)
-	var c:=Vector3(0.16,0.0,0.13)
-	var d:=Vector3(-0.16,0.0,0.13)
-	var e:=Vector3(-0.24,0.42,-0.11)
-	var f:=Vector3(0.24,0.42,-0.11)
-	var g:=Vector3(0.24,0.42,0.14)
-	var j:=Vector3(-0.24,0.42,0.14)
-	quad(st,a,b,f,e,Color("#ddd8cd"))
-	quad(st,b,c,g,f,Color("#dbe1e8"))
-	quad(st,c,d,j,g,Color("#c8d0da"))
-	quad(st,d,a,e,j,Color("#dbe1e8"))
-	quad(st,e,f,g,j,Color("#d3d8dd"))
-	var top:=Vector3(0,0.77,0)
-	var bottom:=Vector3(0,0.40,0)
-	var belt:Array[Vector3]=[Vector3(-0.135,0.60,0),Vector3(0,0.60,0.135),Vector3(0.135,0.60,0),Vector3(0,0.60,-0.135)]
+	var a:=Vector3(-0.16,0.0,-0.115)
+	var b:=Vector3(0.16,0.0,-0.115)
+	var c:=Vector3(0.16,0.0,0.115)
+	var d:=Vector3(-0.16,0.0,0.115)
+	var e:=Vector3(-0.215,0.39,-0.105)
+	var f:=Vector3(0.215,0.39,-0.105)
+	var g:=Vector3(0.205,0.405,0.125)
+	var j:=Vector3(-0.205,0.405,0.125)
+	# Seated torso rather than a squared pedestal: smooth radial shoulder
+	# normals and darker underarm sides. Preserve existing team tint.
+	for pair in [[a,b,f,e],[b,c,g,f],[c,d,j,g],[d,a,e,j],[e,f,g,j]]:
+		var top_face:bool=pair[0]==e and pair[1]==f
+		for vertex in [pair[0],pair[1],pair[2],pair[0],pair[2],pair[3]]:
+			var v:Vector3=vertex
+			var radial:=Vector3(v.x/0.215,0.20 if v.y>0.30 else 0.03,v.z/0.125).normalized()
+			if top_face: radial=(radial*0.66+Vector3.UP*0.9).normalized()
+			st.set_normal(radial)
+			var shoulder:=smoothstep(0.0,0.4,v.y)
+			st.set_color(Color(0.77,0.78,0.80).lerp(Color(0.96,0.96,0.94),shoulder))
+			st.add_vertex(v)
+	# Eight head triangles are still an actual closed 3D mesh. The
+	# broader belt is the temple/cheek line, not a huge floating diamond.
+	var top:=Vector3(0,0.676,0.005)
+	var bottom:=Vector3(0,0.395,-0.005)
+	var center:=Vector3(0,0.535,0)
+	var belt:Array[Vector3]=[Vector3(-0.091,0.550,0.005),Vector3(0,0.554,0.091),Vector3(0.091,0.550,0.005),Vector3(0,0.538,-0.101)]
 	for i in range(4):
-		for p in [top,belt[i],belt[(i+1)%4]]:
-			st.set_color(Color("#d0a584"))
-			st.add_vertex(p)
-		for p in [bottom,belt[(i+1)%4],belt[i]]:
-			st.set_color(Color("#b88c72"))
-			st.add_vertex(p)
-	st.generate_normals()
+		for v in [top,belt[i],belt[(i+1)%4]]:
+			st.set_normal(((v-center)/Vector3(0.091,0.135,0.101)).normalized())
+			st.set_color(Color("#40372e") if v==top else Color("#d0a584"))
+			st.add_vertex(v)
+		for v in [bottom,belt[(i+1)%4],belt[i]]:
+			st.set_normal(((v-center)/Vector3(0.091,0.135,0.101)).normalized())
+			st.set_color(Color("#ac8066") if v==bottom else Color("#d0a584"))
+			st.add_vertex(v)
 	return st.commit()

@@ -88,7 +88,16 @@ func finish(now:float,reason:String,at:Vector3,v:Vector3,team:int,detail:String=
 	active.clear()
 	low_since=-1.0
 
+# Opposing control terminates the old team's individual wide episode.
+# Without this, a later rival clearance/shot can be attributed to the
+# previous attack merely because both happen near the same touchline.
+func observe_control_team(now:float,at:Vector3,v:Vector3,team:int)->void:
+	if team<0 or active.is_empty() or int(active.team)<0 or int(active.team)==team: return
+	finish(now,"intercepted",at,v,team,"measured opposing control ends wide possession")
+	latch=false
+
 func kick(now:float,kind:String,at:Vector3,prior_velocity:Vector3,team:int,number:int,target:Vector3,impulse_velocity:Vector3,receiver_number:int,source:String="foot")->void:
+	observe_control_team(now,at,prior_velocity,team)
 	# "requested_v" is the impulse input, never claimed as post-step motion.
 	var meta:Dictionary={"player":number,"requested_v":v3(impulse_velocity),"receiver":receiver_number,"source":source}
 	if source!="header": meta["target"]=v3(target)
@@ -111,6 +120,7 @@ func interception(now:float,at:Vector3,v:Vector3,from_team:int,by_team:int,numbe
 	finish(now,"intercepted",at,v,by_team,"authoritative opposing receiver control")
 
 func sample(now:float,at:Vector3,v:Vector3,last_touch:int,carrier_team:int)->void:
+	observe_control_team(now,at,v,carrier_team)
 	var speed:=Vector2(v.x,v.z).length()
 	if inner(at) and active.is_empty(): latch=false
 	if active.is_empty() and not latch and wide(at) and outward(at,v):
