@@ -1755,6 +1755,12 @@ func try_queued_kick(dt:float) -> void:
 		var aim_deviation:=rad_to_deg(acos(clampf(manual_aim.dot(dir),-1,1))) if manual_aim.length()>0.5 else 0.0
 		var target:=ball.position+dir*Delivery.ray_distance_to_goal(ball.position,dir,-1.0 if user.team==0 else 1.0)
 		var speed:=maxf(Tuning.SHOT_MIN,Tuning.shot_speed(queued_power,shot_skill)*shot_weight)
+		# A distant automatic shot needs enough initial energy to survive
+		# turf friction after landing. Keep manual and special styles intact.
+		if auto_goal and queued_style=="":
+			var range_to_goal:=flat(target-ball.position).length()
+			var distance_floor:=lerpf(14.0,27.0,smoothstep(10.0,40.0,range_to_goal))
+			speed=maxf(speed,distance_floor*clampf(shot_weight,0.82,1.0))
 		var lift:=Tuning.SHOT_LOW_LOFT
 		if queued_power>=Tuning.SHOT_AIR_THRESHOLD:
 			var distance:=Delivery.ray_distance_to_goal(ball.position,dir if auto_goal else manual_aim,-1.0 if user.team==0 else 1.0)

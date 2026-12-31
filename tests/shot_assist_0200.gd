@@ -221,6 +221,29 @@ func run()->void:
 	m.queue_user_kick("ŞUT",Vector3.RIGHT,0.65)
 	live=await release_shot()
 	check(live.z< -0.9,"automatic full-stick shot physically travels toward goal")
+	# Actual rigid-body travel, not a forecast or a velocity-only assertion.
+	# Disable match logic as in setup(), but keep the pitch and physics live.
+	for distance in [5.0,10.0,20.0,30.0,40.0]:
+		setup(3)
+		var start:=Vector3(0,0.12,GOAL_Z+distance)
+		m.reset_ball(start)
+		m.user.position=start+Vector3(0,-0.10,0.58)
+		m.ball.freeze=false
+		await physics_frame
+		m.queue_user_kick("ŞUT",Vector3.ZERO,0.85)
+		live=await release_shot()
+		var crossed:=false
+		var crossing:=Vector3.INF
+		var last:Vector3=m.ball.position
+		for tick in range(360):
+			await physics_frame
+			var now:Vector3=m.ball.position
+			if last.z>GOAL_Z and now.z<=GOAL_Z:
+				crossing=last.lerp(now,(GOAL_Z-last.z)/(now.z-last.z))
+				crossed=true
+				break
+			last=now
+		check(crossed and absf(crossing.x)<3.66 and crossing.y<2.44,"physical goal-mouth crossing from "+str(distance)+"m: "+str(crossing))
 	Pref.set_assist("shot",previous)
 	m.queue_free()
 	await process_frame
