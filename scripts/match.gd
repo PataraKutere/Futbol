@@ -1167,6 +1167,13 @@ func advance_kick_windup()->void:
 	if plan.kind=="shot" and plan.has("shot_world_direction"):
 		target=ball.position+Vector3(plan.shot_world_direction)*float(plan.shot_ray_length)
 	active_pass_intent=plan.get("pass_intent",{})
+	if plan.event=="boundary_clearances":
+		# A defensive clearance deliberately has no named receiving player.
+		# The old generic nearest-target fallback invented a teammate chasing
+		# an intended pass toward the touchline. Let normal loose-ball AI
+		# pursue the actual trajectory, without assigning artificial control.
+		active_pass_intent["no_auto_receiver"]=true
+		active_pass_intent["reason"]="defensive_clearance"
 	if bool(active_pass_intent.get("manual",false)):
 		var heading:Vector3=active_pass_intent.heading
 		var alignment_floor:=float(active_pass_intent.get("min_alignment",MANUAL_PASS_CONE))
@@ -1262,7 +1269,7 @@ func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, cur
 		match_passes[p.team]+=1
 		diag_inc("user_pass_attempts" if p==user else "ai_pass_attempts",p.team)
 		var nearest_target:=INF
-		for teammate in ([] if aimed_ground or bool(active_pass_intent.get("manual",false)) else active_roster):
+		for teammate in ([] if aimed_ground or bool(active_pass_intent.get("manual",false)) or bool(active_pass_intent.get("no_auto_receiver",false)) else active_roster):
 			if teammate==p or teammate.team!=p.team:
 				continue
 			var predicted:=flat(teammate.position+teammate.velocity*0.35)

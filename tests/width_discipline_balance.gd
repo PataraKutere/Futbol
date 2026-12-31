@@ -72,6 +72,7 @@ func run()->void:
 	m.cooldown=0.0
 	check(m.try_touchline_clearance(back,-1.0),"trapped wide defender attempts physical touchline clearance")
 	for frame in range(5): m.advance_kick_windup()
+	check(m.intended_receiver==null and m.pass_awaited,"true clearance does not manufacture a receiving teammate")
 	for i in range(130):
 		await physics_frame
 		m.boundary()

@@ -1,0 +1,290 @@
+{
+  "source_remote": "1533bb8e8d609ca4009268c157f3e5ece401695d",
+  "policy": "full_match_report --direction-test --match-minutes=6, 5 paired seeds, scripted human input with AI; not physical phone",
+  "candidate": {
+    "matches": [
+      {
+        "seed": 1415,
+        "complete": true,
+        "direction_gate": {
+          "invalid": 0,
+          "kickoff": 2,
+          "normal": 3,
+          "through": 2
+        },
+        "shots": 19,
+        "goals": 4,
+        "pass_attempts": 90,
+        "pass_complete": 69,
+        "throws": 3,
+        "corners": 1,
+        "offsides": 0,
+        "fouls": 2,
+        "yellow": 1,
+        "red": 0,
+        "clearances": 2,
+        "active_frames": 21601,
+        "loose_frames": 7526,
+        "defensive_clearance_log": 2
+      },
+      {
+        "seed": 1425,
+        "complete": true,
+        "direction_gate": {
+          "invalid": 0,
+          "kickoff": 0,
+          "normal": 3,
+          "through": 3
+        },
+        "shots": 14,
+        "goals": 3,
+        "pass_attempts": 88,
+        "pass_complete": 70,
+        "throws": 2,
+        "corners": 2,
+        "offsides": 0,
+        "fouls": 1,
+        "yellow": 1,
+        "red": 0,
+        "clearances": 1,
+        "active_frames": 21601,
+        "loose_frames": 6854,
+        "defensive_clearance_log": 1
+      },
+      {
+        "seed": 1435,
+        "complete": true,
+        "direction_gate": {
+          "invalid": 0,
+          "kickoff": 2,
+          "normal": 1,
+          "through": 1
+        },
+        "shots": 20,
+        "goals": 2,
+        "pass_attempts": 86,
+        "pass_complete": 70,
+        "throws": 2,
+        "corners": 1,
+        "offsides": 0,
+        "fouls": 3,
+        "yellow": 1,
+        "red": 0,
+        "clearances": 1,
+        "active_frames": 21601,
+        "loose_frames": 7594,
+        "defensive_clearance_log": 1
+      },
+      {
+        "seed": 1445,
+        "complete": true,
+        "direction_gate": {
+          "invalid": 0,
+          "kickoff": 1,
+          "normal": 3,
+          "through": 3
+        },
+        "shots": 17,
+        "goals": 1,
+        "pass_attempts": 92,
+        "pass_complete": 73,
+        "throws": 5,
+        "corners": 1,
+        "offsides": 0,
+        "fouls": 3,
+        "yellow": 1,
+        "red": 0,
+        "clearances": 4,
+        "active_frames": 21601,
+        "loose_frames": 7775,
+        "defensive_clearance_log": 4
+      },
+      {
+        "seed": 1455,
+        "complete": true,
+        "direction_gate": {
+          "invalid": 0,
+          "kickoff": 1,
+          "normal": 2,
+          "through": 3
+        },
+        "shots": 15,
+        "goals": 1,
+        "pass_attempts": 93,
+        "pass_complete": 65,
+        "throws": 4,
+        "corners": 2,
+        "offsides": 0,
+        "fouls": 1,
+        "yellow": 0,
+        "red": 0,
+        "clearances": 4,
+        "active_frames": 21621,
+        "loose_frames": 6839,
+        "defensive_clearance_log": 4
+      }
+    ],
+    "per_match": {
+      "shots": 17.0,
+      "goals": 2.2,
+      "throws": 3.2,
+      "corners": 1.4,
+      "offsides": 0.0,
+      "fouls": 2.0,
+      "yellow": 0.8,
+      "red": 0.0,
+      "clearances": 2.4
+    },
+    "pass_accuracy": 77.28285077951003,
+    "loose_pct": 33.86993751446424
+  },
+  "baseline": {
+    "matches": [
+      {
+        "seed": 1415,
+        "complete": true,
+        "direction_gate": {
+          "invalid": 0,
+          "kickoff": 3,
+          "normal": 3,
+          "through": 2
+        },
+        "shots": 18,
+        "goals": 6,
+        "pass_attempts": 92,
+        "pass_complete": 75,
+        "throws": 2,
+        "corners": 1,
+        "offsides": 0,
+        "fouls": 2,
+        "yellow": 1,
+        "red": 0,
+        "clearances": 1,
+        "active_frames": 21601,
+        "loose_frames": 7697,
+        "defensive_clearance_log": 0
+      },
+      {
+        "seed": 1425,
+        "complete": true,
+        "direction_gate": {
+          "invalid": 0,
+          "kickoff": 1,
+          "normal": 2,
+          "through": 3
+        },
+        "shots": 18,
+        "goals": 4,
+        "pass_attempts": 91,
+        "pass_complete": 69,
+        "throws": 3,
+        "corners": 1,
+        "offsides": 0,
+        "fouls": 2,
+        "yellow": 2,
+        "red": 0,
+        "clearances": 3,
+        "active_frames": 21747,
+        "loose_frames": 7159,
+        "defensive_clearance_log": 0
+      },
+      {
+        "seed": 1435,
+        "complete": true,
+        "direction_gate": {
+          "invalid": 0,
+          "kickoff": 2,
+          "normal": 1,
+          "through": 1
+        },
+        "shots": 20,
+        "goals": 2,
+        "pass_attempts": 87,
+        "pass_complete": 71,
+        "throws": 2,
+        "corners": 1,
+        "offsides": 0,
+        "fouls": 3,
+        "yellow": 1,
+        "red": 0,
+        "clearances": 1,
+        "active_frames": 21601,
+        "loose_frames": 7584,
+        "defensive_clearance_log": 0
+      },
+      {
+        "seed": 1445,
+        "complete": true,
+        "direction_gate": {
+          "invalid": 0,
+          "kickoff": 1,
+          "normal": 5,
+          "through": 4
+        },
+        "shots": 17,
+        "goals": 1,
+        "pass_attempts": 100,
+        "pass_complete": 81,
+        "throws": 5,
+        "corners": 1,
+        "offsides": 0,
+        "fouls": 5,
+        "yellow": 2,
+        "red": 0,
+        "clearances": 5,
+        "active_frames": 21601,
+        "loose_frames": 7491,
+        "defensive_clearance_log": 0
+      },
+      {
+        "seed": 1455,
+        "complete": true,
+        "direction_gate": {
+          "invalid": 0,
+          "kickoff": 1,
+          "normal": 2,
+          "through": 2
+        },
+        "shots": 18,
+        "goals": 2,
+        "pass_attempts": 87,
+        "pass_complete": 66,
+        "throws": 4,
+        "corners": 0,
+        "offsides": 0,
+        "fouls": 1,
+        "yellow": 0,
+        "red": 0,
+        "clearances": 4,
+        "active_frames": 21624,
+        "loose_frames": 6811,
+        "defensive_clearance_log": 0
+      }
+    ],
+    "per_match": {
+      "shots": 18.2,
+      "goals": 3.0,
+      "throws": 3.2,
+      "corners": 0.8,
+      "offsides": 0.0,
+      "fouls": 2.6,
+      "yellow": 1.2,
+      "red": 0.0,
+      "clearances": 2.8
+    },
+    "pass_accuracy": 79.21225382932167,
+    "loose_pct": 33.96564793758204
+  },
+  "decision": "accepted_correctness_fix_not_statistical_target_completion",
+  "integrated_match_flow": {
+    "303": 0,
+    "1915830196031748777": 0,
+    "101": 0,
+    "5955357395767669803": 0,
+    "8443555966804531989": 0,
+    "505": 0,
+    "808": 0,
+    "-2090308372330762129": 0,
+    "202": 0
+  }
+}
