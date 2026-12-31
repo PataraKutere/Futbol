@@ -1,0 +1,364 @@
+extends "res://scripts/match.gd"
+const Link=preload("res://scripts/lan_link.gd")
+var link
+var local_team:=0
+var selected:Array=[null,null]
+var current_input:Array[Dictionary]=[{},{}]
+var pending_inputs:Array=[[],[]]
+var last_remote_input:=0
+var send_tick:=0
+var net_sequence:=0
+var snapshot_seq:=0
+var received_seq:=-1
+var last_snapshot:Dictionary={}
+var remote_target:Array=[]
+var restart_key:=""
+var restart_command:Dictionary={}
+var leaving:=false
+var net_note:Label
+var tracked_slide:Array=[null,null]
+
+func _ready()->void:
+	lan_mode=true
+	link=Link.current if link==null else link
+	if link==null:
+		leave_match.call_deferred()
+		return
+	local_team=0 if link.host else 1
+	lan_duration_seconds=int(link.duration)
+	super._ready()
+	selected=[players[0],players[11]]
+	lan_remote_player=selected[1]
+	choose_local_marker()
+	if not link.host:
+		ball.freeze=true
+		for athlete in players:
+			athlete.collision_layer=0; athlete.collision_mask=0
+		referee.collision_layer=0; referee.collision_mask=0
+	# Network status uses a small separate label, not synthetic score events.
+	net_note=Label.new()
+	net_note.name="LanConnectionStatus"
+	net_note.add_theme_font_size_override("font_size",16)
+	net_note.add_theme_color_override("font_color",Color("#e2edfa"))
+	net_note.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	net_note.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	controls.add_child(net_note)
+	net_note.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	net_note.offset_left=-200; net_note.offset_right=200
+	net_note.offset_top=4; net_note.offset_bottom=28
+	link.start_match()
+func valid_selection(p:Variant,side:int)->bool:
+	return is_instance_valid(p) and p in active_roster and p.team==side and not p.is_keeper and not p.discipline_dismissed
+func choose_player(side:int,cycle:bool=false)->CharacterBody3D:
+	var roster:Array[CharacterBody3D]=[]
+	for p in active_roster:
+		if valid_selection(p,side): roster.append(p)
+	if roster.is_empty(): return null
+	if is_instance_valid(taker) and restart!="" and valid_selection(taker,side):
+		return taker
+	if valid_selection(carrier,side): return carrier
+	if not cycle and valid_selection(intended_receiver,side) and receive_window>0.0: return intended_receiver
+	roster.sort_custom(func(a,b):return flat(a.position-ball.position).length_squared()<flat(b.position-ball.position).length_squared())
+	if cycle:
+		var i:=roster.find(selected[side])
+		return roster[(i+1)%roster.size()]
+	return selected[side] if valid_selection(selected[side],side) else roster[0]
+func choose_local_marker()->void:
+	var p:CharacterBody3D=selected[local_team]
+	if not valid_selection(p,local_team): return
+	if user!=p:
+		user=p; previous_mode=-1
+		if is_instance_valid(player_marker):
+			player_marker.reparent(user,false)
+			player_marker.position=Vector3(0,2.06,0)
+	on_field=true; user_dismissed=false
+	lan_remote_player=selected[1] if link.host else selected[0]
+func set_piece_active()->bool:
+	# Same ordinary touch controls on both peers, including manual restarts.
+	return false
+func replay_available()->bool: return false
+func capture_controls()->Dictionary:
+	net_sequence+=1
+	var action:=""
+	var aim:=Vector3.ZERO
+	for i in range(controls.actions.size()):
+		var a:String=controls.actions[i]
+		if a in Link.ACTIONS:
+			action=a; aim=controls.kick_heading(i)
+			if a=="DEĞİŞTİR": break
+	var power:float=controls.shot_power if action=="ŞUT" else (controls.cross_power if action in ["ORTA","ORTA İSTE","LOB"] else controls.pass_power)
+	var raw:Dictionary={"seq":net_sequence,"axis":controls.camera_pitch_axis(controls.movement()),"aim":aim,"action":action,"power":power,"sprint":controls.sprint or Input.is_physical_key_pressed(KEY_SHIFT),"chase":controls.chasing_ball() or controls.pressing(),"style":controls.style}
+	controls.clear_actions()
+	return Link.clean_input(raw)
+func accept_input(side:int,raw:Dictionary)->void:
+	if raw.is_empty(): return
+	current_input[side]=raw
+	if not str(raw.action).is_empty():
+		pending_inputs[side].append(raw)
+		if pending_inputs[side].size()>4: pending_inputs[side].pop_front()
+func _physics_process(dt:float)->void:
+	if leaving or link==null: return
+	link.poll()
+	if link.phase=="lost":
+		ball.freeze=true
+		net_note.text=link.error+" • ANA MENÜ ile çık"
+		controls.clear_actions()
+		return
+	var local:=capture_controls()
+	if not link.host:
+		send_tick+=1
+		if send_tick%2==0 or not str(local.get("action","")).is_empty(): link.send({"type":"input","data":local})
+		if not link.snapshots.is_empty():
+			var newest:Dictionary=link.snapshots[-1]; link.snapshots.clear()
+			accept_snapshot(newest)
+		render_replica(dt)
+		net_note.text=("Wi-Fi 1v1 • KIRMIZI" if restart=="" else "Wi-Fi 1v1 • "+restart+" • "+("MAVİ" if is_instance_valid(taker) and taker.team==0 else "KIRMIZI")) if received_seq>=0 else "Wi-Fi 1v1 • Kurucu bekleniyor"
+		if finished and local.get("action","") in ["PAS","SERT PAS"]: leave_match()
+		return
+	if not link.guest_ready:
+		net_note.text="Wi-Fi 1v1 • Rakibin sahası yükleniyor"
+		return
+	net_note.text="Wi-Fi 1v1 • MAVİ" if restart=="" else "Wi-Fi 1v1 • "+restart+" • "+("MAVİ" if is_instance_valid(taker) and taker.team==0 else "KIRMIZI")
+	accept_input(0,local)
+	for raw in link.inputs:
+		accept_input(1,raw)
+		last_remote_input=Time.get_ticks_msec()
+	link.inputs.clear()
+	if Time.get_ticks_msec()-last_remote_input>450:
+		current_input[1]={}
+	for side in [0,1]:
+		var cycle:=false
+		for command in pending_inputs[side]:
+			if command.action=="DEĞİŞTİR": cycle=true
+		selected[side]=choose_player(side,cycle)
+		pending_inputs[side]=pending_inputs[side].filter(func(c):return c.action!="DEĞİŞTİR")
+	choose_local_marker()
+	if finished:
+		if local.get("action","") in ["PAS","SERT PAS"]: leave_match()
+	elif restart!="":
+		lan_restart(dt)
+	else:
+		restart_key=""
+		restart_command={}
+		super._physics_process(dt)
+	send_tick+=1
+	if send_tick%3==0: link.send({"type":"snapshot","data":snapshot_state()})
+func lan_drive_both(dt:float)->void:
+	skill_move_cooldown=maxf(0.0,skill_move_cooldown-dt)
+	for side in [0,1]:
+		var p:CharacterBody3D=selected[side]
+		if not valid_selection(p,side): continue
+		var data:Dictionary=current_input[side]
+		var axis:Vector3=data.get("axis",Vector3.ZERO)
+		if axis.length()<0.12 and data.get("chase",false) and carrier!=p:
+			axis=flat(ball.position-p.position).limit_length()
+		p.drive(axis,bool(data.get("sprint",false)) or bool(data.get("chase",false)),dt)
+		resolve_header(p)
+		if p.slide_time>0 and not p.slide_resolved:
+			resolve_actor_tackle(p,true,p.slide_direction,tracked_slide[side])
+		if restart!="": return
+func lan_actions_both()->void:
+	for side in [0,1]:
+		var p:CharacterBody3D=selected[side]
+		if not valid_selection(p,side): continue
+		for data in pending_inputs[side]:
+			lan_action(p,data,side)
+			if restart!="": break
+		pending_inputs[side].clear()
+		if restart!="": break
+func lan_action(p:CharacterBody3D,data:Dictionary,side:int)->bool:
+	if not valid_selection(p,side) or restart!="" or finished: return false
+	var action:String=data.action
+	var aim:Vector3=data.aim
+	var direction:Vector3=aim.normalized() if aim.length()>0.12 else p.facing
+	if action in ["KAY","MÜDAHALE"]:
+		if not is_instance_valid(carrier) or carrier.team==side: return false
+		var sliding:=action=="KAY"
+		if not p.begin_tackle(direction if aim.length()>0.12 else flat(ball.position-p.position),sliding): return false
+		tracked_slide[side]=carrier if sliding else null
+		if not sliding: resolve_actor_tackle(p,false,direction if aim.length()>0.12 else flat(ball.position-p.position))
+		return true
+	if action=="ŞUT" and can_request_header(p):
+		return p.begin_header(flat(Vector3(0,0,-52.5 if side==0 else 52.5)-p.position),ball.position,ball.linear_velocity)
+	if carrier!=p or cooldown>0.0 or not pending_kick.is_empty(): return false
+	if action=="ÇALIM": return begin_actor_skill_move(p,direction)
+	cancel_skill_move("kick")
+	queued_action=action; queued_style=str(data.style)
+	var ok:=false
+	if action in ["ORTA","ORTA İSTE"]:
+		var route:=cross_plan(p,aim,float(data.power),str(data.style),0)
+		ok=schedule_kick(p,route.aim,route.power,route.lift,route.spin,"pass",route.receiver,true)
+	elif action in ["PAS","SERT PAS","ARA PAS","İSTE","LOB"]:
+		ok=play_pass(p,action=="ARA PAS",aim,action=="LOB",action=="SERT PAS",true,0,float(data.power))
+	elif action=="ŞUT":
+		# Shared manual ray and actual tuning on both sides, including an
+		# intentional miss; no automatic goal-mouth targeting.
+		var goal_z:float=-52.5 if side==0 else 52.5
+		var dir:Vector3=ShotAssist.plan(ball.position,aim,p.facing,signf(goal_z),0,func(point:Vector3):return clear_shot_lane(p,point)).direction
+		var target:=ball.position+dir*clampf(flat(Vector3(0,0,goal_z)-ball.position).length(),1.0,45.0)
+		var power:float=clampf(float(data.power),0.2,1.0)
+		var speed:=maxf(Tuning.SHOT_MIN,Tuning.shot_speed(power,p.skill("shot")))
+		var lift:=Tuning.SHOT_LOW_LOFT
+		if power>=Tuning.SHOT_AIR_THRESHOLD:
+			var distance:=flat(target-ball.position).length()
+			var t:=clampf((exp(Football.AIR_DRAG*distance)-1.0)/(Football.AIR_DRAG*speed),0.24,1.6)
+			var height:=lerpf(0.72,1.93,(power-0.4)/0.6)
+			lift=clampf((height-ball.position.y)/t+4.98*t,Tuning.SHOT_LOFT_MIN,Tuning.SHOT_LOFT_MAX)
+		var foot:=1.0 if p.kick_leg==1 else -1.0
+		var curve:=0.0
+		match str(data.style):
+			"PLASE": speed*=0.85; curve=-9.0*foot; lift=maxf(3.6,lift)
+			"DIŞ": curve=9.0*foot; lift=maxf(3.8,lift)
+			"GÜÇ": speed=maxf(Tuning.SHOT_MIN,SkillEffects.power_shot_speed(power,p.skill("shot"))); lift=lerpf(1.8,5.1,power)
+			"AŞIRT": lift=maxf(5.5,lift)
+		ok=schedule_kick(p,target,speed,lift,curve,"shot",null,false,false,"",false,false,false,str(data.style))
+
+	queued_action=""; queued_style=""
+	return ok
+func lan_restart_axis(p:CharacterBody3D)->Vector3:
+	return current_input[p.team].get("axis",Vector3.ZERO)
+func lan_restart(dt:float)->void:
+	if clock>=period_limit():
+		finish_current_period(); return
+	advance_goal_reaction(dt)
+	if not is_instance_valid(taker):
+		return
+	var key:=restart+":"+str(taker.team)+":"+str(spot)
+	if restart_key!=key:
+		restart_key=key; restart_command={}
+	wait_time-=dt
+	# Hold the kicker; both human sides can reposition their selected
+	# non-taker as the ordinary restart arrangement allows.
+	restart_move_step(dt)
+	var side:int=taker.team
+	for data in pending_inputs[side]:
+		if data.action in ["PAS","SERT PAS","ARA PAS","ORTA","ORTA İSTE","LOB","ŞUT","İSTE"]:
+			restart_command=data
+	for commands in pending_inputs: commands.clear()
+	if wait_time>0: camera_step(dt); return
+	if not taker.is_keeper and restart_command.is_empty(): camera_step(dt); return
+	var plan:=restart_plan(false)
+	if not taker.is_keeper:
+		var a:String=restart_command.action
+		var heading:Vector3=restart_command.aim
+		if heading.length()<0.12: heading=flat(Vector3(0,0,-52.5 if side==0 else 52.5)-spot).normalized()
+		var shot:=a=="ŞUT" and restart not in ["Taç","Aut"]
+		var aerial:=a in ["ORTA","ORTA İSTE","LOB"] or restart in ["Taç","Korner"]
+		var strength:=lerpf(12.0,27.0,float(restart_command.power)) if shot else lerpf(9.0,20.0,float(restart_command.power))
+		var lift:=lerpf(0.15,5.7,float(restart_command.power)) if shot else (7.0 if aerial else 0.12)
+		var target:=flat(spot)+heading.normalized()*lerpf(8.0,30.0,float(restart_command.power))
+		if shot: target=Vector3(clampf(spot.x*0.08+heading.x*3.1,-3.3,3.3),0,-52.5 if side==0 else 52.5)
+		var receiver:CharacterBody3D=null
+		if not shot:
+			for mate in active_roster:
+				if mate.team!=side or mate==taker or mate.is_keeper: continue
+				if flat(mate.position-target).length()<4.0: receiver=mate; break
+		plan={"aim":target,"power":strength,"lift":lift,"kind":"shot" if shot else "pass","receiver":receiver,"ground":not shot and not aerial,"spin":0.0}
+	ball.freeze=false; cooldown=0
+	if kick(taker,plan.aim,plan.power,plan.lift,float(plan.get("spin",0.0)),plan.kind,plan.get("receiver"),false,bool(plan.get("ground",false)),true):
+		restart=""; restart_anchors.clear(); reset_set_piece(); clear_goal_reaction(true)
+		restart_command={}
+	else:
+		ball.freeze=true
+	camera_step(dt)
+func snapshot_state()->Dictionary:
+	snapshot_seq+=1
+	var rows:Array=[]
+	for p in players:
+		rows.append([p.position,p.velocity,p.facing,p.stamina,p.rig.rotation.y,p.slide_time,p.header_time,p.kick_time,p.jump_height,p.discipline_dismissed,p.is_keeper,p.tackle_time])
+	return {"seq":snapshot_seq,"clock":clock,"score":score.duplicate(),"half":half,"finished":finished,"restart":restart,"spot":spot,"taker":players.find(taker),"carrier":players.find(carrier),"receiver":players.find(intended_receiver),"selected":[players.find(selected[0]),players.find(selected[1])],"ball":ball.position,"ball_velocity":ball.linear_velocity,"referee":referee.position,"players":rows,"cards_y":discipline_yellow_totals.duplicate(),"cards_r":discipline_red_totals.duplicate()}
+func valid_net_vector(v:Variant,limit:float=150.0)->bool:
+	return v is Vector3 and v.is_finite() and v.length()<=limit
+func accept_snapshot(data:Dictionary)->bool:
+	if not data.get("seq",-1) is int or int(data.seq)<=received_seq or not data.get("players",[]) is Array or data.players.size()!=22: return false
+	if not valid_net_vector(data.get("ball")) or not valid_net_vector(data.get("ball_velocity")): return false
+	for row in data.players:
+		if not row is Array or row.size()!=12 or not valid_net_vector(row[0]) or not valid_net_vector(row[1]) or not valid_net_vector(row[2],2.0): return false
+		for idx in [3,4,5,6,7,8,11]:
+			if not (row[idx] is int or row[idx] is float) or not is_finite(float(row[idx])): return false
+		if not row[9] is bool or not row[10] is bool: return false
+	if not data.get("selected",[]) is Array or data.selected.size()!=2 or not data.get("score",[]) is Array or data.score.size()!=2: return false
+	var restart_changed:bool=str(data.get("restart",""))!=restart
+	received_seq=int(data.seq)
+	last_snapshot=data
+	if restart_changed:
+		ball.position=data.ball
+		for i in range(22): players[i].position=data.players[i][0]
+	clock=clampf(float(data.get("clock",0)),0,600)
+	score=[clampi(int(data.score[0]),0,999),clampi(int(data.score[1]),0,999)]
+	half=bool(data.get("half",false)); finished=bool(data.get("finished",false))
+	restart=str(data.get("restart","")); spot=data.get("spot",Vector3.ZERO)
+	var rows:Array=data.players
+	for i in range(22):
+		var p:CharacterBody3D=players[i]; var row:Array=rows[i]
+		if p.discipline_dismissed!=row[9]: p.set_match_dismissed(row[9])
+		if p.is_keeper!=row[10]: p.set_match_keeper(row[10])
+		p.collision_layer=0; p.collision_mask=0
+	rebuild_active_roster()
+	for side in [0,1]:
+		var i:=int(data.selected[side])
+		if i>=0 and i<22 and valid_selection(players[i],side): selected[side]=players[i]
+	choose_local_marker()
+	carrier=resume_player(int(data.get("carrier",-1)))
+	intended_receiver=resume_player(int(data.get("receiver",-1)))
+	taker=resume_player(int(data.get("taker",-1)))
+	if data.get("cards_y",[]) is Array and data.cards_y.size()==2: discipline_yellow_totals=[int(data.cards_y[0]),int(data.cards_y[1])]
+	if data.get("cards_r",[]) is Array and data.cards_r.size()==2: discipline_red_totals=[int(data.cards_r[0]),int(data.cards_r[1])]
+	return true
+func render_replica(dt:float)->void:
+	if last_snapshot.is_empty(): return
+	var blend:=1.0-exp(-maxf(dt,0.0)*22.0)
+	for i in range(22):
+		var p:CharacterBody3D=players[i]; var row:Array=last_snapshot.players[i]
+		if p.position.distance_to(row[0])>7.0: p.position=row[0]
+		else: p.position=p.position.lerp(row[0],blend)
+		p.velocity=row[1]; p.facing=row[2]; p.stamina=row[3]; p.rig.rotation.y=lerp_angle(p.rig.rotation.y,float(row[4]),blend)
+		p.slide_time=row[5]; p.header_time=row[6]; p.kick_time=row[7]; p.jump_height=row[8]; p.tackle_time=row[11]
+		p.animate(dt,flat(p.velocity).length())
+	ball.position=ball.position.lerp(last_snapshot.ball,blend) if ball.position.distance_to(last_snapshot.ball)<10.0 else last_snapshot.ball
+	referee.position=referee.position.lerp(last_snapshot.get("referee",referee.position),blend)
+	camera_step(dt)
+	controls.queue_redraw()
+func camera_step(dt:float)->void:
+	if local_team==0: super.camera_step(dt); return
+	if not is_instance_valid(user): return
+	var lead:=flat(ball.position-user.position)
+	var center:=user.position+lead.limit_length(18)*0.38
+	var offset:=Vector3(0,12, -16)
+	var lens:=54.0
+	if controls.mode==1: offset=Vector3(-23,19,0); lens=53.0
+	elif controls.mode==2: offset=Vector3(-0.65,2.8,-5.1); lens=68.0; center=user.position+Vector3(0,1,4)
+	elif controls.mode==3: offset=Vector3(0,27,-23); lens=66.0
+	var blend:=1.0 if previous_mode!=controls.mode else 1.0-exp(-dt*controls.camera_response_rate)
+	previous_mode=controls.mode
+	camera.position=camera.position.lerp(center+offset,blend); camera.fov=lerpf(camera.fov,lens,blend)
+	camera.look_at(center+Vector3.UP*0.5)
+func leave_match()->void:
+	if leaving: return
+	leaving=true
+	if link!=null:
+		link.send({"type":"bye"}); link.close()
+	Link.current=null
+	SceneLoading.open.call_deferred(get_tree(),"res://entry.tscn")
+func suspend_match()->void: back_request()
+func back_request()->void:
+	if finished or link==null or link.phase=="lost": leave_match(); return
+	if is_instance_valid(exit_dialog): return
+	controls.clear_input()
+	exit_dialog=ConfirmationDialog.new()
+	exit_dialog.title="Wi-Fi maçından ayrıl"
+	exit_dialog.dialog_text="Ayrılırsan rakibin bağlantısı kapanır. Yerel maç kariyer kaydını etkilemez."
+	exit_dialog.ok_button_text="Ayrıl"; exit_dialog.cancel_button_text="Devam et"
+	add_child(exit_dialog)
+	exit_dialog.confirmed.connect(leave_match)
+	exit_dialog.visibility_changed.connect(func():
+		if is_instance_valid(exit_dialog) and not exit_dialog.visible:
+			exit_dialog.queue_free(); exit_dialog=null)
+	exit_dialog.popup_centered()
+
+
+func _exit_tree()->void:
+	if link!=null and link.phase not in ["idle","lost"]:
+		link.send({"type":"bye"})
+		link.close()
+	super._exit_tree()

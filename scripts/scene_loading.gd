@@ -109,7 +109,7 @@ func _ready() -> void:
 	titles.add_child(title)
 	var stage:=Label.new()
 	stage.name="LoadingContext"
-	stage.text="MAÇ GÜNÜ" if target=="res://main.tscn" else ("SAHA ANTRENMANI" if target=="res://training.tscn" else ("FUTBOLCUNU OLUŞTUR" if target=="res://creator.tscn" else "KARİYER"))
+	stage.text="YEREL MAÇ" if target=="res://lan_match.tscn" else ("MAÇ GÜNÜ" if target=="res://main.tscn" else ("SAHA ANTRENMANI" if target=="res://training.tscn" else ("FUTBOLCUNU OLUŞTUR" if target=="res://creator.tscn" else ("Wi-Fi 1v1" if target=="res://lan_lobby.tscn" else "KARİYER"))))
 	stage.add_theme_font_override("font",TITLE_FONT)
 	stage.add_theme_font_size_override("font_size",14)
 	stage.add_theme_color_override("font_color",MINT)

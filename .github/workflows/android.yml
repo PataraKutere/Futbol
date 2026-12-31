@@ -124,6 +124,21 @@ jobs:
           godot --headless --fixed-fps 60 --script res://tests/timed_kick.gd
           godot --headless --script res://tests/career_story.gd
           godot --headless --fixed-fps 60 --script res://tests/career_interview_0220.gd
+          godot --headless --fixed-fps 60 --script res://tests/lan_lobby_0240.gd
+          godot --headless --fixed-fps 60 --script res://tests/lan_match_0240.gd
+          mkdir -p "$RUNNER_TEMP/lan-host-data" "$RUNNER_TEMP/lan-guest-data"
+          XDG_DATA_HOME="$RUNNER_TEMP/lan-host-data" timeout 80 godot --headless --fixed-fps 60 --script res://tests/lan_peer_process_0240.gd -- host > "$RUNNER_TEMP/edo-lan-host.log" 2>&1 &
+          lan_host=$!
+          sleep 1
+          XDG_DATA_HOME="$RUNNER_TEMP/lan-guest-data" timeout 80 godot --headless --fixed-fps 60 --script res://tests/lan_peer_process_0240.gd -- guest > "$RUNNER_TEMP/edo-lan-guest.log" 2>&1 &
+          lan_guest=$!
+          lan_host_rc=0; lan_guest_rc=0
+          wait "$lan_host" || lan_host_rc=$?
+          wait "$lan_guest" || lan_guest_rc=$?
+          cat "$RUNNER_TEMP/edo-lan-host.log" "$RUNNER_TEMP/edo-lan-guest.log"
+          test "$lan_host_rc" -eq 0 && test "$lan_guest_rc" -eq 0
+          grep -E 'LAN_PROCESS host .*passed=true' "$RUNNER_TEMP/edo-lan-host.log"
+          grep -E 'LAN_PROCESS guest .*passed=true' "$RUNNER_TEMP/edo-lan-guest.log"
           godot --headless --fixed-fps 60 --script res://tests/weekly_drill.gd
           godot --headless --fixed-fps 60 --script res://tests/weekly_training_modes.gd
           godot --headless --fixed-fps 60 --script res://tests/practice_dribble_017.gd

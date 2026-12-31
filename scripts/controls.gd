@@ -374,6 +374,10 @@ func _process(dt: float) -> void:
 		queue_redraw()
 
 func _input(event: InputEvent) -> void:
+	if is_instance_valid(game) and "lan_mode" in game and game.lan_mode and event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_TAB:
+		append_touch_action("DEĞİŞTİR",0)
+		get_viewport().set_input_as_handled()
+		return
 	if is_instance_valid(match_analysis_overlay):
 		if event is InputEventScreenTouch and (not event.pressed or event.canceled):
 			down_touch_ids.erase(event.index)
@@ -590,6 +594,9 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 			axis = Vector2.ZERO
 		fingers.erase(id)
 		sprint = fingers.values().has("DEPAR")
+		return
+	if is_instance_valid(game) and "lan_mode" in game and game.lan_mode and lan_switch_rect().has_point(pos):
+		append_touch_action("DEĞİŞTİR",input_event_us)
 		return
 	if is_instance_valid(game) and game.has_method("analysis_report_available") and game.analysis_report_available() and match_analysis_button_rect().has_point(pos):
 		open_match_analysis()
@@ -1043,6 +1050,9 @@ func player_display_name()->String:
 	var full:=(str(identity.get("first",""))+" "+str(identity.get("last",""))).strip_edges()
 	return full.left(24) if full!="" else "Futbolcu"
 
+func lan_switch_rect()->Rect2:
+	return Rect2(profile_rect().position+Vector2(148,80)*top_scale,Vector2(199,33)*top_scale)
+
 func current_possession_label()->Array:
 	if not is_instance_valid(game) or not is_instance_valid(game.user): return ["BOŞ TOP",Color("#b7c6d3")]
 	if game.finished: return ["MAÇ SONU",Color("#b7c6d3")]
@@ -1331,6 +1341,10 @@ func draw_profile_card()->void:
 	draw_circle(dot,6*sc,Color(current[1],0.24),true,-1,true)
 	draw_circle(dot,4*sc,current[1],true,-1,true)
 	hud_text(current[0],badge.get_center()+Vector2(7*sc,0),hud_font_size(14,sc),Color.WHITE,true,badge.size.x-26*sc)
+	if is_instance_valid(game) and "lan_mode" in game and game.lan_mode:
+		var change:=lan_switch_rect()
+		broadcast_panel(change,true)
+		hud_text("OYUNCU DEĞİŞTİR",change.get_center(),hud_font_size(14,sc),Color.WHITE,true,change.size.x-10*sc)
 
 func draw_runtime_status()->void:
 	var sc:=top_scale
@@ -1452,7 +1466,7 @@ func close_match_analysis()->bool:
 func draw_finish_button()->void:
 	var r:=finish_button()
 	broadcast_panel(r,true)
-	var caption:="YENİDEN OYNA"
+	var caption:="ANA MENÜYE DÖN" if "lan_mode" in game and game.lan_mode else "YENİDEN OYNA"
 	if game.career_match: caption="KARİYERİME DÖN" if game.result_saved else "KAYDI TEKRAR DENE"
 	hud_text(caption,r.get_center(),hud_font_size(18,top_scale),MINT,true,r.size.x-12*top_scale)
 

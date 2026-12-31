@@ -213,6 +213,14 @@ func _ready()->void:
 	jump.custom_minimum_size=Vector2(94,40)
 	tune_button(jump)
 	head.add_child(jump)
+	var lan:=Button.new()
+	lan.name="MenuLanMatch"
+	lan.text="Wi-Fi 1v1"
+	lan.custom_minimum_size=Vector2(92,40)
+	tune_button(lan)
+	lan.tooltip_text="Aynı ağda iki kişi, 11'e 11 takım maçı."
+	lan.pressed.connect(func(): SceneLoading.open(get_tree(),"res://lan_lobby.tscn"))
+	head.add_child(lan)
 	var choose_wrap:=MarginContainer.new()
 	list.add_child(choose_wrap)
 	var intro:=VBoxContainer.new()
