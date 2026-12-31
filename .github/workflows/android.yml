@@ -103,6 +103,7 @@ jobs:
           godot --headless --fixed-fps 60 --script res://tests/career_selection_0153.gd
           godot --headless --fixed-fps 60 --script res://tests/career_season_journey_017.gd
           godot --headless --fixed-fps 60 --script res://tests/career_management_0180.gd
+          godot --headless --fixed-fps 60 --script res://tests/restore_backup_0190.gd
           godot --headless --fixed-fps 60 --script res://tests/animation_locomotion.gd
           godot --headless --fixed-fps 60 --script res://tests/contact_animation.gd
           godot --headless --fixed-fps 60 --script res://tests/timed_kick.gd

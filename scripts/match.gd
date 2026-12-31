@@ -1051,7 +1051,12 @@ func schedule_kick(p:CharacterBody3D,target:Vector3,strength:float,loft:float,cu
 	if not kick_windup_valid(p,kind,loose): return false
 	var style:String=queued_style if p==user else ai_style
 	var action:String=queued_action if p==user else ""
-	var speed_ratio:=strength/maxf(0.001,ground_speed_to(target,p.skill("pass"),action=="ARA PAS",action=="SERT PAS")) if ground_pass else 1.0
+	# A non-predictive delayed delivery preserves its explicit pace ratio
+	# against the SAME actor contact profile used during release. Predictive
+	# deliveries solve their complete speed afresh at contact instead.
+	var speed_ratio:=1.0
+	if ground_pass and not aimed_ground and is_instance_valid(receiver):
+		speed_ratio=strength/maxf(0.001,pass_speed_for_actor(p,target,action=="ARA PAS",action=="SERT PAS"))
 	var ticks:int=6 if kind=="shot" else (5 if cross or not ground_pass else 4)
 	if not p.begin_kick_windup(clampf(strength/Tuning.KICK_MAX_SPEED,0,1),kind,style,cross,ticks): return false
 	pending_kick={"actor":p,"target":target,"strength":strength,"loft":loft,"curl":curl,"kind":kind,"receiver":receiver,"receiver_start":receiver.position if is_instance_valid(receiver) else Vector3.ZERO,"cross":cross,"ground":ground_pass,"speed_ratio":speed_ratio,"ticks":ticks,"style":style,"action":action,"loose":loose,"event":event,"count_ai":count_ai,"called":called,"aimed_ground":aimed_ground,"pass_intent":active_pass_intent.duplicate(true),"route_through":queued_action=="ARA PAS" if p==user else (called and through_request)}
@@ -1084,7 +1089,7 @@ func advance_kick_windup()->void:
 		target+=flat(receiver.position-Vector3(plan.receiver_start)).limit_length(0.80)
 		target.x=clampf(target.x,-33.0,33.0)
 		target.z=clampf(target.z,-50.0,50.0)
-		strength=clampf(ground_speed_to(target,p.skill("pass"),plan.action=="ARA PAS",plan.action=="SERT PAS")*float(plan.speed_ratio),GroundPass.MIN_SPEED,GroundPass.MAX_SPEED)
+		strength=clampf(pass_speed_for_actor(p,target,plan.action=="ARA PAS",plan.action=="SERT PAS")*float(plan.speed_ratio),GroundPass.MIN_SPEED,GroundPass.MAX_SPEED)
 	active_pass_intent=plan.get("pass_intent",{})
 	if bool(active_pass_intent.get("manual",false)):
 		var heading:Vector3=active_pass_intent.heading
@@ -1423,6 +1428,10 @@ func ground_pass_aim(p:CharacterBody3D, receiver:CharacterBody3D, space:Vector3=
 		aim.z=clampf(aim.z,-51,51)
 	return aim
 
+# Low-level reference API: quality is the already-resolved launch ratio,
+# NOT a raw controlled career attribute. Keep the locked rolling profile
+# and explicit-strength/AI callers compatible. For a real live athlete's
+# predicted execution, use pass_speed_for_actor or pass_intercept_plan.
 func ground_pass_speed(distance:float,quality:float=1.0)->float:
 	return GroundPass.speed_for(distance,quality)
 
