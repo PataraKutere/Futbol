@@ -270,7 +270,7 @@ jobs:
           test "$(find build/visual-0.18.0 -name '*.png' | wc -l)" -eq 9
           timeout 120 xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1280x720 --script res://tests/stadium_venue_018.gd -- --render-proof 2>&1 | tee /tmp/edo-stadium-018.log
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error' /tmp/edo-stadium-018.log
-          grep -F 'STADIUM_VENUE_018 102/102' /tmp/edo-stadium-018.log
+          grep -F 'STADIUM_VENUE_018 108/108' /tmp/edo-stadium-018.log
           timeout 180 xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1920x1080 --script res://tests/visual_capture_027_hud.gd 2>&1 | tee /tmp/futbol-vulkan-hud.log
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error|VULKAN_HUD (missing|actual fixture pass rejected|screenshot save failed)' /tmp/futbol-vulkan-hud.log
           cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_027_hud/"*.png build/visual-0.18.0/

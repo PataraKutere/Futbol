@@ -18,7 +18,7 @@ func check(ok:bool,label:String)->void:
 
 func _initialize()->void: run.call_deferred()
 
-func match_fixture(session:Dictionary)->Node3D:
+func match_fixture(session:Dictionary,themed:bool=true)->Node3D:
 	Career.current=Career.fresh()
 	Career.current.club=str(session.get("club","zirve"))
 	Career.current.stage="professional"
@@ -26,8 +26,16 @@ func match_fixture(session:Dictionary)->Node3D:
 	Career.session=session.duplicate(true)
 	Profile.current=Profile.defaults()
 	var m=load("res://main.tscn").instantiate()
+	m.stadium_venue_profiles_enabled=themed
 	root.add_child(m)
+	# A render investigation must not advance a real match. Merely disabling
+	# the parent _physics_process leaves children and rigid-body physics live.
 	m.set_physics_process(false)
+	m.ball.freeze=true
+	m.ball.linear_velocity=Vector3.ZERO
+	m.ball.angular_velocity=Vector3.ZERO
+	m.process_mode=Node.PROCESS_MODE_DISABLED
+	await physics_frame
 	await process_frame
 	m.apply_atmosphere("day")
 	# Same fixed view of the real end stand for each visual check.
@@ -73,7 +81,15 @@ func render(m:Node3D,label:String)->int:
 	print("STADIUM_VENUE_VULKAN ",label," ",image.get_size()," draw_calls=",calls," renderer=",RenderingServer.get_current_rendering_driver_name())
 	return calls
 
+func fixture_signature(m:Node3D)->Dictionary:
+	var athletes:Array=[]
+	for athlete in m.players:
+		athletes.append([athlete.team,athlete.jersey_number,athlete.position,athlete.shirt,athlete.kit_secondary,athlete.kit_pattern,athlete.club_badge,athlete.identity.duplicate(true)])
+	return {"career":Career.current.duplicate(true),"session":Career.session.duplicate(true),"rng":m.match_rng.state,"athletes":athletes,"score":m.score.duplicate(),"ball":m.ball.position,"camera":m.camera.transform,"tactics":m.tactic_profiles.duplicate()}
+
 func run()->void:
+	# The paired venues differ only in visual theme, not random match setup.
+	OS.set_environment("FUTBOL_MATCH_SEED","18018")
 	capture="--render-proof" in OS.get_cmdline_user_args()
 	if capture:
 		check(RenderingServer.get_rendering_device()!=null and RenderingServer.get_current_rendering_driver_name()=="vulkan","real Vulkan device")
@@ -98,10 +114,6 @@ func run()->void:
 	var stadium=await match_fixture({})
 	material_snapshot(stadium)
 	neutral_triangles=stand_geometry(stadium,"neutral")
-	if capture:
-		for mode in ["day","sunset","night"]:
-			stadium.apply_atmosphere(mode)
-			neutral_draw_calls[mode]=await render(stadium,"neutral_"+mode)
 	await release_match(stadium)
 	# Resolve real scheduled home/away fixtures, not invented boolean tags.
 	var state:=League.fresh("zirve",1)
@@ -115,7 +127,19 @@ func run()->void:
 	check(not home.is_empty() and not away.is_empty(),"actual schedule provides home and away")
 	var home_session:Dictionary={"kind":"starter","club":"zirve","serial":1}
 	home_session.merge(home,true)
+	# Use the exact same career fixture and therefore the exact same kits,
+	# HUD, players and match view for both variants. A noncareer friendly
+	# has different kit/crest HUD elements and is not a fair render baseline.
+	stadium=await match_fixture(home_session,false)
+	check(stadium.career_match and Career.session==home_session and not stadium.stadium_atmosphere.venue_profile.active,"neutral home fixture retains real opponent/career UI, disables only venue themes")
+	var neutral_home_signature:=fixture_signature(stadium)
+	if capture:
+		for mode in ["day","sunset","night"]:
+			stadium.apply_atmosphere(mode)
+			neutral_draw_calls[mode]=await render(stadium,"neutral_home_"+mode)
+	await release_match(stadium)
 	stadium=await match_fixture(home_session)
+	check(fixture_signature(stadium)==neutral_home_signature,"paired home gameplay, RNG, uniforms, career and camera identical")
 	var p:Dictionary=stadium.stadium_atmosphere.venue_profile
 	check(p.host=="zirve" and p.visitor==home.opponent and p.primary==Color("#bf3036"),"actual home match supports home club")
 	check(stadium.stadium_atmosphere.detail.visiting_spectators>0 and stadium.stadium_atmosphere.detail.home_spectators>stadium.stadium_atmosphere.detail.visiting_spectators*4,"dedicated away sector is a minority")
@@ -136,10 +160,19 @@ func run()->void:
 		await render(stadium,"home_"+mode)
 	check(stadium.stadium_atmosphere.detail.get_child(0).material_override.albedo_color.get_luminance()<day_crowd.get_luminance(),"night tints crowd, not club identity")
 	check(Career.session==before and Career.current==before_stats and stadium.match_rng.state==rng_state and stadium.ball.position==ball and stadium.score==score,"venue and weather leave career, RNG and game physics unchanged")
+	print("STADIUM_VENUE_SNAPSHOT career_session=",Career.session==before," career_state=",Career.current==before_stats," rng=",stadium.match_rng.state==rng_state," ball=",stadium.ball.position==ball," score=",stadium.score==score)
 	await release_match(stadium)
 	var away_session:Dictionary={"kind":"starter","club":"zirve","serial":2}
 	away_session.merge(away,true)
+	stadium=await match_fixture(away_session,false)
+	check(stadium.career_match and Career.session==away_session and not stadium.stadium_atmosphere.venue_profile.active,"neutral away fixture retains real opponent/career UI, disables only venue themes")
+	var neutral_away_signature:=fixture_signature(stadium)
+	if capture:
+		neutral_draw_calls.clear()
+		neutral_draw_calls["day"]=await render(stadium,"neutral_away_day")
+	await release_match(stadium)
 	stadium=await match_fixture(away_session)
+	check(fixture_signature(stadium)==neutral_away_signature,"paired away gameplay, RNG, uniforms, career and camera identical")
 	p=stadium.stadium_atmosphere.venue_profile
 	check(p.host==away.opponent and p.visitor=="zirve" and p.primary==Venue.club_colors(away.opponent)[0],"real away fixture wears opponent venue colors")
 	check(stadium.stadium_atmosphere.seat_tint(0,0,1,true)!=home_seat,"host-following seat colors actually differ")

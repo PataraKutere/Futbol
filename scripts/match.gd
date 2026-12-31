@@ -25,6 +25,9 @@ const ControlPreferences=preload("res://scripts/control_preferences.gd")
 const StadiumAtmosphere=preload("res://scripts/stadium_atmosphere.gd")
 var atmosphere_mode:String="day"
 var stadium_atmosphere:Node3D
+# Scene variants may use the original neutral bowl. The career match scene
+# always leaves this enabled; no career data or gameplay setting is changed.
+@export var stadium_venue_profiles_enabled:=true
 var match_duration_seconds:int=MatchDuration.DEFAULT_SECONDS
 var experimental_first_touch:=false
 const Landing=preload("res://scripts/landing_indicator.gd")
@@ -615,7 +618,7 @@ func _ready() -> void:
 		attack_tempo[team]=match_rng.randf_range(0.95,1.05)
 	stadium_atmosphere=StadiumAtmosphere.new()
 	stadium_atmosphere.name="StadiumAtmosphere"
-	stadium_atmosphere.configure_venue(Career.session)
+	stadium_atmosphere.configure_venue(Career.session if stadium_venue_profiles_enabled else {})
 	add_child(stadium_atmosphere)
 	apply_atmosphere(ControlPreferences.get_atmosphere())
 	pitch()
