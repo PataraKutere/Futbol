@@ -108,62 +108,71 @@ jobs:
           python3 -c 'import hashlib,json; d=json.load(open("assets/athlete-source.json")); assert hashlib.sha256(open("assets/athlete.glb","rb").read()).hexdigest()==d["glb_sha256"]'
           godot --headless --editor --import --quit 2>&1 | tee /tmp/import.log
           ! grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/import.log
-          godot --headless --script res://tests/smoke.gd
-          godot --headless --fixed-fps 60 --script res://tests/live_match.gd
-          godot --headless --script res://tests/career_quality.gd
-          godot --headless --script res://tests/visual_quality.gd
-          godot --headless --fixed-fps 60 --script res://tests/athlete_visual.gd
-          godot --headless --fixed-fps 60 --script res://tests/athlete_templates.gd
-          godot --headless --fixed-fps 60 --script res://tests/athlete_surface_quality.gd
-          godot --headless --fixed-fps 60 --script res://tests/athlete_3d_quality.gd
-          godot --headless --script res://tests/creator_templates_0151.gd
-          godot --headless --fixed-fps 60 --script res://tests/creator_onboarding_0210.gd
-          godot --headless --script res://tests/animation_bridge.gd
+          suite_failures=0
+          run_suite() {
+            local rc=0
+            "$@" || rc=$?
+            if [ "$rc" -ne 0 ]; then
+              printf '::error::Test failed (%s): %s\n' "$rc" "$*"
+              suite_failures=$((suite_failures+1))
+            fi
+          }
+          run_suite godot --headless --script res://tests/smoke.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/live_match.gd
+          run_suite godot --headless --script res://tests/career_quality.gd
+          run_suite godot --headless --script res://tests/visual_quality.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/athlete_visual.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/athlete_templates.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/athlete_surface_quality.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/athlete_3d_quality.gd
+          run_suite godot --headless --script res://tests/creator_templates_0151.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/creator_onboarding_0210.gd
+          run_suite godot --headless --script res://tests/animation_bridge.gd
           python3 -c 'import hashlib,json; d=json.load(open("assets/cmu_motion_source.json")); assert hashlib.sha256(open("scripts/cmu_motion_data.gd","rb").read()).hexdigest()==d["generated_sha256"]'
-          godot --headless --fixed-fps 60 --script res://tests/cmu_motion_0143.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/cmu_motion_0143.gd
           python3 -c 'import hashlib,json; d=json.load(open("assets/cmu_motion_extra_source.json")); assert hashlib.sha256(open("scripts/cmu_motion_extra_data.gd","rb").read()).hexdigest()==d["generated_sha256"]'
-          godot --headless --fixed-fps 60 --script res://tests/cmu_motion_0149.gd
-          godot --headless --fixed-fps 60 --script res://tests/special_animation_0144.gd
-          godot --headless --fixed-fps 60 --script res://tests/field_motion_next.gd
-          godot --headless --fixed-fps 60 --script res://tests/motion_polish_0180.gd
-          godot --headless --fixed-fps 120 --script res://tests/motion_polish_0180.gd
-          godot --headless --fixed-fps 60 --script res://tests/motion_continuity_0213.gd
-          godot --headless --fixed-fps 60 --script res://tests/keeper_ground_0145.gd
-          godot --headless --fixed-fps 60 --script res://tests/keeper_rebound_0190.gd
-          godot --headless --fixed-fps 60 --script res://tests/arc_press_keeper_0200.gd
-          godot --headless --fixed-fps 60 --script res://tests/tackle_contact_0190.gd
-          godot --headless --fixed-fps 60 --script res://tests/ai_aerial_0145.gd
-          godot --headless --fixed-fps 60 --script res://tests/ai_cross_request_0151.gd
-          godot --headless --fixed-fps 60 --script res://tests/chase_control_0145.gd
-          godot --headless --fixed-fps 60 --script res://tests/shot_cancel_hud_0151.gd
-          godot --headless --fixed-fps 60 --script res://tests/shot_assist_0200.gd
-          godot --headless --fixed-fps 120 --script res://tests/shot_assist_0200.gd
-          godot --headless --fixed-fps 60 --script res://tests/cross_assist_0200.gd
-          godot --headless --fixed-fps 120 --script res://tests/cross_assist_0200.gd
-          godot --headless --fixed-fps 60 --script res://tests/pass_assist_020.gd
-          godot --headless --fixed-fps 120 --script res://tests/pass_assist_020.gd
-          godot --headless --fixed-fps 60 --script res://tests/control_layout_0153.gd
-          godot --headless --fixed-fps 60 --script res://tests/ai_restart_0145.gd
-          godot --headless --fixed-fps 60 --script res://tests/entry_cards_0146.gd
-          godot --headless --fixed-fps 60 --script res://tests/entry_settings_modal.gd
-          godot --headless --fixed-fps 60 --script res://tests/career_dashboard_0146.gd
-          godot --headless --fixed-fps 60 --script res://tests/career_dashboard_0200.gd
-          godot --headless --fixed-fps 60 --script res://tests/career_depth_0149.gd
-          godot --headless --fixed-fps 60 --script res://tests/career_selection_0153.gd
-          godot --headless --fixed-fps 60 --script res://tests/career_season_journey_017.gd
-          godot --headless --fixed-fps 60 --script res://tests/career_management_0180.gd
-          godot --headless --fixed-fps 60 --script res://tests/restore_backup_0190.gd
-          godot --headless --fixed-fps 60 --script res://tests/animation_locomotion.gd
-          godot --headless --fixed-fps 60 --script res://tests/foot_roll_next.gd
-          godot --headless --fixed-fps 60 --script res://tests/visual_attention_next.gd
-          godot --headless --fixed-fps 60 --script res://tests/contact_animation.gd
-          godot --headless --fixed-fps 60 --script res://tests/timed_kick.gd
-          godot --headless --script res://tests/career_story.gd
-          godot --headless --fixed-fps 60 --script res://tests/career_interview_0220.gd
-          godot --headless --fixed-fps 60 --script res://tests/career_briefings_next.gd
-          godot --headless --fixed-fps 60 --script res://tests/lan_lobby_0240.gd
-          godot --headless --fixed-fps 60 --script res://tests/lan_discovery_0250.gd
-          godot --headless --fixed-fps 60 --script res://tests/lan_match_0240.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/cmu_motion_0149.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/special_animation_0144.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/field_motion_next.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/motion_polish_0180.gd
+          run_suite godot --headless --fixed-fps 120 --script res://tests/motion_polish_0180.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/motion_continuity_0213.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/keeper_ground_0145.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/keeper_rebound_0190.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/arc_press_keeper_0200.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/tackle_contact_0190.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/ai_aerial_0145.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/ai_cross_request_0151.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/chase_control_0145.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/shot_cancel_hud_0151.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/shot_assist_0200.gd
+          run_suite godot --headless --fixed-fps 120 --script res://tests/shot_assist_0200.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/cross_assist_0200.gd
+          run_suite godot --headless --fixed-fps 120 --script res://tests/cross_assist_0200.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/pass_assist_020.gd
+          run_suite godot --headless --fixed-fps 120 --script res://tests/pass_assist_020.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/control_layout_0153.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/ai_restart_0145.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/entry_cards_0146.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/entry_settings_modal.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/career_dashboard_0146.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/career_dashboard_0200.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/career_depth_0149.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/career_selection_0153.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/career_season_journey_017.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/career_management_0180.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/restore_backup_0190.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/animation_locomotion.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/foot_roll_next.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/visual_attention_next.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/contact_animation.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/timed_kick.gd
+          run_suite godot --headless --script res://tests/career_story.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/career_interview_0220.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/career_briefings_next.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/lan_lobby_0240.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/lan_discovery_0250.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/lan_match_0240.gd
           mkdir -p "$RUNNER_TEMP/lan-host-data" "$RUNNER_TEMP/lan-guest-data"
           XDG_DATA_HOME="$RUNNER_TEMP/lan-host-data" timeout 80 godot --headless --fixed-fps 60 --script res://tests/lan_peer_process_0240.gd -- host > "$RUNNER_TEMP/edo-lan-host.log" 2>&1 &
           lan_host=$!
@@ -190,110 +199,110 @@ jobs:
           test "$rematch_host_rc" -eq 0 && test "$rematch_guest_rc" -eq 0
           grep -F 'LAN_REMATCH 9/9' "$RUNNER_TEMP/edo-rematch-host.log"
           grep -F 'LAN_REMATCH 9/9' "$RUNNER_TEMP/edo-rematch-guest.log"
-          godot --headless --fixed-fps 60 --script res://tests/weekly_drill.gd
-          godot --headless --fixed-fps 60 --script res://tests/weekly_training_modes.gd
-          godot --headless --fixed-fps 60 --script res://tests/practice_dribble_017.gd
-          godot --headless --fixed-fps 60 --script res://tests/device_match_probe.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/weekly_drill.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/weekly_training_modes.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/practice_dribble_017.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/device_match_probe.gd
           timeout 120 godot --headless --script res://tests/device_adaptive_0200.gd
           timeout 120 godot --headless --fixed-fps 60 --script res://tests/mobile_frame_work_020.gd -- --cadence=60 2>&1 | tee /tmp/mobile-frame-work-60.log
           timeout 120 godot --headless --fixed-fps 120 --script res://tests/mobile_frame_work_020.gd -- --cadence=120 2>&1 | tee /tmp/mobile-frame-work-120.log
           grep -F 'MOBILE_FRAME_WORK_020 19/19' /tmp/mobile-frame-work-60.log
           grep -F 'MOBILE_FRAME_WORK_020 19/19' /tmp/mobile-frame-work-120.log
           diff -u <(grep '^MOBILE_FRAME_SIGNATURE ' /tmp/mobile-frame-work-60.log) <(grep '^MOBILE_FRAME_SIGNATURE ' /tmp/mobile-frame-work-120.log)
-          godot --headless --fixed-fps 60 --script res://tests/central_shot_contact.gd
-          godot --headless --fixed-fps 60 --script res://tests/stadium_atmosphere.gd
-          godot --headless --fixed-fps 60 --script res://tests/stadium_detail.gd
-          godot --headless --fixed-fps 60 --script res://tests/stadium_venue_018.gd
-          godot --headless --fixed-fps 60 --script res://tests/broadcast_hud.gd
-          godot --headless --fixed-fps 60 --script res://tests/boundary_priority.gd
-          godot --headless --fixed-fps 60 --script res://tests/hud_next.gd
-          godot --headless --fixed-fps 60 --script res://tests/gameplay_regression.gd
-          godot --headless --fixed-fps 60 --script res://tests/goal_reaction.gd
-          godot --headless --fixed-fps 60 --script res://tests/presentation_polish.gd
-          godot --headless --fixed-fps 60 --script res://tests/hud_release_polish.gd
-          godot --headless --fixed-fps 60 --script res://tests/career_phase9.gd
-          godot --headless --fixed-fps 60 --script res://tests/hud_performance.gd
-          godot --headless --fixed-fps 60 --script res://tests/hud_batching.gd
-          godot --headless --fixed-fps 60 --script res://tests/render_work_0190.gd
-          godot --headless --fixed-fps 60 --script res://tests/pass_touch_hold.gd
-          godot --headless --fixed-fps 60 --script res://tests/hud_set_piece.gd
-          godot --headless --fixed-fps 60 --script res://tests/footstep_audio.gd
-          godot --headless --fixed-fps 60 --script res://tests/jersey_quality.gd
-          godot --headless --fixed-fps 60 --script res://tests/set_piece_physics.gd
-          godot --headless --fixed-fps 60 --script res://tests/ai_progression.gd
-          godot --headless --fixed-fps 60 --script res://tests/team_ai_0140.gd
-          godot --headless --fixed-fps 60 --script res://tests/goal_side_defense_0149.gd
-          godot --headless --fixed-fps 60 --script res://tests/dribble_skill_0153.gd
-          godot --headless --fixed-fps 60 --script res://tests/player_contact_feel_018.gd
-          godot --headless --fixed-fps 60 --script res://tests/player_skill_effects_019.gd
-          godot --headless --fixed-fps 60 --script res://tests/ai_challenge_0150.gd
-          godot --headless --fixed-fps 60 --script res://tests/actual_rear_impact_0152.gd
-          godot --headless --fixed-fps 60 --script res://tests/match_discipline.gd
-          godot --headless --fixed-fps 60 --script res://tests/team_identity_0142.gd
-          godot --headless --fixed-fps 60 --script res://tests/rival_context_0153.gd
-          godot --headless --fixed-fps 60 --script res://tests/rival_support_0180.gd
-          godot --headless --fixed-fps 60 --script res://tests/tactical_evolution_0190.gd
-          godot --headless --fixed-fps 60 --script res://tests/progression_lane_0142.gd
-          godot --headless --fixed-fps 60 --script res://tests/open_advancing_carry_0150.gd
-          godot --headless --fixed-fps 60 --script res://tests/career_role_0142.gd
-          godot --headless --fixed-fps 60 --script res://tests/player_match_analysis_0153.gd
-          godot --headless --fixed-fps 60 --script res://tests/match_replay_0142.gd
-          godot --headless --fixed-fps 60 --script res://tests/camera_presentation_0170.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/central_shot_contact.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/stadium_atmosphere.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/stadium_detail.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/stadium_venue_018.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/broadcast_hud.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/boundary_priority.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/hud_next.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/gameplay_regression.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/goal_reaction.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/presentation_polish.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/hud_release_polish.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/career_phase9.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/hud_performance.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/hud_batching.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/render_work_0190.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/pass_touch_hold.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/hud_set_piece.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/footstep_audio.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/jersey_quality.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/set_piece_physics.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/ai_progression.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/team_ai_0140.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/goal_side_defense_0149.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/dribble_skill_0153.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/player_contact_feel_018.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/player_skill_effects_019.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/ai_challenge_0150.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/actual_rear_impact_0152.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/match_discipline.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/team_identity_0142.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/rival_context_0153.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/rival_support_0180.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/tactical_evolution_0190.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/progression_lane_0142.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/open_advancing_carry_0150.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/career_role_0142.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/player_match_analysis_0153.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/match_replay_0142.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/camera_presentation_0170.gd
           for club in yildirim marti ova; do
             FUTBOL_MATCH_SEED=202 FUTBOL_STYLE_OPPONENT=$club timeout 120 godot --headless --fixed-fps 60 --script res://tests/career_identity_probe_0142.gd
           done
-          godot --headless --script res://tests/tuning_lock.gd
-          godot --headless --fixed-fps 60 --script res://tests/audio_priority.gd
-          godot --headless --fixed-fps 60 --script res://tests/contact_feedback.gd
-          godot --headless --fixed-fps 60 --script res://tests/hud_ergonomics.gd
-          godot --headless --fixed-fps 60 --script res://tests/render_quality.gd
-          godot --headless --fixed-fps 60 --script res://tests/net_presentation_next.gd
-          godot --headless --fixed-fps 60 --script res://tests/graphics_preference.gd
-          godot --headless --fixed-fps 60 --script res://tests/render_fps_preference.gd
-          godot --headless --script res://tests/assist_preferences.gd
-          godot --headless --fixed-fps 60 --script res://tests/set_piece_runs.gd
-          godot --headless --fixed-fps 60 --script res://tests/match_diagnostics.gd
-          godot --headless --fixed-fps 60 --script res://tests/rule_realism_018.gd
-          godot --headless --fixed-fps 60 --script res://tests/corner_adaptation_018.gd
-          godot --headless --fixed-fps 60 --script res://tests/corner_direct_return_019.gd
-          godot --headless --fixed-fps 60 --script res://tests/event_opportunities_019.gd
-          godot --headless --fixed-fps 60 --script res://tests/event_priority_probe_next.gd
-          godot --headless --fixed-fps 60 --script res://tests/byline_carry_020.gd
-          godot --headless --fixed-fps 60 --script res://tests/pass_balance.gd
-          godot --headless --fixed-fps 60 --script res://tests/live_ground_pass.gd
-          godot --headless --fixed-fps 120 --script res://tests/live_ground_pass.gd
-          godot --headless --fixed-fps 60 --script res://tests/passfeel.gd
-          godot --headless --fixed-fps 60 --script res://tests/driven_pass.gd
-          godot --headless --fixed-fps 60 --script res://tests/gameplay_01240.gd
-          godot --headless --fixed-fps 60 --script res://tests/pass_interception_01241.gd
-          godot --headless --fixed-fps 60 --script res://tests/ground_intercept_fair_0149.gd
-          godot --headless --fixed-fps 60 --script res://tests/delivery_engine_0300.gd
-          godot --headless --fixed-fps 60 --script res://tests/pass_direction_0141.gd
-          godot --headless --fixed-fps 60 --script res://tests/receive_space_01242.gd
-          godot --headless --fixed-fps 60 --script res://tests/motion_inertia_0130.gd
-          godot --headless --fixed-fps 60 --script res://tests/directional_movement_0200.gd
-          godot --headless --fixed-fps 120 --script res://tests/directional_movement_0200.gd
-          godot --headless --fixed-fps 60 --script res://tests/ball_visual_size.gd
-          godot --headless --fixed-fps 60 --script res://tests/clearance_performance.gd
-          godot --headless --fixed-fps 60 --script res://tests/first_touch.gd
-          godot --headless --fixed-fps 60 --script res://tests/first_touch_020.gd
-          godot --headless --fixed-fps 120 --script res://tests/first_touch_020.gd
-          godot --headless --fixed-fps 60 --script res://tests/receive_variation_0150.gd
-          godot --headless --fixed-fps 60 --script res://tests/first_touch_lab.gd
-          godot --headless --fixed-fps 60 --script res://tests/keeper_balance.gd
-          godot --headless --fixed-fps 60 --script res://tests/width_discipline_balance.gd
-          godot --headless --fixed-fps 60 --script res://tests/boundary_balance.gd
-          godot --headless --fixed-fps 60 --script res://tests/boundary_trace.gd
-          godot --headless --fixed-fps 60 --script res://tests/match_duration.gd
-          godot --headless --fixed-fps 60 --script res://tests/period_attack_0151.gd
-          godot --headless --fixed-fps 60 --script res://tests/mobile_readiness.gd
-          godot --headless --fixed-fps 60 --script res://tests/career_microcards.gd
-          godot --headless --fixed-fps 60 --script res://tests/club_identity_0147.gd
-          godot --headless --fixed-fps 60 --script res://tests/private_crests_0148.gd
-          godot --headless --fixed-fps 60 --script res://tests/resource_cleanup_0180.gd
-          godot --headless --fixed-fps 60 --script res://tests/hud_profiles.gd
-          godot --headless --fixed-fps 60 --script res://tests/kit_wear.gd
-          godot --headless --fixed-fps 60 --script res://tests/match_presentation.gd
+          run_suite godot --headless --script res://tests/tuning_lock.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/audio_priority.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/contact_feedback.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/hud_ergonomics.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/render_quality.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/net_presentation_next.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/graphics_preference.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/render_fps_preference.gd
+          run_suite godot --headless --script res://tests/assist_preferences.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/set_piece_runs.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/match_diagnostics.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/rule_realism_018.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/corner_adaptation_018.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/corner_direct_return_019.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/event_opportunities_019.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/event_priority_probe_next.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/byline_carry_020.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/pass_balance.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/live_ground_pass.gd
+          run_suite godot --headless --fixed-fps 120 --script res://tests/live_ground_pass.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/passfeel.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/driven_pass.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/gameplay_01240.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/pass_interception_01241.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/ground_intercept_fair_0149.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/delivery_engine_0300.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/pass_direction_0141.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/receive_space_01242.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/motion_inertia_0130.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/directional_movement_0200.gd
+          run_suite godot --headless --fixed-fps 120 --script res://tests/directional_movement_0200.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/ball_visual_size.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/clearance_performance.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/first_touch.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/first_touch_020.gd
+          run_suite godot --headless --fixed-fps 120 --script res://tests/first_touch_020.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/receive_variation_0150.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/first_touch_lab.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/keeper_balance.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/width_discipline_balance.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/boundary_balance.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/boundary_trace.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/match_duration.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/period_attack_0151.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/mobile_readiness.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/career_microcards.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/club_identity_0147.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/private_crests_0148.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/resource_cleanup_0180.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/hud_profiles.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/kit_wear.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/match_presentation.gd
           (cd tools && python3 -m unittest -v test_compare_match_quality.py test_compare_boundary_quality.py)
           timeout 120 godot --headless --fixed-fps 60 --script res://tests/match_flow.gd
           for seed in 101 202 303 505 808 8443555966804531989 -2090308372330762129 1915830196031748777 5955357395767669803; do
@@ -303,6 +312,8 @@ jobs:
           FUTBOL_MATCH_SEED=1415 timeout 180 godot --headless --fixed-fps 60 --script res://tests/full_match_report.gd -- --experimental-first-touch
           FUTBOL_MATCH_SEED=1415 timeout 180 godot --headless --fixed-fps 60 --script res://tests/full_match_report.gd -- --match-minutes=6 --direction-test
           FUTBOL_MATCH_SEED=1425 timeout 180 godot --headless --fixed-fps 60 --script res://tests/full_match_report.gd -- --match-minutes=6 --direction-test
+          echo "Independent test failures: $suite_failures"
+          test "$suite_failures" -eq 0
       - name: Prepare private embedded team artwork
         run: |
           set -euo pipefail

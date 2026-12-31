@@ -185,7 +185,7 @@ static func lane_score(target:Vector3,p:CharacterBody3D,carrier:CharacterBody3D,
 	var path:=target-origin
 	var length_squared:=maxf(0.01,path.length_squared())
 	for q in players:
-		if q==p or q==carrier: continue
+		if q==p or q==carrier or q.discipline_dismissed: continue
 		var projected:=flat(q.position+q.velocity*0.24)
 		if q.team==p.team:
 			if not q.is_keeper: spacing=minf(spacing,projected.distance_to(target))
