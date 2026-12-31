@@ -213,6 +213,14 @@ func run()->void:
 	m.carrier=m.players[12]
 	m.advance_kick_windup()
 	check(m.pending_kick.is_empty() and m.match_shots[0]==before,"interception cancels assisted windup without phantom shot")
+	setup(3)
+	await physics_frame
+	for heading in [Vector3.RIGHT,Vector3.LEFT,Vector3.BACK,Vector3.ZERO]:
+		var guided:Dictionary=m.shot_assist_plan(heading,3)
+		check(guided.reason=="goal_guidance" and absf(guided.goal_x)<=2.65 and guided.direction.z<0,"automatic goal guidance "+str(heading))
+	m.queue_user_kick("ŞUT",Vector3.RIGHT,0.65)
+	live=await release_shot()
+	check(live.z< -0.9,"automatic full-stick shot physically travels toward goal")
 	Pref.set_assist("shot",previous)
 	m.queue_free()
 	await process_frame

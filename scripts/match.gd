@@ -1743,12 +1743,13 @@ func try_queued_kick(dt:float) -> void:
 		var manual_aim:=flat(queued_direction if queued_direction.length()>0.12 else user.facing).normalized()
 		var assist_plan:=shot_assist_plan(queued_direction,queued_shot_assist) if queued_shot_assist>0 else {}
 		var dir:Vector3=assist_plan.direction if not assist_plan.is_empty() else shot_direction(queued_direction)
-		var contact_dir:=manual_aim if queued_shot_assist>0 else dir
+		var auto_goal:bool=assist_plan.get("reason","")=="goal_guidance"
+		var contact_dir:=dir if auto_goal or queued_shot_assist==0 else manual_aim
 		var shot_skill:float=user.skill("shot")
 		var rival_offset:=nearest_contact_rival(user) if shot_skill<1.0 else Vector3.INF
 		var pressure_gap:=rival_offset.length() if rival_offset.is_finite() else INF
 		var shot_weight:=SkillEffects.hurried_weight(shot_skill,contact_dir,user.facing,pressure_gap,user.stamina,0.65)
-		if queued_direction.length()>0.12:
+		if queued_direction.length()>0.12 or auto_goal:
 			var reference_error:=sin(clock*11.0)*clampf(1.20-shot_skill,0,0.5)*0.025
 			dir=dir.rotated(Vector3.UP,SkillEffects.shot_aim_error(shot_skill,contact_dir,user.facing,user.turn_lean,rival_offset,user.stamina,reference_error))
 		var aim_deviation:=rad_to_deg(acos(clampf(manual_aim.dot(dir),-1,1))) if manual_aim.length()>0.5 else 0.0
@@ -1756,7 +1757,7 @@ func try_queued_kick(dt:float) -> void:
 		var speed:=maxf(Tuning.SHOT_MIN,Tuning.shot_speed(queued_power,shot_skill)*shot_weight)
 		var lift:=Tuning.SHOT_LOW_LOFT
 		if queued_power>=Tuning.SHOT_AIR_THRESHOLD:
-			var distance:=Delivery.ray_distance_to_goal(ball.position,manual_aim,-1.0 if user.team==0 else 1.0)
+			var distance:=Delivery.ray_distance_to_goal(ball.position,dir if auto_goal else manual_aim,-1.0 if user.team==0 else 1.0)
 			var damping:=float(ProjectSettings.get_setting("physics/3d/default_linear_damp",0.1))
 			var t:=clampf(Delivery.air_seconds(distance,speed,damping),0.24,1.6)
 			var height:=lerpf(0.72,1.93,(queued_power-0.4)/0.6)
@@ -1769,7 +1770,7 @@ func try_queued_kick(dt:float) -> void:
 				speed=clampf(speed+2,18,29)
 				lift=2.2
 			"AŞIRT":
-				var chip_distance:=Delivery.ray_distance_to_goal(ball.position,manual_aim,-1.0 if user.team==0 else 1.0)
+				var chip_distance:=Delivery.ray_distance_to_goal(ball.position,dir if auto_goal else manual_aim,-1.0 if user.team==0 else 1.0)
 				var chip_time:=clampf(chip_distance/12.0,1.1,1.85)
 				chip_time=clampf(chip_time*SkillEffects.delivery_time_scale(shot_skill),1.1,1.85)
 				speed=clampf((exp(Football.AIR_DRAG*chip_distance)-1.0)/(Football.AIR_DRAG*chip_time),6,23)

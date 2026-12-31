@@ -11,6 +11,18 @@ static func plan(origin:Vector3,input:Vector3,facing:Vector3,side:float,level:in
 	var stick:=Vector3(input.x,0,input.z)
 	var raw:=stick.normalized() if stick.length()>0.12 else Vector3(facing.x,0,facing.z).normalized()
 	var result:Dictionary={"direction":raw,"manual":raw,"reason":"manual","adjust_degrees":0.0,"goal_x":INF}
+	if level>=3:
+		var goal_z_auto:=side*52.5
+		var center:=Vector3(-origin.x,0,goal_z_auto-origin.z)
+		if center.length()<=42.0 and center.z*side>0.5:
+			var lateral:=stick.normalized().x if stick.length()>0.12 else 0.0
+			var pocket:=clampf(lateral*3.0,-2.65,2.65)
+			var guided:=Vector3(pocket-origin.x,0,center.z).normalized()
+			result.direction=guided
+			result.goal_x=pocket
+			result.reason="goal_guidance"
+			result.adjust_degrees=rad_to_deg(absf(raw.signed_angle_to(guided,Vector3.UP))) if raw.length_squared()>0.5 else 0.0
+			return result
 	if level<1 or raw.length_squared()<0.5: return result
 	if stick.length()>=STRONG_INTENT:
 		result.reason="strong_manual"
