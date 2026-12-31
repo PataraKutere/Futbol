@@ -16,6 +16,10 @@ var departure_load:=0.0
 enum Pace {IDLE,WALK,JOG,STRIDE,BURST}
 var pace_mode:int=Pace.IDLE
 var direction:=Vector2(1,0) # forward, right
+# Directional gait overlays follow achieved motion rather than input.
+# Backpedalling and lateral jockeying are visually distinct from forward runs.
+var backpedal:=0.0
+var side_shuffle:=0.0
 # Inertial load in local forward/lateral axes. Derived from actual measured
 # displacement, never from joystick intent; collision/stopping is visible.
 var load_transfer:=Vector2.ZERO
@@ -79,6 +83,9 @@ func update(dt:float,speed:float,local_direction:Vector2,turn_signal:float,body_
 		direction=direction.lerp(local_direction.normalized(),a)
 	var desired_turn:=clampf(0.62*local_direction.y*activity+0.48*turn_signal,-1,1)
 	turn=lerpf(turn,desired_turn,a)
+	var travel:=local_direction.normalized() if local_direction.length_squared()>0.02 else Vector2.ZERO
+	backpedal=lerpf(backpedal,smoothstep(0.15,0.80,-travel.x)*activity,a)
+	side_shuffle=lerpf(side_shuffle,travel.y*smoothstep(0.25,0.80,absf(travel.y))*activity,a)
 
 func clear_pivot()->void:
 	previous_world_heading=Vector3.ZERO

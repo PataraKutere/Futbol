@@ -15,6 +15,11 @@ var remote_target:Array=[]
 var restart_key:=""
 var restart_command:Dictionary={}
 var leaving:=false
+var rematch_transition:=false
+var rematch_button:Button
+var remote_ack:=-1
+var previous_snapshot:Dictionary={}
+var replica_elapsed:=0.0
 var net_note:Label
 var tracked_slide:Array=[null,null]
 
@@ -26,6 +31,7 @@ func _ready()->void:
 		return
 	local_team=0 if link.host else 1
 	lan_duration_seconds=int(link.duration)
+	lan_team_ids.assign(link.teams)
 	super._ready()
 	selected=[players[0],players[11]]
 	lan_remote_player=selected[1]
@@ -46,6 +52,16 @@ func _ready()->void:
 	net_note.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	net_note.offset_left=-200; net_note.offset_right=200
 	net_note.offset_top=4; net_note.offset_bottom=28
+	rematch_button=Button.new()
+	rematch_button.name="LanRematch"
+	rematch_button.text="RÖVANŞ"
+	rematch_button.custom_minimum_size=Vector2(180,42)
+	controls.add_child(rematch_button)
+	rematch_button.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	rematch_button.position=controls.size*0.5+Vector2(-90,-90)
+	rematch_button.hide()
+	rematch_button.pressed.connect(func():
+		if finished and link.phase=="match": link.request_rematch())
 	link.start_match()
 func valid_selection(p:Variant,side:int)->bool:
 	return is_instance_valid(p) and p in active_roster and p.team==side and not p.is_keeper and not p.discipline_dismissed
@@ -104,25 +120,34 @@ func _physics_process(dt:float)->void:
 		net_note.text=link.error+" • ANA MENÜ ile çık"
 		controls.clear_actions()
 		return
+	if link.phase=="start":
+		rematch_transition=true; leaving=true
+		Link.current=link
+		SceneLoading.open.call_deferred(get_tree(),"res://lan_match.tscn")
+		return
+	update_rematch_ui()
 	var local:=capture_controls()
 	if not link.host:
 		send_tick+=1
-		if send_tick%2==0 or not str(local.get("action","")).is_empty(): link.send({"type":"input","data":local})
+		if send_tick%2==0 or not str(local.get("action","")).is_empty(): link.submit_input(local)
 		if not link.snapshots.is_empty():
 			var newest:Dictionary=link.snapshots[-1]; link.snapshots.clear()
-			accept_snapshot(newest)
+			if accept_snapshot(newest): link.note_snapshot(newest)
 		render_replica(dt)
-		net_note.text=("Wi-Fi 1v1 • KIRMIZI" if restart=="" else "Wi-Fi 1v1 • "+restart+" • "+("MAVİ" if is_instance_valid(taker) and taker.team==0 else "KIRMIZI")) if received_seq>=0 else "Wi-Fi 1v1 • Kurucu bekleniyor"
+		net_note.text=("Wi-Fi 1v1 • "+ClubKits.Identity.short_for(lan_team_ids[1]) if restart=="" else "Wi-Fi 1v1 • "+restart+" • "+(ClubKits.Identity.short_for(lan_team_ids[0 if not is_instance_valid(taker) or taker.team==0 else 1]))) if received_seq>=0 else "Wi-Fi 1v1 • Kurucu bekleniyor"
+		net_note.text+=network_metrics()
 		if finished and local.get("action","") in ["PAS","SERT PAS"]: leave_match()
 		return
 	if not link.guest_ready:
 		net_note.text="Wi-Fi 1v1 • Rakibin sahası yükleniyor"
 		return
-	net_note.text="Wi-Fi 1v1 • MAVİ" if restart=="" else "Wi-Fi 1v1 • "+restart+" • "+("MAVİ" if is_instance_valid(taker) and taker.team==0 else "KIRMIZI")
+	net_note.text="Wi-Fi 1v1 • "+ClubKits.Identity.short_for(lan_team_ids[0]) if restart=="" else "Wi-Fi 1v1 • "+restart+" • "+(ClubKits.Identity.short_for(lan_team_ids[0 if not is_instance_valid(taker) or taker.team==0 else 1]))
+	net_note.text+=network_metrics()
 	accept_input(0,local)
 	for raw in link.inputs:
 		accept_input(1,raw)
 		last_remote_input=Time.get_ticks_msec()
+		remote_ack=int(raw.seq)
 	link.inputs.clear()
 	if Time.get_ticks_msec()-last_remote_input>450:
 		current_input[1]={}
@@ -142,7 +167,7 @@ func _physics_process(dt:float)->void:
 		restart_command={}
 		super._physics_process(dt)
 	send_tick+=1
-	if send_tick%3==0: link.send({"type":"snapshot","data":snapshot_state()})
+	if send_tick%3==0: link.send({"type":"snapshot","epoch":link.epoch,"data":snapshot_state()})
 func lan_drive_both(dt:float)->void:
 	skill_move_cooldown=maxf(0.0,skill_move_cooldown-dt)
 	for side in [0,1]:
@@ -266,21 +291,34 @@ func snapshot_state()->Dictionary:
 	var rows:Array=[]
 	for p in players:
 		rows.append([p.position,p.velocity,p.facing,p.stamina,p.rig.rotation.y,p.slide_time,p.header_time,p.kick_time,p.jump_height,p.discipline_dismissed,p.is_keeper,p.tackle_time])
-	return {"seq":snapshot_seq,"clock":clock,"score":score.duplicate(),"half":half,"finished":finished,"restart":restart,"spot":spot,"taker":players.find(taker),"carrier":players.find(carrier),"receiver":players.find(intended_receiver),"selected":[players.find(selected[0]),players.find(selected[1])],"ball":ball.position,"ball_velocity":ball.linear_velocity,"referee":referee.position,"players":rows,"cards_y":discipline_yellow_totals.duplicate(),"cards_r":discipline_red_totals.duplicate()}
+	return {"seq":snapshot_seq,"ack":remote_ack,"sent_us":Time.get_ticks_usec(),"clock":clock,"score":score.duplicate(),"half":half,"finished":finished,"restart":restart,"spot":spot,"taker":players.find(taker),"carrier":players.find(carrier),"receiver":players.find(intended_receiver),"selected":[players.find(selected[0]),players.find(selected[1])],"ball":ball.position,"ball_velocity":ball.linear_velocity,"referee":referee.position,"players":rows,"cards_y":discipline_yellow_totals.duplicate(),"cards_r":discipline_red_totals.duplicate()}
 func valid_net_vector(v:Variant,limit:float=150.0)->bool:
 	return v is Vector3 and v.is_finite() and v.length()<=limit
 func accept_snapshot(data:Dictionary)->bool:
 	if not data.get("seq",-1) is int or int(data.seq)<=received_seq or not data.get("players",[]) is Array or data.players.size()!=22: return false
-	if not valid_net_vector(data.get("ball")) or not valid_net_vector(data.get("ball_velocity")): return false
+	if not data.get("sent_us") is int or int(data.sent_us)<0 or (not last_snapshot.is_empty() and int(data.sent_us)<int(last_snapshot.sent_us)): return false
+	if not data.get("ack") is int or not data.get("clock") is float or not is_finite(float(data.clock)): return false
+	if not data.get("finished") is bool or not data.get("half") is bool or not data.get("restart") is String: return false
+	if str(data.restart) not in ["","Santra","Taç","Aut","Korner","Faul","Ofsayt","Penaltı","Serbest vuruş"]: return false
+	for key in ["carrier","receiver","taker"]:
+		if not data.get(key) is int or int(data[key])< -1 or int(data[key])>21: return false
+	for key in ["ball","ball_velocity","spot","referee"]:
+		if not valid_net_vector(data.get(key)): return false
 	for row in data.players:
 		if not row is Array or row.size()!=12 or not valid_net_vector(row[0]) or not valid_net_vector(row[1]) or not valid_net_vector(row[2],2.0): return false
 		for idx in [3,4,5,6,7,8,11]:
 			if not (row[idx] is int or row[idx] is float) or not is_finite(float(row[idx])): return false
 		if not row[9] is bool or not row[10] is bool: return false
 	if not data.get("selected",[]) is Array or data.selected.size()!=2 or not data.get("score",[]) is Array or data.score.size()!=2: return false
+	for side in [0,1]:
+		if not data.selected[side] is int or int(data.selected[side])< -1 or int(data.selected[side])>21 or not data.score[side] is int: return false
+	for key in ["cards_y","cards_r"]:
+		if not data.get(key) is Array or data[key].size()!=2 or not data[key][0] is int or not data[key][1] is int: return false
 	var restart_changed:bool=str(data.get("restart",""))!=restart
 	received_seq=int(data.seq)
+	previous_snapshot=last_snapshot if not restart_changed else {}
 	last_snapshot=data
+	replica_elapsed=0.0
 	if restart_changed:
 		ball.position=data.ball
 		for i in range(22): players[i].position=data.players[i][0]
@@ -307,15 +345,24 @@ func accept_snapshot(data:Dictionary)->bool:
 	return true
 func render_replica(dt:float)->void:
 	if last_snapshot.is_empty(): return
-	var blend:=1.0-exp(-maxf(dt,0.0)*22.0)
+	replica_elapsed+=dt
+	# One bounded snapshot interval of interpolation; increase modestly
+	# when local inter-arrival jitter rises, never extrapolate positions.
+	var interval:=0.05
+	var phase:=clampf(replica_elapsed/(interval+clampf(float(link.snapshot_jitter_ms)/1000.0,0.0,0.045)),0.0,1.0)
+	var blend:=1.0-exp(-maxf(dt,0.0)*32.0)
 	for i in range(22):
 		var p:CharacterBody3D=players[i]; var row:Array=last_snapshot.players[i]
-		if p.position.distance_to(row[0])>7.0: p.position=row[0]
-		else: p.position=p.position.lerp(row[0],blend)
+		var goal:Vector3=row[0]
+		if not previous_snapshot.is_empty(): goal=previous_snapshot.players[i][0].lerp(row[0],phase)
+		if p.position.distance_to(goal)>7.0: p.position=goal
+		else: p.position=p.position.lerp(goal,blend)
 		p.velocity=row[1]; p.facing=row[2]; p.stamina=row[3]; p.rig.rotation.y=lerp_angle(p.rig.rotation.y,float(row[4]),blend)
 		p.slide_time=row[5]; p.header_time=row[6]; p.kick_time=row[7]; p.jump_height=row[8]; p.tackle_time=row[11]
 		p.animate(dt,flat(p.velocity).length())
-	ball.position=ball.position.lerp(last_snapshot.ball,blend) if ball.position.distance_to(last_snapshot.ball)<10.0 else last_snapshot.ball
+	var target_ball:Vector3=last_snapshot.ball
+	if not previous_snapshot.is_empty(): target_ball=previous_snapshot.ball.lerp(target_ball,phase)
+	ball.position=ball.position.lerp(target_ball,blend) if ball.position.distance_to(target_ball)<10.0 else target_ball
 	referee.position=referee.position.lerp(last_snapshot.get("referee",referee.position),blend)
 	camera_step(dt)
 	controls.queue_redraw()
@@ -358,7 +405,19 @@ func back_request()->void:
 
 
 func _exit_tree()->void:
-	if link!=null and link.phase not in ["idle","lost"]:
+	if not rematch_transition and link!=null and link.phase not in ["idle","lost"]:
 		link.send({"type":"bye"})
 		link.close()
 	super._exit_tree()
+
+func network_metrics()->String:
+	if link.rtt_ms<0.0: return ""
+	var t:=" • RTT %d ms ±%d"%[roundi(link.rtt_ms),roundi(link.jitter_ms)]
+	if not link.host and link.input_ack_ms>=0.0: t+=" • Girdi onayı %d ms"%roundi(link.input_ack_ms)
+	return t
+func update_rematch_ui()->void:
+	rematch_button.visible=finished
+	if not finished: return
+	rematch_button.position=controls.size*0.5+Vector2(-90,-100)
+	rematch_button.disabled=link.rematch_local
+	rematch_button.text="RAKİP BEKLENİYOR" if link.rematch_local else ("RÖVANŞI KABUL ET" if link.rematch_remote else "RÖVANŞ")

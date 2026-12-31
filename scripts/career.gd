@@ -710,6 +710,23 @@ static func choose_interview(stamp:String,choice:String)->bool:
 	var next:=Interview.apply_choice(current,stamp,choice)
 	return not next.is_empty() and persist(next)
 
+static func prepare_briefing()->bool:
+	ensure()
+	if not session.is_empty(): return false
+	var next:=current.duplicate(true)
+	var id:=Interview.briefing_id(next,selection(next))
+	return not id.is_empty() and Interview.queue(next,id) and persist(next)
+
+static func can_half_briefing(score:Array)->bool:
+	if session.is_empty() or session.kind not in ["starter","bench"] or session.has("halftime_story"): return false
+	var story:=Interview.for_state(current)
+	return story.mode=="all" or (story.mode=="important" and score.size()==2 and score[0]<score[1])
+
+static func choose_half_briefing(choice:String,stats:Dictionary,score:Array)->bool:
+	if choice not in ["team","star","honest","skip"] or not can_half_briefing(score): return false
+	session["halftime_story"]={"choice":choice,"club":session.club,"serial":session.serial,"baseline":Interview.half_baseline(stats)}
+	return true
+
 static func set_interview_mode(mode:String)->bool:
 	ensure()
 	if not session.is_empty(): return false
@@ -1013,6 +1030,9 @@ static func finish(e:Dictionary,role:String,score:Array) -> bool:
 	if session.is_empty():
 		return false
 	var next:=apply_result(current,session.kind,e,role,score)
+	var trust_before:=int(next.trust)
+	Interview.half_outcome(next,session,e)
+	next.last.trust_change=int(next.last.trust_change)+int(next.trust)-trust_before
 	if not persist(next):
 		return false
 	session={}
@@ -1186,6 +1206,7 @@ static func accept_contract(base:Dictionary,offer_id:String) -> bool:
 		var contract_target:=Depth.expectation_text(selected)
 		if not contract_target.is_empty(): next.message+=" • "+contract_target
 	story_log(next,next.message)
+	Interview.queue(next,"transfer" if new_club!=old_club else "renewal")
 	return persist(next)
 
 static func new_season() -> bool:

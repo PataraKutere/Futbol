@@ -374,5 +374,235 @@
       }
     ],
     "next_event": ""
+  },
+  {
+    "event_id": "prematch",
+    "trigger": "prematch",
+    "title": "Maç öncesi brifing",
+    "arc": "4 • Maç günü ve sözleşme",
+    "prompt": "Teknik direktör rakibe karşı bugünkü planını soruyor. Hangi önceliği sahaya taşıyacaksın?",
+    "important": false,
+    "choices": [
+      {
+        "id": "team",
+        "label": "Takım planı",
+        "text": "Topu iyi kullanıp takımın ritmini koruyacağım.",
+        "effects": {
+          "trust": 1,
+          "composure": 4,
+          "fans": 0,
+          "media": 0
+        },
+        "goal": "discipline"
+      },
+      {
+        "id": "star",
+        "label": "Mevki görevi",
+        "text": "Pozisyonumda fark yaratacağım.",
+        "effects": {
+          "trust": 0,
+          "composure": 3,
+          "fans": 1,
+          "media": 1
+        },
+        "goal": "role"
+      },
+      {
+        "id": "honest",
+        "label": "Sakin kal",
+        "text": "Önce oyunu okuyacağım.",
+        "effects": {
+          "trust": 0,
+          "composure": 6,
+          "fans": 0,
+          "media": 0
+        },
+        "goal": ""
+      }
+    ]
+  },
+  {
+    "event_id": "lineup",
+    "trigger": "lineup",
+    "title": "Forma rekabeti",
+    "arc": "4 • Maç günü ve sözleşme",
+    "prompt": "İlk 11 rekabeti sürüyor. Teknik direktör sana gelişmen gereken alanı soruyor.",
+    "important": true,
+    "choices": [
+      {
+        "id": "team",
+        "label": "Sabırlı çalışma",
+        "text": "Formayı antrenman ve sahadaki görevimle kazanacağım.",
+        "effects": {
+          "trust": 1,
+          "composure": 4,
+          "fans": 0,
+          "media": 0
+        },
+        "goal": "role"
+      },
+      {
+        "id": "star",
+        "label": "Hazırım",
+        "text": "Süre alırsam fark yaratacağım.",
+        "effects": {
+          "trust": 0,
+          "composure": 3,
+          "fans": 1,
+          "media": 1
+        },
+        "goal": "role"
+      },
+      {
+        "id": "honest",
+        "label": "Pas disiplini",
+        "text": "Topa daha dikkatli sahip olacağım.",
+        "effects": {
+          "trust": 1,
+          "composure": 2,
+          "fans": 0,
+          "media": 0
+        },
+        "goal": "discipline"
+      }
+    ]
+  },
+  {
+    "event_id": "transfer",
+    "trigger": "transfer",
+    "title": "Yeni kulüpte ilk gün",
+    "arc": "4 • Maç günü ve sözleşme",
+    "prompt": "Yeni sözleşmenin ardından yeni takım arkadaşlarınla ilk toplantıdasın.",
+    "important": true,
+    "choices": [
+      {
+        "id": "team",
+        "label": "Uyum",
+        "text": "Önce takımı tanıyıp düzenine uyacağım.",
+        "effects": {
+          "trust": 1,
+          "composure": 5,
+          "fans": 1,
+          "media": 0
+        },
+        "goal": "discipline"
+      },
+      {
+        "id": "star",
+        "label": "Hedef",
+        "text": "Mevkimin hakkını verip formayı kazanacağım.",
+        "effects": {
+          "trust": 0,
+          "composure": 3,
+          "fans": 2,
+          "media": 1
+        },
+        "goal": "role"
+      },
+      {
+        "id": "honest",
+        "label": "Sabır",
+        "text": "Kendime zaman tanıyacağım.",
+        "effects": {
+          "trust": 0,
+          "composure": 6,
+          "fans": 0,
+          "media": 0
+        },
+        "goal": ""
+      }
+    ]
+  },
+  {
+    "event_id": "renewal",
+    "trigger": "renewal",
+    "title": "Yeni sezon sözü",
+    "arc": "4 • Maç günü ve sözleşme",
+    "prompt": "Sözleşme kararı tamamlandı; teknik direktör yeni sezonun görevlerini konuşuyor.",
+    "important": true,
+    "choices": [
+      {
+        "id": "team",
+        "label": "Sorumluluk",
+        "text": "Her hafta takım oyununa katkı vereceğim.",
+        "effects": {
+          "trust": 1,
+          "composure": 4,
+          "fans": 0,
+          "media": 0
+        },
+        "goal": "discipline"
+      },
+      {
+        "id": "star",
+        "label": "Gelişim",
+        "text": "Mevki performansımı yükselteceğim.",
+        "effects": {
+          "trust": 0,
+          "composure": 3,
+          "fans": 2,
+          "media": 1
+        },
+        "goal": "role"
+      },
+      {
+        "id": "honest",
+        "label": "Sakin başlangıç",
+        "text": "İlk maçlarda oyuna odaklanacağım.",
+        "effects": {
+          "trust": 0,
+          "composure": 5,
+          "fans": 0,
+          "media": 0
+        },
+        "goal": ""
+      }
+    ]
+  },
+  {
+    "event_id": "halftime",
+    "trigger": "halftime",
+    "title": "Devre arası talimatı",
+    "arc": "4 • Maç günü ve sözleşme",
+    "prompt": "İkinci yarıda performansını nasıl yönlendireceksin?",
+    "important": true,
+    "choices": [
+      {
+        "id": "team",
+        "label": "Topu koru",
+        "text": "En az üç pas, %75 isabet ve en fazla bir kayıp.",
+        "effects": {
+          "trust": 0,
+          "composure": 0,
+          "fans": 0,
+          "media": 0
+        },
+        "goal": "discipline"
+      },
+      {
+        "id": "star",
+        "label": "Maça etki et",
+        "text": "En az iki gerçek saha katkısı.",
+        "effects": {
+          "trust": 0,
+          "composure": 0,
+          "fans": 0,
+          "media": 0
+        },
+        "goal": "role"
+      },
+      {
+        "id": "honest",
+        "label": "Sakin oyna",
+        "text": "En az iki gerçek saha katkısı, faul yok.",
+        "effects": {
+          "trust": 0,
+          "composure": 0,
+          "fans": 0,
+          "media": 0
+        },
+        "goal": ""
+      }
+    ]
   }
 ]

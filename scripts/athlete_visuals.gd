@@ -12,6 +12,8 @@ static var apparel_materials: Dictionary = {}
 static var face_shader: Shader
 static var apparel_shader: Shader
 static var hair_shader: Shader
+static var boot_shader: Shader
+static var boot_materials: Dictionary = {}
 
 # Stable cosmetic choices only. Do not alter the simulated player's attributes,
 # capsule, contact coordinates, skeleton dimensions or save data.
@@ -357,4 +359,36 @@ void fragment(){
 	material.set_shader_parameter("tint",tint)
 	material.set_shader_parameter("kind",kind)
 	apparel_materials[key]=material
+	return material
+
+
+static func boots(tint:Color)->ShaderMaterial:
+	if boot_materials.has(tint): return boot_materials[tint]
+	if not boot_shader:
+		boot_shader=Shader.new()
+		boot_shader.code="""shader_type spatial;
+uniform vec4 tint:source_color;
+varying vec3 local;
+void vertex(){local=VERTEX;}
+void fragment(){
+	float aa=max(fwidth(local.y),0.001);
+	float sole=1.0-smoothstep(0.007-aa,0.013+aa,local.y);
+	float side=abs(abs(local.x)-0.095);
+	float heel=smoothstep(0.018,0.065,local.z);
+	float top=smoothstep(0.035,0.062,local.y);
+	float lace_area=(1.0-smoothstep(0.018,0.030,side))*smoothstep(-0.135,-0.105,local.z)*(1.0-smoothstep(-0.030,-0.006,local.z))*top;
+	float lace_pattern=0.5+0.5*cos(local.z*305.0);
+	float lace=smoothstep(0.71,0.86,lace_pattern)*lace_area*(1.0-smoothstep(0.002,0.008,fwidth(local.z)));
+	float seam=1.0-smoothstep(0.001,0.004+aa,abs(side-0.037));
+	ALBEDO=mix(tint.rgb*(0.94+0.12*top)*(1.0-0.13*heel),vec3(0.024,0.029,0.033),sole*0.96);
+	ALBEDO*=1.0-0.10*seam;
+	ALBEDO=mix(ALBEDO,mix(tint.rgb,vec3(0.74),0.50),lace*0.72);
+	ROUGHNESS=mix(mix(0.42,0.58,heel),0.89,sole);
+	ROUGHNESS=mix(ROUGHNESS,0.77,lace);
+	SPECULAR=mix(0.36,0.19,sole);
+}"""
+	var material:=ShaderMaterial.new()
+	material.shader=boot_shader
+	material.set_shader_parameter("tint",tint)
+	boot_materials[tint]=material
 	return material

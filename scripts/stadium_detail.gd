@@ -96,6 +96,29 @@ func populate(atmosphere:Node3D) -> void:
 				add_box(style_transforms,style_colors,Vector3(x,1.06,z+end*3.1),Vector3(1.16,1.70,0.10),metallic)
 			for rib in [-2.2,0.0,2.2]:
 				add_box(style_transforms,style_colors,Vector3(x,1.98,z+rib),Vector3(1.32,0.08,0.07),metallic)
+	# Genuine 3D upper level: visible press boxes, structural pillars and
+	# deep layered roof edges behind the occupied lower bowl. Every part
+	# reuses this existing batch; no collision, shadow pass, or new draw call.
+	var upper_dark:=Color("#263441")
+	var glass_blue:=Color("#48697d")
+	var pillar:=Color("#687985")
+	for side in [-1,1]:
+		add_box(style_transforms,style_colors,Vector3(side*50.2,6.92,0),Vector3(3.8,0.22,111.5),upper_dark)
+		add_box(style_transforms,style_colors,Vector3(side*51.5,8.26,0),Vector3(0.20,2.35,112.0),rear)
+		add_box(style_transforms,style_colors,Vector3(side*49.4,9.67,0),Vector3(5.45,0.24,112.5),upper_dark)
+		add_box(style_transforms,style_colors,Vector3(side*46.8,9.48,0),Vector3(0.18,0.42,112.5),fascia)
+		for z in range(-48,49,12):
+			add_box(style_transforms,style_colors,Vector3(side*48.75,8.12,z),Vector3(0.22,1.68,10.9),glass_blue)
+			add_box(style_transforms,style_colors,Vector3(side*48.57,8.12,z-5.72),Vector3(0.26,2.42,0.32),pillar)
+			add_box(style_transforms,style_colors,Vector3(side*49.3,9.42,z),Vector3(4.4,0.12,0.20),pillar)
+	for end in [-1,1]:
+		add_box(style_transforms,style_colors,Vector3(0,6.92,end*67.0),Vector3(78,0.22,3.4),upper_dark)
+		add_box(style_transforms,style_colors,Vector3(0,8.26,end*68.2),Vector3(78,2.34,0.2),rear)
+		add_box(style_transforms,style_colors,Vector3(0,9.67,end*66.3),Vector3(78.4,0.24,5.4),upper_dark)
+		add_box(style_transforms,style_colors,Vector3(0,9.48,end*63.6),Vector3(78.4,0.42,0.18),fascia)
+		for x in range(-32,33,16):
+			add_box(style_transforms,style_colors,Vector3(x,8.12,end*65.4),Vector3(14.8,1.68,0.22),glass_blue)
+			add_box(style_transforms,style_colors,Vector3(x-7.65,8.12,end*65.22),Vector3(0.32,2.42,0.26),pillar)
 	var architecture:=create_batch("StadiumArchitecture",BoxMesh.new(),style_transforms,style_colors,false)
 	atmosphere.register_stand_material(architecture.material_override,Color.WHITE)
 	architecture_count=style_transforms.size()

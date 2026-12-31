@@ -46,7 +46,7 @@ func run()->void:
 	Profile.current=Profile.defaults(); Profile.current.first="EDO"; Profile.current.last="Test"; Profile.current.role="CM"
 	Career.save_path=PATH
 	Career.session={}
-	check(Story.events().size()==8,"8 authored Turkish scenes loaded from bundled JSON")
+	check(Story.events().size()==13,"13 authored Turkish scenes loaded from bundled JSON")
 	for id in Story.events():
 		var event:Dictionary=Story.events()[id]
 		check(event.choices.size()==3 and event.choices[0].id=="team" and event.choices[1].id=="star" and event.choices[2].id=="honest","three distinct choices "+id)

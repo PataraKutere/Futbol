@@ -1,0 +1,62 @@
+extends SceneTree
+# Run on real Mobile Vulkan; intentionally fail if headless dummy renderer.
+# These are production match players, not a new showcase rig or mock-up.
+const OUT:="user://athlete_3d_capture/"
+var failures:=0
+func _initialize()->void: run.call_deferred()
+func capture(name:String)->void:
+	for i in 5: await process_frame
+	await RenderingServer.frame_post_draw
+	var frame:=root.get_texture().get_image()
+	if frame==null or frame.is_empty() or frame.get_width()<1280:
+		failures+=1
+		push_error("ATHLETE_3D_VULKAN no actual framebuffer "+name)
+		return
+	var minimum:=1.0
+	var maximum:=0.0
+	for y in range(0,frame.get_height(),8):
+		for x in range(0,frame.get_width(),8):
+			var luma:=frame.get_pixel(x,y).get_luminance()
+			minimum=minf(minimum,luma)
+			maximum=maxf(maximum,luma)
+	if maximum-minimum<0.12 or frame.save_png(OUT+name+".png")!=OK:
+		failures+=1
+		push_error("ATHLETE_3D_VULKAN blank or unsaved "+name)
+	print("ATHLETE_3D_VULKAN ",name," resolution=",frame.get_size()," draw_calls=",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+func run()->void:
+	if RenderingServer.get_rendering_device()==null:
+		push_error("ATHLETE_3D_VULKAN missing renderer")
+		quit(1)
+		return
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
+	var m=load("res://main.tscn").instantiate()
+	root.add_child(m)
+	for i in 3: await physics_frame
+	m.set_physics_process(false)
+	m.controls.hide()
+	var p=m.user
+	p.position=Vector3(0,0.02,-3)
+	p.rig.rotation.y=0.0
+	p.facing=Vector3.FORWARD
+	p.clear_tackle()
+	for i in 10: p.animate(1.0/60.0,0.0,Vector3.ZERO)
+	var center:Vector3=p.position
+	var cam:Camera3D=m.camera
+	cam.fov=41.0
+	cam.position=center+Vector3(1.35,1.34,-2.65)
+	cam.look_at(center+Vector3(0,0.94,0))
+	await capture("01_front_three_quarter")
+	cam.position=center+Vector3(-1.52,1.40,2.60)
+	cam.look_at(center+Vector3(0,0.94,0))
+	await capture("02_back_three_quarter")
+	cam.position=center+Vector3(0.75,0.37,-1.22)
+	cam.look_at(center+Vector3(0,0.25,0))
+	await capture("03_boots_and_cuff")
+	p.begin_kick(0.70,0.54,"shot","NORMAL",false,center+Vector3(0.18,0.11,-0.48))
+	for i in 5: p.animate(1.0/60,0.0,Vector3.ZERO)
+	cam.position=center+Vector3(1.45,1.20,-2.62)
+	cam.look_at(center+Vector3(0,0.88,0))
+	await capture("04_weighted_strike")
+	m.queue_free()
+	await process_frame
+	quit(failures)

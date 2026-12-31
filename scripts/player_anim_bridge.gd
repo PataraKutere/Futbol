@@ -89,6 +89,18 @@ func follow_progress()->float:
 func windup_progress()->float:
 	return clampf(1.0-float(windup_ticks)/maxi(1,windup_total),0,1)
 
+# Authored render-only action envelopes. Time is normalized against the
+# existing physical impact, never used to decide if a ball can be struck.
+static func contact_phases(t:float)->Vector3:
+	var u:=clampf(t,0.0,1.0)
+	return Vector3(smoothstep(0.0,0.48,u),smoothstep(0.10,0.58,u),smoothstep(0.52,1.0,u))
+
+static func save_phases(t:float)->Vector3:
+	var u:=clampf(t,0.0,1.0)
+	# Reach, landing/load, recovery. End with no residual landing or reach,
+	# allowing the ready/hold position underneath to remain continuous.
+	return Vector3(1.0-smoothstep(0.20,0.93,u),smoothstep(0.08,0.42,u)*(1.0-smoothstep(0.55,1.0,u)),smoothstep(0.45,1.0,u))
+
 func update(dt:float,speed:float,dribble_input:float) -> void:
 	pace=move_toward(pace,maxf(speed,0),dt*20.0)
 	dribble=move_toward(dribble,clampf(dribble_input,0,1),dt*10.0)

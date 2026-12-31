@@ -49,6 +49,9 @@ func run() -> void:
 	scene.previous_mode=-1
 	scene.camera_step(0)
 	check(scene.camera.fov>close_lens and scene.camera.global_basis.x.dot(old_dir)>0.999,"broadcast lens tightens near play without reversing screen input axes")
+	var goal_frame:=scene.get_node_or_null("RoundGoalFrame") as MultiMeshInstance3D
+	check(goal_frame!=null and goal_frame.multimesh.mesh is CylinderMesh and goal_frame.multimesh.instance_count==6,"six true rounded goal tubes share one render batch")
+	check(scene.stadium_atmosphere.detail.architecture_count>400,"upper press-box structural geometry in original stadium batch")
 	var home:Node3D
 	var away:Node3D
 	for child in scene.get_children():

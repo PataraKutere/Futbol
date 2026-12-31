@@ -744,6 +744,8 @@ func render() -> void:
 	if not scene_pending.is_empty() and Career.session.is_empty():
 		var event:Dictionary=Career.Interview.events()[scene_pending.event_id]
 		button(right,"RÖPORTAJ • "+str(event.title),open_interview,true).name="CareerInterviewButton"
+	elif Career.session.is_empty() and not Career.Interview.briefing_id(d,Career.selection(d)).is_empty():
+		button(right,"MAÇ BRİFİNGİ • İSTEĞE BAĞLI",open_briefing).name="CareerBriefingButton"
 	apply_responsive()
 	atmosphere_settings(content)
 	if d.stage=="professional":
@@ -1086,6 +1088,9 @@ func answer_interview(stamp:String,choice:String)->void:
 		var warning:=interview_overlay.find_child("InterviewError",true,false) as Label
 		if warning!=null: warning.text="Karar kaydedilemedi. Tekrar dene."
 
+func open_briefing()->bool:
+	return Career.prepare_briefing() and open_interview()
+
 func open_interview()->bool:
 	if is_instance_valid(interview_overlay) or not Career.session.is_empty(): return false
 	var state:=Career.current
@@ -1122,7 +1127,13 @@ func open_interview()->bool:
 	section(words,"EDO  •  BASIN ODASI  /  "+str(event.arc))
 	label(words,str(event.title),26)
 	button(top,"KAPAT",close_interview).size_flags_horizontal=Control.SIZE_SHRINK_END
-	label(column,str(event.prompt),17,TEXT).name="InterviewQuestion"
+	var prompt:=str(event.prompt)
+	if pending.event_id in ["prematch","lineup"]:
+		var fixture:=Career.League.next_fixture(state.league,state.club)
+		var opponent:=Career.League.opponent(str(fixture.get("opponent","")))
+		if not opponent.is_empty():
+			prompt+="\nRakip: %s • %s • %d. hafta."%[opponent.name,"Ev sahibi" if fixture.home else "Deplasman",fixture.week]
+	label(column,prompt,17,TEXT).name="InterviewQuestion"
 	label(column,"TD güveni %d • Soğukkanlılık %d • Taraftar %d • Medya %d" % [state.trust,state.composure,story.fans,story.media],14,MUTED)
 	for choice in event.choices:
 		var strip:=panel(column,1,6,true)

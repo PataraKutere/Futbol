@@ -20,9 +20,33 @@
       "sha256": "70e228ba7164737dae664454394536fc5935fa48d333c1a97d77e2dc6eacc5f5"
     }
   ],
-  "glb_sha256": "c771ea53d985345d7694bbb15b89bcb8cc01562284894c03781d2af4e94b4e53",
-  "geometry": "CC0 body mesh + official adult male morph + official skin weights collapsed to 14 deform bones. Original cleat shell and kit material cuts.",
+  "glb_sha256": "688ae85b18313fa6de1c39f0a44cad8ecf39a454dadb749553577d2a3de04e38",
+  "geometry": "CC0 body mesh + official adult male morph + official skin weights collapsed to 14 deform bones. Original cleat shell and kit material cuts. Original topology-preserving 3D sculpt relief: ribcage cloth drape, flared shorts, sock cuffs and facial contours; unchanged foot contact geometry.",
   "triangles": 9546,
   "vertices": 4779,
-  "bones": 14
+  "bones": 14,
+  "base_glb_sha256": "c771ea53d985345d7694bbb15b89bcb8cc01562284894c03781d2af4e94b4e53",
+  "relief_build": "tools/refine_athlete_glb.py",
+  "relief_surfaces": {
+    "skin": {
+      "moved": 664,
+      "max_displacement_m": 0.0034995859808615304
+    },
+    "shirt": {
+      "moved": 681,
+      "max_displacement_m": 0.01929546369789921
+    },
+    "shorts": {
+      "moved": 257,
+      "max_displacement_m": 0.01510745927147452
+    },
+    "socks": {
+      "moved": 105,
+      "max_displacement_m": 0.009183969608948598
+    },
+    "boots": {
+      "moved": 0,
+      "max_displacement_m": 0
+    }
+  }
 }

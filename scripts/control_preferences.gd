@@ -222,3 +222,16 @@ static func get_assists(path:String=FILE)->Dictionary:
 	var result:Dictionary={}
 	for key in ASSIST_KEYS: result[key]=get_assist(key,path)
 	return result
+
+## Explicit opt-in: only 3D presentation quality may change, never the FPS cap.
+static func get_adaptive_graphics(path:String=FILE)->bool:
+	var options:=ConfigFile.new()
+	if options.load(path)!=OK: return false
+	var value:Variant=options.get_value("presentation","adaptive_graphics",false)
+	return value if value is bool else false
+
+static func set_adaptive_graphics(enabled:bool,path:String=FILE)->Error:
+	var options:=ConfigFile.new()
+	options.load(path)
+	options.set_value("presentation","adaptive_graphics",enabled)
+	return options.save(path)

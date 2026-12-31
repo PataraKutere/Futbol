@@ -8,6 +8,7 @@ const ControlPreferences=preload("res://scripts/control_preferences.gd")
 const TouchLayout=preload("res://scripts/touch_layout.gd")
 const MatchDuration=preload("res://scripts/match_duration.gd")
 const DeviceProbe=preload("res://scripts/device_match_probe.gd")
+const AdaptiveGraphics=preload("res://scripts/adaptive_graphics.gd")
 const Profile=preload("res://scripts/profile.gd")
 const HudPrimitives=preload("res://scripts/hud_primitives.gd")
 const BroadcastTheme=preload("res://assets/hud/broadcast_theme.tres")
@@ -254,6 +255,9 @@ func _ready() -> void:
 	layout()
 	var banner:=create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	banner.tween_property(self,"banner_offset",0.0,0.32)
+	if ControlPreferences.get_adaptive_graphics() and DisplayServer.get_name()!="headless":
+		adaptive_graphics=AdaptiveGraphics.new(Engine.max_fps,ControlPreferences.get_msaa_2x())
+		adaptive_graphics.apply(get_viewport())
 	if DeviceProbe.session_opt_in:
 		telemetry_enabled=true
 		begin_device_match()
@@ -346,6 +350,14 @@ func _process(dt: float) -> void:
 	update_presentation(dt)
 	if telemetry_enabled:
 		device_process_frame(now_us)
+	if adaptive_graphics!=null:
+		if device_focus_lost or device_paused or not is_instance_valid(game) or game.finished:
+			adaptive_last_us=0
+			adaptive_graphics.reset_window()
+		else:
+			if adaptive_last_us>0 and adaptive_graphics.sample(now_us-adaptive_last_us):
+				adaptive_graphics.apply(get_viewport())
+			adaptive_last_us=now_us
 	if shot_finger != -1 and not gesture_cancelled:
 		shot_hold = minf(1.0,shot_hold+dt/0.8)
 	if cross_id!=-1:
@@ -723,6 +735,8 @@ var telemetry_enabled := false
 # Optional measurement, allocated only after explicit opt-in. Completed
 # results live in DeviceProbe RAM across two matches, never in career saves.
 var device_probe:DeviceProbe
+var adaptive_graphics:AdaptiveGraphics
+var adaptive_last_us:=0
 var device_focus_lost:=false
 var device_paused:=false
 const FRAME_WINDOW := 180
@@ -763,6 +777,7 @@ func telemetry_button() -> Rect2:
 func toggle_telemetry() -> void:
 	telemetry_enabled = not telemetry_enabled
 	DeviceProbe.session_opt_in=telemetry_enabled
+	if not telemetry_enabled: DeviceProbe.benchmark_active=false
 	reset_telemetry_window()
 	if telemetry_enabled:
 		begin_device_match()
@@ -779,17 +794,22 @@ func reset_telemetry_window()->void:
 
 func begin_device_match()->void:
 	if not telemetry_enabled or not is_instance_valid(game) or game.finished: return
-	device_probe=DeviceProbe.new(game.clock,match_seconds())
+	device_probe=DeviceProbe.new(game.clock,match_seconds(),Engine.max_fps)
 	reset_telemetry_window()
 
 func device_match_finished()->void:
 	if not telemetry_enabled or device_probe==null or device_probe.completed: return
 	if not is_instance_valid(game): return
+	if adaptive_graphics!=null:
+		device_probe.quality_switches=adaptive_graphics.switches
+		device_probe.final_scale=get_viewport().scaling_3d_scale
 	device_probe.finalize(game.clock,game.score)
 	telemetry_last_tick=0
 	queue_redraw()
 
 func device_measurement_gap()->void:
+	adaptive_last_us=0
+	if adaptive_graphics!=null: adaptive_graphics.reset_window()
 	telemetry_last_tick=0
 	if device_probe!=null: device_probe.note_gap()
 
@@ -1554,29 +1574,30 @@ func device_result_lines(report:Dictionary)->PackedStringArray:
 	var f:Dictionary=report.frames
 	var t:Dictionary=report.touch
 	var fps:="%.1f"%float(f.average_fps) if int(f.samples)>0 else "—"
-	var slow:="%%%0.1f"%float(f.slow_pct) if int(f.samples)>0 else "—"
+	var slow:="%%%0.1f"%float(report.missed_budget_pct) if int(f.samples)>0 else "—"
 	var draw:="—" if int(report.draw_samples)<=0 else "%.0f / %d (%d)"%[float(report.draw_mean),int(report.draw_max),int(report.draw_samples)]
 	var text_touch:="— (aksiyon örneği yok)" if int(t.samples)==0 else "%s ms (%d)"%[DeviceProbe.percentile_text(float(t.p95_ms)),int(t.samples)]
 	return PackedStringArray([
-		"%d. MAÇ • %d-%d • %d dk"%[int(report.id),int(report.score[0]),int(report.score[1]),int(report.duration_s)/60],
+		"%d FPS HEDEF • %d-%d • %d dk"%[int(report.target_fps),int(report.score[0]),int(report.score[1]),int(report.duration_s)/60],
 		"Ort. FPS %s • p95 %s ms"%[fps,DeviceProbe.percentile_text(float(f.p95_ms))],
-		"p99 %s ms • >20 ms %s"%[DeviceProbe.percentile_text(float(f.p99_ms)),slow],
-		"%d kare • %.1f sn ölçüm"%[int(f.samples),float(f.total_s)],
+		"p99 %s ms • geç kare %s"%[DeviceProbe.percentile_text(float(f.p99_ms)),slow],
+		"%d kare • %.1f / %.1f sn"%[int(f.samples),float(f.total_s),float(report.wall_elapsed_s)],
 		"Başlangıç %.1f sn • kapsam %%%.1f"%[float(report.start_clock),float(report.coverage_pct)],
 		"Dokunma olayı->fizik p95 "+text_touch,
 		"Çizim ort./maks. "+draw,
-		"Kesinti %d • ölçülmeyen aksiyon %d"%[int(report.gaps),int(report.dropped_touch_actions)] ])
+		"Kesinti %d • 3B %d%% • değişim %d"%[int(report.gaps),roundi(float(report.final_scale)*100.0),int(report.quality_switches)] ])
 
 func draw_device_match_summary()->void:
-	var history:=DeviceProbe.history()
+	var history:=DeviceProbe.benchmark_history() if DeviceProbe.benchmark_active else DeviceProbe.history()
+	if history.is_empty(): history=DeviceProbe.history()
 	if history.is_empty(): return
 	var rect:=device_summary_rect()
 	panel(rect,Color("#071625f5"))
 	var scale:=minf(rect.size.x/850.0,rect.size.y/300.0)
-	var font_px:=maxi(9,roundi(17*clampf(scale,0.55,1.0)))
+	var font_px:=maxi(9,roundi((13 if history.size()==3 else 17)*clampf(scale,0.55,1.0)))
 	var line_h:=rect.size.y/12.0
 	var mint:=Color("#6df1ca")
-	label_at("CİHAZ TESTİ • MAÇ SONU",rect.position+Vector2(rect.size.x*0.5,line_h*0.8),roundi(font_px*1.28),mint)
+	label_at("FPS KARŞILAŞTIRMA • TAM MAÇ" if DeviceProbe.benchmark_active else "CİHAZ TESTİ • MAÇ SONU",rect.position+Vector2(rect.size.x*0.5,line_h*0.8),roundi(font_px*1.28),mint)
 	var width:=rect.size.x/float(history.size())
 	for i in range(history.size()):
 		var x:=rect.position.x+width*(float(i)+0.5)
@@ -1585,7 +1606,7 @@ func draw_device_match_summary()->void:
 		for j in range(lines.size()):
 			label_at(lines[j],Vector2(x,rect.position.y+line_h*(2.0+j*0.92)),font_px,mint if j==0 else Color.WHITE)
 	var footer:=maxi(9,roundi(font_px*0.82))
-	label_at("Uygulama kare döngüsü / aksiyon olayı -> fizik okuması; ekran gecikmesi değil.",Vector2(rect.get_center().x,rect.position.y+line_h*10.0),footer,Color("#bfd3d6"))
+	label_at("Geç kare: hedef sürenin %120 üstü • dokunma ölçümü ekran gecikmesi değil.",Vector2(rect.get_center().x,rect.position.y+line_h*10.0),footer,Color("#bfd3d6"))
 	label_at("Isı sensörü ölçülmedi: telefon ısısını elle bildir. Ekran görüntüsü al.",Vector2(rect.get_center().x,rect.position.y+line_h*11.0),footer,Color("#e5c78c"))
 
 ## Presentation-only response. "Dengeli" retains original immediate 0.94
@@ -1705,6 +1726,7 @@ func score_poly(origin:Vector2,points:Array,color:Color)->void:
 	draw_colored_polygon(polygon,color)
 
 func broadcast_team_ids()->Array[String]:
+	if is_instance_valid(game) and "lan_mode" in game and game.lan_mode: return game.lan_team_ids
 	if not is_instance_valid(game) or not game.career_match:
 		return ["",""]
 	var own:=str(Career.session.get("country","Türkiye")) if Career.session.get("kind","")=="national" else str(Career.session.get("club",""))
@@ -1728,6 +1750,8 @@ func draw_broadcast(mid:Vector2) -> void:
 	var away_art:=Identity.texture_for(ids[1])
 	var home_color:=Identity.color_for(ids[0],Color("#244eae"))
 	var away_color:=Identity.color_for(ids[1],Color("#ac353b"))
+	if is_instance_valid(game) and "lan_mode" in game and game.lan_mode:
+		home_color=game.lan_team_colors[0]; away_color=game.lan_team_colors[1]
 	var elapsed:=0
 	var clock_text:=""
 	var half_label:="1. YARI"
@@ -1936,3 +1960,7 @@ func draw_set_piece() -> void:
 	if is_instance_valid(game) and "set_piece_runs" in game and is_instance_valid(game.set_piece_runs):
 		zone=game.set_piece_runs.selected_name()
 	label_at("DURAN TOP • "+("HEDEF "+zone if zone!="" else "Nişan almak için sahayı sürükle"),Vector2(size.x*0.5,size.y-safe_bottom-126),16,mint)
+
+func _exit_tree()->void:
+	if adaptive_graphics!=null and is_instance_valid(get_viewport()):
+		adaptive_graphics.restore(get_viewport())

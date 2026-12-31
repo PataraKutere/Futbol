@@ -86,6 +86,7 @@ jobs:
           godot --headless --fixed-fps 60 --script res://tests/athlete_visual.gd
           godot --headless --fixed-fps 60 --script res://tests/athlete_templates.gd
           godot --headless --fixed-fps 60 --script res://tests/athlete_surface_quality.gd
+          godot --headless --fixed-fps 60 --script res://tests/athlete_3d_quality.gd
           godot --headless --script res://tests/creator_templates_0151.gd
           godot --headless --fixed-fps 60 --script res://tests/creator_onboarding_0210.gd
           godot --headless --script res://tests/animation_bridge.gd
@@ -96,6 +97,7 @@ jobs:
           godot --headless --fixed-fps 60 --script res://tests/special_animation_0144.gd
           godot --headless --fixed-fps 60 --script res://tests/motion_polish_0180.gd
           godot --headless --fixed-fps 120 --script res://tests/motion_polish_0180.gd
+          godot --headless --fixed-fps 60 --script res://tests/motion_continuity_0213.gd
           godot --headless --fixed-fps 60 --script res://tests/keeper_ground_0145.gd
           godot --headless --fixed-fps 60 --script res://tests/keeper_rebound_0190.gd
           godot --headless --fixed-fps 60 --script res://tests/arc_press_keeper_0200.gd
@@ -126,7 +128,9 @@ jobs:
           godot --headless --fixed-fps 60 --script res://tests/timed_kick.gd
           godot --headless --script res://tests/career_story.gd
           godot --headless --fixed-fps 60 --script res://tests/career_interview_0220.gd
+          godot --headless --fixed-fps 60 --script res://tests/career_briefings_next.gd
           godot --headless --fixed-fps 60 --script res://tests/lan_lobby_0240.gd
+          godot --headless --fixed-fps 60 --script res://tests/lan_discovery_0250.gd
           godot --headless --fixed-fps 60 --script res://tests/lan_match_0240.gd
           mkdir -p "$RUNNER_TEMP/lan-host-data" "$RUNNER_TEMP/lan-guest-data"
           XDG_DATA_HOME="$RUNNER_TEMP/lan-host-data" timeout 80 godot --headless --fixed-fps 60 --script res://tests/lan_peer_process_0240.gd -- host > "$RUNNER_TEMP/edo-lan-host.log" 2>&1 &
@@ -141,10 +145,24 @@ jobs:
           test "$lan_host_rc" -eq 0 && test "$lan_guest_rc" -eq 0
           grep -E 'LAN_PROCESS host .*passed=true' "$RUNNER_TEMP/edo-lan-host.log"
           grep -E 'LAN_PROCESS guest .*passed=true' "$RUNNER_TEMP/edo-lan-guest.log"
+          mkdir -p "$RUNNER_TEMP/lan-rematch-host-data" "$RUNNER_TEMP/lan-rematch-guest-data"
+          XDG_DATA_HOME="$RUNNER_TEMP/lan-rematch-host-data" timeout 100 godot --headless --fixed-fps 60 --script res://tests/lan_rematch_process_0250.gd -- host > "$RUNNER_TEMP/edo-rematch-host.log" 2>&1 &
+          rematch_host=$!
+          sleep 1
+          XDG_DATA_HOME="$RUNNER_TEMP/lan-rematch-guest-data" timeout 100 godot --headless --fixed-fps 60 --script res://tests/lan_rematch_process_0250.gd -- guest > "$RUNNER_TEMP/edo-rematch-guest.log" 2>&1 &
+          rematch_guest=$!
+          rematch_host_rc=0; rematch_guest_rc=0
+          wait "$rematch_host" || rematch_host_rc=$?
+          wait "$rematch_guest" || rematch_guest_rc=$?
+          cat "$RUNNER_TEMP/edo-rematch-host.log" "$RUNNER_TEMP/edo-rematch-guest.log"
+          test "$rematch_host_rc" -eq 0 && test "$rematch_guest_rc" -eq 0
+          grep -F 'LAN_REMATCH 9/9' "$RUNNER_TEMP/edo-rematch-host.log"
+          grep -F 'LAN_REMATCH 9/9' "$RUNNER_TEMP/edo-rematch-guest.log"
           godot --headless --fixed-fps 60 --script res://tests/weekly_drill.gd
           godot --headless --fixed-fps 60 --script res://tests/weekly_training_modes.gd
           godot --headless --fixed-fps 60 --script res://tests/practice_dribble_017.gd
           godot --headless --fixed-fps 60 --script res://tests/device_match_probe.gd
+          timeout 120 godot --headless --script res://tests/device_adaptive_0200.gd
           timeout 120 godot --headless --fixed-fps 60 --script res://tests/mobile_frame_work_020.gd -- --cadence=60 2>&1 | tee /tmp/mobile-frame-work-60.log
           timeout 120 godot --headless --fixed-fps 120 --script res://tests/mobile_frame_work_020.gd -- --cadence=120 2>&1 | tee /tmp/mobile-frame-work-120.log
           grep -F 'MOBILE_FRAME_WORK_020 19/19' /tmp/mobile-frame-work-60.log
@@ -206,6 +224,7 @@ jobs:
           godot --headless --fixed-fps 60 --script res://tests/corner_adaptation_018.gd
           godot --headless --fixed-fps 60 --script res://tests/corner_direct_return_019.gd
           godot --headless --fixed-fps 60 --script res://tests/event_opportunities_019.gd
+          godot --headless --fixed-fps 60 --script res://tests/event_priority_probe_next.gd
           godot --headless --fixed-fps 60 --script res://tests/byline_carry_020.gd
           godot --headless --fixed-fps 60 --script res://tests/pass_balance.gd
           godot --headless --fixed-fps 60 --script res://tests/live_ground_pass.gd
@@ -353,13 +372,19 @@ jobs:
           done
           timeout 150 xvfb-run -a -s "-screen 0 1280x576x24" godot --fixed-fps 60 --rendering-method mobile --rendering-driver vulkan --resolution 1280x576 --script res://tests/career_interview_0220.gd -- --render-proof 2>&1 | tee /tmp/edo-interview-render.log
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error|FAIL INTERVIEW_0220' /tmp/edo-interview-render.log
-          grep -F 'INTERVIEW_0220 47/47' /tmp/edo-interview-render.log
+          grep -F 'INTERVIEW_0220 52/52' /tmp/edo-interview-render.log
           test -s "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_interview/interview_20x9.png"
           cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_interview/interview_20x9.png" "$RUNNER_TEMP/interview_20x9.png"
+          timeout 150 xvfb-run -a -s "-screen 0 1600x900x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1600x900 --script res://tests/visual_capture_athlete_3d.gd 2>&1 | tee /tmp/edo-athlete3d-render.log
+          ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error|ATHLETE_3D_VULKAN (missing renderer|blank or unsaved|no actual framebuffer)' /tmp/edo-athlete3d-render.log
+          for view in 01_front_three_quarter 02_back_three_quarter 03_boots_and_cuff 04_weighted_strike; do
+            test -s "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/athlete_3d_capture/$view.png"
+            cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/athlete_3d_capture/$view.png" "$RUNNER_TEMP/$view.png"
+          done
       - name: Encrypt menu visual proof for private QA
         run: |
           set -euo pipefail
-          tar -czf "$RUNNER_TEMP/edo-menu-proof.tar.gz" -C build/visual-0.20.0 01_career_selection_fixture.png 02_career_dashboard_fixture.png 03_broadcast_day.png 05_broadcast_night_incoming.png 06_broadcast_defense.png 07_broadcast_held_shot.png 04_set_piece.png -C "$RUNNER_TEMP" 01_templates_close.png 02_templates_threequarter.png 03_templates_back_kit.png settings_1280x576.png settings_1280x720.png live_day_20x9.png live_night_20x9.png live_sunset_20x9.png live_broadcast_20x9.png live_close_20x9.png 01_juggling_instruction.png 02_juggling_active.png 03_agility_ready.png 04_agility_active.png interview_20x9.png
+          tar -czf "$RUNNER_TEMP/edo-menu-proof.tar.gz" -C build/visual-0.20.0 01_career_selection_fixture.png 02_career_dashboard_fixture.png 03_broadcast_day.png 05_broadcast_night_incoming.png 06_broadcast_defense.png 07_broadcast_held_shot.png 04_set_piece.png -C "$RUNNER_TEMP" 01_templates_close.png 02_templates_threequarter.png 03_templates_back_kit.png settings_1280x576.png settings_1280x720.png live_day_20x9.png live_night_20x9.png live_sunset_20x9.png live_broadcast_20x9.png live_close_20x9.png 01_juggling_instruction.png 02_juggling_active.png 03_agility_ready.png 04_agility_active.png interview_20x9.png 01_front_three_quarter.png 02_back_three_quarter.png 03_boots_and_cuff.png 04_weighted_strike.png
           openssl cms -encrypt -binary -aes-256-gcm -outform DER -in "$RUNNER_TEMP/edo-menu-proof.tar.gz" -out build/edo-menu-proof.cms tools/edo_private_recipient.pem
           test -s build/edo-menu-proof.cms
           rm -f "$RUNNER_TEMP/edo-menu-proof.tar.gz"

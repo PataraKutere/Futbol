@@ -78,12 +78,17 @@ void fragment(){
 	base*=1.0+0.20*macro+0.15*blades-0.07*edge+0.18*cut;
 	base=mix(base,base*vec3(1.20,1.08,0.77),wear*0.20);
 	base=mix(base,base*vec3(1.42,1.14,0.83),max(goal_wear,centre_wear)*0.29);
+	// Subtle physical blade-normal variation makes a low camera view
+	// read as short grass rather than flat painted plastic. The existing
+	// derivative footprint fades it completely at broadcast distance.
+	float relief=fade*0.075;
 	if(runoff){
 		// Muted perimeter, distinct service path and painted technical area.
 		// Existing mesh, no extra geometry, no collision or gameplay changes.
 		float outside=max(abs(field.x)-34.0,abs(field.y)-52.5);
 		float path=smoothstep(1.65,2.15,outside);
 		base=mix(base,vec3(0.049,0.071,0.066)*(1.0+0.15*macro),path);
+		relief*=1.0-path;
 		vec2 bench=vec2(abs(field.x),abs(field.y+0.0));
 		float technical=box_edge(bench,vec2(34.94,10.0),vec2(0.66,3.5));
 		float dash=step(0.32,fract((field.x+field.y)*1.55));
@@ -94,6 +99,9 @@ void fragment(){
 		// Slight wear in painted chalk but never a missing rule line.
 		ALBEDO=mix(base,marking_color.rgb*(0.93+0.11*macro),paint);
 	}
+	NORMAL_MAP=vec3(0.5+sin(field.x*18.0+macro*5.0)*relief,
+		0.5+sin(field.y*23.0+cut*4.0)*relief,1.0);
+	NORMAL_MAP_DEPTH=0.55;
 	ROUGHNESS=0.94;
 	SPECULAR=0.12;
 }

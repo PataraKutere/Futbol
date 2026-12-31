@@ -149,3 +149,54 @@ static func after_match(before:Dictionary,after:Dictionary,kind:String,stats:Dic
 	for id in candidates:
 		if queue(after,id): break
 	return xp
+
+# Optional match-day briefing. One scene per club/season, never replaces an
+# unresolved scene, and opening the card is the only action that queues it.
+static func briefing_id(state:Dictionary,lineup:String)->String:
+	var story:=for_state(state)
+	if state.get("stage","")!="professional" or bool(state.get("league",{}).get("finished",false)) or not story.pending.is_empty(): return ""
+	var candidate:="lineup" if lineup in ["bench","reserve"] else "prematch"
+	if story.mode=="off" or (story.mode=="important" and not events()[candidate].important): return ""
+	return candidate if int(story.seen.get(candidate,0))!=season(state) else ""
+
+# Snapshot only live counters; no fake match statistics or XP.
+const HALF_FIELDS:=["seconds","pass_attempts","pass_completed","losses","recoveries","shots","saves","goals","assists","fouls"]
+static func half_baseline(stats:Dictionary)->Dictionary:
+	var base:Dictionary={}
+	for field in HALF_FIELDS:
+		base[field]=maxf(0.0,float(stats.get(field,0)))
+	return base
+
+static func half_outcome(state:Dictionary,session:Dictionary,stats:Dictionary)->void:
+	var row:Variant=session.get("halftime_story",{})
+	if not row is Dictionary or row.get("choice","") not in ["team","star","honest","skip"] or row.get("club","")!=state.club or int(row.get("serial",-1))!=int(session.get("serial",-2)): return
+	var base:Variant=row.get("baseline",{})
+	if not base is Dictionary: return
+	for key in HALF_FIELDS:
+		if not base.has(key) or not (base[key] is float or base[key] is int) or float(base[key])<0.0 or float(base[key])>float(stats.get(key,0)): return
+	var story:=for_state(state)
+	if story.mode=="off": return
+	state.journey_story=story
+	if row.choice=="skip":
+		append_history(story,"halftime","skip","Devre arası talimatı • Atlandı; hiçbir değer değişmedi.")
+		return
+	for choice in events()["halftime"].choices:
+		if choice.id==row.choice:
+			append_history(story,"halftime","choice","Devre arası talimatı • "+str(choice.text))
+			break
+	var delta:=half_baseline(stats)
+	for key in HALF_FIELDS: delta[key]-=float(base[key])
+	if float(delta.seconds)<25.0:
+		append_history(story,"halftime","result","Devre arası hedefi • Yeterli saha süresi yok; nötr.")
+		return
+	var attempts:=int(delta.pass_attempts)
+	var contribution:=int(delta.pass_completed+delta.recoveries+delta.shots+delta.saves)
+	var success:bool
+	match row.choice:
+		"team": success=attempts>=3 and delta.pass_completed*4>=attempts*3 and delta.losses<=1
+		"star": success=contribution>=2
+		_: success=contribution>=2 and delta.fouls==0
+	var change:=2 if success else -1
+	state.trust=clampi(int(state.trust)+change,0,100)
+	state.composure=clampi(int(state.composure)+(2 if success else -1),0,100)
+	append_history(story,"halftime","result","Devre arası talimatı • "+("Tamamlandı." if success else "Gerçekleşmedi."))

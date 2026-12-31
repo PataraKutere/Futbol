@@ -54,6 +54,8 @@ var match_abandoned_by_discipline:=false
 var lan_mode:=false
 var lan_remote_player:CharacterBody3D
 var lan_duration_seconds:=240
+var lan_team_ids:Array[String]=["",""]
+var lan_team_colors:Array[Color]=[Color("#244eae"),Color("#ac353b")]
 func manual_actor(p:CharacterBody3D)->bool:
 	return p==user or (lan_mode and is_instance_valid(lan_remote_player) and p==lan_remote_player)
 
@@ -211,6 +213,7 @@ var player_marker:Sprite3D
 var marker_tween:Tween
 var camera: Camera3D
 var controls: Control
+var half_briefing: PanelContainer
 var score := [0,0]
 var clock := 0.0
 var cooldown := 0.0
@@ -558,6 +561,7 @@ func rectangle(x: float,z: float,w: float,h: float) -> void:
 
 func pitch() -> void:
 	var seat_batches: Dictionary={}
+	var round_posts:Array[Transform3D]=[]
 	var surround:=box(Vector3(0,-0.15,0),Vector3(80,0.3,120),Color("#265f39"),true)
 	surround.name="PitchRunoff"
 	# Applied after pitch batching: the original single collider and same mesh.
@@ -577,9 +581,17 @@ func pitch() -> void:
 			box(Vector3(d*37,0.54,j*3.5-50.75),Vector3(0.12,1.08,3.44),Color("#15394a") if j%3 else Color("#38ae94"))
 		var z:float=d*52.5
 		for x in [-3.66,3.66]:
-			box(Vector3(x,1.22,z),Vector3(0.12,2.44,0.12),Color.WHITE,true)
+			# Keep the original goal collision box; render a real round
+			# painted steel tube instead of the flat rectangular prism.
+			var old_post:=box(Vector3(x,1.22,z),Vector3(0.12,2.44,0.12),Color.WHITE,true)
+			remove_child(old_post)
+			old_post.queue_free()
+			round_posts.append(Transform3D(Basis.from_scale(Vector3(1,2.44,1)),Vector3(x,1.22,z)))
 			box(Vector3(x,2.44,z+d),Vector3(0.06,0.06,2),Color.WHITE)
-		box(Vector3(0,2.44,z),Vector3(7.44,0.12,0.12),Color.WHITE,true)
+		var old_bar:=box(Vector3(0,2.44,z),Vector3(7.44,0.12,0.12),Color.WHITE,true)
+		remove_child(old_bar)
+		old_bar.queue_free()
+		round_posts.append(Transform3D(Basis(Vector3.FORWARD,PI*0.5).scaled_local(Vector3(1,7.44,1)),Vector3(0,2.44,z)))
 		add_child(preload("res://scripts/goal_net.gd").create(d))
 		for i in range(5):
 			var row_x: float=d*(39+i*1.8)
@@ -624,6 +636,29 @@ func pitch() -> void:
 		box(Vector3(0,4.4,end*66),Vector3(78,4.3,0.25),Color("#273949"))
 		for support in [-36,-18,0,18,36]:
 			box(Vector3(support,3.4,end*65.6),Vector3(0.33,6.8,0.33),Color("#6f7e89"))
+
+	# Six rounded posts in one inexpensive instanced mesh, same exact
+	# existing physics bodies. No separate per-post shadow/draw call.
+	var goal_frame_visual:=MultiMeshInstance3D.new()
+	goal_frame_visual.name="RoundGoalFrame"
+	var goal_mesh:=CylinderMesh.new()
+	goal_mesh.top_radius=0.06
+	goal_mesh.bottom_radius=0.06
+	goal_mesh.height=1.0
+	goal_mesh.radial_segments=12
+	goal_mesh.rings=1
+	var goal_mm:=MultiMesh.new()
+	goal_mm.transform_format=MultiMesh.TRANSFORM_3D
+	goal_mm.mesh=goal_mesh
+	goal_mm.instance_count=round_posts.size()
+	for i in round_posts.size(): goal_mm.set_instance_transform(i,round_posts[i])
+	goal_frame_visual.multimesh=goal_mm
+	var painted_steel:=material(Color("#f1f2eb"))
+	painted_steel.roughness=0.60
+	painted_steel.metallic=0.12
+	goal_frame_visual.material_override=painted_steel
+	goal_frame_visual.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(goal_frame_visual)
 
 	var seat_batch_index:=0
 	for tint in seat_batches:
@@ -721,6 +756,14 @@ func _ready() -> void:
 				enemy_color=Color("#e4e0d0") if club_color.get_luminance()<0.55 else Color("#263349")
 			enemy_kit=ClubKits.profile(opponent_key,enemy_color,clash)
 		own_kit=ClubKits.profile(identity_key,club_color)
+	elif lan_mode and lan_team_ids[0]!="" and lan_team_ids[1]!="":
+		club_color=ClubKits.Identity.color_for(lan_team_ids[0],Color("#244eae"))
+		enemy_color=ClubKits.Identity.color_for(lan_team_ids[1],Color("#ac353b"))
+		var clash:=ClubKits.alternative_needed(club_color,enemy_color)
+		if clash: enemy_color=Color("#e4e0d0") if club_color.get_luminance()<0.55 else Color("#263349")
+		own_kit=ClubKits.profile(lan_team_ids[0],club_color)
+		enemy_kit=ClubKits.profile(lan_team_ids[1],enemy_color,clash)
+		lan_team_colors.assign([club_color,enemy_color])
 	var profile:Dictionary=Profile.defaults() if lan_mode else (Career.effective_profile(Profile.current) if career_match else Profile.current)
 	var user_slot:=Profile.slot(profile.get("role","ST"))
 	user_slot_index=user_slot
@@ -745,7 +788,7 @@ func _ready() -> void:
 			if lan_mode:
 				# Equal, neutral attributes in a fair local exhibition; keep
 				# the authored roster's distinct hair/face/kit geometry.
-				p.identity={"first":"Mavi" if side==0 else "Kırmızı","last":"Takım","role":["ST","LW","RW","CM","CM","DM","LB","CB","CB","RB","GK"][i],"number":p.jersey_number}
+				p.identity={"first":ClubKits.Identity.short_for(lan_team_ids[side],"Mavi" if side==0 else "Kırmızı"),"last":"Takım","role":["ST","LW","RW","CM","CM","DM","LB","CB","CB","RB","GK"][i],"number":p.jersey_number}
 				for key in Profile.STATS: p.identity[key]=60
 			if side==1 and career_match and match_kind in ["starter","bench"] and Career.session.has("opponent_strength"):
 				# Bounded opponent form affects real ability without changing art,
@@ -801,6 +844,7 @@ func _ready() -> void:
 		bench_start()
 	if career_match:
 		restore_match()
+		if half and clock<=half_briefing_deadline(): show_half_briefing()
 	camera.position = user.position+Vector3(0,9.5,12.8)
 	camera.look_at(user.position+Vector3(0,0,-3.5))
 	if controls.mode!=0 and restart=="": camera_step(0.0)
@@ -5619,11 +5663,64 @@ func finish_current_period()->void:
 		stop_play("Santra",1,Vector3.ZERO)
 		controls.hud="45:00   %d - %d"%score
 		controls.status="İkinci yarı"
+		show_half_briefing()
 	else:
 		period_attack_side=-1
 		period_attack_deadline=0.0
 		controls.hud="90:00   %d - %d"%score
 		finish_at_fulltime()
+
+# A small optional non-modal row, outside the movement/action controls.
+# It never changes the restart wait, the clock, team AI or LAN state.
+func half_briefing_deadline()->float:
+	return float(match_duration_seconds)*0.5+first_half_added_seconds+8.0
+
+func hide_half_briefing()->void:
+	if is_instance_valid(half_briefing):
+		half_briefing.hide()
+		half_briefing.queue_free()
+	half_briefing=null
+
+func answer_half_briefing(choice:String)->void:
+	if not career_match or lan_mode or not half or not on_field or finished or clock>half_briefing_deadline(): return
+	if Career.choose_half_briefing(choice,career_stats,score):
+		controls.status="İkinci yarı • "+("Talimat atlandı" if choice=="skip" else "Saha hedefi kaydedildi")
+		hide_half_briefing()
+
+func show_half_briefing()->void:
+	if not career_match or lan_mode or not on_field or not half or finished or not Career.can_half_briefing(score) or is_instance_valid(half_briefing): return
+	var panel:=PanelContainer.new()
+	panel.name="HalfBriefing"
+	var style:=StyleBoxFlat.new()
+	style.bg_color=Color("#152c40ed")
+	style.border_color=Color("#537f91")
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(8)
+	style.content_margin_left=8; style.content_margin_right=8
+	style.content_margin_top=5; style.content_margin_bottom=5
+	panel.add_theme_stylebox_override("panel",style)
+	controls.add_child(panel)
+	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	panel.offset_left=-218; panel.offset_right=218
+	panel.offset_top=130; panel.offset_bottom=186
+	var column:=VBoxContainer.new()
+	panel.add_child(column)
+	var title:=Label.new()
+	title.text="DEVRE ARASI • İSTEĞE BAĞLI SAHA HEDEFİ"
+	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size",14)
+	column.add_child(title)
+	var row:=HBoxContainer.new()
+	row.alignment=BoxContainer.ALIGNMENT_CENTER
+	column.add_child(row)
+	for choice in [["team","3 pas • %75"],["star","2 katkı"],["honest","2 katkı • faulsüz"],["skip","Atla"]]:
+		var action:=Button.new()
+		action.name="HalfChoice_"+choice[0]
+		action.text=choice[1]
+		action.custom_minimum_size=Vector2(98,34)
+		action.pressed.connect(answer_half_briefing.bind(choice[0]))
+		row.add_child(action)
+	half_briefing=panel
 
 func period_clock_step(allow_new_attack:bool)->bool:
 	if clock<period_limit(): return false
@@ -5724,6 +5821,7 @@ func skip_replay()->void:
 	if replay_running(): match_replay.stop_playback()
 
 func _physics_process(delta: float) -> void:
+	if is_instance_valid(half_briefing) and (finished or clock>half_briefing_deadline()): hide_half_briefing()
 	if replay_running():
 		if (restart=="" and not finished) or not controls.actions.is_empty():
 			skip_replay()
@@ -6009,8 +6107,8 @@ func camera_step(dt:float) -> void:
 	var lead:=flat(ball.position-user.position)
 	var center:=user.position+lead.limit_length(16)*0.38
 	var zoom_near:=clampf(lead.length()*0.20,0,6)
-	var offset:=Vector3(0,12+zoom_near,16+zoom_near)
-	var aim:=center+Vector3(0,0,-2.5)
+	var offset:=Vector3(0,10.6+zoom_near*0.84,14.7+zoom_near)
+	var aim:=center+Vector3(0,0.45,-2.2)
 	var lens:=lerpf(54.0,58.0,smoothstep(5.0,23.0,lead.length()))
 	if mode==1:
 		var zoom:=clampf(lead.length()*0.22,0,9)

@@ -12,7 +12,7 @@ func run()->void:
 		view.add_child(lobby)
 		for i in 4: await process_frame
 		var screen:=Rect2(Vector2.ZERO,Vector2(extent))
-		for id in ["LanHost","LanJoin","LanJoinAddress","LanStatus","LanDuration","LanHostAddress"]:
+		for id in ["LanHost","LanJoin","LanJoinAddress","LanStatus","LanDuration","LanHostAddress","LanTeam","LanRooms"]:
 			var c:=lobby.find_child(id,true,false) as Control
 			if c==null or not screen.encloses(c.get_global_rect()) or not c.is_visible_in_tree():
 				failed=true

@@ -7,6 +7,7 @@ const ControlPreferences=preload("res://scripts/control_preferences.gd")
 const TouchLayoutEditor=preload("res://scripts/touch_layout_editor.gd")
 const MatchDuration=preload("res://scripts/match_duration.gd")
 const FirstTouchLab=preload("res://scripts/first_touch_lab.gd")
+const DeviceProbe=preload("res://scripts/device_match_probe.gd")
 const BroadcastTheme=preload("res://assets/hud/menu_theme.tres")
 const Bold=preload("res://assets/hud/fonts/Inter-MenuBold.ttf")
 const MENU_LOGO=preload("res://assets/hud/menu_logo.svg")
@@ -155,6 +156,7 @@ func backdrop(bg:ColorRect)->void:
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 func _ready()->void:
+	get_viewport().scaling_3d_scale=1.0
 	ControlPreferences.apply_msaa(get_viewport(),ControlPreferences.get_msaa_2x(preference_path))
 	ControlPreferences.apply_render_fps(ControlPreferences.get_render_fps(preference_path))
 	var bg:=ColorRect.new()
@@ -219,7 +221,10 @@ func _ready()->void:
 	lan.custom_minimum_size=Vector2(92,40)
 	tune_button(lan)
 	lan.tooltip_text="Aynı ağda iki kişi, 11'e 11 takım maçı."
-	lan.pressed.connect(func(): SceneLoading.open(get_tree(),"res://lan_lobby.tscn"))
+	lan.pressed.connect(func():
+		DeviceProbe.benchmark_active=false
+		SceneLoading.open(get_tree(),"res://lan_lobby.tscn")
+	)
 	head.add_child(lan)
 	var choose_wrap:=MarginContainer.new()
 	list.add_child(choose_wrap)
@@ -536,6 +541,27 @@ func build_settings_controls()->void:
 			quality.set_pressed_no_signal(ControlPreferences.get_msaa_2x(preference_path))
 			set_status("Grafik ayarı kaydedilemedi.")
 	)
+	var adaptive:=CheckButton.new()
+	adaptive.name="AdaptiveGraphics"
+	adaptive.text="Uyarlanır 3B kalite"
+	adaptive.tooltip_text="İsteğe bağlı: FPS hedefini değiştirmeden gerekirse MSAA ve 3B çözünürlüğü azaltır."
+	adaptive.custom_minimum_size.y=40
+	adaptive.set_pressed_no_signal(ControlPreferences.get_adaptive_graphics(preference_path))
+	graphics.add_child(adaptive)
+	adaptive.toggled.connect(func(enabled:bool):
+		if ControlPreferences.set_adaptive_graphics(enabled,preference_path)!=OK:
+			adaptive.set_pressed_no_signal(ControlPreferences.get_adaptive_graphics(preference_path))
+			set_status("Grafik ayarı kaydedilemedi.")
+		else: set_status("")
+	)
+	var benchmark:=Button.new()
+	benchmark.name="DeviceFPSBenchmark"
+	benchmark.text="FPS TEST MAÇI"
+	benchmark.tooltip_text="Kayıtsız tam maç; aynı oturumda 60/90/120 seç ve her hedefte maçı bitir. Sonuçlar karşılaştırılır."
+	benchmark.custom_minimum_size.y=44
+	tune_button(benchmark)
+	graphics.add_child(benchmark)
+	benchmark.pressed.connect(open_device_benchmark)
 	var info:=text_label(graphics,"Gerçek FPS cihazına ve ısınmaya bağlıdır. Fizik adımı değişmez.",12,MUTED)
 	info.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	var tools:=settings_section(right,"YARDIM VE TEST","SettingsTools")
@@ -747,6 +773,7 @@ func refresh_slot(i:int)->void:
 func open_first_touch_lab()->void:
 	if not settings_open: return
 	if get_tree().get_first_node_in_group("scene_loading_overlay")!=null: return
+	DeviceProbe.benchmark_active=false
 	FirstTouchLab.arm()
 	# Never call slot save/create/finish; these are only in-memory match inputs.
 	Profile.current={}
@@ -760,6 +787,7 @@ func open_slot(i:int)->void:
 	if settings_open or is_instance_valid(dialog): return
 	if get_tree().get_first_node_in_group("scene_loading_overlay")!=null: return
 	FirstTouchLab.clear()
+	DeviceProbe.benchmark_active=false
 	Profile.save_path=slot_path(profile_slot_base,i)
 	Career.save_path=slot_path(career_slot_base,i)
 	Profile.current=Profile.load_saved(Profile.save_path)
@@ -810,3 +838,15 @@ static func erase_slot(p:String,c:String)->bool:
 	if FileAccess.file_exists(c+".match"):
 		DirAccess.remove_absolute(c+".match")
 	return true
+
+func open_device_benchmark()->void:
+	if not settings_open or get_tree().get_first_node_in_group("scene_loading_overlay")!=null: return
+	FirstTouchLab.clear()
+	Profile.current={}
+	Career.session={}
+	Career.current={}
+	DeviceProbe.arm_benchmark("%d/%s/%s/%s"%[ControlPreferences.get_match_minutes(preference_path),ControlPreferences.get_atmosphere(preference_path),str(ControlPreferences.get_msaa_2x(preference_path)),str(ControlPreferences.get_adaptive_graphics(preference_path))])
+	if SceneLoading.open(get_tree(),"res://main.tscn")!=OK:
+		DeviceProbe.session_opt_in=false
+		DeviceProbe.benchmark_active=false
+		set_status("FPS test maçı açılamadı.")
