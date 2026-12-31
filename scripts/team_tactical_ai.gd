@@ -145,6 +145,13 @@ static func pressing_score(p:CharacterBody3D, b:Vector3, side:float)->float:
 	var wrong_side:=clampf((p.position.z-b.z)*side,0.0,4.0)*0.18
 	return delta.length()+fatigue+wrong_side
 
+static func marking_projection(position:Vector3,velocity:Vector3,anchor:Vector3)->Vector3:
+	# A nearby marker reacts to current movement; a remote marker needs
+	# a slightly longer lead. Bound prediction to actual playable grass.
+	var horizon:=clampf(flat(position-anchor).length()/12.0,0.12,0.55)
+	var predicted:=flat(position)+flat(velocity).limit_length(8.0)*horizon
+	return Vector3(clampf(predicted.x,-33.5,33.5),0.0,clampf(predicted.z,-51.5,51.5))
+
 static func mark_assignments(players:Array[CharacterBody3D], team:int, carrier:CharacterBody3D, user:CharacterBody3D, presser:CharacterBody3D, screen:CharacterBody3D, b:Vector3, shape:Dictionary)->Dictionary:
 	var side:float=-1.0 if team==0 else 1.0
 	var pairs:Array[Dictionary]=[]
@@ -153,9 +160,10 @@ static func mark_assignments(players:Array[CharacterBody3D], team:int, carrier:C
 		var anchor:=defensive_anchor(p,b,side,shape)
 		for q in players:
 			if q.team==team or q==carrier or q.is_keeper or q.discipline_dismissed: continue
-			var gap:=flat(q.position-anchor).length()
-			if gap>=9.0: continue
-			var threat:=clampf(-q.position.z*side/45.0,0.0,1.0)
+			var predicted:=marking_projection(q.position,q.velocity,anchor)
+			var gap:=flat(predicted-anchor).length()
+			if gap>=9.0 or flat(q.position-anchor).length()>=11.0: continue
+			var threat:=clampf(-predicted.z*side/45.0,0.0,1.0)
 			pairs.append({"defender":p,"opponent":q,"cost":gap-threat*1.1})
 	pairs.sort_custom(func(a,b_pair):return float(a.cost)<float(b_pair.cost))
 	var assigned:Dictionary={}

@@ -46,6 +46,9 @@ func run()->void:
 	var far:=Tactical.lane_projection(Vector3.ZERO,Vector3(0,0,-24),Vector3(2,0,-16),Vector3.LEFT*4)
 	check(far.x<near.x,"distant lane anticipates more opponent movement")
 	check(Tactical.lane_projection(Vector3.ZERO,Vector3.ZERO,Vector3.RIGHT,Vector3.LEFT)==Vector3.RIGHT,"degenerate tactical lane")
+	var marked:=Tactical.marking_projection(Vector3(0,0,-5),Vector3.FORWARD*5,Vector3.ZERO)
+	check(marked.z< -5.0 and marked.z>= -7.75,"marking anticipates moving opponent within bounded horizon")
+	check(Tactical.marking_projection(Vector3(33,0,-51),Vector3(8,0,-8),Vector3.ZERO)==Vector3(33.5,0,-51.5),"marking prediction stays on pitch")
 	var npc_faces:Dictionary={}
 	var npc_hair:Dictionary={}
 	for team in range(2):
@@ -61,6 +64,10 @@ func run()->void:
 	check(gait_reverse.cadence>gait_forward.cadence,"backpedal takes quicker steps")
 	check(gait_reverse.half_stride<=gait_forward.half_stride+0.00001,"backpedal does not overextend stance")
 	check(Career.rating({"seconds":60,"pass_attempts":1,"pass_completed":8},"ST",0)==Career.rating({"seconds":60,"pass_attempts":1,"pass_completed":1},"ST",0),"career rating bounds completed passes")
+	var prior_speed:=gait_forward.last_speed
+	var prior_velocity:=gait_forward.previous_local_velocity
+	gait_forward.update(0.0,8.0,Vector2.LEFT,0.0,1.0)
+	check(gait_forward.last_speed==prior_speed and gait_forward.previous_local_velocity==prior_velocity,"zero-time refresh preserves motion history")
 	var bridge:=Bridge.new()
 	bridge.begin_windup(Bridge.Action.PASS,12,0.35,0.5)
 	for i in range(10): bridge.advance_windup()

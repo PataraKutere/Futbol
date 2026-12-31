@@ -78,14 +78,15 @@ func update(dt:float,speed:float,local_direction:Vector2,turn_signal:float,body_
 			pivot_side=lerpf(pivot_side,1.0 if lateral>=0.0 else -1.0,response(dt,0.09))
 	pivot_load=lerpf(pivot_load,pivot_target,response(dt,PIVOT_RESPONSE))
 	if pivot_load<0.006: pivot_side=0.0
-	previous_world_heading=world_heading.normalized() if pace>0.55 and world_heading.length_squared()>0.5 else Vector3.ZERO
+	if dt>0.0001:
+		previous_world_heading=world_heading.normalized() if pace>0.55 and world_heading.length_squared()>0.5 else Vector3.ZERO
 	var pace_accel:=(pace-last_speed)/maxf(dt,0.0001) if dt>0.0 else 0.0
 	var slowing:=clampf(-pace_accel/18.0,0,1)
 	brake=lerpf(brake,slowing,a)
 	var departure_target:=smoothstep(1.1,12.0,pace_accel)*smoothstep(0.20,2.5,pace)
 	departure_load=lerpf(departure_load,departure_target,response(dt,0.12))
 	pace_mode=Pace.IDLE if pace<0.10 else (Pace.WALK if pace<1.9 else (Pace.JOG if pace<3.8 else (Pace.BURST if pace>=5.6 or departure_load>0.48 else Pace.STRIDE)))
-	last_speed=pace
+	if dt>0.0001: last_speed=pace
 	if local_direction.length_squared()>0.02:
 		direction=direction.lerp(local_direction.normalized(),a)
 	var desired_turn:=clampf(0.62*local_direction.y*activity+0.48*turn_signal,-1,1)
