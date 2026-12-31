@@ -81,6 +81,12 @@ func run()->void:
 		if early and late: break
 	if not early or not late: failures+=1
 	p.clear_tackle()
+	# The controlled actor owned the kickoff ball before the frozen
+	# screenshot sequence. Normally team_step fades dribble_weight when
+	# possession is lost. Reproduce that off-ball state explicitly because
+	# this fixture has intentionally stopped the live physics loop.
+	m.carrier=null
+	p.dribble_weight=0.0
 	p.velocity=Vector3.ZERO
 	p.facing=Vector3.FORWARD
 	p.rig.rotation.y=0.0
@@ -93,7 +99,12 @@ func run()->void:
 	m.ball.position=center+Vector3(7.0,0.12,-5.0)
 	p.visual_attention_target=m.ball.position
 	for i in 60: p.animate(1.0/60.0,0.0,Vector3.ZERO)
-	if absf(p.visual_attention.x)<0.35: failures+=1
+	p.athlete_skeleton.force_update_all_bone_transforms()
+	var gaze_yaw:float=p.athlete_skeleton.get_bone_pose_rotation(p.head_bone).get_euler().y
+	if absf(p.visual_attention.x)<0.35 or gaze_yaw> -0.35:
+		failures+=1
+		push_error("ATHLETE_3D_VULKAN off-ball gaze failed: attention=%s weighted_yaw=%s"%[p.visual_attention,gaze_yaw])
+	print("ATHLETE_3D_VULKAN off_ball_head_yaw=",gaze_yaw," carrier=",m.carrier)
 	await capture("11_head_ball_tracking")
 	m.queue_free()
 	await process_frame
