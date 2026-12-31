@@ -43,10 +43,23 @@ func _ready() -> void:
 	void fragment(){
 		vec3 n=abs(normalize(pos));
 		vec3 axes=n*0.525731+n.yzx*0.850651;
-		float panel=smoothstep(0.946,0.971,max(axes.x,max(axes.y,axes.z)));
-		ALBEDO=mix(vec3(1.0),vec3(0.006,0.015,0.03),panel);
-		EMISSION=ALBEDO*0.24;
-		ROUGHNESS=0.75;
+		float nearest=max(axes.x,max(axes.y,axes.z));
+		float aa=max(fwidth(nearest),0.002);
+		// Dark pentagonal patches with a finely stitched edge rather
+		// than flat, emissive painted dots. The normal is still the
+		// real rotating spherical geometry; no camera-dependent scaling.
+		float panel=smoothstep(0.943-aa,0.943+aa,nearest);
+		float rim=smoothstep(0.937-aa,0.937+aa,nearest)-smoothstep(0.948-aa,0.948+aa,nearest);
+		vec3 q=normalize(pos)*145.0;
+		float grain=sin(q.x)*sin(q.y)*sin(q.z);
+		float detail=1.0-smoothstep(0.4,1.7,length(fwidth(q)));
+		vec3 ivory=vec3(0.94,0.95,0.91);
+		vec3 black=vec3(0.017,0.026,0.042);
+		ALBEDO=mix(ivory,black,panel)*(1.0-0.18*rim+0.025*grain*detail);
+		// Preserve visibility at night without making the ball glow.
+		EMISSION=ALBEDO*0.10;
+		ROUGHNESS=mix(0.62,0.71,panel)+0.045*grain*detail;
+		SPECULAR=0.38;
 	}"""
 	visual.material_override=ink
 

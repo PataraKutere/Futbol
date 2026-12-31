@@ -744,8 +744,6 @@ func render() -> void:
 	if not scene_pending.is_empty() and Career.session.is_empty():
 		var event:Dictionary=Career.Interview.events()[scene_pending.event_id]
 		button(right,"RÖPORTAJ • "+str(event.title),open_interview,true).name="CareerInterviewButton"
-	elif Career.session.is_empty() and not Career.Interview.briefing_id(d,Career.selection(d)).is_empty():
-		button(right,"MAÇ BRİFİNGİ • İSTEĞE BAĞLI",open_briefing).name="CareerBriefingButton"
 	apply_responsive()
 	atmosphere_settings(content)
 	if d.stage=="professional":
@@ -944,6 +942,10 @@ func render() -> void:
 		label(interview_journal,"SAHA HEDEFİ • "+Career.Interview.goal_text(interview_story.promise.goal),16,MINT)
 	if not interview_story.pending.is_empty() and Career.session.is_empty():
 		button(interview_journal,"Röportajı aç",open_interview,true).name="CareerJournalInterviewButton"
+	elif Career.session.is_empty() and not Career.Interview.briefing_id(d,Career.selection(d)).is_empty():
+		# Optional narrative actions belong in the accessible story journal;
+		# don't add a fourth row to the fixed-height match dashboard.
+		button(interview_journal,"MAÇ BRİFİNGİ • İSTEĞE BAĞLI",open_briefing).name="CareerBriefingButton"
 	for entry in interview_story.history.slice(-6):
 		label(interview_journal,str(entry.text),15,TEXT)
 	if d.press_history.size()>1:

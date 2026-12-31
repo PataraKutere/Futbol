@@ -559,6 +559,8 @@ func rectangle(x: float,z: float,w: float,h: float) -> void:
 	line(c,d)
 	line(d,a)
 
+var presentation_goal_nets:Array[Node3D]=[]
+
 func pitch() -> void:
 	var seat_batches: Dictionary={}
 	var round_posts:Array[Transform3D]=[]
@@ -592,7 +594,9 @@ func pitch() -> void:
 		remove_child(old_bar)
 		old_bar.queue_free()
 		round_posts.append(Transform3D(Basis(Vector3.FORWARD,PI*0.5).scaled_local(Vector3(1,7.44,1)),Vector3(0,2.44,z)))
-		add_child(preload("res://scripts/goal_net.gd").create(d))
+		var goal_net:=preload("res://scripts/goal_net.gd").create(d)
+		presentation_goal_nets.append(goal_net)
+		add_child(goal_net)
 		for i in range(5):
 			var row_x: float=d*(39+i*1.8)
 			var row_y: float=i*0.66
@@ -4771,6 +4775,9 @@ func boundary() -> void:
 		var attack:=0 if b.z<0 else 1
 		if absf(b.x)<3.55 and b.y<2.33 and b.y>0:
 			record_replay_event("GOL")
+			for net in presentation_goal_nets:
+				if is_instance_valid(net) and signf(b.z)==float(net.get_meta("goal_net_side",0.0)):
+					net.call("goal_crossing",b,ball.linear_velocity)
 			var reaction:=collect_goal_reaction(attack,b)
 			var prior_camera:=camera.global_transform
 			var prior_fov:=camera.fov
@@ -5814,6 +5821,8 @@ func start_replay()->bool:
 	if not live_nodes.has(user): live_nodes.append(user)
 	live_nodes.append_array([referee,ball,landing_indicator,set_piece_guide,set_piece_runs])
 	if not match_replay.start_playback(clock,camera,ball,live_nodes,budget): return false
+	for net in presentation_goal_nets:
+		if is_instance_valid(net): net.call("clear_impact")
 	controls.clear_input()
 	return true
 
