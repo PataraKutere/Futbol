@@ -2,6 +2,7 @@ extends SceneTree
 const Delivery=preload("res://scripts/delivery_engine.gd")
 const Flight=preload("res://scripts/set_piece_target.gd")
 const Football=preload("res://scripts/football.gd")
+const Touch=preload("res://scripts/first_touch_balance.gd")
 const Career=preload("res://scripts/career.gd")
 const Profile=preload("res://scripts/profile.gd")
 const Preferences=preload("res://scripts/control_preferences.gd")
@@ -28,6 +29,10 @@ func run()->void:
 	var landing:=Flight.forecast(Vector3(0,Football.RADIUS+0.06,0),Vector3(0,-5,-10),0.0)
 	check(float(landing.seconds)>0.0 and float(landing.seconds)<1.0/60.0,"fractional aerial landing time")
 	check(absf(Vector3(landing.endpoint).y-Football.RADIUS)<0.0001,"landing point on ball radius")
+	var times:PackedFloat32Array=landing.sample_times
+	check(times.size()==landing.points.size() and absf(times[-1]-float(landing.seconds))<0.00001,"flight sample timestamps align")
+	check(is_equal_approx(Touch.reach_gap(Vector3.ZERO,Vector3(0.5,0,0),Vector3.ZERO,1.0/60.0,1.1),0.5),"stationary ball contact gap")
+	check(is_equal_approx(Touch.approach_distance(Vector3.RIGHT,Vector3.RIGHT*2,5.0,0.0,0.5),1.0),"zero acceleration approach")
 	var m=load("res://main.tscn").instantiate()
 	root.add_child(m)
 	for i in range(3): await physics_frame

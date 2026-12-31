@@ -48,6 +48,7 @@ static func plan(spot:Vector3,base_direction:Vector3,yaw:float,power:float,conta
 
 static func forecast(origin:Vector3,velocity:Vector3,spin:float) -> Dictionary:
 	var points:PackedVector3Array=[origin]
+	var sample_times:PackedFloat32Array=[0.0]
 	var p:=origin
 	var v:=velocity.limit_length(Football.MAX_SPEED)
 	var dt:=1.0/60.0
@@ -80,8 +81,10 @@ static func forecast(origin:Vector3,velocity:Vector3,spin:float) -> Dictionary:
 			break
 		if i%6==5 and points.size()<DOT_COUNT-1:
 			points.append(p)
+			sample_times.append(elapsed)
 	points.append(p)
-	return {"points":points,"endpoint":p,"seconds":elapsed,"airborne":airborne}
+	sample_times.append(elapsed)
+	return {"points":points,"sample_times":sample_times,"endpoint":p,"seconds":elapsed,"airborne":airborne}
 
 func _ready() -> void:
 	dots=MultiMeshInstance3D.new()

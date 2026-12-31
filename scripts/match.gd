@@ -1872,6 +1872,7 @@ func cross_assist_flight(direction:Vector3,speed:float,lift:float,spin:float,rea
 		# full 2.5 s rolling endpoint would overlead a nearby teammate.
 		var origin:=flat(ball.position)
 		var points:PackedVector3Array=forecast.points
+		var sample_times:PackedFloat32Array=forecast.sample_times
 		var found:=false
 		for i in range(1,points.size()):
 			var current:=flat(points[i])
@@ -1881,7 +1882,7 @@ func cross_assist_flight(direction:Vector3,speed:float,lift:float,spin:float,rea
 			var near:=origin.distance_to(previous)
 			var fraction:=clampf((reach-near)/maxf(0.001,far-near),0.0,1.0)
 			endpoint=previous.lerp(current,fraction)
-			seconds=lerpf(float(i-1)*0.1,minf(float(i)*0.1,float(forecast.seconds)),fraction)
+			seconds=lerpf(sample_times[i-1],sample_times[i],fraction)
 			found=true
 			break
 		if not found: return {}

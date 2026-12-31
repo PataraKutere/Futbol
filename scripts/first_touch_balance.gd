@@ -21,6 +21,8 @@ static func reach_gap(athlete: Vector3, ball_at: Vector3, ball_velocity: Vector3
 		return INF
 	# Swept geometry of this physics tick only; no moving the ball to the player.
 	var from := flat(ball_at - ball_velocity * maxf(0.0, dt))
+	if from.distance_squared_to(flat(ball_at))<0.000001:
+		return planar_offset.length()
 	var nearest := Geometry3D.get_closest_point_to_segment(flat(athlete), from, flat(ball_at))
 	return flat(athlete).distance_to(nearest)
 
@@ -41,6 +43,8 @@ static func approach_distance(offset: Vector3, velocity: Vector3, run_speed: flo
 	if offset.length_squared() < 0.001:
 		return 0.0
 	var current := clampf(flat(velocity).dot(offset.normalized()), -run_speed, run_speed)
+	if t<=0.0: return 0.0
+	if accel<=0.0001: return maxf(0.0,current*t)
 	var accelerate_time := minf(t, maxf(0.0, (run_speed-current)/accel))
 	return maxf(0.0, current*accelerate_time+0.5*accel*accelerate_time*accelerate_time+run_speed*(t-accelerate_time))
 
