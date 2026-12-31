@@ -95,6 +95,7 @@ jobs:
           python3 -c 'import hashlib,json; d=json.load(open("assets/cmu_motion_extra_source.json")); assert hashlib.sha256(open("scripts/cmu_motion_extra_data.gd","rb").read()).hexdigest()==d["generated_sha256"]'
           godot --headless --fixed-fps 60 --script res://tests/cmu_motion_0149.gd
           godot --headless --fixed-fps 60 --script res://tests/special_animation_0144.gd
+          godot --headless --fixed-fps 60 --script res://tests/field_motion_next.gd
           godot --headless --fixed-fps 60 --script res://tests/motion_polish_0180.gd
           godot --headless --fixed-fps 120 --script res://tests/motion_polish_0180.gd
           godot --headless --fixed-fps 60 --script res://tests/motion_continuity_0213.gd

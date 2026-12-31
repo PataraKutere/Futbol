@@ -443,12 +443,12 @@ func blend_cmu_upper(clip:String,segment:String,t:float,weight:float,mirror:=fal
 	mocap_clip_id=clip
 	mocap_weight=maxf(mocap_weight,weight)
 
-func apply_cmu_motion(visual_pace:float,delta:float)->void:
+func apply_cmu_motion(visual_pace:float,delta:float,action_base:bool=false)->void:
 	mocap_clip_id=""
 	mocap_weight=0.0
 	var previous_pace:=mocap_previous_pace
 	mocap_previous_pace=visual_pace
-	if anim_bridge.active!=AnimBridge.Action.LOCOMOTION or is_keeper or slide_phase()!=SlidePhase.NONE:
+	if (anim_bridge.active!=AnimBridge.Action.LOCOMOTION and not action_base) or is_keeper or slide_phase()!=SlidePhase.NONE:
 		mocap_brake_elapsed=1.0
 		mocap_brake_latched=false
 	if discipline_dismissed or slide_phase()!=SlidePhase.NONE: return
@@ -508,7 +508,7 @@ func apply_cmu_motion(visual_pace:float,delta:float)->void:
 		return
 	# Actual measured locomotion and eligible pose states only. Incoming
 	# touch preparation, wall, shielding and genuine action poses win.
-	if anim_bridge.active!=AnimBridge.Action.LOCOMOTION or header_time>0 or wall_time>0 or charge_pose>0.02 or shield_weight>0.01 or signal_time>0 or prepare_time>0 or block_time>0:
+	if (anim_bridge.active!=AnimBridge.Action.LOCOMOTION and not action_base) or header_time>0 or wall_time>0 or charge_pose>0.02 or shield_weight>0.01 or signal_time>0 or prepare_time>0 or block_time>0:
 		mocap_brake_elapsed=1.0
 		return
 	if visual_pace<0.18 or visual_pace>previous_pace+0.35:
@@ -1627,6 +1627,10 @@ func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> vo
 	elif kick_time>0 and anim_bridge.active in [AnimBridge.Action.PASS,AnimBridge.Action.SHOOT]:
 		var t:=anim_bridge.follow_progress()
 		var is_pass:=anim_bridge.active==AnimBridge.Action.PASS
+		# Continuous captured gait underneath the authored outside/inside
+		# foot recovery avoids a sudden arm reset on return to locomotion.
+		if not anim_bridge.cross and technique in ["PLASE","DIŞ"]:
+			apply_cmu_motion(visual_pace,delta,true)
 		rig.rotation.x=0.035*kick_power*sin(TAU*t)
 		var follow:float=lerpf(0.45,0.83 if is_pass else 1.25,smoothstep(0.0,0.30,t))
 		var blend:=1.0-smoothstep(0.36,1.0,t)
@@ -1657,9 +1661,12 @@ func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> vo
 			arms[1-kick_leg].rotation.z=-turn*0.92*arc
 		elif technique in ["PLASE","DIŞ"]:
 			var angle:=turn*(0.72 if technique=="PLASE" else -0.56)
-			ankles[kick_leg].rotation.y=angle
-			legs[kick_leg].rotation.z+=angle*0.28
-			arms[1-kick_leg].rotation.z=-turn*0.85
+			# The finishing boot and counter-arm unfold after contact and
+			# release into stride, instead of an instant lateral arm snap.
+			var carve:=smoothstep(0.0,0.19,t)*(1.0-smoothstep(0.50,1.0,t))
+			ankles[kick_leg].rotation.y=lerpf(ankles[kick_leg].rotation.y,angle,carve)
+			legs[kick_leg].rotation.z+=angle*0.35*carve
+			arms[1-kick_leg].rotation.z=lerpf(arms[1-kick_leg].rotation.z,-turn*0.92,carve)
 		elif technique=="drop_kick":
 			legs[kick_leg].rotation.x+=0.66*blend
 			arms[1-kick_leg].rotation.z=-turn*1.17
@@ -1680,9 +1687,16 @@ func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> vo
 	elif anim_bridge.active==AnimBridge.Action.RECEIVE:
 		pose_receive_contact((1.0-smoothstep(0.0,1.0,anim_bridge.progress()))*anim_bridge.blend)
 	elif anim_bridge.active==AnimBridge.Action.FEINT:
-		# Original authored poses, not imported mocap. Load support foot,
-		# sell the fake, then return to gait; no gameplay velocity changes.
+		# Keep the underlying stride moving during the fake. The original
+		# authored action enters and exits on a continuous skeletal envelope.
+		# No changes to the physical boot-contact window or body velocity.
+		apply_cmu_motion(visual_pace,delta,true)
+		var base_upper:=upper_balance
+		var base:Array[Vector3]=[]
+		for j in range(2):
+			base.append_array([legs[j].rotation,knees[j].rotation,ankles[j].rotation,arms[j].rotation,elbows[j].rotation])
 		var t:=anim_bridge.progress()
+		var weight:=smoothstep(0.0,0.26,t)*(1.0-smoothstep(0.62,1.0,t))
 		var w:=sin(t*PI)
 		var load:=sin(PI*clampf(t*1.4,0,1))
 		var exit:=smoothstep(0.48,0.82,t)*(1.0-smoothstep(0.82,1.0,t))
@@ -1690,24 +1704,36 @@ func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> vo
 		var foot:=1 if side>0 else 0
 		match anim_bridge.technique:
 			"step_over":
-				pose_leg(foot,0.34*w,0.20*w,-side*0.24*sin(TAU*t))
-				pose_leg(1-foot,-0.06*load,0.0,-side*0.07*load)
-				upper_balance.y=side*0.32*w
+				pose_leg(foot,0.35*w,0.21*w,-side*0.26*sin(TAU*t))
+				pose_leg(1-foot,-0.06*load,0.0,-side*0.09*load)
+				upper_balance.y=side*0.36*w
+				upper_balance.z=-side*0.19*load
 			"chop_cut":
-				pose_leg(1-foot,0.26*w,0.12*w,side*0.26*w)
+				pose_leg(1-foot,0.30*w,0.15*w,side*0.28*w)
+				pose_leg(foot,-0.13*load,0.0,-side*0.10*load)
 				ankles[1-foot].rotation.y=side*0.88*w
-				upper_balance.y=-side*0.42*w+side*0.22*exit
+				upper_balance.y=-side*0.46*w+side*0.28*exit
+				upper_balance.z=side*0.26*load
 			"sole_roll":
-				pose_leg(foot,0.27*w,0.105*w,side*lerpf(-0.13,0.23,t)*w)
+				pose_leg(foot,0.27*w,0.105*w,side*lerpf(-0.15,0.26,t)*w)
+				pose_leg(1-foot,-0.06*load,0.0,-side*0.10*load)
 				ankles[foot].rotation.x=0.28*w
-				upper_balance.z=-side*0.24*w
+				upper_balance.z=-side*0.28*w
 			_:
-				upper_balance.z=side*0.40*load-side*0.22*exit
+				upper_balance.z=side*0.43*load-side*0.24*exit
+				upper_balance.y=side*0.22*load
 				legs[foot].rotation.z+=side*0.25*w
 				pose_leg(1-foot,-0.05*load,0.0,-side*0.09*load)
-		arms[1-foot].rotation.z=-side*0.78*w
+		upper_balance.x=base_upper.x+0.13*load-0.09*exit
+		arms[1-foot].rotation.z=-side*0.84*w
+		arms[foot].rotation.z=side*0.45*load
 		arms[foot].rotation.x=-0.52*load+0.32*exit
 		elbows[foot].rotation.x=0.80*w
+		upper_balance=base_upper.lerp(upper_balance,weight)
+		for j in range(2):
+			var joints:Array[Node3D]=[legs[j],knees[j],ankles[j],arms[j],elbows[j]]
+			for k in range(joints.size()):
+				joints[k].rotation=Quaternion.from_euler(base[j*5+k]).slerp(Quaternion.from_euler(joints[k].rotation),weight).get_euler()
 	elif header_time>0.0 and not is_keeper and anim_bridge.active==AnimBridge.Action.HEADER:
 		var t:=HEADER_DURATION-header_time
 		var arc:=sin(PI*clampf(t/HEADER_DURATION,0.0,1.0))
@@ -1770,7 +1796,8 @@ func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> vo
 				knees[leg].rotation.x=lerpf(knees[leg].rotation.x,-0.58,w)
 				upper_balance.z=lerpf(upper_balance.z,(2*leg-1)*0.16,w)
 				arms[1-leg].rotation.z=lerpf(arms[1-leg].rotation.z,(1-2*leg)*(0.55+0.12*prepare_pressure),w)
-	apply_cmu_motion(visual_pace,delta)
+	var curved_follow:=kick_time>0 and anim_bridge.windup_ticks<=0 and not anim_bridge.cross and anim_bridge.active in [AnimBridge.Action.PASS,AnimBridge.Action.SHOOT] and technique in ["PLASE","DIŞ"]
+	if anim_bridge.active!=AnimBridge.Action.FEINT and not curved_follow: apply_cmu_motion(visual_pace,delta)
 	blend_contact_followthrough()
 	blend_contact_support()
 	blend_secondary_pose(delta)
