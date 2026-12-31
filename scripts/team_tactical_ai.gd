@@ -149,10 +149,10 @@ static func mark_assignments(players:Array[CharacterBody3D], team:int, carrier:C
 	var side:float=-1.0 if team==0 else 1.0
 	var pairs:Array[Dictionary]=[]
 	for p in players:
-		if p.team!=team or p==user or p==presser or p==screen or p.is_keeper: continue
+		if p.team!=team or p==user or p==presser or p==screen or p.is_keeper or p.discipline_dismissed: continue
 		var anchor:=defensive_anchor(p,b,side,shape)
 		for q in players:
-			if q.team==team or q==carrier or q.is_keeper: continue
+			if q.team==team or q==carrier or q.is_keeper or q.discipline_dismissed: continue
 			var gap:=flat(q.position-anchor).length()
 			if gap>=9.0: continue
 			var threat:=clampf(-q.position.z*side/45.0,0.0,1.0)
@@ -165,6 +165,17 @@ static func mark_assignments(players:Array[CharacterBody3D], team:int, carrier:C
 		assigned[pair.defender]=pair.opponent
 		used[pair.opponent]=true
 	return assigned
+
+# Estimate the opponent's position when the ball reaches the closest
+# point of the passing lane. Bounded extrapolation avoids long-range
+# guesses and uses only live movement, not hidden future AI commands.
+static func lane_projection(origin:Vector3,target:Vector3,position:Vector3,velocity:Vector3)->Vector3:
+	var path:=flat(target-origin)
+	var length:=path.length()
+	if length<0.01: return flat(position)
+	var along:=clampf(flat(position-origin).dot(path/length),0.0,length)
+	var arrival:=clampf(along/18.0,0.0,0.65)
+	return flat(position)+flat(velocity).limit_length(8.0)*arrival
 
 static func lane_score(target:Vector3,p:CharacterBody3D,carrier:CharacterBody3D,players:Array[CharacterBody3D])->float:
 	var open:=8.0
@@ -180,9 +191,10 @@ static func lane_score(target:Vector3,p:CharacterBody3D,carrier:CharacterBody3D,
 			if not q.is_keeper: spacing=minf(spacing,projected.distance_to(target))
 		else:
 			open=minf(open,projected.distance_to(target))
-			var t:=clampf((projected-origin).dot(path)/length_squared,0.0,1.0)
+			var lane_position:=lane_projection(origin,target,q.position,q.velocity)
+			var t:=clampf((lane_position-origin).dot(path)/length_squared,0.0,1.0)
 			if t>0.12 and t<0.92:
-				lane=minf(lane,projected.distance_to(origin+path*t))
+				lane=minf(lane,lane_position.distance_to(origin+path*t))
 	return minf(open,5.0)*1.1+minf(spacing,4.0)*0.65+minf(lane,3.0)*0.9
 
 static func support_target(base:Vector3,p:CharacterBody3D,carrier:CharacterBody3D,players:Array[CharacterBody3D], line:float, side:float)->Vector3:
