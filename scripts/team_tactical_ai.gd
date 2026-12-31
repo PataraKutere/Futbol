@@ -17,6 +17,45 @@ static func policy(base:Dictionary, goal_margin:int, elapsed_fraction:float)->Di
 	result.risk=float(base.risk)*(1.0+(-0.10 if chasing else 0.10)*urgency)
 	return result
 
+# Match context shapes the coach's instruction, not the player's ability.
+# Urgency is gradual and fatigue reins in unsustainable pressing. Identity
+# remains stable in the save; these values are runtime-only.
+static func contextual_policy(base:Dictionary,identity:String,goal_margin:int,elapsed_fraction:float,fitness:float)->Dictionary:
+	var result:=policy(base,goal_margin,elapsed_fraction).duplicate()
+	var chasing:=smoothstep(0.40,0.88,elapsed_fraction) if goal_margin<0 else 0.0
+	var protecting:=smoothstep(0.48,0.92,elapsed_fraction) if goal_margin>0 else 0.0
+	var energy:=smoothstep(0.28,0.68,fitness)
+	var fresh_press:=energy*(1.0 if identity=="PRESS" else (0.60 if identity=="COUNTER" else 0.45))
+	var tired:=1.0-energy
+	result["chase"]=chasing
+	result["protect"]=protecting
+	result["fitness"]=fitness
+	result["press_drive"]=clampf(fresh_press+chasing*0.28*energy-protecting*0.22,0.0,1.0)
+	result["press_min_stamina"]=clampf(0.20+tired*0.22+protecting*0.10,0.20,0.54)
+	result["advance_run"]=chasing*2.2-protecting*1.5-(tired*1.0 if identity=="PRESS" else 0.0)
+	result["connect"]=0.80 if identity=="SHORT_PASS" else 0.0
+	result.connect=float(result.connect)+protecting*1.4
+	result["progress_preference"]=chasing*0.24-protecting*0.16
+	result["safe_preference"]=protecting*1.4
+	# In a tired press leave a real safety screen rather than spending all
+	# stamina chasing a covered ball. Compact leading teams retain depth.
+	result.depth=float(result.depth)-tired*(2.4 if identity=="PRESS" else 0.75)-protecting*0.85
+	result.screen=clampf(float(result.screen)+tired*(1.5 if identity=="PRESS" else 0.65)+protecting*0.40,2.8,7.5)
+	result.mark=clampf(float(result.mark)-tired*0.06-protecting*0.06+chasing*0.05,0.18,0.55)
+	result.tempo=float(result.tempo)*(1.0+tired*0.06-protecting*0.04)
+	return result
+
+static func pressure_trigger(backward_alignment:float,ball_gap:float,carrier_speed:float,depth:float)->bool:
+	# Bad touch, slow reception or backward-facing build-up gives the press
+	# something real to attack. Don't chase blindly into the carrier's back.
+	return ball_gap>0.82 or carrier_speed<1.25 or (depth>0.0 and backward_alignment>0.25)
+
+static func contextual_pass_preference(policy_values:Dictionary,distance:float,gain:float,risk:float,space:float)->float:
+	if risk>0.55: return 0.0
+	var progressive:float=float(policy_values.get("progress_preference",0.0))*clampf(gain,-5.0,16.0)
+	var safe:float=float(policy_values.get("safe_preference",0.0)) if distance>=4.0 and distance<=15.0 and space>2.8 and risk<0.32 and gain>=-6.0 else 0.0
+	return progressive+safe
+
 static func defensive_anchor(p:CharacterBody3D, b:Vector3, side:float, shape:Dictionary)->Vector3:
 	return Vector3(p.home.x*0.88+b.x*0.18,0,b.z*0.58-side*absf(p.home.z)*0.59+side*float(shape.depth))
 

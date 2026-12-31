@@ -8,6 +8,8 @@ const League=preload("res://scripts/league.gd")
 const Profile=preload("res://scripts/profile.gd")
 const Competitions=preload("res://scripts/competitions.gd")
 const RoleForm=preload("res://scripts/career_role.gd")
+const Selection=preload("res://scripts/career_selection.gd")
+const PlayerMatchAnalysis=preload("res://scripts/player_match_analysis.gd")
 const Depth=preload("res://scripts/career_depth.gd")
 const SKILL_KEYS:=["speed","shot","pass","dribble","defense","stamina","physical"]
 const CLUBS:=[
@@ -44,7 +46,7 @@ const WEEKLY_DRILL_MAX_SECONDS:=60.0
 const WEEKLY_DRILL_XP_PER_HIT:=5
 
 static func fresh() -> Dictionary:
-	return {"save_version":SAVE_VERSION,"press_history":[],"story_pending":{},"story_history":[],"story_tactic":"","composure":50,"injury_risk":0.0,"injury_weeks":0,"rested_matches":0,"growth_window":[],"role_form":[],"season_role_form":{},"season_objective":{},"contract_promise":{},"season_archive":[],"milestones":[],"coach_feedback":"","stage":"academy","club":"","trial_count":0,"trial_sum":0.0,"trial_engaged":0,"academy_matches":0,
+	return {"save_version":SAVE_VERSION,"press_history":[],"story_pending":{},"story_history":[],"story_tactic":"","composure":50,"injury_risk":0.0,"injury_weeks":0,"rested_matches":0,"growth_window":[],"role_form":[],"selection_history":[],"season_role_form":{},"season_objective":{},"contract_promise":{},"season_archive":[],"milestones":[],"coach_feedback":"","stage":"academy","club":"","trial_count":0,"trial_sum":0.0,"trial_engaged":0,"academy_matches":0,
 		"trust":45,"matches":0,"starts":0,"sub_apps":0,"goals":0,"assists":0,"rating_sum":0.0,
 		"contract":{},"last":{},"level":1,"xp":0,"skill_points":0,"training":{},"weekly_training_last":{},"league":{},"previous_season":{},"wallet":0,"earnings":0,"season_form":{},"negotiations":{},"transfers":[],"club_cup":{},"national":{},"national_caps":0,"national_goals":0,"national_assists":0,"trophies":[],"message":"Bir akademi seç ve sahada kendini göster."}
 
@@ -113,8 +115,13 @@ static func load_saved(path:String=FILE) -> Dictionary:
 			d.last.erase("microcard")
 		else:
 			d.last.microcard=card
+	if d.last.get("stats",null) is Dictionary and d.last.stats.has("match_analysis"):
+		var recorded:=PlayerMatchAnalysis.clean(d.last.stats.match_analysis)
+		if recorded.is_empty(): d.last.stats.erase("match_analysis")
+		else: d.last.stats.match_analysis=recorded
 	d.growth_window=clean_growth(d.growth_window)
 	d.role_form=RoleForm.clean_form(d.role_form)
+	d.selection_history=Selection.clean(d.selection_history)
 	d.season_role_form=RoleForm.clean_season(d.season_role_form)
 	if d.last.has("role_objective"):
 		var old_role_result=d.last.role_objective
@@ -290,7 +297,8 @@ static func selection(state:Dictionary) -> String:
 		return "trial"
 	if state.stage=="offer":
 		return "offer"
-	if RoleForm.starter(state,str(Profile.current.get("role",""))):
+	var role:=str(Profile.current.get("role",""))
+	if Selection.lineup(state,role,RoleForm.starter(state,role)).starter:
 		return "starter"
 	if state.trust>=30:
 		return "bench"
@@ -321,9 +329,12 @@ static func competition_fixture(kind:String,base:Dictionary,state:Dictionary) ->
 	var nation:String=comp.get("country","")
 	if kind=="national" and nation.is_empty():
 		nation=str(base.get("country",""))
-		if not Competitions.eligible(state,nation,Profile.rating(effective_profile(base,state)),season_average(state)):
+		if not Competitions.eligible(state,nation,Profile.rating(effective_profile(base,state)),season_average(state)) or not national_selection(base,state).eligible:
 			return {}
 	return Competitions.cup_fixture(comp,int(state.league.round),kind,state.club,nation)
+
+static func national_selection(base:Dictionary,state:Dictionary)->Dictionary:
+	return Selection.national(state,base,Profile.rating(effective_profile(base,state)),season_average(state))
 
 static func begin_competition(kind:String,base:Dictionary) -> bool:
 	ensure()
@@ -814,6 +825,10 @@ static func apply_result(state:Dictionary,kind:String,e:Dictionary,role:String,s
 	var xp:=awarded_xp(e,grade) if int(next.get("level",1))<99 else 0
 	var points:=apply_xp(next,xp)
 	next.last={"rating":grade,"score":score.duplicate(),"stats":e.duplicate(true),"kind":kind,"trust_change":delta,"xp":xp,"earned_points":points}
+	if next.last.stats.has("match_analysis"):
+		var recorded:=PlayerMatchAnalysis.clean(next.last.stats.match_analysis)
+		if recorded.is_empty(): next.last.stats.erase("match_analysis")
+		else: next.last.stats.match_analysis=recorded
 	if role_result.measured:
 		next.last["role_objective"]=role_result
 	if kind=="trial":
@@ -917,6 +932,8 @@ static func apply_result(state:Dictionary,kind:String,e:Dictionary,role:String,s
 				var row:=League.row_for(next.league,next.club)
 				if not row.is_empty() and int(next.league.round) in [4,8,12,League.WEEKS]:
 					story_log(next,"%d. hafta: %d. sıra, %d puan." % [next.league.round,row.rank,row.points])
+	if state.stage=="professional":
+		Selection.record(next,kind,role,e,grade,role_result)
 	if kind!="national" and role_result.measured:
 		var league_played:bool=kind in ["starter","bench"] and next.stage=="professional" and int(next.league.get("round",0))>int(state.get("league",{}).get("round",0))
 		RoleForm.append_result(next,role_result,league_played)
@@ -989,6 +1006,8 @@ static func offers(base:Dictionary,state:Dictionary) -> Array:
 		var grade_requirement:=6.6 if c.id in ["birlik","zirve"] else 5.8
 		if gen<minimum_gen or int(state.trust)<minimum_trust or average<grade_requirement or not RoleForm.market_fit(state,c.id):
 			continue
+		var recent:=Selection.scouting(state,base,c.id)
+		if not recent.eligible: continue
 		var scout:=RoleForm.scouting(state)
 		var scout_bonus:=clampf((float(scout.points)-63.0)*0.003,0.0,0.10) if scout.samples>=3 else 0.0
 		var proposed:=roundi(float(c.salary)*(1.0+clampf((average-6.0)*0.11,0,0.35)+scout_bonus))
@@ -998,7 +1017,7 @@ static func offers(base:Dictionary,state:Dictionary) -> Array:
 			continue
 		if negotiation.get("accepted",false):
 			proposed+=roundi(proposed*0.10)
-		out.append({"id":offer_id,"club":c.id,"kind":"transfer","salary":proposed,"years":2 if state.trust>=65 else 1,"bonus":roundi(proposed*0.5),"negotiated":negotiation.get("attempted",false),"counter_accepted":negotiation.get("accepted",false),"scout":scout,"expectation":Depth.offer_role(gen,minimum_gen,average,int(state.trust),scout)})
+		out.append({"id":offer_id,"club":c.id,"kind":"transfer","salary":proposed,"years":2 if state.trust>=65 else 1,"bonus":roundi(proposed*0.5),"negotiated":negotiation.get("attempted",false),"counter_accepted":negotiation.get("accepted",false),"scout":scout,"recent":recent,"expectation":Depth.offer_role(gen,minimum_gen,average,int(state.trust),scout)})
 	return out
 
 static func negotiate(base:Dictionary,offer_id:String) -> bool:
@@ -1058,6 +1077,7 @@ static func accept_contract(base:Dictionary,offer_id:String) -> bool:
 		var expectation:Dictionary=selected.get("expectation",{})
 		next.trust=Depth.signing_trust(int(next.trust),str(expectation.get("role","development")))
 		next.role_form=[]
+		next.selection_history=[]
 	next.wallet=clampi(next.wallet+int(selected.bonus),0,2000000000)
 	next.earnings=clampi(next.earnings+int(selected.bonus),0,2000000000)
 	next.league=League.rollover(next.league,new_club,new_year)

@@ -132,3 +132,47 @@ static func set_render_fps(value:int,path:String=FILE)->Error:
 
 static func apply_render_fps(value:int)->void:
 	Engine.max_fps=value if value in RENDER_FPS_OPTIONS else DEFAULT_RENDER_FPS
+
+# Independent versioned touchscreen profile. Contextual defensive actions may
+# override their attacking slot, but an absent profile keeps the old layout.
+const LAYOUT_KEYS:Array[String]=["ANALOG","ORTA","PAS","ARA PAS","DEPAR","ŞUT","TOPA KOŞ","ÇALIM","BASKI","KAY","MÜDAHALE","KURTAR"]
+const LAYOUT_MIN_SIZE:=70
+const LAYOUT_MAX_SIZE:=130
+const LAYOUT_MIN_ALPHA:=35
+const LAYOUT_MAX_ALPHA:=100
+
+static func clean_layout(value:Variant)->Dictionary:
+	var result:Dictionary={"handed":"right","items":{}}
+	if not value is Dictionary: return result
+	if value.get("handed")=="left": result.handed="left"
+	var items:Variant=value.get("items",{})
+	if not items is Dictionary: return result
+	for key in LAYOUT_KEYS:
+		var item:Variant=items.get(key,{})
+		if not item is Dictionary: continue
+		var clean:Dictionary={}
+		var position:Variant=item.get("position")
+		if position is Vector2 and position.is_finite(): clean.position=position.clamp(Vector2.ZERO,Vector2.ONE)
+		var extent:Variant=item.get("size")
+		if extent is int or (extent is float and is_finite(extent)): clean.size=clampi(roundi(float(extent)),LAYOUT_MIN_SIZE,LAYOUT_MAX_SIZE)
+		var alpha:Variant=item.get("alpha")
+		if alpha is int or (alpha is float and is_finite(alpha)): clean.alpha=clampi(roundi(float(alpha)),LAYOUT_MIN_ALPHA,LAYOUT_MAX_ALPHA)
+		if not clean.is_empty(): result.items[key]=clean
+	return result
+
+static func get_touch_layout(path:String=FILE)->Dictionary:
+	var options:=ConfigFile.new()
+	if options.load(path)!=OK: return clean_layout({})
+	return clean_layout(options.get_value("touch","layout_v1",{}))
+
+static func set_touch_layout(layout:Dictionary,path:String=FILE)->Error:
+	var options:=ConfigFile.new()
+	options.load(path)
+	options.set_value("touch","layout_v1",clean_layout(layout))
+	return options.save(path)
+
+static func reset_touch_layout(path:String=FILE)->Error:
+	var options:=ConfigFile.new()
+	options.load(path)
+	if options.has_section_key("touch","layout_v1"): options.erase_section_key("touch","layout_v1")
+	return options.save(path)

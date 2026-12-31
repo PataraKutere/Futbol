@@ -106,6 +106,8 @@ func run()->void:
 	for i in range(5):
 		RoleForm.append_result(strong,RoleForm.evaluation(good,"CM","starter",Career.rating(good,"CM",1)),true)
 		RoleForm.append_result(weak,RoleForm.evaluation(bad,"CM","starter",Career.rating(bad,"CM",0)),true)
+		Career.Selection.record(strong,"starter","CM",good,Career.rating(good,"CM",1),RoleForm.evaluation(good,"CM","starter",Career.rating(good,"CM",1)))
+		Career.Selection.record(weak,"starter","CM",bad,Career.rating(bad,"CM",0),RoleForm.evaluation(bad,"CM","starter",Career.rating(bad,"CM",0)))
 	check(Career.selection(strong)=="starter" and Career.selection(weak)=="bench","same trust: measured form changes actual starting XI selection")
 	check(RoleForm.competition(strong).samples==5 and RoleForm.competition(strong).uses_form,"rolling evidence bounded")
 	for i in range(14):

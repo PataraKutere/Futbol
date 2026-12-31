@@ -1,0 +1,9 @@
+# Main menu settings
+
+The previous top-right AYARLAR button only scrolled to the existing quick-settings footer and focused its slider. When that footer was already visible there was no visible change, especially on wide landscape phones.
+
+AYARLAR now opens a dedicated dark modal above the career selector. The **same** existing FPS (60/90/120), touch size, gameplay feel, match duration, atmosphere and MSAA controls are moved into a scrollable panel and restored on close. No duplicated state or persistence handlers; existing ControlPreferences file and legacy values remain intact. Gameplay feel already sets camera/press response; no independent vibration preference existed, so no pretend haptic control was added. The match controls have no equivalent menu settings button; existing in-match controls are not modified.
+
+Android Back and Escape close the panel, as does KAPAT; dropdowns are closed on exit. Behind-panel mouse/focus navigation is disabled while open and original button gets focus back on close. Layout uses the entry's existing safe-area padding and supports scrolling on smaller landscape heights.
+
+Tests: `godot --headless --fixed-fps 60 --script res://tests/entry_settings_modal.gd`. Real production entry button receives GUI mouse events and opens/closes the actual modal at 20:9, 16:9 and reduced landscape widths. Tests use a separate local preferences file and verify values reloaded from disk, instant FPS/MSAA, fixed physics, unchanged save paths and career globals. Optional Vulkan capture `xvfb-run -a -s '-screen 0 1280x720x24' godot --rendering-method mobile --rendering-driver vulkan --resolution 1280x720 --script res://tests/entry_settings_modal.gd -- --render-proof` creates actual 20:9/16:9 screenshots under user://visual_entry_settings. No phone performance claim.

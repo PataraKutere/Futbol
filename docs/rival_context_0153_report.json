@@ -1,0 +1,1136 @@
+{
+  "base": "2e2975b22470572d62fdd162c3ac1086951a2b91",
+  "candidate": "a7411ba28aeb844e12532624fa3915eec6ace10a",
+  "policy": "Five deterministic paired 4-minute actual Godot 4.8 11v11 physical matches, same seeds and specific team identities, one direction-test scripted controlled player. No human phone play or rate scaling. Events counted by existing actual rules. Baseline first seed direction gate had no through attempts, no invalid angle; no test relaxation.",
+  "focused_tests": {
+    "rival_context": "18/18",
+    "team_ai": "11/11",
+    "team_identity": "26/26",
+    "goal_side_defense": "20/20",
+    "aerial": "15/15",
+    "pass_direction": "135/135",
+    "period_attack": "37/37",
+    "actual_rear_impact": "16/16",
+    "fixed_match_flow": "8/8"
+  },
+  "controlled_defensive_shape": [
+    {
+      "actual_depth": -16.5831274986267,
+      "fitness": 1.0,
+      "margin": 0,
+      "moved_m": 8.21663635969162,
+      "screen": 3.3,
+      "style": "PRESS",
+      "target_depth": -9.93476510047913
+    },
+    {
+      "actual_depth": -18.6472430229187,
+      "fitness": 1.0,
+      "margin": 0,
+      "moved_m": 6.37555074691772,
+      "screen": 6.2,
+      "style": "COUNTER",
+      "target_depth": -16.2425003051758
+    },
+    {
+      "actual_depth": -16.1721712350845,
+      "fitness": 1.0,
+      "margin": -1,
+      "moved_m": 8.61562490463257,
+      "screen": 2.8,
+      "style": "PRESS",
+      "target_depth": -7.72926044464111
+    },
+    {
+      "actual_depth": -17.5683590173721,
+      "fitness": 1.0,
+      "margin": 1,
+      "moved_m": 7.26213318109512,
+      "screen": 4.53804989419961,
+      "style": "PRESS",
+      "target_depth": -12.8742208480835
+    },
+    {
+      "actual_depth": -18.1450070142746,
+      "fitness": 0.25,
+      "margin": -1,
+      "moved_m": 6.64474731683731,
+      "screen": 4.29795757180447,
+      "style": "PRESS",
+      "target_depth": -9.77455019950867
+    }
+  ],
+  "controlled_attack_runs": [
+    {
+      "actual_depth": -4.19172382354736,
+      "margin": 1,
+      "target_depth": 11.4695981025696
+    },
+    {
+      "actual_depth": -4.00189695358276,
+      "margin": -1,
+      "target_depth": 13.3520001411438
+    }
+  ],
+  "baseline": {
+    "matches": [
+      {
+        "seed": 1511,
+        "profiles": [
+          "PRESS",
+          "SHORT_PASS"
+        ],
+        "complete": true,
+        "score": [
+          1,
+          0
+        ],
+        "shots": [
+          5,
+          7
+        ],
+        "passes": [
+          31,
+          38
+        ],
+        "completed": [
+          26,
+          31
+        ],
+        "keeper_saves": [
+          4,
+          4
+        ],
+        "possession_frames": [
+          4570,
+          4580,
+          5251
+        ],
+        "events": {
+          "Santra": [
+            0,
+            2
+          ],
+          "Serbest vuruş": [
+            3,
+            2
+          ],
+          "Taç": [
+            1,
+            2
+          ]
+        },
+        "direction_gate": {
+          "invalid": 0,
+          "kickoff": 0,
+          "normal": 2,
+          "through": 0
+        },
+        "observations": {
+          "ai_short_passes": [
+            0,
+            15
+          ],
+          "ai_context_progressive": [
+            0,
+            0
+          ],
+          "ai_context_recycle": [
+            0,
+            0
+          ],
+          "ai_counter_passes": [
+            0,
+            0
+          ],
+          "ai_counter_regains": [
+            0,
+            0
+          ],
+          "ai_progressive": [
+            2,
+            1
+          ],
+          "ai_distribution": [
+            13,
+            6
+          ],
+          "ai_aerial_passes": [
+            2,
+            0
+          ],
+          "ai_support_calls": [
+            33,
+            27
+          ],
+          "ai_wall_completions": [
+            1,
+            1
+          ]
+        }
+      },
+      {
+        "seed": 1521,
+        "profiles": [
+          "COUNTER",
+          "PRESS"
+        ],
+        "complete": true,
+        "score": [
+          1,
+          3
+        ],
+        "shots": [
+          5,
+          11
+        ],
+        "passes": [
+          41,
+          32
+        ],
+        "completed": [
+          35,
+          26
+        ],
+        "keeper_saves": [
+          5,
+          3
+        ],
+        "possession_frames": [
+          4698,
+          4144,
+          5559
+        ],
+        "events": {
+          "Aut": [
+            0,
+            1
+          ],
+          "Korner": [
+            0,
+            1
+          ],
+          "Santra": [
+            3,
+            2
+          ],
+          "Serbest vuruş": [
+            0,
+            2
+          ],
+          "Taç": [
+            3,
+            1
+          ]
+        },
+        "direction_gate": {
+          "invalid": 0,
+          "kickoff": 3,
+          "normal": 3,
+          "through": 2
+        },
+        "observations": {
+          "ai_short_passes": [
+            0,
+            0
+          ],
+          "ai_context_progressive": [
+            0,
+            0
+          ],
+          "ai_context_recycle": [
+            0,
+            0
+          ],
+          "ai_counter_passes": [
+            8,
+            0
+          ],
+          "ai_counter_regains": [
+            8,
+            0
+          ],
+          "ai_progressive": [
+            3,
+            7
+          ],
+          "ai_distribution": [
+            14,
+            7
+          ],
+          "ai_aerial_passes": [
+            0,
+            1
+          ],
+          "ai_support_calls": [
+            9,
+            31
+          ],
+          "ai_wall_completions": [
+            2,
+            0
+          ]
+        }
+      },
+      {
+        "seed": 1531,
+        "profiles": [
+          "SHORT_PASS",
+          "COUNTER"
+        ],
+        "complete": true,
+        "score": [
+          0,
+          1
+        ],
+        "shots": [
+          6,
+          6
+        ],
+        "passes": [
+          49,
+          39
+        ],
+        "completed": [
+          41,
+          32
+        ],
+        "keeper_saves": [
+          3,
+          3
+        ],
+        "possession_frames": [
+          5140,
+          3962,
+          5329
+        ],
+        "events": {
+          "Korner": [
+            1,
+            0
+          ],
+          "Santra": [
+            1,
+            1
+          ],
+          "Serbest vuruş": [
+            1,
+            0
+          ]
+        },
+        "direction_gate": {
+          "invalid": 0,
+          "kickoff": 1,
+          "normal": 3,
+          "through": 2
+        },
+        "observations": {
+          "ai_short_passes": [
+            18,
+            0
+          ],
+          "ai_context_progressive": [
+            0,
+            0
+          ],
+          "ai_context_recycle": [
+            0,
+            0
+          ],
+          "ai_counter_passes": [
+            0,
+            13
+          ],
+          "ai_counter_regains": [
+            0,
+            12
+          ],
+          "ai_progressive": [
+            7,
+            4
+          ],
+          "ai_distribution": [
+            6,
+            9
+          ],
+          "ai_aerial_passes": [
+            0,
+            0
+          ],
+          "ai_support_calls": [
+            30,
+            25
+          ],
+          "ai_wall_completions": [
+            5,
+            3
+          ]
+        }
+      },
+      {
+        "seed": 1541,
+        "profiles": [
+          "PRESS",
+          "COUNTER"
+        ],
+        "complete": true,
+        "score": [
+          0,
+          1
+        ],
+        "shots": [
+          5,
+          8
+        ],
+        "passes": [
+          36,
+          38
+        ],
+        "completed": [
+          29,
+          32
+        ],
+        "keeper_saves": [
+          6,
+          2
+        ],
+        "possession_frames": [
+          4500,
+          4193,
+          5708
+        ],
+        "events": {
+          "Aut": [
+            0,
+            1
+          ],
+          "Santra": [
+            1,
+            1
+          ],
+          "Serbest vuruş": [
+            0,
+            1
+          ],
+          "Taç": [
+            4,
+            2
+          ]
+        },
+        "direction_gate": {
+          "invalid": 0,
+          "kickoff": 1,
+          "normal": 2,
+          "through": 2
+        },
+        "observations": {
+          "ai_short_passes": [
+            0,
+            0
+          ],
+          "ai_context_progressive": [
+            0,
+            0
+          ],
+          "ai_context_recycle": [
+            0,
+            0
+          ],
+          "ai_counter_passes": [
+            0,
+            12
+          ],
+          "ai_counter_regains": [
+            0,
+            11
+          ],
+          "ai_progressive": [
+            6,
+            4
+          ],
+          "ai_distribution": [
+            12,
+            9
+          ],
+          "ai_aerial_passes": [
+            1,
+            0
+          ],
+          "ai_support_calls": [
+            34,
+            14
+          ],
+          "ai_wall_completions": [
+            0,
+            3
+          ]
+        }
+      },
+      {
+        "seed": 1551,
+        "profiles": [
+          "COUNTER",
+          "SHORT_PASS"
+        ],
+        "complete": true,
+        "score": [
+          0,
+          1
+        ],
+        "shots": [
+          6,
+          8
+        ],
+        "passes": [
+          43,
+          40
+        ],
+        "completed": [
+          36,
+          36
+        ],
+        "keeper_saves": [
+          6,
+          3
+        ],
+        "possession_frames": [
+          5044,
+          3964,
+          5393
+        ],
+        "events": {
+          "Aut": [
+            0,
+            1
+          ],
+          "Korner": [
+            1,
+            0
+          ],
+          "Santra": [
+            1,
+            1
+          ],
+          "Serbest vuruş": [
+            1,
+            0
+          ],
+          "Taç": [
+            1,
+            0
+          ]
+        },
+        "direction_gate": {
+          "invalid": 0,
+          "kickoff": 1,
+          "normal": 2,
+          "through": 2
+        },
+        "observations": {
+          "ai_short_passes": [
+            0,
+            19
+          ],
+          "ai_context_progressive": [
+            0,
+            0
+          ],
+          "ai_context_recycle": [
+            0,
+            0
+          ],
+          "ai_counter_passes": [
+            10,
+            0
+          ],
+          "ai_counter_regains": [
+            11,
+            0
+          ],
+          "ai_progressive": [
+            5,
+            5
+          ],
+          "ai_distribution": [
+            13,
+            6
+          ],
+          "ai_aerial_passes": [
+            0,
+            0
+          ],
+          "ai_support_calls": [
+            26,
+            37
+          ],
+          "ai_wall_completions": [
+            3,
+            6
+          ]
+        }
+      }
+    ],
+    "totals": {
+      "matches": 5,
+      "goals": 8,
+      "shots": 67,
+      "passes": 387,
+      "completed_passes": 324,
+      "pass_accuracy_pct": 83.72093023255815,
+      "loose_pct": 37.814951065454295,
+      "keeper_saves": 39,
+      "events": {
+        "Santra": 13,
+        "Serbest vuruş": 10,
+        "Taç": 14,
+        "Aut": 3,
+        "Korner": 3
+      },
+      "actual_decisions": {
+        "ai_short_passes": 52,
+        "ai_context_progressive": 0,
+        "ai_context_recycle": 0,
+        "ai_counter_passes": 43,
+        "ai_counter_regains": 42,
+        "ai_progressive": 44,
+        "ai_distribution": 95,
+        "ai_aerial_passes": 4,
+        "ai_support_calls": 266,
+        "ai_wall_completions": 24
+      },
+      "direction_gate_passes": 4
+    }
+  },
+  "candidate_matches": {
+    "matches": [
+      {
+        "seed": 1511,
+        "profiles": [
+          "PRESS",
+          "SHORT_PASS"
+        ],
+        "complete": true,
+        "score": [
+          1,
+          2
+        ],
+        "shots": [
+          8,
+          7
+        ],
+        "passes": [
+          39,
+          38
+        ],
+        "completed": [
+          32,
+          32
+        ],
+        "keeper_saves": [
+          4,
+          4
+        ],
+        "possession_frames": [
+          4465,
+          4717,
+          5219
+        ],
+        "events": {
+          "Aut": [
+            0,
+            2
+          ],
+          "Korner": [
+            2,
+            0
+          ],
+          "Santra": [
+            2,
+            2
+          ],
+          "Serbest vuruş": [
+            1,
+            0
+          ],
+          "Taç": [
+            0,
+            2
+          ]
+        },
+        "direction_gate": {
+          "invalid": 0,
+          "kickoff": 2,
+          "normal": 1,
+          "through": 1
+        },
+        "observations": {
+          "ai_short_passes": [
+            0,
+            13
+          ],
+          "ai_context_progressive": [
+            8,
+            0
+          ],
+          "ai_context_recycle": [
+            0,
+            1
+          ],
+          "ai_counter_passes": [
+            0,
+            0
+          ],
+          "ai_counter_regains": [
+            0,
+            0
+          ],
+          "ai_progressive": [
+            3,
+            6
+          ],
+          "ai_distribution": [
+            9,
+            5
+          ],
+          "ai_aerial_passes": [
+            1,
+            0
+          ],
+          "ai_support_calls": [
+            30,
+            28
+          ],
+          "ai_wall_completions": [
+            2,
+            2
+          ]
+        }
+      },
+      {
+        "seed": 1521,
+        "profiles": [
+          "COUNTER",
+          "PRESS"
+        ],
+        "complete": true,
+        "score": [
+          0,
+          2
+        ],
+        "shots": [
+          4,
+          7
+        ],
+        "passes": [
+          38,
+          41
+        ],
+        "completed": [
+          29,
+          35
+        ],
+        "keeper_saves": [
+          3,
+          2
+        ],
+        "possession_frames": [
+          4179,
+          4579,
+          5643
+        ],
+        "events": {
+          "Aut": [
+            1,
+            1
+          ],
+          "Korner": [
+            1,
+            0
+          ],
+          "Santra": [
+            2,
+            1
+          ],
+          "Serbest vuruş": [
+            1,
+            0
+          ],
+          "Taç": [
+            2,
+            1
+          ]
+        },
+        "direction_gate": {
+          "invalid": 0,
+          "kickoff": 2,
+          "normal": 2,
+          "through": 1
+        },
+        "observations": {
+          "ai_short_passes": [
+            0,
+            0
+          ],
+          "ai_context_progressive": [
+            2,
+            0
+          ],
+          "ai_context_recycle": [
+            0,
+            13
+          ],
+          "ai_counter_passes": [
+            6,
+            0
+          ],
+          "ai_counter_regains": [
+            9,
+            0
+          ],
+          "ai_progressive": [
+            2,
+            4
+          ],
+          "ai_distribution": [
+            12,
+            7
+          ],
+          "ai_aerial_passes": [
+            0,
+            1
+          ],
+          "ai_support_calls": [
+            8,
+            38
+          ],
+          "ai_wall_completions": [
+            1,
+            3
+          ]
+        }
+      },
+      {
+        "seed": 1531,
+        "profiles": [
+          "SHORT_PASS",
+          "COUNTER"
+        ],
+        "complete": true,
+        "score": [
+          1,
+          0
+        ],
+        "shots": [
+          6,
+          6
+        ],
+        "passes": [
+          61,
+          32
+        ],
+        "completed": [
+          51,
+          22
+        ],
+        "keeper_saves": [
+          5,
+          2
+        ],
+        "possession_frames": [
+          5719,
+          3161,
+          5521
+        ],
+        "events": {
+          "Aut": [
+            0,
+            1
+          ],
+          "Santra": [
+            0,
+            2
+          ],
+          "Taç": [
+            4,
+            1
+          ]
+        },
+        "direction_gate": {
+          "invalid": 0,
+          "kickoff": 0,
+          "normal": 6,
+          "through": 3
+        },
+        "observations": {
+          "ai_short_passes": [
+            15,
+            0
+          ],
+          "ai_context_progressive": [
+            0,
+            1
+          ],
+          "ai_context_recycle": [
+            0,
+            0
+          ],
+          "ai_counter_passes": [
+            0,
+            11
+          ],
+          "ai_counter_regains": [
+            0,
+            16
+          ],
+          "ai_progressive": [
+            8,
+            0
+          ],
+          "ai_distribution": [
+            14,
+            8
+          ],
+          "ai_aerial_passes": [
+            0,
+            0
+          ],
+          "ai_support_calls": [
+            30,
+            10
+          ],
+          "ai_wall_completions": [
+            4,
+            1
+          ]
+        }
+      },
+      {
+        "seed": 1541,
+        "profiles": [
+          "PRESS",
+          "COUNTER"
+        ],
+        "complete": true,
+        "score": [
+          1,
+          2
+        ],
+        "shots": [
+          8,
+          5
+        ],
+        "passes": [
+          35,
+          38
+        ],
+        "completed": [
+          30,
+          33
+        ],
+        "keeper_saves": [
+          3,
+          3
+        ],
+        "possession_frames": [
+          4543,
+          4398,
+          5460
+        ],
+        "events": {
+          "Aut": [
+            0,
+            1
+          ],
+          "Santra": [
+            2,
+            2
+          ],
+          "Serbest vuruş": [
+            1,
+            1
+          ],
+          "Taç": [
+            2,
+            1
+          ]
+        },
+        "direction_gate": {
+          "invalid": 0,
+          "kickoff": 2,
+          "normal": 2,
+          "through": 2
+        },
+        "observations": {
+          "ai_short_passes": [
+            0,
+            0
+          ],
+          "ai_context_progressive": [
+            5,
+            0
+          ],
+          "ai_context_recycle": [
+            0,
+            3
+          ],
+          "ai_counter_passes": [
+            0,
+            9
+          ],
+          "ai_counter_regains": [
+            0,
+            8
+          ],
+          "ai_progressive": [
+            3,
+            1
+          ],
+          "ai_distribution": [
+            6,
+            12
+          ],
+          "ai_aerial_passes": [
+            1,
+            0
+          ],
+          "ai_support_calls": [
+            32,
+            15
+          ],
+          "ai_wall_completions": [
+            3,
+            0
+          ]
+        }
+      },
+      {
+        "seed": 1551,
+        "profiles": [
+          "COUNTER",
+          "SHORT_PASS"
+        ],
+        "complete": true,
+        "score": [
+          0,
+          2
+        ],
+        "shots": [
+          5,
+          7
+        ],
+        "passes": [
+          37,
+          42
+        ],
+        "completed": [
+          29,
+          37
+        ],
+        "keeper_saves": [
+          5,
+          4
+        ],
+        "possession_frames": [
+          4659,
+          4037,
+          5705
+        ],
+        "events": {
+          "Santra": [
+            2,
+            1
+          ]
+        },
+        "direction_gate": {
+          "invalid": 0,
+          "kickoff": 2,
+          "normal": 1,
+          "through": 1
+        },
+        "observations": {
+          "ai_short_passes": [
+            0,
+            15
+          ],
+          "ai_context_progressive": [
+            2,
+            0
+          ],
+          "ai_context_recycle": [
+            0,
+            5
+          ],
+          "ai_counter_passes": [
+            9,
+            0
+          ],
+          "ai_counter_regains": [
+            12,
+            0
+          ],
+          "ai_progressive": [
+            2,
+            7
+          ],
+          "ai_distribution": [
+            14,
+            8
+          ],
+          "ai_aerial_passes": [
+            0,
+            0
+          ],
+          "ai_support_calls": [
+            12,
+            23
+          ],
+          "ai_wall_completions": [
+            2,
+            5
+          ]
+        }
+      }
+    ],
+    "totals": {
+      "matches": 5,
+      "goals": 11,
+      "shots": 63,
+      "passes": 401,
+      "completed_passes": 330,
+      "pass_accuracy_pct": 82.29426433915212,
+      "loose_pct": 38.25845427400875,
+      "keeper_saves": 35,
+      "events": {
+        "Aut": 6,
+        "Korner": 3,
+        "Santra": 16,
+        "Serbest vuruş": 4,
+        "Taç": 13
+      },
+      "actual_decisions": {
+        "ai_short_passes": 43,
+        "ai_context_progressive": 18,
+        "ai_context_recycle": 22,
+        "ai_counter_passes": 35,
+        "ai_counter_regains": 45,
+        "ai_progressive": 36,
+        "ai_distribution": 95,
+        "ai_aerial_passes": 3,
+        "ai_support_calls": 226,
+        "ai_wall_completions": 23
+      },
+      "direction_gate_passes": 5
+    }
+  },
+  "fixed_gate_logs": {
+    "1915830196031748777": "MATCH_FLOW frames=5947 clock=90.0166666666628 score=[0, 0] possession_changes=34 max_progress=[48.7408676147461, 39.8859672546387] ownership_frames=[1995, 1814, 2138] kicks=25 ai_passes=18 saves=2 shots=[3, 1] completed_passes=[7, 8] restarts={ \"Serbest vuruş\": 2, \"Taç\": 1 }",
+    "-2090308372330762129": "MATCH_FLOW frames=6028 clock=90.0166666666628 score=[1, 1] possession_changes=25 max_progress=[46.6606216430664, 50.2595024108887] ownership_frames=[1910, 1507, 2611] kicks=25 ai_passes=16 saves=2 shots=[2, 3] completed_passes=[7, 8] restarts={ \"Serbest vuruş\": 2, \"Santra\": 2 }",
+    "8443555966804531989": "MATCH_FLOW frames=6048 clock=90.0166666666628 score=[0, 2] possession_changes=27 max_progress=[35.311408996582, 49.3544540405273] ownership_frames=[972, 2110, 2966] kicks=28 ai_passes=17 saves=3 shots=[2, 5] completed_passes=[4, 13] restarts={ \"Serbest vuruş\": 2, \"Santra\": 2, \"Taç\": 1 }",
+    "808": "MATCH_FLOW frames=6188 clock=90.0166666666628 score=[0, 0] possession_changes=30 max_progress=[49.7922248840332, 43.8266296386719] ownership_frames=[1565, 1868, 2755] kicks=27 ai_passes=16 saves=7 shots=[3, 4] completed_passes=[6, 8] restarts={ \"Serbest vuruş\": 2, \"Penaltı\": 1 }",
+    "505": "MATCH_FLOW frames=5805 clock=90.0166666666628 score=[0, 0] possession_changes=26 max_progress=[45.5407333374023, 35.3538932800293] ownership_frames=[1989, 1547, 2269] kicks=20 ai_passes=16 saves=3 shots=[2, 2] completed_passes=[8, 7] restarts={ \"Serbest vuruş\": 1, \"Ofsayt\": 1 }",
+    "303": "MATCH_FLOW frames=5967 clock=90.0166666666628 score=[0, 2] possession_changes=35 max_progress=[35.3973083496094, 50.9328002929688] ownership_frames=[1154, 1973, 2840] kicks=25 ai_passes=17 saves=3 shots=[1, 6] completed_passes=[6, 11] restarts={ \"Serbest vuruş\": 1, \"Santra\": 2, \"Taç\": 1 }",
+    "202": "MATCH_FLOW frames=5886 clock=90.0166666666628 score=[0, 0] possession_changes=27 max_progress=[43.5189094543457, 46.5656127929688] ownership_frames=[1593, 1977, 2316] kicks=24 ai_passes=19 saves=2 shots=[0, 4] completed_passes=[6, 6] restarts={ \"Serbest vuruş\": 1, \"Taç\": 1, \"Korner\": 1 }",
+    "101": "MATCH_FLOW frames=6129 clock=90.0166666666628 score=[0, 0] possession_changes=36 max_progress=[31.5781116485596, 44.8615379333496] ownership_frames=[1764, 1623, 2742] kicks=31 ai_passes=22 saves=3 shots=[2, 2] completed_passes=[8, 11] restarts={ \"Serbest vuruş\": 1, \"Taç\": 4, \"Aut\": 1 }"
+  },
+  "limitations": "No physical POCO measurement; approximate movement comparison is controlled simulation, not empirical human perception. Match event totals naturally vary, no attempt to force boundary counts."
+}

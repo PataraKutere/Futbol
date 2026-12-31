@@ -10,6 +10,8 @@ const Tuning=preload("res://scripts/match_tuning.gd")
 const Balance=preload("res://scripts/match_balance.gd")
 const TeamAI=preload("res://scripts/team_tactical_ai.gd")
 const MatchReplay=preload("res://scripts/match_replay.gd")
+const PlayerMatchAnalysis=preload("res://scripts/player_match_analysis.gd")
+var player_match_analysis:Dictionary=PlayerMatchAnalysis.fresh()
 var match_replay:Node3D
 const KeeperBalance=preload("res://scripts/keeper_balance.gd")
 const Discipline=preload("res://scripts/match_discipline.gd")
@@ -402,7 +404,7 @@ var diagnostic_counts:Dictionary={
 	"goals":[0,0],"keeper_attempts":[0,0],"keeper_misses":[0,0],"keeper_parries":[0,0],"keeper_collections":[0,0],"near_touchline_frames":0,"near_goal_line_frames":0,"min_touchline_gap":34.0,"min_goal_line_gap":52.5,
 	"foul_offender":[0,0],"foul_awarded":[0,0],"foul_unclassified":[0,0],"foul_late_slide":[0,0],"foul_rear_standing":[0,0],"foul_reckless_rear":[0,0],
 	"offside_flagged_kicks":[0,0],"offside_flagged_players":[0,0],"offside_calls":[0,0],
-	"ai_air_shots":[0,0],"ai_volleys":[0,0],"ai_header_shots":[0,0],"ai_wall_returns":[0,0],"ai_wall_completions":[0,0],"ai_support_calls":[0,0],"ai_counter_regains":[0,0],"ai_counter_passes":[0,0],"ai_short_passes":[0,0],
+	"ai_air_shots":[0,0],"ai_volleys":[0,0],"ai_header_shots":[0,0],"ai_wall_returns":[0,0],"ai_wall_completions":[0,0],"ai_support_calls":[0,0],"ai_counter_regains":[0,0],"ai_counter_passes":[0,0],"ai_context_progressive":[0,0],"ai_context_recycle":[0,0],"ai_short_passes":[0,0],
 	"ai_lane_checks":[0,0],"ai_open_lanes":[0,0],"ai_blocked_lanes":[0,0],"ai_progressive":[0,0],"ai_distribution":[0,0],"ai_fallback":[0,0],
 	"ai_pass_attempts":[0,0],"ai_pass_completed":[0,0],"user_pass_attempts":[0,0],"user_pass_completed":[0,0],
 	"receiver_intended":[0,0],"receiver_other":[0,0],"receiver_intercepted":[0,0],"receiver_self":[0,0],"receiver_timeout":[0,0],"first_touch_clean":[0,0],"first_touch_pressured":[0,0],"first_touch_contested_fast":[0,0],"aerial_receive_frames":0,"wide_outlets":[0,0],"wide_crosses":[0,0],"ai_aerial_passes":[0,0],"ai_requested_crosses":[0,0],"boundary_clearances":[0,0],"boundary_blocks":[0,0],"keeper_angled_parries":[0,0],"central_shot_waits":[0,0],"central_shot_deflections":[0,0]
@@ -446,8 +448,29 @@ var tactical_call_until:=0.0
 var tactical_call_tick:=-100
 var tactical_outlet_tick:=-100
 
+var tactical_fitness:Array[float]=[1.0,1.0]
+var tactical_fitness_tick:=-100
+var contextual_outlet_tick:=-100
+
+func refresh_tactical_fitness(force:bool=false)->void:
+	if not force and ai_tick-tactical_fitness_tick<12: return
+	tactical_fitness_tick=ai_tick
+	var sums:=[0.0,0.0]
+	var counts:=[0,0]
+	for athlete in active_roster:
+		if athlete.is_keeper: continue
+		sums[athlete.team]+=athlete.stamina
+		counts[athlete.team]+=1
+	for team in range(2):
+		tactical_fitness[team]=sums[team]/maxi(1,counts[team])
+
 func tactical_policy(team:int)->Dictionary:
-	return TeamAI.policy(TACTICS.get(tactic_profiles[team],TACTICS.BALANCED),int(score[team])-int(score[1-team]),regulation_clock()/float(match_duration_seconds))
+	var base:Dictionary=TACTICS.get(tactic_profiles[team],TACTICS.BALANCED)
+	var margin:int=int(score[team])-int(score[1-team])
+	var elapsed:=regulation_clock()/float(match_duration_seconds)
+	# Existing non-career neutral training policy remains deterministic.
+	if not tactical_enabled(team): return TeamAI.policy(base,margin,elapsed)
+	return TeamAI.contextual_policy(base,tactic_profiles[team],margin,elapsed,tactical_fitness[team])
 var ai_tick:=0
 var ai_previous_carrier:CharacterBody3D
 var ai_previous_receiver:CharacterBody3D
@@ -607,6 +630,7 @@ func _ready() -> void:
 	ball.contact_monitor=true
 	ball.body_entered.connect(func(body:Node):
 		if body.is_in_group("goal_frame"):
+			if player_match_analysis.pending=="shot": PlayerMatchAnalysis.post(player_match_analysis,ball.position)
 			sounds.play("post")
 			if diagnostics_enabled:
 				trace_log().event(clock,"goal_frame_contact",ball.position,ball.linear_velocity,last_touch)
@@ -726,6 +750,9 @@ func _ready() -> void:
 	camera.look_at(user.position+Vector3(0,0,-3.5))
 
 func reset_ball(at: Vector3) -> void:
+	cancel_skill_move("restart")
+	skill_move_release_frame=-1
+	analysis_finish("interrupted")
 	clear_ai_challenge()
 	if is_instance_valid(match_replay): match_replay.clear_history()
 	finish_pass_observation("restart")
@@ -915,6 +942,7 @@ func resolve_header(p:CharacterBody3D) -> bool:
 	if diagnostics_enabled:
 		trace_log().kick(clock,"shot" if shot else "pass",ball.position,ball.linear_velocity,p.team,p.jersey_number,ball.position,direction*impact_speed+Vector3.UP*lerpf(0.6,-1.5,contact_quality),-1,"header")
 	ball.strike(direction,impact_speed,lerpf(0.6,-1.5,contact_quality),0.0)
+	analysis_release(p,"shot" if shot else "pass",Vector3.INF)
 	if shot:
 		capture_shot(p,direction*impact_speed+Vector3.UP*lerpf(0.6,-1.5,contact_quality),0.0,"KAFA")
 	last_touch=p.team
@@ -1127,6 +1155,7 @@ func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, cur
 	ground_pass_active=ground_pass
 	chase_air_refresh=-1.0
 	ball.strike(d,clampf(strength,Tuning.KICK_MIN_SPEED,Tuning.KICK_MAX_SPEED),loft,curl,ground_pass)
+	analysis_release(p,kind,target)
 	if kind=="shot":
 		if p!=user and volley: diag_inc("ai_volleys",p.team)
 		elif p!=user and (timed_release_style=="YÜKSEK" or ai_style=="YÜKSEK"): diag_inc("ai_air_shots",p.team)
@@ -1410,6 +1439,7 @@ func shot_direction(input:Vector3) -> Vector3:
 	return manual.lerp(assisted,Tuning.SHOT_ASSIST_BLEND).normalized()
 
 func queue_user_kick(action:String, direction:Vector3, power:float) -> void:
+	cancel_skill_move("kick")
 	if not pending_kick.is_empty() and pending_kick.actor==user: return
 	queued_style=controls.style
 	controls.style=""
@@ -1617,6 +1647,9 @@ var loose_pass_runner:CharacterBody3D
 var loose_pass_runner_tick:=-100
 
 func update_carrier(delta: float) -> void:
+	# Let the one actual contested dribble impulse enter the physics solver
+	# before another contact is evaluated. Next physics tick is fully live.
+	if carrier==null and skill_move_release_frame==Engine.get_physics_frames(): return
 	route_receive_remaining=maxf(0.0,route_receive_remaining-delta)
 	if carrier!=touch_settle_owner:
 		touch_settle_owner=null
@@ -2563,6 +2596,7 @@ func try_progressive_pass(p:CharacterBody3D,side:float) -> bool:
 	# Line-breaking passes take priority over speculative shots when an
 	# available teammate has space behind the midfield pressure line.
 	var progress:float=p.position.z*side
+	var context:=tactical_policy(p.team)
 	if progress<12.0 or progress>35.5 or held_time<0.48:
 		return false
 	var receiver:CharacterBody3D
@@ -2591,6 +2625,7 @@ func try_progressive_pass(p:CharacterBody3D,side:float) -> bool:
 			var margin:=receiver_margin(p,q,candidate)
 			if margin< -0.28: continue
 			var value:=gain+minf(6.0,space)*1.5-distance*0.27-risk*9.5+clampf(margin,0.0,1.0)*2.0
+			value+=TeamAI.contextual_pass_preference(context,distance,gain,risk,space)
 			if absf(candidate.x)>24.0 and absf(candidate.x)-absf(p.position.x)>7.0 and space>3.4: value+=3.0
 			if value>best:
 				best=value
@@ -2643,6 +2678,7 @@ func distribute(p: CharacterBody3D, sign_z: float) -> void:
 		if asked:
 			value += 12.0*(1.0-risk)
 		value+=TeamAI.passing_preference(tactic_profiles[p.team],length,(candidate.z-p.position.z)*sign_z,risk,counter_active(p.team))
+		value+=TeamAI.contextual_pass_preference(policy,length,(candidate.z-p.position.z)*sign_z,risk,open)
 		if tactical_call_carrier==p and tactical_call==q and clock<tactical_call_until and risk<0.45:
 			value+=2.4
 		value+=match_rng.randf_range(-0.35,0.35)
@@ -2751,6 +2787,7 @@ func keeper_step(p: CharacterBody3D, side: float, dt: float) -> void:
 		last_touch=p.team
 		if not active_shot.is_empty() and int(active_shot.team)!=p.team:
 			publish_shot_result("save")
+		if p.team!=user.team and player_match_analysis.pending=="shot": analysis_finish("save")
 		if career_match:
 			if user_shot_pending and absf(goal.x)<3.55 and goal.y<2.33:
 				career_stats.on_target+=1
@@ -2810,6 +2847,7 @@ func reset_tactical_play()->void:
 	tactical_call_until=0.0
 	tactical_call_tick=-100
 	tactical_outlet_tick=-100
+	contextual_outlet_tick=-100
 
 func observe_tactical_kick(p:CharacterBody3D, receiver:CharacterBody3D,kind:String,rolling:bool)->void:
 	# Called only after a successful physical kick; no animation-triggered
@@ -2892,6 +2930,35 @@ func try_identity_outlet(p:CharacterBody3D,side:float)->bool:
 			target=aim
 	if runner==null: return false
 	return schedule_kick(p,target,ground_speed_to(target,p.skill("pass")),0.12,0.0,"pass",runner,false,true,"ai_short_passes" if short else "ai_counter_passes",true)
+
+# A trailing side can move the ball forward before the final-third gate;
+# a protecting side under actual pressure chooses a connected safe outlet.
+# Both use the existing legal receiver, arrival and risk checks.
+func try_contextual_outlet(p:CharacterBody3D,side:float,policy:Dictionary)->bool:
+	var chase:bool=float(policy.get("chase",0.0))>0.35 and held_time>=0.70 and held_time<2.6 and p.position.z*side<12.0
+	var protect:bool=float(policy.get("protect",0.0))>0.35 and held_time>=1.18 and held_time<3.5 and p.position.z*side<24.0 and clearance(p.position,p.team)<3.0
+	if (not chase and not protect) or p.is_keeper or ai_tick-contextual_outlet_tick<6 or (request>0 and p.team==user.team): return false
+	contextual_outlet_tick=ai_tick
+	var receiver:CharacterBody3D
+	var target:=Vector3.ZERO
+	var best:float=-INF
+	for q in active_roster:
+		if q==p or q.team!=p.team or q.is_keeper or not receive_eligible(q) or likely_offside(q,p.team): continue
+		var aim:=ground_pass_aim(p,q,Vector3(0,0,side*1.6) if chase and q!=user and q.velocity.z*side>1.0 else Vector3.ZERO)
+		var travel:=flat(aim-ball.position).length()
+		var gain:float=(aim.z-p.position.z)*side
+		if travel<4.0 or travel>(27.0 if chase else 14.5) or gain<(5.0 if chase else -5.0): continue
+		var space:=clearance(aim,p.team)
+		var risk:=passing_risk(p,aim)
+		var margin:=receiver_margin(p,q,aim)
+		if space<2.8 or risk>(0.42 if chase else 0.29) or margin< -0.12: continue
+		var value:=space*1.1+gain*(0.8 if chase else 0.22)-travel*(0.19 if chase else 0.30)-risk*9.5+clampf(margin,0.0,1.0)*2.0
+		if value>best:
+			best=value
+			receiver=q
+			target=aim
+	if receiver==null:return false
+	return schedule_kick(p,target,ground_speed_to(target,p.skill("pass")),0.12,0.0,"pass",receiver,false,true,"ai_context_progressive" if chase else "ai_context_recycle",true)
 
 func update_tactical_play()->void:
 	if not is_instance_valid(carrier):
@@ -3044,6 +3111,7 @@ func defensive_intercept_plan(attacker:CharacterBody3D,primary:CharacterBody3D)-
 func team_step(dt: float) -> void:
 	if is_instance_valid(set_piece_runs): set_piece_runs.update_flight(ball,carrier,dt)
 	ai_tick+=1
+	if career_match or tactic_profiles[0]!="BALANCED" or tactic_profiles[1]!="BALANCED": refresh_tactical_fitness()
 	ai_active_count=0
 	ai_tick_lod_count=0
 	if ai_previous_carrier!=carrier or ai_previous_receiver!=intended_receiver:
@@ -3065,6 +3133,7 @@ func team_step(dt: float) -> void:
 		held_time=0
 	held_time+=dt
 	update_tactical_play()
+	var team_policy:=[tactical_policy(0),tactical_policy(1)]
 	var pressers := [nearest(0),nearest(1)]
 	# Re-evaluate the support runner at 10 Hz, not every physics tick.
 	# Keep manual control and the original ball trajectory unchanged.
@@ -3113,7 +3182,7 @@ func team_step(dt: float) -> void:
 		var defending: int=1-carrier.team
 		# The user retains full manual control, including when nearest.
 		var primary:CharacterBody3D=pressers[defending]
-		var defensive_policy:=tactical_policy(defending)
+		var defensive_policy:Dictionary=team_policy[defending]
 		var defensive_side:float=-1.0 if defending==0 else 1.0
 		if is_instance_valid(primary) and primary!=user and not primary.is_keeper and clearance(carrier.position,carrier.team)<7.0:
 			var best_press:=TeamAI.pressing_score(primary,ball.position,defensive_side)
@@ -3163,7 +3232,7 @@ func team_step(dt: float) -> void:
 			if resolve_header(p): set_piece_runs.finish_flight()
 			continue
 		var b := ball.position
-		var policy:Dictionary=tactical_policy(p.team)
+		var policy:Dictionary=team_policy[p.team]
 		var target := Vector3.ZERO
 		var wing := signf(p.home.x)
 		var deep := absf(p.home.z)>=30
@@ -3211,6 +3280,8 @@ func team_step(dt: float) -> void:
 					pass
 				elif try_identity_outlet(p,side):
 					pass
+				elif try_contextual_outlet(p,side,policy):
+					pass
 				elif try_wide_outlet(p,side):
 					pass
 				elif try_progressive_pass(p,side):
@@ -3243,6 +3314,8 @@ func team_step(dt: float) -> void:
 					advance=-3.5
 			if counter_active(p.team) and role_depth<27.0:
 				advance+=3.0 if role_depth<10.0 else 1.8
+			if role_depth<27.0:
+				advance+=float(policy.get("advance_run",0.0))*(1.0 if role_depth<12.0 else 0.55)
 			var progress:float=clampf(b.z*side+advance,-43.0,46.0)
 			if role_depth<27:
 				var limit:=maxf(b.z*side,offside_line(p.team))
@@ -3272,11 +3345,11 @@ func team_step(dt: float) -> void:
 				if helper_index==1 and absf(b.x)>24.0 and b.z*side>24.0 and role_depth<27.0:
 					var legal_depth:=maxf(b.z*side,offside_line(p.team))-1.1
 					target=Vector3(signf(b.x)*12.0,0,side*minf(43.0,legal_depth))
-			if tactic_profiles[p.team]=="SHORT_PASS" and role_depth<27.0 and not wide_role and not attack_help.has(p):
+			if (tactic_profiles[p.team]=="SHORT_PASS" or float(policy.get("protect",0.0))>0.35) and role_depth<27.0 and not wide_role and not attack_help.has(p):
 				# Short-pass teams stay connected in small triangles without
 				# removing the existing wide or safety outlets.
 				var connected:=flat(target-b)
-				if connected.length()>13.0: target-=connected.normalized()*minf(2.4,connected.length()-13.0)
+				if connected.length()>13.0: target-=connected.normalized()*minf(2.4+float(policy.get("connect",0.0)),connected.length()-13.0)
 			target+=support_space(p)
 			# Only refine contested lanes, preserving the existing wide
 			# overloads and safety outlets. Cache computations at 10 Hz.
@@ -3310,6 +3383,10 @@ func team_step(dt: float) -> void:
 					# Pressing sides close harder near the opposing build-up,
 					# while slower blocks keep the established containment.
 					var approach:=0.95 if tactic_profiles[p.team]=="PRESS" and b.z*side>0.0 and p.stamina>0.48 else 1.30
+					if policy.has("press_drive"):
+						var trigger:=TeamAI.pressure_trigger(carrier.facing.z*side,ball_gap,carrier_speed,b.z*side)
+						var press_drive:float=float(policy.press_drive) if trigger and p.stamina>float(policy.press_min_stamina) else 0.0
+						approach=clampf(1.30-press_drive*0.40+float(policy.protect)*0.18+maxf(0.0,0.42-float(policy.fitness))*0.6,0.92,1.58)
 					target=flat(carrier.position)+cover_direction*approach
 		elif p==support[p.team]:
 			# Second defender screens the forward lane rather than piling onto the ball.
@@ -3338,6 +3415,10 @@ func team_step(dt: float) -> void:
 		var move:=flat(target-p.position)
 		var supporting_attack:bool=is_instance_valid(carrier) and carrier.team==p.team and move.z*side>4.0
 		var sprinting:bool=(move.length()>9.5 and p.stamina>0.48) or (press and carrier!=p and p.stamina>0.20) or p==intended_receiver or (supporting_attack and p.stamina>0.45)
+		if press and is_instance_valid(carrier) and carrier.team!=p.team and policy.has("press_min_stamina") and goal_side_plan.is_empty() and b.z*side> -25.0:
+			var exposed:=TeamAI.pressure_trigger(carrier.facing.z*side,flat(ball.position-carrier.position).length(),flat(carrier.velocity).length(),b.z*side)
+			if not exposed and (float(policy.fitness)<0.48 or float(policy.protect)>0.45) and move.length()<9.5:
+				sprinting=p.stamina>float(policy.press_min_stamina) and float(policy.press_drive)>0.60
 		if active_wall_runner(p) and p.stamina>0.35:
 			sprinting=true
 		if not goal_side_plan.is_empty() and goal_side_plan.get("cover")==p and move.length()>3.0 and p.stamina>0.35:
@@ -3524,6 +3605,7 @@ func stop_play(kind:String, team:int, location:Vector3) -> void:
 	# Any remaining shot at a whistle is interrupted, not falsely counted as a miss.
 	if not active_shot.is_empty():
 		finish_shot_contact("interrupted")
+	analysis_restart(kind)
 	sounds.set_stoppage(true)
 	if kind in ["Ofsayt","Serbest vuruş","Santra","Penaltı"]: sounds.play("whistle")
 	if career_match:
@@ -3936,6 +4018,7 @@ func boundary() -> void:
 				trace_log().crossed(clock,"GOL",b,ball.linear_velocity,last_touch,attack)
 			if not active_shot.is_empty() and int(active_shot.team)==attack:
 				publish_shot_result("goal")
+			if attack==user.team and player_match_analysis.pending in ["shot","pass"]: analysis_finish("goal")
 			if career_match and attack==0 and on_field:
 				if user_shot_pending: career_stats.on_target+=1
 				if last_kicker==user:
@@ -3979,6 +4062,116 @@ var substitute:CharacterBody3D
 var user_slot_index:=0
 var sub_at:=0.0
 var match_rng:=RandomNumberGenerator.new()
+const DribbleSkill=preload("res://scripts/dribble_skill.gd")
+const SkillAnimBridge=preload("res://scripts/player_anim_bridge.gd")
+var skill_move:Dictionary={}
+var skill_move_cooldown:=0.0
+var skill_move_last:Dictionary={}
+var skill_move_release_frame:=-1
+
+func skill_move_pressure(direction:Vector3)->Dictionary:
+	var nearest:=INF
+	var nearest_offset:=Vector3.INF
+	var ball_gap:=INF
+	var path_clearance:=INF
+	var origin:=flat(ball.position)
+	var end:=origin+direction*1.05
+	for p in active_roster:
+		if p.team==user.team or p.discipline_dismissed: continue
+		var offset:=flat(p.position-user.position)
+		if offset.length_squared()<nearest:
+			nearest=offset.length_squared()
+			nearest_offset=offset
+		ball_gap=minf(ball_gap,flat(p.position-ball.position).length())
+		var predicted:=flat(p.position+p.velocity*0.12)
+		var closest:=Geometry3D.get_closest_point_to_segment(predicted,origin,end)
+		path_clearance=minf(path_clearance,predicted.distance_to(closest))
+	return {"nearest_offset":nearest_offset,"ball_gap":ball_gap,"path_clearance":path_clearance}
+
+func cancel_skill_move(reason:String="interrupted")->void:
+	if skill_move.is_empty(): return
+	if not bool(skill_move.get("contacted",false)):
+		skill_move_last={"kind":skill_move.get("kind",""),"result":reason}
+	skill_move.clear()
+
+func begin_skill_move(intent:Vector3)->bool:
+	if not on_field or finished or restart!="" or user.is_keeper or user.discipline_dismissed or carrier!=user or ball.freeze or user.slide_time>0.0 or user.header_time>0.0 or not pending_kick.is_empty() or not queued_action.is_empty() or skill_move_cooldown>0.0 or not skill_move.is_empty():
+		return false
+	if ball.position.y>DribbleSkill.MAX_HEIGHT or flat(ball.position-user.position).length()>DribbleSkill.MAX_REACH or user.stamina<0.16:
+		notice="Top kontrolü gerekli" if user.stamina>=0.16 else "Çalım için enerji düşük"
+		notice_time=0.7
+		return false
+	var facing:=flat(user.facing).normalized()
+	if facing.length_squared()<0.1: facing=Vector3.FORWARD
+	var direction:=flat(intent)
+	if direction.length()<0.12:
+		direction=DribbleSkill.choose_neutral(facing,skill_move_pressure(facing).nearest_offset)
+	else: direction=direction.normalized()
+	var pace:=flat(user.velocity).length()
+	var quality:float=user.skill("dribble")
+	var kind:=DribbleSkill.technique(direction,facing,user.velocity.length())
+	user.begin_feint(direction)
+	if user.anim_bridge.active!=SkillAnimBridge.Action.FEINT: return false
+	# The existing authored action chooses the matching visible foot style.
+	kind=user.anim_bridge.technique
+	skill_move={"direction":direction,"facing":facing,"kind":kind,"elapsed":0.0,"contacted":false}
+	skill_move_last={"kind":kind,"result":"preparing"}
+	user.stamina=maxf(0.0,user.stamina-DribbleSkill.stamina_cost(kind,pace,quality)*user.stamina_clock_scale)
+	skill_move_cooldown=DribbleSkill.recovery(quality,user.stamina)
+	# The old implicit sprint-turn effect must not double a dedicated touch.
+	feint_time=0.0
+	notice={"body_feint":"Vücut çalımı","chop_cut":"Keskin dönüş","step_over":"Bisiklet çalımı","sole_roll":"Tabanla çekme"}.get(kind,"Çalım")
+	notice_time=0.75
+	return true
+
+func advance_skill_move(dt:float)->void:
+	if skill_move.is_empty(): return
+	if not on_field or carrier!=user or ball.freeze or restart!="" or user.slide_time>0 or user.header_time>0 or not pending_kick.is_empty() or user.anim_bridge.active!=SkillAnimBridge.Action.FEINT:
+		cancel_skill_move()
+		return
+	var elapsed:float=float(skill_move.elapsed)+dt
+	skill_move.elapsed=elapsed
+	if bool(skill_move.contacted):
+		if elapsed>=DribbleSkill.DURATION: cancel_skill_move("completed")
+		return
+	if elapsed>DribbleSkill.CONTACT_CLOSE:
+		cancel_skill_move("missed_contact")
+		notice="Çalımda top kontrol edilemedi"
+		notice_time=0.75
+		return
+	if elapsed<DribbleSkill.CONTACT_OPEN: return
+	if ball.position.y>DribbleSkill.MAX_HEIGHT or flat(ball.position-user.position).length()>DribbleSkill.MAX_REACH or not GroundPass.boot_contact(user.position,user.facing,user.velocity,ball.position,ball.linear_velocity,dt): return
+	var direction:Vector3=skill_move.direction
+	var facing:Vector3=skill_move.facing
+	var kind:String=skill_move.kind
+	var pressure:=skill_move_pressure(direction)
+	var incoming:=flat(ball.linear_velocity)
+	var response:=DribbleSkill.response(kind,direction,facing,flat(user.velocity),incoming,user.skill("dribble"),user.stamina,pressure.path_clearance,pressure.ball_gap)
+	var outgoing:Vector3=response.velocity
+	# One physically grounded contact impulse, then let the ball coast.
+	# No position correction, new possession, forced opponent movement or
+	# pass/shot action is generated by a dribble.
+	ball.apply_central_impulse((outgoing-incoming)*ball.mass)
+	user.anim_bridge.contact()
+	skill_move.contacted=true
+	touch_settle_owner=user
+	touch_settle_left=TOUCH_SETTLE_TIME
+	last_touch=user.team
+	skill_move_last={"kind":kind,"result":"contested" if bool(response.contested) else "controlled","quality":response.quality,"direction":direction,"outgoing":outgoing}
+	if bool(response.contested):
+		carrier=null
+		release_player=user
+		intended_receiver=null
+		receive_window=0.0
+		pass_awaited=false
+		ground_pass_active=false
+		# Release only the actual contested ball, never grant a rival control.
+		touch_delay=0.12
+		skill_move_release_frame=Engine.get_physics_frames()
+		notice="Çalımda top boşta"
+		notice_time=0.8
+		skill_move.clear()
+
 var feint_cooldown:=0.0
 var feint_time:=0.0
 var feint_direction:=Vector3.ZERO
@@ -4087,6 +4280,9 @@ func publish_shot_result(result:String, retire:bool=true)->void:
 	if result=="blocked" and is_instance_valid(shot_actor): shot_actor.blocked_kick()
 	shot_summary=active_shot.duplicate(true)
 	shot_summary["result"]=result
+	if shot_actor==user and player_match_analysis.pending=="shot":
+		if result=="post" and not retire: PlayerMatchAnalysis.post(player_match_analysis,ball.position)
+		else: analysis_finish("out" if result=="throw" else result)
 	if result in ["save","post","blocked","miss","corner"]:
 		record_replay_event({"save":"KURTARIŞ","post":"DİREK","blocked":"BLOK","miss":"ŞUT","corner":"KORNER"}[result])
 	if retire:
@@ -4125,6 +4321,7 @@ func expected_goal(p:CharacterBody3D) -> float:
 func record_kick(p:CharacterBody3D,kind:String) -> void:
 	# A new actual football contact ends the previous attempt.
 	finish_shot_contact("control")
+	analysis_control(p)
 	if not career_match:
 		return
 	if pass_pending:
@@ -4158,6 +4355,10 @@ func record_control(previous:CharacterBody3D) -> void:
 		trace_log().event(clock,"control",ball.position,ball.linear_velocity,carrier.team,{"player":carrier.jersey_number})
 	if is_instance_valid(carrier) and carrier!=previous and not active_shot.is_empty():
 		finish_shot_contact("blocked" if carrier.team!=int(active_shot.team) and not carrier.is_keeper else "control")
+	if is_instance_valid(carrier) and carrier!=previous:
+		analysis_control(carrier)
+	elif carrier==null and player_match_analysis.pending=="pass" and not pass_awaited:
+		analysis_finish("deflected")
 	if not career_match or not on_field or carrier==null or carrier==previous:
 		return
 	if pass_pending:
@@ -4196,14 +4397,19 @@ func complete_career() -> void:
 	if result_saved:
 		return
 	close_touch()
+	var report:=PlayerMatchAnalysis.clean(player_match_analysis)
+	if not report.is_empty(): career_stats["match_analysis"]=report
 	result_saved=Career.finish(career_stats,user.identity.get("role","ST"),score)
 	controls.status="Sonuç kaydedildi • Kariyerim" if result_saved else "Kayıt başarısız • Tekrar dene"
 
 func match_resume_snapshot() -> Dictionary:
+	var observed:=PlayerMatchAnalysis.clean(player_match_analysis,true)
 	var athletes:Array=[]
 	for p in players:
 		athletes.append({"position":p.position,"velocity":p.velocity,"stamina":p.stamina,"facing":p.facing})
 	var snapshot:Dictionary={"clock":clock,"score":score.duplicate(),"half":half,"on_field":on_field,"sub_at":sub_at,"stats":career_stats.duplicate(true),"athletes":athletes,"ball":ball.position,"velocity":ball.linear_velocity,"spin":ball.spin,"carrier":players.find(carrier),"restart":restart,"spot":spot,"taker":players.find(taker),"wait":wait_time,"restart_dir":restart_dir,"set_piece":{"style":piece_style,"contact":Vector2(piece_contact),"power":piece_power,"yaw":piece_yaw,"pitch":piece_pitch,"engaged":piece_engaged,"idle":piece_idle},"piece_runs":set_piece_runs.save_state(players) if is_instance_valid(set_piece_runs) else {},"width":attack_width.duplicate(),"tempo":attack_tempo.duplicate(),"rng":match_rng.state,"keeper_balance":{"seed":match_rng.seed,"latched":keeper_contact_latched.duplicate(),"index":keeper_contact_index.duplicate()},"tactics":tactic_profiles.duplicate(),"intended":players.find(intended_receiver),"release":players.find(release_player),"receive_window":receive_window,"ground_pass_active":ground_pass_active,"touch_delay":touch_delay,"cooldown":cooldown,"claim_lock":claim_lock,"pass_pending":pass_pending,"pressured_pending":pressured_pending,"last_kicker":players.find(last_kicker),"assisted":players.find(assisted_player),"user_shot_pending":user_shot_pending,"last_pass_distance":last_pass_distance,"pass_awaited":pass_awaited,"last_pass_side":last_pass_side,"flagged":flagged.map(func(p):return players.find(p))}
+	if not observed.is_empty(): snapshot.stats["match_analysis"]=observed
+	else: snapshot.stats.erase("match_analysis")
 	if discipline_yellow_totals[0]+discipline_yellow_totals[1]+discipline_red_totals[0]+discipline_red_totals[1]>0 or user_dismissed:
 		snapshot["discipline"]=discipline_snapshot()
 	if is_instance_valid(touch_settle_owner) and touch_settle_left>0.0:
@@ -4270,6 +4476,8 @@ func restore_match() -> void:
 		p.facing=a.facing
 	restore_discipline(saved_discipline)
 	reset_ball(d.ball)
+	var observed:=PlayerMatchAnalysis.clean(career_stats.get("match_analysis",{}),true)
+	player_match_analysis=observed if not observed.is_empty() else PlayerMatchAnalysis.fresh()
 	ball.linear_velocity=d.velocity
 	ball.spin=d.spin
 	carrier=resume_player(int(d.carrier))
@@ -4489,6 +4697,49 @@ func resolve_actual_rear_impact()->bool:
 func reckless_rear_contact(aggressor:CharacterBody3D,victim:CharacterBody3D,ball_point:Vector3)->bool:
 	return aggressor.team!=victim.team and aggressor.slide_time<=0 and flat(aggressor.position-victim.position).length()<Balance.FOUL_CONTACT_RADIUS and flat(aggressor.velocity).length()>Balance.FOUL_RUN_SPEED and flat(aggressor.velocity-victim.velocity).dot(victim.facing)>Balance.FOUL_RELATIVE_CLOSING and flat(aggressor.position-ball_point).length()>Balance.FOUL_BALL_DISTANCE and flat(aggressor.velocity).normalized().dot(victim.facing)>0.65 and flat(aggressor.position-victim.position).normalized().dot(victim.facing)<Balance.FOUL_REAR_DOT
 
+# Real telemetry of controlled player's accepted contacts and on-field occupancy.
+func analysis_active_tick(delta:float)->void:
+	if not on_field or user_dismissed or not is_instance_valid(user): return
+	var role:=str(user.identity.get("role","ST"))
+	var phase:=0
+	if is_instance_valid(carrier): phase=1 if carrier.team==user.team else -1
+	PlayerMatchAnalysis.sample(player_match_analysis,user.position,delta,role,Career.RoleForm.spatial_score(role,user.position,user.home,ball.position,phase,carrier==user))
+
+func analysis_release(p:CharacterBody3D,kind:String,target:Vector3)->void:
+	if p!=user or not on_field or user_dismissed: return
+	player_match_analysis.role=str(user.identity.get("role","ST"))
+	var minute:=roundi(regulation_clock()/maxf(1.0,float(match_duration_seconds))*90.0)
+	PlayerMatchAnalysis.begin(player_match_analysis,kind,ball.position,target,minute)
+
+func analysis_finish(result:String)->void:
+	if player_match_analysis.pending!="" and is_instance_valid(ball):
+		PlayerMatchAnalysis.finish(player_match_analysis,result,ball.position)
+
+func analysis_control(p:CharacterBody3D)->void:
+	if not is_instance_valid(p) or not is_instance_valid(user): return
+	if player_match_analysis.pending=="pass":
+		analysis_finish("self" if p==user else ("complete" if p.team==user.team else "intercepted"))
+	elif player_match_analysis.pending=="shot":
+		var result:="blocked" if p.team!=user.team and not p.is_keeper else "control"
+		if not player_match_analysis.shots.back().post.is_empty() and result=="control": result="post"
+		analysis_finish(result)
+
+func analysis_restart(kind:String)->void:
+	if player_match_analysis.pending=="pass":
+		analysis_finish("offside" if kind=="Ofsayt" else ("out" if kind in ["Taç","Aut","Korner"] else "interrupted"))
+	elif player_match_analysis.pending=="shot":
+		analysis_finish("corner" if kind=="Korner" else ("miss" if kind in ["Aut","Taç"] else "interrupted"))
+
+func analysis_report_available()->bool:
+	return finished and PlayerMatchAnalysis.has_measurement(player_match_analysis)
+
+func analysis_report()->Dictionary:
+	var data:=PlayerMatchAnalysis.clean(player_match_analysis)
+	if data.is_empty(): return {}
+	var role:=str(user.identity.get("role","ST"))
+	var grade:=Career.rating(career_stats,role,signi(score[0]-score[1])) if career_match else 0.0
+	return {"data":data,"stats":career_stats.duplicate(true),"role":role,"kind":match_kind,"grade":grade,"career":career_match,"score":score.duplicate()}
+
 # Account the active physics tick even when a whole-ball crossing ends it
 # before movement. Keep the existing career seconds/stamina formulas intact.
 func record_career_active_tick(delta:float)->void:
@@ -4650,6 +4901,7 @@ func finish_at_fulltime()->void:
 	ball.freeze=true
 	if controls.telemetry_enabled: controls.device_match_finished()
 	finish_shot_contact("interrupted")
+	analysis_finish("interrupted")
 	update_match_atmosphere()
 	controls.status="Maç bitti • PAS veya R: yeniden"
 	if career_match:
@@ -4699,6 +4951,7 @@ func _physics_process(delta: float) -> void:
 			return
 		if controls.actions.has("RESET") or controls.actions.has("PAS") or controls.actions.has("SERT PAS"):
 			if is_instance_valid(match_replay): match_replay.clear_history(true)
+			player_match_analysis=PlayerMatchAnalysis.fresh()
 			score = [0,0]
 			reset_match_discipline()
 			clock = 0
@@ -4729,6 +4982,7 @@ func _physics_process(delta: float) -> void:
 		return
 	sounds.set_stoppage(false)
 	clock += delta
+	analysis_active_tick(delta)
 	if is_instance_valid(match_replay): match_replay.capture(clock,players,referee,ball)
 	# Physics integration may already have carried the entire ball across a
 	# line before this tick. End play BEFORE a new claim, foul, offside or AI
@@ -4763,9 +5017,10 @@ func _physics_process(delta: float) -> void:
 		if controls.cross_id!=-1 and carrier==user:
 			user.charge_pose=maxf(0.18,controls.cross_hold)
 		var sprinting:bool=controls.sprint or Input.is_physical_key_pressed(KEY_SHIFT)
+		skill_move_cooldown=maxf(0.0,skill_move_cooldown-delta)
 		feint_cooldown=maxf(0.0,feint_cooldown-delta)
 		feint_time=maxf(0.0,feint_time-delta)
-		if carrier==user and sprinting and feint_cooldown<=0 and flat(user.velocity).length()>3.5 and manual.length()>0.65 and previous_manual.length()>0.65 and manual.normalized().dot(previous_manual.normalized())<0.60:
+		if skill_move.is_empty() and skill_move_cooldown<=0.0 and carrier==user and sprinting and feint_cooldown<=0 and flat(user.velocity).length()>3.5 and manual.length()>0.65 and previous_manual.length()>0.65 and manual.normalized().dot(previous_manual.normalized())<0.60:
 			var pressure_speed:=0.0
 			for opponent in active_roster:
 				if opponent.team!=user.team and flat(opponent.position-user.position).length()<3.0:
@@ -4813,6 +5068,7 @@ func _physics_process(delta: float) -> void:
 				foul(carrier,q,"reckless_rear",false,false)
 				return
 	var previous_carrier:=carrier
+	advance_skill_move(delta)
 	sample_central_shot_probe(delta)
 	update_carrier(delta)
 	if restart!="": return
@@ -4837,6 +5093,8 @@ func _physics_process(delta: float) -> void:
 			controls.device_action_read(device_action_index,action)
 			device_action_index+=1
 		match action:
+			"ÇALIM":
+				begin_skill_move(controls.kick_heading(action_index))
 			"ŞUT","KURTAR":
 				if can_request_header(user):
 					var heading:=flat(Vector3(0,0,-52.5)-user.position).normalized()
@@ -5067,6 +5325,7 @@ func _unhandled_key_input(event:InputEvent)->void:
 		back_request()
 
 func back_request()->void:
+	if is_instance_valid(controls) and controls.has_method("close_match_analysis") and controls.close_match_analysis(): return
 	if replay_running():
 		skip_replay()
 		return

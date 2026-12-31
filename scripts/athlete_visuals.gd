@@ -1,15 +1,17 @@
 extends RefCounted
 # Original procedural scalp shells and facial colors fitted to the existing
 # CC0 athlete mesh. No foreign portraits, extra skeleton, or texture downloads.
-# The three hair meshes are shared by every athlete and follow the head bone.
+# All scalp variants are shared by every athlete and follow the head bone.
 const HEAD_REST := Vector3(0.0,1.52,0.0)
 static var hair_cache: Dictionary = {}
 static var face_mesh_cache: Dictionary = {}
 static var hair_materials: Dictionary = {}
 static var skin_materials: Dictionary = {}
+const MAX_SKIN_MATERIALS:=96
 static var apparel_materials: Dictionary = {}
 static var face_shader: Shader
 static var apparel_shader: Shader
+static var hair_shader: Shader
 
 # Stable cosmetic choices only. Do not alter the simulated player's attributes,
 # capsule, contact coordinates, skeleton dimensions or save data.
@@ -30,6 +32,19 @@ const FACE_MORPH := {
 	7: Vector4(-0.045,0.075,0.010,0.004),
 }
 const FACE_LENGTH := {3:-0.006,4:0.008,5:-0.003,6:0.002,7:0.005}
+# Eye spacing/width, brow arc and lip width follow authored facial landmarks.
+# Neutral legacy templates retain their familiar proportions.
+const FACE_LANDMARKS := [
+	Vector4(0.031,0.015,0.002,0.022),Vector4(0.031,0.015,0.002,0.022),
+	Vector4(0.031,0.015,0.002,0.022),Vector4(0.033,0.014,0.004,0.023),
+	Vector4(0.030,0.014,0.001,0.024),Vector4(0.034,0.016,0.002,0.025),
+	Vector4(0.030,0.014,0.003,0.021),Vector4(0.032,0.014,0.005,0.022)
+]
+const NOSE_WIDTH := {3:0.08,4:0.16,5:0.19,6:-0.02,7:-0.09}
+const BROW_PROMINENCE := {3:0.002,4:0.001,5:0.000,6:0.001,7:0.003}
+
+static func landmarks(face:int)->Vector4:
+	return FACE_LANDMARKS[clampi(face,0,7)]
 
 static func face_scale(face:int)->Vector3:
 	return [Vector3.ONE,Vector3(1.07,0.96,1.03),Vector3(0.94,1.04,1.0),Vector3(1.04,0.98,1.02),Vector3(0.96,1.035,1.0),Vector3(1.01,0.99,1.01),Vector3(0.99,0.98,1.02),Vector3(0.98,1.025,1.0)][clampi(face,0,7)]
@@ -43,7 +58,13 @@ static func morph_position(p:Vector3,face:int)->Vector3:
 	var nose:= (1.0-smoothstep(0.010,0.038,absf(p.x)))*(1.0-smoothstep(0.008,0.028,absf(p.y-1.632)))
 	var front:=1.0-smoothstep(-0.105,-0.035,p.z)
 	var fade:=smoothstep(1.525,1.55,p.y)*(1.0-smoothstep(1.67,1.694,p.y))
-	return p+Vector3(p.x*(profile.x*cheek+profile.y*jaw),float(FACE_LENGTH[face])*jaw,-profile.z*chin-profile.w*nose)*front*fade
+	var eye_band:=1.0-smoothstep(0.004,0.023,absf(p.y-1.666))
+	var eye_edge:=smoothstep(0.009,0.022,absf(p.x))*(1.0-smoothstep(0.047,0.066,absf(p.x)))
+	var eye_shift:float=(landmarks(face).x-0.031)*signf(p.x)*eye_band*eye_edge
+	var nose_width:float=NOSE_WIDTH[face]*p.x*nose
+	var brow_band:=1.0-smoothstep(0.003,0.012,absf(p.y-1.681))
+	var brow:float=BROW_PROMINENCE[face]*brow_band*eye_edge
+	return p+Vector3(p.x*(profile.x*cheek+profile.y*jaw)+eye_shift+nose_width,float(FACE_LENGTH[face])*jaw,-profile.z*chin-profile.w*nose-brow)*front*fade
 
 # The skin surface is shared per face, retains all glTF bone weights and UVs,
 # and changes only the small lower-face region. No extra draw surfaces.
@@ -100,7 +121,8 @@ static func _hair_vertex(st:SurfaceTool,p:Vector3,n:Vector3,style:int) -> void:
 	var d:=scalp_distance(p,style)
 	var fade:=smoothstep(0.0,0.025,d)
 	var top:=smoothstep(1.68,1.77,p.y)
-	var wave:=0.5+0.5*sin(p.x*160.0+p.z*93.0+sin(p.x*48.0))
+	# Broad strand groups rather than high-frequency bumpy noise.
+	var wave:=0.5+0.5*sin(p.x*92.0+p.z*47.0+sin(p.x*24.0))
 	var lift:=0.004+0.003*top
 	match style:
 		1:
@@ -109,19 +131,19 @@ static func _hair_vertex(st:SurfaceTool,p:Vector3,n:Vector3,style:int) -> void:
 			lift=0.005+top*(0.009+fore*0.014)*(0.85+0.15*sin(p.x*38.0))
 		2:
 			# Compact textured waves rather than floating oval lumps.
-			lift=0.006+top*(0.010+0.006*wave)
+			lift=0.006+top*(0.010+0.0035*wave)
 		4: lift=0.003+top*(0.007+0.005*wave)
-		5: lift=0.004+top*(0.018+0.010*wave)
+		5: lift=0.004+top*(0.018+0.005*wave)
 		6: lift=0.0018+top*0.0015
 		7: lift=0.003+top*(0.009+0.008*smoothstep(-0.05,0.045,p.x))
 	var offset:=0.001+lift*fade
-	var shade:=clampf(0.68+0.23*fade+0.08*wave,0.0,1.0)
+	var shade:=clampf(0.75+0.19*fade+0.035*wave,0.0,1.0)
 	if style==5:
 		shade*=lerpf(0.30,1.0,smoothstep(1.708,1.755,p.y))
 	elif style==6:
 		shade*=lerpf(0.54,0.90,fade)
 	elif style==7:
-		shade*=0.86+0.14*sin(p.x*88.0+p.z*80.0)
+		shade*=0.94+0.045*sin(p.x*55.0+p.z*43.0)
 	st.set_normal(n)
 	st.set_color(Color(shade,shade,shade))
 	st.add_vertex(p+offset*n-HEAD_REST)
@@ -175,10 +197,26 @@ static func add_hair(head:BoneAttachment3D,body:Mesh,style:int,tint:Color) -> Me
 	instance.name="FittedHair"
 	instance.mesh=scalp
 	if not hair_materials.has(tint):
-		var mat:=StandardMaterial3D.new()
-		mat.albedo_color=tint
-		mat.vertex_color_use_as_albedo=true
-		mat.roughness=0.82
+		if not hair_shader:
+			hair_shader=Shader.new()
+			hair_shader.code="""shader_type spatial;
+uniform vec4 hair_tint:source_color;
+varying vec3 local;
+void vertex(){local=VERTEX;}
+void fragment(){
+	// Stable directionally grouped strands. Fade before undersampling;
+	// no transparent shells, noise textures or extra draw passes.
+	float direction=local.x+local.z*0.36+local.y*0.12;
+	float footprint=max(fwidth(direction),0.0001);
+	float visible=1.0-smoothstep(0.0018,0.0055,footprint);
+	float strand=0.5+0.5*cos(direction*400.0+local.z*33.0);
+	ALBEDO=hair_tint.rgb*COLOR.rgb*(0.96+visible*strand*0.08);
+	ROUGHNESS=0.79-visible*strand*0.055;
+	SPECULAR=0.30;
+}"""
+		var mat:=ShaderMaterial.new()
+		mat.shader=hair_shader
+		mat.set_shader_parameter("hair_tint",tint)
 		hair_materials[tint]=mat
 	instance.material_override=hair_materials[tint]
 	# Hair already follows the body shadow; don't submit a second shadow mesh.
@@ -186,8 +224,8 @@ static func add_hair(head:BoneAttachment3D,body:Mesh,style:int,tint:Color) -> Me
 	head.add_child(instance)
 	return instance
 
-static func skin(skin_tint:Color,hair_tint:Color,stubble:float,face:int=0,beard:int=0) -> ShaderMaterial:
-	var key:=[skin_tint,hair_tint,stubble,face,beard]
+static func skin(skin_tint:Color,hair_tint:Color,stubble:float,face:int=0,beard:int=0,hairstyle:int=0) -> ShaderMaterial:
+	var key:=[skin_tint,hair_tint,stubble,face,beard,hairstyle]
 	if skin_materials.has(key): return skin_materials[key]
 	if not face_shader:
 		face_shader=Shader.new()
@@ -197,45 +235,71 @@ uniform vec4 brow_tint:source_color;
 uniform float stubble;
 uniform int beard_style;
 uniform int face_style;
+uniform int hair_style;
+uniform vec4 landmarks;
 varying vec3 local;
 void vertex(){local=VERTEX;}
 float oval(vec2 p,vec2 size,float edge){
 	float d=length(p/size);
 	return 1.0-smoothstep(1.0-edge,1.0+edge,d);
 }
+float hairline(vec3 p){
+	float front=1.0-smoothstep(-0.145,-0.035,p.z);
+	float ear=smoothstep(0.050,0.076,abs(p.x))*(1.0-smoothstep(-0.022,0.025,p.z));
+	float h=1.626+front*(hair_style==0?0.089:0.078)+ear*0.084;
+	if(hair_style==1) h+=front*0.007*sin(p.x*26.0);
+	if(hair_style==2) h+=front*0.003*sin(p.x*73.0);
+	if(hair_style==4) h+=0.006+front*(0.009*cos(p.x*39.0)+0.004*sin(p.x*67.0));
+	if(hair_style==5) h+=0.027+front*0.003*sin(p.x*94.0);
+	if(hair_style==6) h+=0.009+front*0.005*sin(p.x*40.0);
+	if(hair_style==7) h+=0.004+front*(0.014*smoothstep(-0.045,0.055,p.x)-0.005);
+	return p.y-h;
+}
 void fragment(){
 	ALBEDO=skin_tint.rgb;
-	ROUGHNESS=0.83;
-	// Features follow the model's actual CC0 brow, eye and lip geometry. No
-	// extra facial draw surface. Fade tiny detail at broadcast distances.
-	if(local.y>1.54 && local.z < -0.083){
+	ROUGHNESS=0.76;
+	SPECULAR=0.29;
+	// No fine procedural speckle. The broad anatomical color masks work
+	// on existing weighted geometry and fade at broadcast distances.
+	if(local.y>1.525){
 		float x=abs(local.x);
-		float front=1.0-smoothstep(-0.142,-0.086,local.z);
-		float detail=1.0-smoothstep(0.002,0.008,max(fwidth(local.x),fwidth(local.y)));
-		float eye=oval(vec2(x-0.031,local.y-1.666),vec2(0.016,0.0048),0.37)*front*detail;
-		float iris=oval(vec2(x-0.031,local.y-1.666),vec2(0.0053,0.0054),0.30);
-		ALBEDO=mix(ALBEDO,mix(vec3(0.57,0.58,0.56),vec3(0.036,0.027,0.019),iris),eye*0.93);
-		float brow=oval(vec2(x-0.033,local.y-1.680-(0.030-x)*0.11),vec2(0.019,0.0034),0.55)*front*detail;
-		ALBEDO=mix(ALBEDO,brow_tint.rgb,brow*0.72);
-		float lips=oval(vec2(local.x,local.y-1.598),vec2(0.023,0.005),0.62)*front*detail;
-		ALBEDO=mix(ALBEDO,skin_tint.rgb*vec3(0.83,0.61,0.62),lips*0.60);
-		float beard=smoothstep(1.548,1.57,local.y)*(1.0-smoothstep(1.585,1.615,local.y));
-		ALBEDO=mix(ALBEDO,mix(skin_tint.rgb,brow_tint.rgb,0.39),beard*front*stubble);
-		if (beard_style>=2) {
-			// Connected short beard: jaw, side whiskers and upper lip, not a
-			// rectangle painted across the mouth. Fade under subpixel sampling.
-			float jaw=smoothstep(1.542,1.557,local.y)*(1.0-smoothstep(1.584,1.602,local.y));
-			float sides=smoothstep(0.036,0.052,x)*smoothstep(1.565,1.580,local.y)*(1.0-smoothstep(1.631,1.655,local.y));
-			float moustache=oval(vec2(x-0.013,local.y-1.611),vec2(0.015,0.0042),0.6);
-			float chin=oval(vec2(local.x,local.y-1.575),vec2(0.035,0.020),0.5);
-			float mask=max(max(jaw,chin),max(sides,moustache))*(1.0-lips*0.95);
-			float amount=beard_style==3?0.78:0.35;
-			float grain=0.84+0.16*sin(local.x*571.0+sin(local.y*631.0));
-			ALBEDO=mix(ALBEDO,brow_tint.rgb,mask*amount*front*mix(0.88,grain,detail));
-		}
-		if (face_style>=3) {
-			float cheek=oval(vec2(x-0.046,local.y-1.635),vec2(0.023,0.012),0.7);
-			ALBEDO*=1.0-cheek*front*0.045;
+		float front=1.0-smoothstep(-0.137,-0.070,local.z);
+		float side=1.0-smoothstep(-0.040,0.012,local.z);
+		float detail=1.0-smoothstep(0.0015,0.007,max(fwidth(local.x),fwidth(local.y)));
+		float cheek=oval(vec2(x-0.044,local.y-1.635),vec2(0.022,0.019),0.80)*front;
+		float ear=oval(vec2(x-0.071,local.y-1.646),vec2(0.019,0.033),0.60);
+		float warmth=clamp(cheek*(face_style==3?0.19:0.14)+ear*0.08,0.0,0.22);
+		ALBEDO=mix(ALBEDO,skin_tint.rgb*vec3(1.03,0.83,0.78),warmth);
+		float socket=oval(vec2(x-landmarks.x,local.y-1.669),vec2(landmarks.y+0.004,0.009),0.7)*front;
+		ALBEDO*=1.0-socket*0.09*detail;
+		float eye=oval(vec2(x-landmarks.x,local.y-1.666),vec2(landmarks.y,0.0042),0.35)*front*detail;
+		float iris=oval(vec2(x-landmarks.x,local.y-1.666),vec2(0.0049,0.0050),0.45);
+		float pupil=oval(vec2(x-landmarks.x,local.y-1.666),vec2(0.0024,0.0028),0.42);
+		vec3 iris_color=mix(vec3(0.10,0.067,0.045),vec3(0.021,0.018,0.016),pupil);
+		ALBEDO=mix(ALBEDO,mix(vec3(0.48,0.49,0.46),iris_color,iris),eye*0.91);
+		float arch=landmarks.z*(1.0-smoothstep(0.004,0.019,abs(x-landmarks.x)));
+		float brow=oval(vec2(x-landmarks.x-0.002,local.y-1.679-arch),vec2(landmarks.y+0.003,0.0032),0.55)*front*detail;
+		ALBEDO=mix(ALBEDO,brow_tint.rgb,brow*0.76);
+		float nostril=oval(vec2(x-0.012,local.y-1.619),vec2(0.0060,0.0023),0.65)*front*detail;
+		ALBEDO=mix(ALBEDO,skin_tint.rgb*0.53,nostril*0.54);
+		float lips=oval(vec2(local.x,local.y-1.598),vec2(landmarks.w,0.0053),0.65)*front*detail;
+		float lip_line=oval(vec2(local.x,local.y-1.598),vec2(landmarks.w*0.92,0.0012),0.55)*front*detail;
+		ALBEDO=mix(ALBEDO,skin_tint.rgb*vec3(0.90,0.67,0.64),lips*0.72);
+		ALBEDO=mix(ALBEDO,skin_tint.rgb*0.67,lip_line*0.52);
+		float jaw=smoothstep(1.537,1.554,local.y)*(1.0-smoothstep(1.580,1.600,local.y))*side;
+		float sideburn=smoothstep(0.038,0.053,x)*smoothstep(1.559,1.591,local.y)*(1.0-smoothstep(1.635,1.677,local.y))*side;
+		float moustache=oval(vec2(x-0.011,local.y-1.609),vec2(0.018,0.0046),0.63)*front;
+		float goatee=oval(vec2(local.x,local.y-1.573),vec2(0.032,0.019),0.62)*front;
+		float beard_mask=max(max(jaw,sideburn),max(moustache,goatee))*(1.0-lips*0.94);
+		float amount=beard_style==3?0.83:(beard_style==2?0.31:stubble*0.38);
+		// Broad continuous coverage avoids alternating dark/light beard dots.
+		ALBEDO=mix(ALBEDO,brow_tint.rgb,beard_mask*amount);
+		ROUGHNESS=mix(ROUGHNESS,0.87,beard_mask*amount);
+		if(hair_style!=3 && local.y>1.60){
+			float h=hairline(local);
+			float fade=hair_style==6?0.018:((hair_style==5)?0.022:0.009);
+			float fringe=smoothstep(-fade,0.005,h);
+			ALBEDO=mix(ALBEDO,brow_tint.rgb,fringe*0.56);
 		}
 	}
 }"""
@@ -246,6 +310,12 @@ void fragment(){
 	mat.set_shader_parameter("stubble",stubble)
 	mat.set_shader_parameter("beard_style",beard)
 	mat.set_shader_parameter("face_style",face)
+	mat.set_shader_parameter("hair_style",hairstyle)
+	mat.set_shader_parameter("landmarks",landmarks(face))
+	# Creator may preview many combinations; evict oldest cached reference.
+	# Live meshes retain their own material resource and are unaffected.
+	if skin_materials.size()>=MAX_SKIN_MATERIALS:
+		skin_materials.erase(skin_materials.keys()[0])
 	skin_materials[key]=mat
 	return mat
 
@@ -264,16 +334,23 @@ void vertex(){local=VERTEX;}
 void fragment(){
 	float hem=0.0;
 	float panel=0.0;
+	float seam=0.0;
+	float footprint=max(fwidth(local.x),fwidth(local.y));
+	float aa=clamp(footprint,0.001,0.010);
+	float detail=1.0-smoothstep(0.002,0.008,footprint);
 	if(kind==0){
-		hem=1.0-smoothstep(0.003,0.009,abs(local.y-0.692));
+		hem=1.0-smoothstep(0.004,0.010+aa,abs(local.y-0.692));
 		panel=smoothstep(0.127,0.160,abs(local.x));
+		seam=1.0-smoothstep(0.003,0.006+aa,abs(abs(local.x)-0.142));
 	}else{
-		hem=1.0-smoothstep(0.003,0.009,abs(local.y-0.345));
+		hem=1.0-smoothstep(0.004,0.010+aa,abs(local.y-0.345));
 		panel=smoothstep(0.014,0.038,abs(local.z))*0.3;
+		seam=(0.5+0.5*cos(local.x*310.0))*detail*0.30;
 	}
-	ALBEDO=tint.rgb*(0.94+0.07*panel);
-	ALBEDO=mix(ALBEDO,clamp(tint.rgb*1.25+vec3(0.025),vec3(0.0),vec3(1.0)),hem*0.66);
-	ROUGHNESS=0.87;
+	ALBEDO=tint.rgb*(0.96+0.04*panel)*(1.0-seam*0.065);
+	ALBEDO=mix(ALBEDO,clamp(tint.rgb*1.18+vec3(0.025),vec3(0.0),vec3(1.0)),hem*0.68);
+	ROUGHNESS=0.88;
+	SPECULAR=0.25;
 }"""
 	var material:=ShaderMaterial.new()
 	material.shader=apparel_shader

@@ -1,5 +1,7 @@
 extends Control
 const SceneLoading=preload("res://scripts/scene_loading.gd")
+const MatchAnalysisView=preload("res://scripts/match_analysis_view.gd")
+var last_match_analysis_overlay:Control
 const ControlPreferences=preload("res://scripts/control_preferences.gd")
 
 const Career=preload("res://scripts/career.gd")
@@ -441,7 +443,12 @@ func render() -> void:
 	pair_labels(lineup,"Kadro durumu",status)
 	if d.stage=="professional":
 		var comp:=Career.RoleForm.competition(d,str(p.role))
-		pair_labels(lineup,"Forma rekabeti","%d / %d" % [comp.score,comp.required if comp.uses_form else 65])
+		var depth:=Career.Selection.lineup(d,str(p.role),Career.RoleForm.starter(d,str(p.role)))
+		pair_labels(lineup,"Forma rekabeti","%d / %d" % [depth.score,depth.required])
+		if depth.ready:
+			pair_labels(lineup,"Mevki sırası","%d. aday" % depth.rank)
+			label(lineup,"Son %d maç • %.1f dk* • %.1f reyting" % [depth.form.fixtures,depth.form.minutes,depth.form.grade],13,MUTED).name="CareerLineupEvidence"
+			label(lineup,"*Referans oyun süresi • "+("Kulübün bu mevkiye ihtiyacı var" if depth.need else "Mevki rekabeti yüksek"),13,MUTED)
 		label(lineup,"Son %d maç formu: %d/100" % [comp.samples,comp.form] if comp.uses_form else "Yeni mevki formu: %d / 3 maç" % comp.samples,13,MUTED)
 	var stats:=HBoxContainer.new()
 	stats.add_theme_constant_override("separation",6)
@@ -632,6 +639,11 @@ func render() -> void:
 			var is_national:bool=kind=="national"
 			var card:=panel(competitions)
 			label(card,("Milli kupa" if is_national else "Kulüp kupası")+" • "+Competitions.status_text(comp),21,Color("#72eac3"))
+			if is_national:
+				var national:=Career.national_selection(Profile.current,d)
+				if not national.legacy:
+					label(card,"Mevki aday puanı %d/%d • %d/3 maç • %.1f/6 dk* • form %.1f/6,7" % [national.score,national.target,national.form.appearances,national.form.minutes,national.form.grade],16,Color("#adc5cd")).name="CareerNationalSelection"
+					label(card,"*Referans oyun süresi • "+("Davet eşiği geçildi" if national.eligible else "Kadro için performansını güçlendir"),13,MUTED)
 			var fixture:=Career.competition_fixture(kind,Profile.current,d)
 			if not fixture.is_empty():
 				label(card,fixture.label+" • "+fixture.opponent_name,18)
@@ -664,6 +676,9 @@ func render() -> void:
 			label(offer_panel,heading+" • "+club_data.name,21,Color("#72eac3"))
 			if offer.kind=="transfer" and int(offer.get("scout",{}).get("samples",0))>=3:
 				label(offer_panel,"Mevki performansın izleme barajını geçti.",16,Color("#72eac3"))
+			var recent:Dictionary=offer.get("recent",{})
+			if not recent.is_empty() and int(recent.form.fixtures)>0:
+				label(offer_panel,"Son %d maç %.1f reyting (hedef %.1f) • %s" % [recent.form.appearances,recent.form.grade,recent.target,"Mevki ihtiyacı" if recent.need else "Rekabetçi kadro"],15,MUTED)
 			var expectation:=Career.Depth.expectation_text(offer)
 			if not expectation.is_empty():
 				label(offer_panel,expectation,16,MINT).name="CareerMarketExpectation_"+str(offer.id).replace(":","_")
@@ -736,6 +751,9 @@ func render() -> void:
 		var full_review:=panel(journey,1,12,true)
 		section(full_review,"SON MAÇIN AYRINTILARI")
 		var previous_stats:Dictionary=d.last.stats
+		if Career.PlayerMatchAnalysis.has_measurement(previous_stats.get("match_analysis",{})):
+			button(full_review,"Maç analizi • Isı haritası / Pas / Şut",open_last_match_analysis,true).name="LastMatchAnalysisButton"
+		else: label(full_review,"Bu maçta kişisel saha haritası kaydedilmemiş.",15,MUTED)
 		var previous_role:Dictionary=d.last.get("role_objective",{})
 		if not previous_role.is_empty() and bool(previous_role.get("measured",false)):
 			label(full_review,"%s: %d/%d • Forma puanı %d" % [previous_role.metric,previous_role.actual,previous_role.target,previous_role.points],16,MUTED)
@@ -938,9 +956,22 @@ func launch() -> void:
 func select_slot()->void:
 	SceneLoading.open.call_deferred(get_tree(),"res://entry.tscn")
 
+func open_last_match_analysis()->bool:
+	if is_instance_valid(last_match_analysis_overlay): return false
+	var previous:Dictionary=Career.current.get("last",{})
+	var stats:Dictionary=previous.get("stats",{})
+	var data:=Career.PlayerMatchAnalysis.clean(stats.get("match_analysis",{}))
+	if data.is_empty(): return false
+	last_match_analysis_overlay=MatchAnalysisView.new()
+	last_match_analysis_overlay.configure({"data":data,"stats":stats,"kind":str(previous.get("kind","")),"grade":float(previous.get("rating",0.0)),"career":true,"score":previous.get("score",[0,0])})
+	last_match_analysis_overlay.closed.connect(func():last_match_analysis_overlay=null)
+	add_child(last_match_analysis_overlay)
+	return true
+
 func _notification(what:int)->void:
 	if what==NOTIFICATION_WM_GO_BACK_REQUEST:
-		select_slot()
+		if is_instance_valid(last_match_analysis_overlay): last_match_analysis_overlay.close()
+		else: select_slot()
 
 func _enter_tree()->void:
 	get_tree().node_added.connect(allow_scroll)

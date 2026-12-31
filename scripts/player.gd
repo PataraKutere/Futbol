@@ -174,9 +174,16 @@ func kit(tint:Color) -> ShaderMaterial:
 			// Low-contrast woven pinstripe, side panels and cuff/neck finishing.
 			float band=0.5+0.5*cos((local.x+local.y*0.045)*46.0);
 			float sides=smoothstep(0.13,0.21,abs(local.x));
-			float sleeve=smoothstep(0.17,0.21,abs(local.x))*(1.0-smoothstep(0.004,0.014,abs(local.y-1.277)));
-			float collar=(1.0-smoothstep(0.07,0.12,abs(local.x)))*smoothstep(1.47,1.505,local.y);
-			float bottom=1.0-smoothstep(0.004,0.010,abs(local.y-0.975));
+			float footprint=max(fwidth(local.x),fwidth(local.y));
+			float edge_aa=clamp(footprint,0.001,0.012);
+			float sleeve=smoothstep(0.17,0.21,abs(local.x))*(1.0-smoothstep(0.006,0.010+edge_aa,abs(local.y-1.277)));
+			float front=1.0-smoothstep(-0.03,0.015,local.z);
+			// A gently curved front neck, higher back and double-stitch trim.
+			float neck_y=1.492-0.033*front*(1.0-smoothstep(0.015,0.085,abs(local.x)));
+			float collar=(1.0-smoothstep(0.07,0.108,abs(local.x)))*(1.0-smoothstep(0.006,0.012+edge_aa,abs(local.y-neck_y)));
+			float shoulder=smoothstep(0.085,0.125,abs(local.x))*(1.0-smoothstep(0.210,0.259,abs(local.x)))*(1.0-smoothstep(0.003,0.006+edge_aa,abs(local.y-(1.445-0.20*abs(local.x)))));
+			float side_seam=(1.0-smoothstep(0.003,0.006+edge_aa,abs(abs(local.x)-(0.172+0.016*(local.y-1.10)))))*(1.0-smoothstep(1.29,1.38,local.y));
+			float bottom=1.0-smoothstep(0.004,0.010+edge_aa,abs(local.y-0.975));
 			float pattern_mask=0.0;
 			float aa=max(fwidth(local.x),0.002);
 			if(kit_pattern==1){
@@ -194,12 +201,16 @@ func kit(tint:Color) -> ShaderMaterial:
 			float number_panel=step(0.01,local.z)*(1.0-smoothstep(.13,.18,abs(local.x)))*smoothstep(1.05,1.12,local.y)*(1.0-smoothstep(1.43,1.48,local.y));
 			pattern_mask*=1.0-number_panel;
 			vec3 fabric_color=mix(team_color.rgb,second_color.rgb,pattern_mask);
-			ALBEDO=fabric_color*(0.93+0.08*band)*(1.0-0.14*sides);
+			// Broad, subdued cloth drape; fade decorative pinstripe at distance.
+			float drape=0.5+0.5*cos(local.x*23.0+local.y*8.0+local.z*12.0);
+			float band_visibility=1.0-smoothstep(0.007,0.019,footprint);
+			ALBEDO=fabric_color*(0.96+0.038*band*band_visibility+0.027*drape)*(1.0-0.09*sides);
+			ALBEDO*=1.0-0.085*max(shoulder,side_seam);
 			vec3 edge_color=kit_pattern>0 ? second_color.rgb : clamp(team_color.rgb*1.10+vec3(0.075),vec3(0.0),vec3(1.0));
-			ALBEDO=mix(ALBEDO,edge_color,max(max(sleeve,collar),bottom)*0.74);
-			float weave=sin(local.x*860.0)*sin(local.y*860.0);
+			ALBEDO=mix(ALBEDO,edge_color,max(max(sleeve,collar),bottom)*0.80);
+			float weave=sin(local.x*520.0)*sin(local.y*520.0);
 			float weave_visibility=1.0-smoothstep(0.0007,0.0030,max(fwidth(local.x),fwidth(local.y)));
-			ALBEDO*=1.0+weave*weave_visibility*0.024;
+			ALBEDO*=1.0+weave*weave_visibility*0.013;
 			// Subtle, broad sweat patches on upper torso and underarms; no
 			// procedural high-frequency noise or separate transparency passes.
 			float torso=smoothstep(1.12,1.27,local.y)*(1.0-smoothstep(1.45,1.55,local.y));
@@ -226,7 +237,8 @@ func kit(tint:Color) -> ShaderMaterial:
 				vec4 logo=texture(club_badge_tex,badge_uv);
 				ALBEDO=mix(ALBEDO,logo.rgb,logo.a);
 			}
-			ROUGHNESS=mix(0.78,0.69,damp);
+			ROUGHNESS=mix(0.83,0.71,damp)-weave_visibility*0.018*weave;
+			SPECULAR=0.27;
 		}"""
 		fabric.shader=shirt_shader
 		fabric.set_shader_parameter("digits",digit_sheet)
@@ -330,6 +342,7 @@ func setup(side: int, start: Vector3, keeper: bool, number: int = 9, custom: Dic
 	var stubble:=0.0 if not custom.is_empty() else float(posmod(number+side*2,3))*0.25
 	var face:int=clampi(int(custom.get("face",AthleteVisuals.ai_face(number,side))),0,7)
 	var beard:int=clampi(int(custom.get("beard",0)),0,3)
+	var hairstyle:int=clampi(int(custom.get("hair",AthleteVisuals.ai_hair(number,side))),0,7)
 	if beard>0: stubble=0.0
 	var boot_color:Color=[Color("#19242d"),Color("#333d46"),Color("#c9cdd0"),Color("#243848")][posmod(number+side*2,4)]
 	var hit := CollisionShape3D.new()
@@ -355,7 +368,7 @@ func setup(side: int, start: Vector3, keeper: bool, number: int = 9, custom: Dic
 	for j in athlete_mesh.mesh.get_surface_count():
 		var material_name:String=athlete_mesh.mesh.surface_get_material(j).resource_name
 		match material_name:
-			"skin": athlete_mesh.set_surface_override_material(j,AthleteVisuals.skin(skin,brow_color,stubble,face,beard))
+			"skin": athlete_mesh.set_surface_override_material(j,AthleteVisuals.skin(skin,brow_color,stubble,face,beard,hairstyle))
 			"shirt": athlete_mesh.set_surface_override_material(j,kit(shirt))
 			"socks": athlete_mesh.set_surface_override_material(j,AthleteVisuals.apparel(shirt,1))
 			"shorts": athlete_mesh.set_surface_override_material(j,AthleteVisuals.apparel(shorts,0))
@@ -364,7 +377,6 @@ func setup(side: int, start: Vector3, keeper: bool, number: int = 9, custom: Dic
 	var head_attachment:=BoneAttachment3D.new()
 	head_attachment.bone_name="head"
 	athlete_skeleton.add_child(head_attachment)
-	var hairstyle:int=int(custom.get("hair",AthleteVisuals.ai_hair(number,side)))
 	AthleteVisuals.add_hair(head_attachment,original_body,hairstyle,hair)
 	var face_scale:Vector3=AthleteVisuals.face_scale(face)
 	athlete_skeleton.set_bone_pose_scale(athlete_skeleton.find_bone("head"),face_scale)

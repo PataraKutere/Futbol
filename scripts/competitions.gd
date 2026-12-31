@@ -1,7 +1,7 @@
 extends RefCounted
 const League=preload("res://scripts/league.gd")
-const COUNTRIES:=["Türkiye","Almanya","Fransa","İngiltere","İspanya","İtalya","Portekiz","Hollanda","Brezilya","Arjantin"]
-const COLORS:=["#b53238","#e8e7e0","#35578f","#e6dfd7","#d5a438","#3463a4","#af4145","#d77a31","#e2c044","#85c8e4"]
+const COUNTRIES:=["Türkiye","Almanya","Fransa","İngiltere","İspanya","İtalya","Portekiz","Hollanda","Brezilya","Arjantin","Nijerya"]
+const COLORS:=["#b53238","#e8e7e0","#35578f","#e6dfd7","#d5a438","#3463a4","#af4145","#d77a31","#e2c044","#85c8e4","#1b8c4d"]
 const ROUNDS:=["Çeyrek final","Yarı final","Final"]
 
 static func fresh(season:int,country:String="") -> Dictionary:
@@ -28,6 +28,7 @@ static func cup_fixture(comp:Dictionary,league_round:int,kind:String,club:String
 			return {}
 		var candidates:Array=COUNTRIES.duplicate()
 		candidates.erase(nation)
+		if nation!="Nijerya": candidates.erase("Nijerya")
 		var enemy:String=candidates[(season+r*3)%candidates.size()]
 		return {"round":r,"label":ROUNDS[r],"country":nation,"opponent":enemy,"opponent_name":enemy,"enemy_color":COLORS[COUNTRIES.find(enemy)],"self_color":COLORS[COUNTRIES.find(nation)],"short":enemy.left(3).to_upper()}
 	var opponents:=League.OPPONENTS

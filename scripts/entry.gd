@@ -4,6 +4,7 @@ const Profile=preload("res://scripts/profile.gd")
 const Career=preload("res://scripts/career.gd")
 const Identity=preload("res://scripts/club_identity.gd")
 const ControlPreferences=preload("res://scripts/control_preferences.gd")
+const TouchLayoutEditor=preload("res://scripts/touch_layout_editor.gd")
 const MatchDuration=preload("res://scripts/match_duration.gd")
 const FirstTouchLab=preload("res://scripts/first_touch_lab.gd")
 const BroadcastTheme=preload("res://assets/hud/menu_theme.tres")
@@ -34,6 +35,7 @@ var status:=Label.new()
 # supply a separate base without ever writing to a user's real slots.
 var profile_slot_base:=Profile.FILE
 var career_slot_base:=Career.FILE
+var preference_path:=ControlPreferences.FILE
 var slot_column:VBoxContainer
 var slot_cards:Dictionary={}
 var slot_rows:Dictionary={}
@@ -45,6 +47,27 @@ var list:VBoxContainer
 var slot_wrap:MarginContainer
 var compact_height:=64.0
 var narrow:=false
+# The quick controls remain on the career screen. While the modal is open
+# the exact same widgets move into it (one signal/persistence route).
+var menu_margin:MarginContainer
+var menu_settings:PanelContainer
+var settings_button:Button
+var menu_fps:OptionButton
+var menu_header_row:HBoxContainer
+var settings_overlay:ColorRect
+var settings_safe:MarginContainer
+var settings_window:PanelContainer
+var settings_content:VBoxContainer
+var settings_fps_row:HBoxContainer
+var settings_close_button:Button
+var settings_status_row:VBoxContainer
+var settings_index:=0
+var fps_index:=0
+var status_index:=0
+var settings_open:=false
+var control_layout_editor:Control
+var control_layout_button:Button
+
 
 static func slot_path(base:String,n:int)->String:
 	return base if n==1 else base.get_basename()+"_"+str(n)+".json"
@@ -132,8 +155,8 @@ func backdrop(bg:ColorRect)->void:
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 func _ready()->void:
-	ControlPreferences.apply_msaa(get_viewport(),ControlPreferences.get_msaa_2x())
-	ControlPreferences.apply_render_fps(ControlPreferences.get_render_fps())
+	ControlPreferences.apply_msaa(get_viewport(),ControlPreferences.get_msaa_2x(preference_path))
+	ControlPreferences.apply_render_fps(ControlPreferences.get_render_fps(preference_path))
 	var bg:=ColorRect.new()
 	bg.color=Color("#071322")
 	bg.theme=BroadcastTheme
@@ -142,6 +165,7 @@ func _ready()->void:
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	backdrop(bg)
 	var margin:=MarginContainer.new()
+	menu_margin=margin
 	bg.add_child(margin)
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var scroll:=ScrollContainer.new()
@@ -160,6 +184,7 @@ func _ready()->void:
 	header.name="CareerSelectionHeader"
 	var head:=HBoxContainer.new()
 	head.add_theme_constant_override("separation",10)
+	menu_header_row=head
 	header.add_child(head)
 	logo=TextureRect.new()
 	logo.name="FutbolShield"
@@ -179,20 +204,21 @@ func _ready()->void:
 	fit_label(subtitle)
 	var fps_choice:=OptionButton.new()
 	fps_choice.name="RenderFPSLimit"
+	menu_fps=fps_choice
 	fps_choice.custom_minimum_size=Vector2(112,40)
 	fps_choice.tooltip_text="Çizim FPS üst sınırı. Gerçek FPS, ekran yenileme hızı, ısınma ve donanıma bağlıdır. Fizik adımı değişmez."
 	for fps in ControlPreferences.RENDER_FPS_OPTIONS:
 		fps_choice.add_item("FPS: %d"%fps,fps)
-	fps_choice.select(ControlPreferences.RENDER_FPS_OPTIONS.find(ControlPreferences.get_render_fps()))
+	fps_choice.select(ControlPreferences.RENDER_FPS_OPTIONS.find(ControlPreferences.get_render_fps(preference_path)))
 	tune_button(fps_choice)
 	head.add_child(fps_choice)
 	fps_choice.item_selected.connect(func(index:int):
 		var fps:=fps_choice.get_item_id(index)
-		if ControlPreferences.set_render_fps(fps)==OK:
+		if ControlPreferences.set_render_fps(fps,preference_path)==OK:
 			ControlPreferences.apply_render_fps(fps)
 			set_status("")
 		else:
-			fps_choice.select(ControlPreferences.RENDER_FPS_OPTIONS.find(ControlPreferences.get_render_fps()))
+			fps_choice.select(ControlPreferences.RENDER_FPS_OPTIONS.find(ControlPreferences.get_render_fps(preference_path)))
 			set_status("FPS ayarı kaydedilemedi.")
 	)
 	var version:=text_label(head,ControlPreferences.version_label(),15,MINT,true)
@@ -201,7 +227,8 @@ func _ready()->void:
 	var jump:=Button.new()
 	jump.name="MenuSettings"
 	jump.text="AYARLAR"
-	jump.tooltip_text="Kontrol ve maç ayarlarına git"
+	jump.tooltip_text="Grafik, kontrol ve maç ayarlarını aç"
+	settings_button=jump
 	jump.custom_minimum_size=Vector2(94,40)
 	tune_button(jump)
 	head.add_child(jump)
@@ -221,6 +248,7 @@ func _ready()->void:
 		build_slot(i)
 	var settings:=glass(list,Color("#101f33df"),Color("#376781"),10,12,6)
 	settings.name="MenuSettingsPanel"
+	menu_settings=settings
 	settings_columns=BoxContainer.new()
 	settings_columns.add_theme_constant_override("separation",14)
 	settings.add_child(settings_columns)
@@ -237,7 +265,7 @@ func _ready()->void:
 	slider.min_value=ControlPreferences.MIN_PERCENT
 	slider.max_value=ControlPreferences.MAX_PERCENT
 	slider.step=5
-	slider.value=ControlPreferences.get_percent()
+	slider.value=ControlPreferences.get_percent(preference_path)
 	slider.custom_minimum_size=Vector2(90,40)
 	slider.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	options.add_child(slider)
@@ -246,7 +274,7 @@ func _ready()->void:
 	value_label.custom_minimum_size.x=45
 	slider.value_changed.connect(func(value:float):
 		value_label.text="%%%d"%roundi(value)
-		set_status("Kontrol ayarı kaydedilemedi." if ControlPreferences.set_percent(roundi(value))!=OK else "")
+		set_status("Kontrol ayarı kaydedilemedi." if ControlPreferences.set_percent(roundi(value),preference_path)!=OK else "")
 	)
 	var feel_row:=HBoxContainer.new()
 	feel_row.add_theme_constant_override("separation",7)
@@ -257,11 +285,11 @@ func _ready()->void:
 	selected.custom_minimum_size=Vector2(120,40)
 	selected.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	for preset in ControlPreferences.PRESETS: selected.add_item(preset)
-	selected.select(ControlPreferences.PRESETS.find(ControlPreferences.get_preset()))
+	selected.select(ControlPreferences.PRESETS.find(ControlPreferences.get_preset(preference_path)))
 	tune_button(selected)
 	feel_row.add_child(selected)
 	selected.item_selected.connect(func(index:int):
-		set_status("Kontrol ayarı kaydedilemedi." if ControlPreferences.set_preset(ControlPreferences.PRESETS[index])!=OK else "")
+		set_status("Kontrol ayarı kaydedilemedi." if ControlPreferences.set_preset(ControlPreferences.PRESETS[index],preference_path)!=OK else "")
 	)
 	var match_options:=VBoxContainer.new()
 	match_options.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -277,11 +305,11 @@ func _ready()->void:
 	duration_choice.tooltip_text="90 futbol dakikasına karşılık aktif maç süresi"
 	duration_choice.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	for minutes in MatchDuration.OPTIONS_MINUTES: duration_choice.add_item("%d dk aktif"%minutes,minutes)
-	duration_choice.select(MatchDuration.OPTIONS_MINUTES.find(ControlPreferences.get_match_minutes()))
+	duration_choice.select(MatchDuration.OPTIONS_MINUTES.find(ControlPreferences.get_match_minutes(preference_path)))
 	tune_button(duration_choice)
 	duration_row.add_child(duration_choice)
 	duration_choice.item_selected.connect(func(index:int):
-		set_status("Maç süresi kaydedilemedi." if ControlPreferences.set_match_minutes(duration_choice.get_item_id(index))!=OK else "")
+		set_status("Maç süresi kaydedilemedi." if ControlPreferences.set_match_minutes(duration_choice.get_item_id(index),preference_path)!=OK else "")
 	)
 	var atmosphere_row:=HBoxContainer.new()
 	atmosphere_row.add_theme_constant_override("separation",7)
@@ -292,11 +320,11 @@ func _ready()->void:
 	atmosphere_choice.custom_minimum_size=Vector2(128,40)
 	atmosphere_choice.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	for atmosphere_label_text in ControlPreferences.ATMOSPHERE_LABELS: atmosphere_choice.add_item(atmosphere_label_text)
-	atmosphere_choice.select(ControlPreferences.ATMOSPHERE_MODES.find(ControlPreferences.get_atmosphere()))
+	atmosphere_choice.select(ControlPreferences.ATMOSPHERE_MODES.find(ControlPreferences.get_atmosphere(preference_path)))
 	tune_button(atmosphere_choice)
 	atmosphere_row.add_child(atmosphere_choice)
 	atmosphere_choice.item_selected.connect(func(index:int):
-		set_status("Stadyum atmosferi kaydedilemedi." if ControlPreferences.set_atmosphere(ControlPreferences.ATMOSPHERE_MODES[index])!=OK else "")
+		set_status("Stadyum atmosferi kaydedilemedi." if ControlPreferences.set_atmosphere(ControlPreferences.ATMOSPHERE_MODES[index],preference_path)!=OK else "")
 	)
 	var graphics:=VBoxContainer.new()
 	graphics.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -309,16 +337,16 @@ func _ready()->void:
 	quality.custom_minimum_size.y=40
 	quality.add_theme_font_override("font",Bold)
 	quality.add_theme_color_override("font_color",TEXT)
-	quality.set_pressed_no_signal(ControlPreferences.get_msaa_2x())
+	quality.set_pressed_no_signal(ControlPreferences.get_msaa_2x(preference_path))
 	graphics.add_child(quality)
 	var note:=text_label(graphics,"GRAFİK  •  FPS DÜŞEBİLİR",12,MUTED)
 	fit_label(note)
 	quality.toggled.connect(func(enabled:bool):
-		if ControlPreferences.set_msaa_2x(enabled)==OK:
+		if ControlPreferences.set_msaa_2x(enabled,preference_path)==OK:
 			ControlPreferences.apply_msaa(get_viewport(),enabled)
 			set_status("")
 		else:
-			quality.set_pressed_no_signal(ControlPreferences.get_msaa_2x())
+			quality.set_pressed_no_signal(ControlPreferences.get_msaa_2x(preference_path))
 			set_status("Grafik ayarı kaydedilemedi.")
 	)
 	footer=BoxContainer.new()
@@ -350,10 +378,8 @@ func _ready()->void:
 	status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	status.add_theme_color_override("font_color",Color("#ffd1b6"))
 	set_status("")
-	jump.pressed.connect(func():
-		scroll.ensure_control_visible(settings)
-		slider.grab_focus()
-	)
+	build_settings_overlay(bg)
+	jump.pressed.connect(open_settings)
 	var relayout:=func():
 		var padding:=Vector4(24,12,24,12)
 		if OS.get_name()=="Android":
@@ -370,7 +396,7 @@ func _ready()->void:
 		slot_wrap.add_theme_constant_override("margin_left",card_margin)
 		slot_wrap.add_theme_constant_override("margin_right",card_margin)
 		narrow=usable<760.0
-		settings_columns.vertical=narrow
+		settings_columns.vertical=settings_open or narrow
 		footer.vertical=usable<600.0
 		compact_height=clampf(0.15*bg.size.y-12.0,61.0,104.0)
 		var roomy:=bg.size.y>=650
@@ -384,11 +410,130 @@ func _ready()->void:
 		header.custom_minimum_size.y=83 if roomy else 58
 		logo.custom_minimum_size=Vector2.ONE*(62 if roomy else 45)
 		choose.add_theme_font_size_override("font_size",32 if roomy else 26)
+		layout_settings(bg.size,padding)
 		for i in slot_cards:
 			slot_cards[i].custom_minimum_size.y=compact_height
 			slot_rows[i].vertical=narrow
 	bg.resized.connect(relayout)
 	relayout.call()
+
+# A real modal, not a scroll jump to already visible footer settings.
+func build_settings_overlay(bg:Control)->void:
+	settings_overlay=ColorRect.new()
+	settings_overlay.name="SettingsOverlay"
+	settings_overlay.color=Color("#020a13d9")
+	settings_overlay.mouse_filter=Control.MOUSE_FILTER_STOP
+	bg.add_child(settings_overlay)
+	settings_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	settings_safe=MarginContainer.new()
+	settings_safe.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	settings_overlay.add_child(settings_safe)
+	settings_safe.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var center:=CenterContainer.new()
+	center.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	settings_safe.add_child(center)
+	settings_window=glass(center,Color("#0c1e30"),Color("#55afcd"),16,18,12)
+	settings_window.name="SettingsModal"
+	var frame:=VBoxContainer.new()
+	frame.add_theme_constant_override("separation",9)
+	settings_window.add_child(frame)
+	var heading:=HBoxContainer.new()
+	frame.add_child(heading)
+	var title:=text_label(heading,"AYARLAR",24,CYAN,true)
+	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	settings_close_button=Button.new()
+	settings_close_button.name="CloseSettings"
+	settings_close_button.text="KAPAT"
+	settings_close_button.custom_minimum_size=Vector2(110,44)
+	tune_button(settings_close_button,true)
+	heading.add_child(settings_close_button)
+	settings_close_button.pressed.connect(close_settings)
+	control_layout_button=Button.new()
+	control_layout_button.name="OpenControlLayout"
+	control_layout_button.text="TUŞ YERLEŞİMİ"
+	control_layout_button.custom_minimum_size=Vector2(132,44)
+	tune_button(control_layout_button)
+	heading.add_child(control_layout_button)
+	heading.move_child(control_layout_button,1)
+	control_layout_button.pressed.connect(open_control_layout)
+	var hint:=text_label(frame,"Değişiklikler otomatik kaydedilir. Kariyerin etkilenmez.",13,MUTED)
+	hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	var scroll:=ScrollContainer.new()
+	scroll.name="SettingsModalScroll"
+	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	scroll.follow_focus=true
+	frame.add_child(scroll)
+	settings_content=VBoxContainer.new()
+	settings_content.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	settings_content.add_theme_constant_override("separation",7)
+	scroll.add_child(settings_content)
+	settings_fps_row=HBoxContainer.new()
+	settings_fps_row.add_theme_constant_override("separation",12)
+	settings_content.add_child(settings_fps_row)
+	var fps_title:=text_label(settings_fps_row,"Görüntü FPS sınırı",15,MUTED,true)
+	fps_title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var info:=text_label(settings_content,"FPS üst sınırıdır; gerçek hız cihaza bağlıdır. Oynanış hissi kamera ve tuş tepkisini ayarlar.",12,MUTED)
+	info.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	settings_status_row=VBoxContainer.new()
+	frame.add_child(settings_status_row)
+	control_layout_editor=TouchLayoutEditor.new()
+	settings_overlay.add_child(control_layout_editor)
+	control_layout_editor.closed.connect(func(): settings_safe.show(); control_layout_button.grab_focus())
+	settings_overlay.hide()
+
+func layout_settings(extent:Vector2,padding:Vector4)->void:
+	if not is_instance_valid(settings_window): return
+	var sides:Array[String]=["left","top","right","bottom"]
+	for i in sides.size():
+		settings_safe.add_theme_constant_override("margin_"+sides[i],roundi(padding[i]))
+	settings_window.custom_minimum_size=Vector2(minf(790.0,maxf(300.0,extent.x-padding.x-padding.z-18.0)),minf(470.0,maxf(240.0,extent.y-padding.y-padding.w-12.0)))
+
+func open_settings()->void:
+	if settings_open or is_instance_valid(dialog) or get_tree().get_first_node_in_group("scene_loading_overlay")!=null: return
+	settings_open=true
+	settings_index=menu_settings.get_index()
+	fps_index=menu_fps.get_index()
+	status_index=status.get_index()
+	menu_fps.reparent(settings_fps_row,false)
+	menu_settings.reparent(settings_content,false)
+	status.reparent(settings_status_row,false)
+	settings_columns.vertical=true
+	menu_margin.mouse_behavior_recursive=Control.MOUSE_BEHAVIOR_DISABLED
+	menu_margin.focus_behavior_recursive=Control.FOCUS_BEHAVIOR_DISABLED
+	settings_overlay.show()
+	settings_close_button.grab_focus()
+
+func open_control_layout()->void:
+	if not settings_open or not is_instance_valid(control_layout_editor): return
+	settings_safe.hide()
+	control_layout_editor.begin_editor(preference_path)
+
+func close_settings()->void:
+	if not settings_open: return
+	if is_instance_valid(control_layout_editor) and control_layout_editor.visible:
+		control_layout_editor.close_editor()
+		return
+	# Dropdown popups must not leak across the modal transition.
+	for control in settings_overlay.find_children("*","OptionButton",true,false):
+		control.get_popup().hide()
+	settings_overlay.hide()
+	menu_fps.reparent(menu_header_row,false)
+	menu_header_row.move_child(menu_fps,fps_index)
+	menu_settings.reparent(list,false)
+	list.move_child(menu_settings,settings_index)
+	status.reparent(list,false)
+	list.move_child(status,status_index)
+	settings_open=false
+	settings_columns.vertical=narrow
+	menu_margin.mouse_behavior_recursive=Control.MOUSE_BEHAVIOR_INHERITED
+	menu_margin.focus_behavior_recursive=Control.FOCUS_BEHAVIOR_INHERITED
+	settings_button.grab_focus()
+
+func _unhandled_key_input(event:InputEvent)->void:
+	if settings_open and event.is_action_pressed("ui_cancel"):
+		close_settings()
+		get_viewport().set_input_as_handled()
 
 # All text and progress values derive from the specific slot's actual files.
 # Loading for presentation does not mutate the active profile/session globals.
@@ -552,8 +697,9 @@ func confirm(i:int,player_name:String)->void:
 	dialog.popup_centered()
 
 func _notification(what:int)->void:
-	if what==NOTIFICATION_WM_GO_BACK_REQUEST and is_instance_valid(dialog):
-		dialog.queue_free()
+	if what==NOTIFICATION_WM_GO_BACK_REQUEST:
+		if settings_open: close_settings()
+		elif is_instance_valid(dialog): dialog.queue_free()
 
 static func erase_slot(p:String,c:String)->bool:
 	if DirAccess.rename_absolute(p,p+".reset")!=OK:
