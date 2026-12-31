@@ -3,8 +3,15 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      build_apk:
+        description: "Explicitly authorized signed APK export"
+        required: true
+        type: boolean
+        default: false
 permissions:
   contents: write
+  actions: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -13,6 +20,15 @@ jobs:
       GODOT_VERSION: 4.8
       TEST_KEYSTORE_B64: ${{ secrets.FUTBOL_TEST_KEYSTORE_B64 }}
     steps:
+      - name: Cancel previously started APK run after owner paused exports
+        if: github.event_name == 'push' && github.event.before == '3a5054575ef83f67fcef1dd76ff4f4c0a739512e'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          status=$(gh api repos/${{ github.repository }}/actions/runs/52958591775 --jq .status)
+          if [ "$status" != completed ]; then
+            gh api --method POST repos/${{ github.repository }}/actions/runs/52958591775/cancel
+          fi
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
@@ -219,6 +235,7 @@ jobs:
           godot --headless --fixed-fps 60 --script res://tests/entry_cards_0146.gd
           godot --headless --fixed-fps 60 --script res://tests/entry_settings_modal.gd
       - name: Export signed ARM64 APK
+        if: github.event_name == 'workflow_dispatch' && inputs.build_apk == true
         run: |
           set -euo pipefail
           godot --headless --export-debug Android build/EDO-0.19.0.apk
@@ -246,12 +263,14 @@ jobs:
           grep -F "application-icon-" /tmp/edo-apk-badging.log
 
       - name: Encrypt personal APK for private delivery
+        if: github.event_name == 'workflow_dispatch' && inputs.build_apk == true
         run: |
           set -euo pipefail
           sha256sum build/EDO-0.19.0.apk > build/EDO-0.19.0.apk.sha256
           openssl cms -encrypt -binary -aes-256-gcm -outform DER -in build/EDO-0.19.0.apk -out build/EDO-0.19.0.apk.cms tools/edo_private_recipient.pem
           test -s build/EDO-0.19.0.apk.cms
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.build_apk == true
         with:
           name: EDO-0.19.0-PRIVATE-ARM64-ENCRYPTED
           path: |
@@ -339,9 +358,18 @@ jobs:
           if-no-files-found: error
           retention-days: 3
       - name: Finish private-only export
+        if: github.event_name == 'workflow_dispatch' && inputs.build_apk == true
         run: |
           set -euo pipefail
           test -s build/EDO-0.19.0.apk.cms
           echo "EDO private export ready: encrypted artifact only; no public APK or screenshot assets."
           rm -f build/EDO-0.19.0.apk
+          rm -rf build/visual-0.19.0 assets/edo_private
+      - name: Finish test-only verification
+        if: github.event_name != 'workflow_dispatch' || inputs.build_apk != true
+        run: |
+          set -euo pipefail
+          test ! -e build/EDO-0.19.0.apk
+          test ! -e build/EDO-0.19.0.apk.cms
+          echo "EDO APK export intentionally disabled by owner; tests executed only."
           rm -rf build/visual-0.19.0 assets/edo_private
