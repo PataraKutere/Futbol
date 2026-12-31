@@ -2,6 +2,7 @@ extends Node3D
 ## A single pooled MultiMesh flight guide. Preview and release share one immutable
 ## shot plan, and the preview integrates the same gravity/drag/Magnus coefficients.
 const Football=preload("res://scripts/football.gd")
+const Delivery=preload("res://scripts/delivery_engine.gd")
 const DOT_COUNT:=40
 var dots:MultiMeshInstance3D
 var material:StandardMaterial3D
@@ -58,11 +59,10 @@ static func forecast(origin:Vector3,velocity:Vector3,spin:float) -> Dictionary:
 		previous=p
 		var flat_v:=Vector3(v.x,0,v.z)
 		if airborne:
-			flat_v*=maxf(0,1.0-Football.AIR_DRAG*flat_v.length()*dt)
-			flat_v+=Vector3.UP.cross(flat_v)*spin*(0.052 if absf(spin)>3.0 else 0.028)*dt
+			flat_v=Delivery.planar_step(flat_v,false,spin,dt)
 			v=Vector3(flat_v.x,v.y-9.8*dt,flat_v.z).limit_length(Football.MAX_SPEED)
 		else:
-			flat_v=flat_v.move_toward(Vector3.ZERO,Football.GROUND_DRAG*dt)
+			flat_v=Delivery.planar_step(flat_v,true,spin,dt)
 			v=Vector3(flat_v.x,0,flat_v.z)
 		spin=move_toward(spin,0,dt*1.8)
 		# RigidBody3D uses COMBINE mode: default world damping remains with linear_damp=0.

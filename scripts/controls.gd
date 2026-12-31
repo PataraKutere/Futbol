@@ -122,6 +122,7 @@ var cross_id:=-1
 var cross_hold:=0.0
 var cross_power:=0.5
 var pass_power:=0.5
+var kick_power_actions:Dictionary={}
 var kick_input_axis:=Vector2.ZERO
 var kick_input_captured:=false
 var kick_world_axis:=Vector3.ZERO
@@ -446,25 +447,29 @@ func _input(event: InputEvent) -> void:
 					game.set_piece_fire()
 					return
 				shot_power = 0.55
+				kick_power_actions[actions.size()]=shot_power
 				kick_world_actions[actions.size()]=camera_pitch_axis(movement())
 				actions.append("ŞUT")
 			KEY_L:
 				if not defensive():
 					kick_input_axis=movement()
 					capture_kick_axis()
-					actions.append("LOB")
+					kick_power_actions[actions.size()]=0.5
+				actions.append("LOB")
 			KEY_C: cycle_live_camera()
 			KEY_F3: toggle_telemetry()
 			KEY_E:
 				if not defensive():
 					kick_input_axis=movement()
 					capture_kick_axis()
+				kick_power_actions[actions.size()]=0.5
 				actions.append("MÜDAHALE" if defensive() else "PAS")
 			KEY_Q:
 				if not defensive():
 					kick_input_axis=movement()
 					capture_kick_axis()
-					actions.append("KAY" if defensive() else "ARA PAS")
+					kick_power_actions[actions.size()]=0.5
+				actions.append("KAY" if defensive() else "ARA PAS")
 			KEY_F: actions.append("MÜDAHALE")
 			KEY_X: actions.append("KAY")
 			KEY_R: actions.append("RESET")
@@ -835,7 +840,13 @@ func device_process_frame(now_override:int=0)->void:
 			draw_count=RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
 		device_probe.draw_counter(now,draw_count)
 
+func kick_power(action_index:int,action:String)->float:
+	var fallback:=shot_power if action=="ŞUT" else (cross_power if action=="ORTA" else pass_power)
+	return float(kick_power_actions.get(action_index,fallback))
+
 func append_touch_action(action:String,input_event_us:int)->void:
+	if action in ["PAS","SERT PAS","ARA PAS","LOB","ORTA","ŞUT"]:
+		kick_power_actions[actions.size()]=0.5 if action in ["ARA PAS","LOB"] else kick_power(-1,action)
 	if telemetry_enabled and device_probe!=null and input_event_us>0:
 		device_probe.queue_action(actions.size(),action,input_event_us)
 	actions.append(action)
@@ -856,6 +867,7 @@ func clear_actions()->void:
 	kick_world_captured=false
 	kick_world_axis=Vector3.ZERO
 	kick_world_actions.clear()
+	kick_power_actions.clear()
 	if telemetry_enabled: device_discard_actions()
 
 func record_frame(dt: float) -> void:

@@ -1,0 +1,12 @@
+# Delivery engine 0.30: source and licensing notes
+
+This is a GDScript adaptation of observable algorithms, not a port of the original engine, animation files, player likenesses, stages or copyrighted game assets.
+
+Reviewed repositories and actual source files (tree/branch snapshot):
+- Google Research Football (master, 3d9e754720a95621bba6475c4d3b0d56fe919014): third_party/gfootball_engine/src/onthepitch/AIsupport/AIfunctions.cpp (AI_GetPass, AI_GetAutoPass, AI_GetShotDirection), player/controller/humancontroller.cpp, player/controller/playercontroller.cpp, player/humanoid/humanoid_utils.cpp, ball.cpp, teamAIcontroller.cpp. Each reviewed C++ file carries Copyright 2019 Google LLC & Bastiaan Konings and Apache 2.0. The vendored engine's LICENSE separately contains the original Unlicense, so file headers govern borrowed Google changes.
+- GameplayFootball (master, 2387eae9ccef1ad1f2144e1acce01893d273aeb6): src/onthepitch/ball.cpp, AIsupport/AIfunctions.cpp, player/controller/humancontroller.cpp, player/controller/playercontroller.cpp, player/humanoid/humanoid_utils.cpp, teamAIcontroller.cpp. Each reviewed file has Bastiaan Konings Schuiling's 2008–2015 public-domain declaration; root LICENSE is Unlicense.
+- League-Soccer (master, f91e2ff8377ce6157bc65d75e867ebff78d4ddfa): src/onthepitch/ball.cpp and player/controller/humancontroller.cpp retain public-domain headers. AIsupport/AIfunctions.cpp, player/controller/playercontroller.cpp, player/humanoid/humanoid_utils.cpp and teamAIcontroller.cpp retain Apache 2.0 headers. ballphysics.cpp has no file header and root LICENSE is Apache 2.0. Reviewed as an architecture reference, not copied.
+
+Adaptation: delivery_engine.gd uses an angle and distance-to-input-target score inspired by AI_GetPass, nonlinear charge inspired by humancontroller.cpp, and separates prediction and physical force application as in the ball implementations. Values are local Godot tuning, not C++ engine constants. The original physical ball integration remains authoritative, and the old frozen calibration is unchanged. No native binaries or source assets from these engines are bundled. No direct import of their team AI or contact animations.
+
+Copyright 2019 Google LLC & Bastiaan Konings (upstream algorithm reference); Copyright Bastiaan Konings Schuiling 2008–2015 (public-domain upstream). Adaptation modified for FUTBOL, 2026. Full license text in assets/licenses/delivery-apache-2.0.txt and assets/licenses/delivery-unlicense.txt.

@@ -1,5 +1,6 @@
 extends RigidBody3D
 const Tuning=preload("res://scripts/match_tuning.gd")
+const Delivery=preload("res://scripts/delivery_engine.gd")
 
 const RADIUS := Tuning.BALL_RADIUS
 const MASS := Tuning.BALL_MASS
@@ -85,16 +86,8 @@ func _ready() -> void:
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	var velocity_now := state.linear_velocity
 	var planar := Vector3(velocity_now.x,0,velocity_now.z)
-	var speed := planar.length()
 	var grounded := state.transform.origin.y < RADIUS+0.055 and absf(velocity_now.y)<0.8
-	if grounded:
-		planar = planar.move_toward(Vector3.ZERO,GROUND_DRAG*state.step)
-		if planar.length()<0.09:
-			planar = Vector3.ZERO
-	else:
-		planar *= maxf(0,1.0-AIR_DRAG*speed*state.step)
-		var curve := Vector3.UP.cross(planar)*spin*(0.052 if absf(spin)>3.0 else 0.028)
-		planar += curve*state.step
+	planar=Delivery.planar_step(planar,grounded,spin,state.step)
 	spin = move_toward(spin,0,state.step*1.8)
 	state.linear_velocity = Vector3(planar.x,velocity_now.y,planar.z).limit_length(MAX_SPEED)
 

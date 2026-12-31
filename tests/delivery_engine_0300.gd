@@ -1,0 +1,62 @@
+extends SceneTree
+const Delivery=preload("res://scripts/delivery_engine.gd")
+const Career=preload("res://scripts/career.gd")
+const Profile=preload("res://scripts/profile.gd")
+const Preferences=preload("res://scripts/control_preferences.gd")
+var checks:=0
+var failed:=0
+func _initialize()->void: run.call_deferred()
+func check(ok:bool,label:String)->void:
+	checks+=1
+	if not ok:
+		failed+=1
+		push_error("DELIVERY_0300 "+label)
+func run()->void:
+	Career.session={}
+	Profile.current={}
+	check(Delivery.charge_range(0.2)<Delivery.charge_range(0.8),"range grows with charge")
+	check(Delivery.target_cost(Vector3.ZERO,Vector3(0,0,-8),Vector3.FORWARD,0.2)<Delivery.target_cost(Vector3.ZERO,Vector3(0,0,-24),Vector3.FORWARD,0.2),"tap favours near recipient")
+	check(Delivery.target_cost(Vector3.ZERO,Vector3(0,0,-24),Vector3.FORWARD,0.9)<Delivery.target_cost(Vector3.ZERO,Vector3(0,0,-8),Vector3.FORWARD,0.9),"hold favours far recipient")
+	check(Delivery.planar_step(Vector3.FORWARD*20,false,6,1.0/60.0).x<0.0,"signed physical curve")
+	check(Delivery.ray_distance_to_goal(Vector3(12,0,-30),Vector3(-0.6,0,-0.8),-1.0)>22.5,"oblique shot uses goal-plane distance")
+	var flight_time:=Delivery.air_seconds(20.0,22.0)
+	check(absf(Delivery.launch_for_distance(20.0,flight_time)-22.0)<0.001,"air time and launch are inverse")
+	check(Delivery.loft_for_height(1.0,flight_time)>0.0,"physical loft reaches specified height")
+	var m=load("res://main.tscn").instantiate()
+	root.add_child(m)
+	for i in range(3): await physics_frame
+	m.set_physics_process(false)
+	m.reset_ball(Vector3(0,0.12,-30))
+	m.restart=""
+	m.ball.freeze=false
+	m.cooldown=0
+	m.touch_delay=0
+	m.on_field=true
+	m.carrier=m.user
+	m.user.position=Vector3(0,0.02,-29.4)
+	m.user.facing=Vector3.FORWARD
+	var receiver:CharacterBody3D=m.players[3]
+	receiver.position=Vector3(0,0.02,-40)
+	receiver.velocity=Vector3.RIGHT*2.0
+	var a:Dictionary=m.pass_intercept_plan(m.user,receiver,false,false,0.2)
+	var b:Dictionary=m.pass_intercept_plan(m.user,receiver,false,false,0.9)
+	check(float(b.speed)>float(a.speed),"charge changes physical solver speed")
+	check(Vector3(a.point).x>Vector3(b.point).x,"slower ball leads moving recipient further")
+	m.controls.pass_power=1.0
+	m.controls.append_touch_action("ARA PAS",0)
+	check(is_equal_approx(m.controls.kick_power(0,"ARA PAS"),0.5),"instant through pass cannot inherit prior held power")
+	m.controls.clear_actions()
+	check(m.controls.kick_power_actions.is_empty(),"action clear resets charge snapshot")
+	Preferences.set_assist("shot",0)
+	m.queue_user_kick("ŞUT",Vector3.FORWARD,0.55)
+	check(not m.pending_kick.is_empty() and m.pending_kick.has("release_ray"),"unassisted shot captures fixed world ray")
+	if not m.pending_kick.is_empty():
+		var ray:Vector3=m.pending_kick.release_ray
+		m.ball.position.x+=0.18
+		for j in range(6): m.advance_kick_windup()
+		await physics_frame
+		check(m.flat(m.ball.linear_velocity).normalized().dot(ray)>0.999,"actual unassisted shot stays on ray after windup movement")
+	m.queue_free()
+	await process_frame
+	print("DELIVERY_0300 %d/%d"%[checks-failed,checks])
+	quit(1 if failed else 0)
