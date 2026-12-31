@@ -9,6 +9,9 @@ const MINIMUM_PLAYERS:=7
 
 static func classify(cause:String,body_gap:float,ball_gap:float,relative_speed:float,closing_speed:float,rear_dot:float,ball_first:bool,sliding:bool)->String:
 	if cause=="unclassified" or body_gap>0.80 or closing_speed<1.0: return NONE
+	# Invalid collision telemetry must never produce a disciplinary card.
+	if not is_finite(body_gap) or not is_finite(ball_gap) or not is_finite(relative_speed) or not is_finite(closing_speed) or not is_finite(rear_dot): return NONE
+	if body_gap<0.0 or ball_gap<0.0 or relative_speed<0.0: return NONE
 	# A genuine excessive-force late slide, no ball and from behind.
 	# Do not speculate about denial of an obvious goal-scoring opportunity.
 	if sliding and not ball_first and rear_dot< -0.55 and body_gap<0.60 and ball_gap>0.82 and relative_speed>=6.5 and closing_speed>=5.5:

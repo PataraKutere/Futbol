@@ -60,12 +60,15 @@ void fragment(){
 	float footprint=max(length(dFdx(field)),length(dFdy(field)));
 	float macro=soft_noise(field*0.23)-0.5;
 	float fade=1.0-smoothstep(0.035,0.18,footprint);
-	float blades=(soft_noise(field*vec2(12.0,7.0))-0.5)*fade;
+	float blades=0.0;
+	// Skip high-frequency noise when its contribution is exactly zero.
+	if(fade>0.0){ blades=(soft_noise(field*vec2(12.0,7.0))-0.5)*fade; }
 	// Uneven blades/natural short-cut grass, not a repeating rigid grid.
 	// The middle-distance texture survives the broadcast view; close detail
 	// fades with pixel footprint instead of producing temporal sparkle.
 	float mid_fade=1.0-smoothstep(0.24,0.90,footprint);
-	float cut=(soft_noise(field*vec2(1.7,0.42))-0.5)*mid_fade;
+	float cut=0.0;
+	if(mid_fade>0.0){ cut=(soft_noise(field*vec2(1.7,0.42))-0.5)*mid_fade; }
 	float wear_coord=field.x/13.5;
 	float wear=exp(-wear_coord*wear_coord)*(0.55+0.45*cos(field.y*0.115));
 	vec2 goal_coord=vec2(field.x/5.8,(abs(field.y)-50.6)/3.4);
@@ -99,8 +102,10 @@ void fragment(){
 		// Slight wear in painted chalk but never a missing rule line.
 		ALBEDO=mix(base,marking_color.rgb*(0.93+0.11*macro),paint);
 	}
-	NORMAL_MAP=vec3(0.5+sin(field.x*18.0+macro*5.0)*relief,
-		0.5+sin(field.y*23.0+cut*4.0)*relief,1.0);
+	NORMAL_MAP=vec3(0.5,0.5,1.0);
+	if(relief>0.0){
+		NORMAL_MAP.xy+=vec2(sin(field.x*18.0+macro*5.0),sin(field.y*23.0+cut*4.0))*relief;
+	}
 	NORMAL_MAP_DEPTH=0.55;
 	ROUGHNESS=0.94;
 	SPECULAR=0.12;

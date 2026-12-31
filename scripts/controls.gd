@@ -1624,8 +1624,9 @@ func draw_device_match_summary()->void:
 ## Presentation-only response. "Dengeli" retains original immediate 0.94
 ## press transform; Akıcı smooths it, Sert has firmer immediate visual feedback.
 func update_presentation(dt:float)->void:
+	var held_actions:=fingers.values()
 	for k in btns.keys()+["TOPA KOŞ"]:
-		var active:=fingers.values().has(action_for(k))
+		var active:=held_actions.has(action_for(k))
 		var target:=ControlPreferences.press_scale(feel_preset) if active else 1.0
 		if feel_preset=="Akıcı":
 			press_visual[k]=lerpf(float(press_visual.get(k,1.0)),target,1.0-exp(-dt*15.0))
