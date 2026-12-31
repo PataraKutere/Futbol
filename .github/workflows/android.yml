@@ -17,6 +17,8 @@ jobs:
     timeout-minutes: 35
     env:
       GODOT_VERSION: 4.8
+      # User-authorized one-shot release trigger; all ordinary pushes remain test-only.
+      BUILD_PRIVATE_APK: ${{ (github.event_name == 'workflow_dispatch' && inputs.build_apk == true) || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Authorize private EDO 0.20.0 ARM64 APK') }}
       TEST_KEYSTORE_B64: ${{ secrets.FUTBOL_TEST_KEYSTORE_B64 }}
     steps:
       - uses: actions/checkout@v4
@@ -262,55 +264,6 @@ jobs:
           godot --headless --fixed-fps 60 --script res://tests/career_selection_0153.gd
           godot --headless --fixed-fps 60 --script res://tests/entry_cards_0146.gd
           godot --headless --fixed-fps 60 --script res://tests/entry_settings_modal.gd
-      - name: Export signed ARM64 APK
-        if: github.event_name == 'workflow_dispatch' && inputs.build_apk == true
-        run: |
-          set -euo pipefail
-          godot --headless --export-debug Android build/EDO-0.20.0.apk
-          test -s build/EDO-0.20.0.apk
-          signer="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
-          curl -fsSL --retry 3 https://github.com/PataraKutere/Futbol/releases/download/v0.6.0/FUTBOL-0.6.0.apk -o /tmp/previous.apk
-          for apk in /tmp/previous.apk build/EDO-0.20.0.apk; do
-            "$signer" verify --print-certs "$apk" | grep 'certificate SHA-256 digest:' > "$apk.fingerprint"
-            test -s "$apk.fingerprint"
-          done
-          diff /tmp/previous.apk.fingerprint build/EDO-0.20.0.apk.fingerprint
-          echo "Signing certificate matches 0.6.0"
-          "$signer" verify --verbose build/EDO-0.20.0.apk
-          unzip -l build/EDO-0.20.0.apk | grep 'lib/arm64-v8a/libgodot_android.so'
-          unzip -p build/EDO-0.20.0.apk assets/assets/edo_private/crests.json > "$RUNNER_TEMP/edo-apk-embedded-crests.json"
-          cmp assets/edo_private/crests.json "$RUNNER_TEMP/edo-apk-embedded-crests.json"
-          echo "EDO_EMBEDDED_APK_CREsts: exact verified private pack embedded"
-          python3 tools/check_apk_resources.py build/EDO-0.20.0.apk
-          rm -f "$RUNNER_TEMP/edo-apk-embedded-crests.json"
-
-          aapt2="$(find "$ANDROID_HOME/build-tools" -type f -name aapt2 | sort -V | tail -n 1)"
-          "$aapt2" dump badging build/EDO-0.20.0.apk | tee /tmp/edo-apk-badging.log
-          grep -F "package: name='com.patarakutere.futbol'" /tmp/edo-apk-badging.log
-          grep -F "versionCode='74'" /tmp/edo-apk-badging.log
-          grep -F "versionName='0.20.0'" /tmp/edo-apk-badging.log
-          "$aapt2" dump permissions build/EDO-0.20.0.apk | grep -F 'android.permission.INTERNET'
-          unzip -p build/EDO-0.20.0.apk assets/data/story_events.json | cmp - data/story_events.json
-          unzip -l build/EDO-0.20.0.apk | grep 'assets/lan_lobby.tscn.remap'
-          unzip -l build/EDO-0.20.0.apk | grep 'assets/lan_match.tscn.remap'
-
-          grep -F "application-label:'EDO'" /tmp/edo-apk-badging.log
-          grep -F "application-icon-" /tmp/edo-apk-badging.log
-
-      - name: Encrypt personal APK for private delivery
-        if: github.event_name == 'workflow_dispatch' && inputs.build_apk == true
-        run: |
-          set -euo pipefail
-          sha256sum build/EDO-0.20.0.apk > build/EDO-0.20.0.apk.sha256
-          openssl cms -encrypt -binary -aes-256-gcm -outform DER -in build/EDO-0.20.0.apk -out build/EDO-0.20.0.apk.cms tools/edo_private_recipient.pem
-          test -s build/EDO-0.20.0.apk.cms
-      - uses: actions/upload-artifact@v4
-        if: github.event_name == 'workflow_dispatch' && inputs.build_apk == true
-        with:
-          name: EDO-0.20.0-PRIVATE-ARM64-ENCRYPTED
-          path: |
-            build/EDO-0.20.0.apk.cms
-            build/EDO-0.20.0.apk.sha256
       - name: Capture actual 1080p software Vulkan frames
         id: capture
         run: |
@@ -416,8 +369,57 @@ jobs:
           path: build/edo-menu-proof.cms
           if-no-files-found: error
           retention-days: 3
+      - name: Export signed ARM64 APK
+        if: env.BUILD_PRIVATE_APK == 'true'
+        run: |
+          set -euo pipefail
+          godot --headless --export-debug Android build/EDO-0.20.0.apk
+          test -s build/EDO-0.20.0.apk
+          signer="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
+          curl -fsSL --retry 3 https://github.com/PataraKutere/Futbol/releases/download/v0.6.0/FUTBOL-0.6.0.apk -o /tmp/previous.apk
+          for apk in /tmp/previous.apk build/EDO-0.20.0.apk; do
+            "$signer" verify --print-certs "$apk" | grep 'certificate SHA-256 digest:' > "$apk.fingerprint"
+            test -s "$apk.fingerprint"
+          done
+          diff /tmp/previous.apk.fingerprint build/EDO-0.20.0.apk.fingerprint
+          echo "Signing certificate matches 0.6.0"
+          "$signer" verify --verbose build/EDO-0.20.0.apk
+          unzip -l build/EDO-0.20.0.apk | grep 'lib/arm64-v8a/libgodot_android.so'
+          unzip -p build/EDO-0.20.0.apk assets/assets/edo_private/crests.json > "$RUNNER_TEMP/edo-apk-embedded-crests.json"
+          cmp assets/edo_private/crests.json "$RUNNER_TEMP/edo-apk-embedded-crests.json"
+          echo "EDO_EMBEDDED_APK_CREsts: exact verified private pack embedded"
+          python3 tools/check_apk_resources.py build/EDO-0.20.0.apk
+          rm -f "$RUNNER_TEMP/edo-apk-embedded-crests.json"
+
+          aapt2="$(find "$ANDROID_HOME/build-tools" -type f -name aapt2 | sort -V | tail -n 1)"
+          "$aapt2" dump badging build/EDO-0.20.0.apk | tee /tmp/edo-apk-badging.log
+          grep -F "package: name='com.patarakutere.futbol'" /tmp/edo-apk-badging.log
+          grep -F "versionCode='74'" /tmp/edo-apk-badging.log
+          grep -F "versionName='0.20.0'" /tmp/edo-apk-badging.log
+          "$aapt2" dump permissions build/EDO-0.20.0.apk | grep -F 'android.permission.INTERNET'
+          unzip -p build/EDO-0.20.0.apk assets/data/story_events.json | cmp - data/story_events.json
+          unzip -l build/EDO-0.20.0.apk | grep 'assets/lan_lobby.tscn.remap'
+          unzip -l build/EDO-0.20.0.apk | grep 'assets/lan_match.tscn.remap'
+
+          grep -F "application-label:'EDO'" /tmp/edo-apk-badging.log
+          grep -F "application-icon-" /tmp/edo-apk-badging.log
+
+      - name: Encrypt personal APK for private delivery
+        if: env.BUILD_PRIVATE_APK == 'true'
+        run: |
+          set -euo pipefail
+          sha256sum build/EDO-0.20.0.apk > build/EDO-0.20.0.apk.sha256
+          openssl cms -encrypt -binary -aes-256-gcm -outform DER -in build/EDO-0.20.0.apk -out build/EDO-0.20.0.apk.cms tools/edo_private_recipient.pem
+          test -s build/EDO-0.20.0.apk.cms
+      - uses: actions/upload-artifact@v4
+        if: env.BUILD_PRIVATE_APK == 'true'
+        with:
+          name: EDO-0.20.0-PRIVATE-ARM64-ENCRYPTED
+          path: |
+            build/EDO-0.20.0.apk.cms
+            build/EDO-0.20.0.apk.sha256
       - name: Finish private-only export
-        if: github.event_name == 'workflow_dispatch' && inputs.build_apk == true
+        if: env.BUILD_PRIVATE_APK == 'true'
         run: |
           set -euo pipefail
           test -s build/EDO-0.20.0.apk.cms
@@ -425,7 +427,7 @@ jobs:
           rm -f build/EDO-0.20.0.apk
           rm -rf build/visual-0.20.0 assets/edo_private
       - name: Finish test-only verification
-        if: github.event_name != 'workflow_dispatch' || inputs.build_apk != true
+        if: env.BUILD_PRIVATE_APK != 'true'
         run: |
           set -euo pipefail
           test ! -e build/EDO-0.20.0.apk

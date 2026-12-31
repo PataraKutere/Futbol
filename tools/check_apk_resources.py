@@ -10,7 +10,7 @@ with zipfile.ZipFile(apk) as z:
     redundant = ("edo_icon_background.svg", "edo_icon_foreground.svg",
                  "edo_bg_432.png", "edo_fg_432.png")
     unexpected = sorted(n for n in entries if
-        n.startswith(("assets/docs/", "assets/tests/", "assets/tools/")) or
+        n.startswith(("assets/docs/", "assets/tests/", "assets/tools/", "assets/build/")) or
         (n.startswith("assets/") and any(x in n for x in redundant)))
     assert not unexpected, "Non-runtime resources in APK: " + str(unexpected)
     required = {
@@ -28,4 +28,4 @@ with zipfile.ZipFile(apk) as z:
     for resource in ("menu_stadium.webp", "athlete.glb", "crowd.ogg", "broadcast_primitives.svg"):
         assert any(n.startswith("assets/.godot/imported/" + resource + "-") for n in entries), resource
     packed = sum(e.compress_size for e in z.infolist() if e.filename.startswith("assets/"))
-    print(f"EDO_APK_RESOURCE_CLEANUP passed: {len(entries)} ZIP entries, {packed} compressed resource bytes; no docs/tests/tools or redundant icon source files")
+    print(f"EDO_APK_RESOURCE_CLEANUP passed: {len(entries)} ZIP entries, {packed} compressed resource bytes; no docs/tests/tools/build or redundant icon source files")
