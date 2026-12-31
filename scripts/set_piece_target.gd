@@ -72,6 +72,7 @@ static func forecast(origin:Vector3,velocity:Vector3,spin:float) -> Dictionary:
 		if airborne and p.y<=Football.RADIUS and v.y<0:
 			var frac:=clampf((previous.y-Football.RADIUS)/maxf(0.00001,previous.y-p.y),0.0,1.0)
 			p=previous.lerp(p,frac)
+			elapsed-=dt*(1.0-frac)
 			break
 		if not airborne:
 			p.y=Football.RADIUS

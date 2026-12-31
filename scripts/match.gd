@@ -1205,7 +1205,7 @@ func advance_kick_windup()->void:
 	if success:
 		if plan.has("aerial_target") and is_instance_valid(receiver):
 			# Reforecast from the actual contact position and released velocity.
-			var flight:=SetPieceTarget.forecast(ball.position,flat(target-ball.position).normalized()*strength+Vector3.UP*float(plan.loft),float(plan.curl))
+			var flight:=SetPieceTarget.forecast(ball.position,ball.linear_velocity,ball.spin)
 			route_receive_target=flat(Vector3(flight.endpoint))
 			route_receive_remaining=float(flight.seconds)
 			aerial_route_active=true

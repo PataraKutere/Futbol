@@ -1,5 +1,7 @@
 extends SceneTree
 const Delivery=preload("res://scripts/delivery_engine.gd")
+const Flight=preload("res://scripts/set_piece_target.gd")
+const Football=preload("res://scripts/football.gd")
 const Career=preload("res://scripts/career.gd")
 const Profile=preload("res://scripts/profile.gd")
 const Preferences=preload("res://scripts/control_preferences.gd")
@@ -22,6 +24,10 @@ func run()->void:
 	var flight_time:=Delivery.air_seconds(20.0,22.0)
 	check(absf(Delivery.launch_for_distance(20.0,flight_time)-22.0)<0.001,"air time and launch are inverse")
 	check(Delivery.loft_for_height(1.0,flight_time)>0.0,"physical loft reaches specified height")
+	# A descending ball just above the turf must use the fractional landing time.
+	var landing:=Flight.forecast(Vector3(0,Football.RADIUS+0.06,0),Vector3(0,-5,-10),0.0)
+	check(float(landing.seconds)>0.0 and float(landing.seconds)<1.0/60.0,"fractional aerial landing time")
+	check(absf(Vector3(landing.endpoint).y-Football.RADIUS)<0.0001,"landing point on ball radius")
 	var m=load("res://main.tscn").instantiate()
 	root.add_child(m)
 	for i in range(3): await physics_frame
