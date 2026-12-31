@@ -17,10 +17,15 @@ func frame_index()->int:
 	return maxi(0,floori((duration-remaining)*60.0+0.0001))
 
 func interruptible()->bool:
+	# A lower-priority pose must not replace a committed kick before impact.
+	if windup_ticks>0: return false
 	var first:int=RELEASE_FRAME[active]
 	if active==Action.TACKLE and duration>0.4: first=24
 	if cross: first=9
-	return remaining<=0 or frame_index()>=first
+	# A long preparation is not follow-through. Measure the recovery lock
+	# from the actual contact frame for scheduled kicks.
+	var recovery_frame:=frame_index()-impact_frame if windup_total>0 and impact_frame>=0 else frame_index()
+	return remaining<=0 or recovery_frame>=first
 
 func contact()->bool:
 	if active==Action.LOCOMOTION or impact_frame>=0 or windup_ticks>0: return false
