@@ -13,6 +13,7 @@ const PlayerMatchAnalysis=preload("res://scripts/player_match_analysis.gd")
 const Depth=preload("res://scripts/career_depth.gd")
 const SeasonJourney=preload("res://scripts/career_season_journey.gd")
 const Management=preload("res://scripts/career_management.gd")
+const Interview=preload("res://scripts/career_interview.gd")
 const SKILL_KEYS:=["speed","shot","pass","dribble","defense","stamina","physical"]
 const CLUBS:=[
 	{"id":"marmara","name":"Altınordu","short":"ALT","level":"Yerel akademi","threshold":6.25,"salary":12500,"color":"#bd303b"},
@@ -48,7 +49,7 @@ const WEEKLY_DRILL_MAX_SECONDS:=60.0
 const WEEKLY_DRILL_XP_PER_HIT:=5
 
 static func fresh() -> Dictionary:
-	return {"save_version":SAVE_VERSION,"press_history":[],"story_pending":{},"story_history":[],"story_tactic":"","composure":50,"injury_risk":0.0,"injury_weeks":0,"rested_matches":0,"growth_window":[],"role_form":[],"selection_history":[],"season_role_form":{},"season_objective":{},"contract_promise":{},"season_archive":[],"season_journey":{},"season_journey_archive":[],"agent_priority":"minutes","loan":{},"national_callup":{},"milestones":[],"coach_feedback":"","stage":"academy","club":"","trial_count":0,"trial_sum":0.0,"trial_engaged":0,"academy_matches":0,
+	return {"save_version":SAVE_VERSION,"journey_story":Interview.fresh(),"press_history":[],"story_pending":{},"story_history":[],"story_tactic":"","composure":50,"injury_risk":0.0,"injury_weeks":0,"rested_matches":0,"growth_window":[],"role_form":[],"selection_history":[],"season_role_form":{},"season_objective":{},"contract_promise":{},"season_archive":[],"season_journey":{},"season_journey_archive":[],"agent_priority":"minutes","loan":{},"national_callup":{},"milestones":[],"coach_feedback":"","stage":"academy","club":"","trial_count":0,"trial_sum":0.0,"trial_engaged":0,"academy_matches":0,
 		"trust":45,"matches":0,"starts":0,"sub_apps":0,"goals":0,"assists":0,"rating_sum":0.0,
 		"contract":{},"last":{},"level":1,"xp":0,"skill_points":0,"training":{},"weekly_training_last":{},"league":{},"previous_season":{},"wallet":0,"earnings":0,"season_form":{},"negotiations":{},"transfers":[],"club_cup":{},"national":{},"national_caps":0,"national_goals":0,"national_assists":0,"trophies":[],"message":"Bir akademi seç ve sahada kendini göster."}
 
@@ -111,6 +112,7 @@ static func load_saved(path:String=FILE) -> Dictionary:
 			story_entries.append(entry)
 	d.story_history=story_entries.slice(-24)
 	d.press_history=clean_microcards(d.press_history)
+	d.journey_story=Interview.for_state(d)
 	if d.last.has("microcard"):
 		var card:Dictionary=clean_microcard(d.last.microcard)
 		if card.is_empty():
@@ -702,6 +704,18 @@ static func choose_story(choice:String) -> bool:
 	var next:=story_choice(current,choice)
 	return not next.is_empty() and persist(next)
 
+static func choose_interview(stamp:String,choice:String)->bool:
+	ensure()
+	if not session.is_empty(): return false
+	var next:=Interview.apply_choice(current,stamp,choice)
+	return not next.is_empty() and persist(next)
+
+static func set_interview_mode(mode:String)->bool:
+	ensure()
+	if not session.is_empty(): return false
+	var next:=Interview.set_mode(current,mode)
+	return not next.is_empty() and persist(next)
+
 static func update_story(state:Dictionary,e:Dictionary,grade:float,meaningful:bool,score:Array) -> void:
 	if state.stage not in ["professional","academy","offer"]:
 		return
@@ -986,6 +1000,12 @@ static func apply_result(state:Dictionary,kind:String,e:Dictionary,role:String,s
 	if role_result.measured:
 		next.coach_feedback+=" • Mevki görevi: "+("tamamlandı." if role_result.passed else "geliştirilmeli.")
 	add_match_microcard(state,next,kind,e,role,score)
+	var trust_before_interview:=int(next.trust)
+	var interview_xp:=Interview.after_match(state,next,kind,e,grade,role_result,score)
+	next.last.trust_change=int(next.last.trust_change)+int(next.trust)-trust_before_interview
+	if interview_xp>0 and int(next.level)<99:
+		next.last.xp=int(next.last.xp)+interview_xp
+		next.last.earned_points=int(next.last.earned_points)+apply_xp(next,interview_xp)
 	update_milestones(next)
 	return next
 
@@ -1013,6 +1033,7 @@ static func sign_offer() -> bool:
 	normalize_competitions(next)
 	next.trust=clampi(next.trust,48,72)
 	next.message="İlk profesyonel sözleşmeni imzaladın. Forma rekabeti başladı."
+	Interview.queue(next,"signing")
 	update_milestones(next)
 	return persist(next)
 

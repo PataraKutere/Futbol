@@ -3,6 +3,7 @@ const SceneLoading=preload("res://scripts/scene_loading.gd")
 const MatchAnalysisView=preload("res://scripts/match_analysis_view.gd")
 const FormChart=preload("res://scripts/career_form_chart.gd")
 var last_match_analysis_overlay:Control
+var interview_overlay:Control
 const ControlPreferences=preload("res://scripts/control_preferences.gd")
 
 const Career=preload("res://scripts/career.gd")
@@ -739,6 +740,10 @@ func render() -> void:
 				if not feedback.is_empty(): divider(coach)
 				var preview:=one_line(coach,"MAÇ SONU • "+str(microcard.source)+" • "+str(microcard.context),13,MUTED)
 				preview.tooltip_text=str(microcard.text)
+	var scene_pending:=Career.Interview.pending(d)
+	if not scene_pending.is_empty() and Career.session.is_empty():
+		var event:Dictionary=Career.Interview.events()[scene_pending.event_id]
+		button(right,"RÖPORTAJ • "+str(event.title),open_interview,true).name="CareerInterviewButton"
 	apply_responsive()
 	atmosphere_settings(content)
 	if d.stage=="professional":
@@ -916,6 +921,29 @@ func render() -> void:
 		label(journey,"Karar günlüğü",19)
 		for entry in d.story_history.slice(-4):
 			label(journey,str(entry.text),16,Color("#adc5cd"))
+	var interview_story:=Career.Interview.for_state(d)
+	var interview_journal:=panel(journey,1,12,true)
+	section(interview_journal,"YÜKSELİŞ • KARİYER HİKÂYESİ")
+	label(interview_journal,"Taraftar: %d/100  •  Medya tansiyonu: %d/100" % [interview_story.fans,interview_story.media],16,MINT)
+	var settings:=HBoxContainer.new()
+	interview_journal.add_child(settings)
+	label(settings,"Sahne sıklığı",15,MUTED)
+	var story_mode:=OptionButton.new()
+	story_mode.name="CareerInterviewMode"
+	story_mode.custom_minimum_size.y=44
+	story_mode.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	for text in ["Tüm sahneler","Sadece önemli sahneler","Kapalı"]: story_mode.add_item(text)
+	story_mode.select(Career.Interview.MODES.find(interview_story.mode))
+	story_mode.disabled=not Career.session.is_empty()
+	settings.add_child(story_mode)
+	story_mode.item_selected.connect(func(index:int):
+		if Career.set_interview_mode(Career.Interview.MODES[index]): render.call_deferred())
+	if not interview_story.promise.is_empty():
+		label(interview_journal,"SAHA HEDEFİ • "+Career.Interview.goal_text(interview_story.promise.goal),16,MINT)
+	if not interview_story.pending.is_empty() and Career.session.is_empty():
+		button(interview_journal,"Röportajı aç",open_interview,true).name="CareerJournalInterviewButton"
+	for entry in interview_story.history.slice(-6):
+		label(interview_journal,str(entry.text),15,TEXT)
 	if d.press_history.size()>1:
 		label(journey,"Önceki maçlardan",19)
 		for entry in d.press_history.slice(maxi(0,d.press_history.size()-4),d.press_history.size()-1):
@@ -1044,6 +1072,79 @@ func animate_cards() -> void:
 		fade.tween_property(child,"modulate:a",1.0,0.24).set_delay(0.045*card_index)
 		fade.tween_property(child,"scale",Vector2.ONE,0.27).set_delay(0.045*card_index)
 		card_index+=1
+
+func close_interview()->void:
+	if is_instance_valid(interview_overlay):
+		interview_overlay.queue_free()
+		interview_overlay=null
+
+func answer_interview(stamp:String,choice:String)->void:
+	if Career.choose_interview(stamp,choice):
+		close_interview()
+		render()
+	elif is_instance_valid(interview_overlay):
+		var warning:=interview_overlay.find_child("InterviewError",true,false) as Label
+		if warning!=null: warning.text="Karar kaydedilemedi. Tekrar dene."
+
+func open_interview()->bool:
+	if is_instance_valid(interview_overlay) or not Career.session.is_empty(): return false
+	var state:=Career.current
+	var pending:=Career.Interview.pending(state)
+	if pending.is_empty(): return false
+	var event:Dictionary=Career.Interview.events()[pending.event_id]
+	var story:=Career.Interview.for_state(state)
+	var overlay:=Control.new()
+	overlay.name="CareerInterviewOverlay"
+	overlay.z_index=35
+	overlay.mouse_filter=Control.MOUSE_FILTER_STOP
+	add_child(overlay)
+	overlay.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	interview_overlay=overlay
+	var backdrop:=ColorRect.new()
+	backdrop.color=Color(0.017,0.031,0.065,0.88)
+	backdrop.mouse_filter=Control.MOUSE_FILTER_STOP
+	overlay.add_child(backdrop)
+	backdrop.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	var center:=CenterContainer.new()
+	center.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	overlay.add_child(center)
+	center.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	var column:=panel(center,1,16)
+	column.get_parent().custom_minimum_size.x=minf(720.0,get_viewport_rect().size.x-40.0)
+	column.get_parent().name="InterviewCard"
+	column.add_theme_constant_override("separation",6)
+	var top:=HBoxContainer.new()
+	column.add_child(top)
+	badge(top,Career.club(state.club),46)
+	var words:=VBoxContainer.new()
+	words.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	top.add_child(words)
+	section(words,"EDO  •  BASIN ODASI  /  "+str(event.arc))
+	label(words,str(event.title),26)
+	button(top,"KAPAT",close_interview).size_flags_horizontal=Control.SIZE_SHRINK_END
+	label(column,str(event.prompt),17,TEXT).name="InterviewQuestion"
+	label(column,"TD güveni %d • Soğukkanlılık %d • Taraftar %d • Medya %d" % [state.trust,state.composure,story.fans,story.media],14,MUTED)
+	for choice in event.choices:
+		var strip:=panel(column,1,6,true)
+		var e:Dictionary=choice.effects
+		var reply:=button(strip,str(choice.label)+"  |  "+str(choice.text),answer_interview.bind(str(pending.stamp),str(choice.id)),choice.id=="team")
+		reply.name="InterviewChoice_"+str(choice.id)
+		reply.custom_minimum_size.y=44
+		reply.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		reply.tooltip_text=str(choice.text)
+		var effect_text:="Güven %+d  •  Soğukkanlılık %+d  •  Taraftar %+d  •  Medya %+d" % [e.trust,e.composure,e.fans,e.media]
+		if not str(choice.goal).is_empty() and story.promise.is_empty():
+			effect_text+="  |  "+Career.Interview.goal_text(choice.goal)+" (+10 XP)"
+		label(strip,effect_text,13,MUTED)
+	var actions:=HBoxContainer.new()
+	column.add_child(actions)
+	button(actions,"ATLA • ETKİ YOK",answer_interview.bind(str(pending.stamp),"skip")).name="InterviewSkip"
+	var err:=label(actions,"",13,Color("#ffcf83"))
+	err.name="InterviewError"
+	# UI-only short fade, no video or match scene load.
+	overlay.modulate.a=0
+	overlay.create_tween().tween_property(overlay,"modulate:a",1.0,0.18)
+	return true
 
 func decide_story(choice:String) -> void:
 	if Career.choose_story(choice):
@@ -1207,7 +1308,8 @@ func open_last_match_analysis()->bool:
 
 func _notification(what:int)->void:
 	if what==NOTIFICATION_WM_GO_BACK_REQUEST:
-		if is_instance_valid(last_match_analysis_overlay): last_match_analysis_overlay.close()
+		if is_instance_valid(interview_overlay): close_interview()
+		elif is_instance_valid(last_match_analysis_overlay): last_match_analysis_overlay.close()
 		else: select_slot()
 
 func _enter_tree()->void:

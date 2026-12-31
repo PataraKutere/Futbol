@@ -1,0 +1,378 @@
+[
+  {
+    "event_id": "signing",
+    "trigger": "signing",
+    "title": "İlk sözleşme",
+    "arc": "1 • Yükseliş",
+    "prompt": "İlk profesyonel sözleşmeni imzaladın. Kulüp basını senden bir mesaj bekliyor.",
+    "important": true,
+    "choices": [
+      {
+        "id": "team",
+        "label": "Mütevazı • Takım",
+        "text": "Adım adım, takım için çalışacağım.",
+        "effects": {
+          "trust": 2,
+          "composure": 8,
+          "fans": 1,
+          "media": -4
+        },
+        "goal": ""
+      },
+      {
+        "id": "star",
+        "label": "İddialı • Yıldız",
+        "text": "Bu formayı kalıcı olarak almak istiyorum.",
+        "effects": {
+          "trust": -2,
+          "composure": 3,
+          "fans": 6,
+          "media": 5
+        },
+        "goal": "role"
+      },
+      {
+        "id": "honest",
+        "label": "Sert • Gerçekçi",
+        "text": "Söz vermek yerine performansımı göstereceğim.",
+        "effects": {
+          "trust": -1,
+          "composure": 5,
+          "fans": -1,
+          "media": -2
+        },
+        "goal": "discipline"
+      }
+    ],
+    "next_event": "debut"
+  },
+  {
+    "event_id": "debut",
+    "trigger": "debut",
+    "title": "İlk profesyonel maç",
+    "arc": "1 • Yükseliş",
+    "prompt": "Profesyonel ligde ilk kez süre aldın. Muhabir soruyor: Bu seviyede kendini nasıl buldun?",
+    "important": true,
+    "choices": [
+      {
+        "id": "team",
+        "label": "Mütevazı • Takım",
+        "text": "Takım arkadaşlarım işimi kolaylaştırdı.",
+        "effects": {
+          "trust": 2,
+          "composure": 8,
+          "fans": 1,
+          "media": -4
+        },
+        "goal": ""
+      },
+      {
+        "id": "star",
+        "label": "İddialı • Yıldız",
+        "text": "Bu seviyenin oyuncusu olduğumu gösterdim.",
+        "effects": {
+          "trust": -2,
+          "composure": 3,
+          "fans": 6,
+          "media": 5
+        },
+        "goal": "role"
+      },
+      {
+        "id": "honest",
+        "label": "Sert • Gerçekçi",
+        "text": "Eksiklerim var, sahada gidereceğim.",
+        "effects": {
+          "trust": -1,
+          "composure": 5,
+          "fans": -1,
+          "media": -2
+        },
+        "goal": "discipline"
+      }
+    ],
+    "next_event": "competition"
+  },
+  {
+    "event_id": "competition",
+    "trigger": "competition",
+    "title": "Forma rekabeti",
+    "arc": "2 • İlk 11 kapısı",
+    "prompt": "Bu maçta sahaya çıkamadın. Teknik ekip antrenmanlarda vereceğin cevabı izliyor.",
+    "important": true,
+    "choices": [
+      {
+        "id": "team",
+        "label": "Mütevazı • Takım",
+        "text": "Hocanın kararına saygı duyuyorum.",
+        "effects": {
+          "trust": 2,
+          "composure": 8,
+          "fans": 1,
+          "media": -4
+        },
+        "goal": ""
+      },
+      {
+        "id": "star",
+        "label": "İddialı • Yıldız",
+        "text": "İlk 11 için hazır olduğumu düşünüyorum.",
+        "effects": {
+          "trust": -2,
+          "composure": 3,
+          "fans": 6,
+          "media": 5
+        },
+        "goal": "role"
+      },
+      {
+        "id": "honest",
+        "label": "Sert • Gerçekçi",
+        "text": "Şansımı antrenmanda kazanmam gerek.",
+        "effects": {
+          "trust": -1,
+          "composure": 5,
+          "fans": -1,
+          "media": -2
+        },
+        "goal": "discipline"
+      }
+    ],
+    "next_event": "poor"
+  },
+  {
+    "event_id": "goal",
+    "trigger": "goal",
+    "title": "Tribünlerin sesi",
+    "arc": "2 • İlk 11 kapısı",
+    "prompt": "Skora katkı verdin. Yayın ekibi, başarının arkasındaki sırrı soruyor.",
+    "important": false,
+    "choices": [
+      {
+        "id": "team",
+        "label": "Mütevazı • Takım",
+        "text": "Bu gol katkısı takımın emeği.",
+        "effects": {
+          "trust": 2,
+          "composure": 8,
+          "fans": 1,
+          "media": -4
+        },
+        "goal": ""
+      },
+      {
+        "id": "star",
+        "label": "İddialı • Yıldız",
+        "text": "Daha fazlasını göstereceğim.",
+        "effects": {
+          "trust": -2,
+          "composure": 3,
+          "fans": 6,
+          "media": 5
+        },
+        "goal": "role"
+      },
+      {
+        "id": "honest",
+        "label": "Sert • Gerçekçi",
+        "text": "Bir katkı yetmez, devamı gelmeli.",
+        "effects": {
+          "trust": -1,
+          "composure": 5,
+          "fans": -1,
+          "media": -2
+        },
+        "goal": "discipline"
+      }
+    ],
+    "next_event": "pressure"
+  },
+  {
+    "event_id": "poor",
+    "trigger": "poor",
+    "title": "Zor bir gece",
+    "arc": "3 • Basın ve soyunma odası",
+    "prompt": "Beklentinin altında kalan maçtan sonra basının soruları sertleşti. Nasıl yanıt vereceksin?",
+    "important": true,
+    "choices": [
+      {
+        "id": "team",
+        "label": "Mütevazı • Takım",
+        "text": "Sorumluluk hepimizin. Birlikte düzeleceğiz.",
+        "effects": {
+          "trust": 2,
+          "composure": 8,
+          "fans": 1,
+          "media": -4
+        },
+        "goal": ""
+      },
+      {
+        "id": "star",
+        "label": "İddialı • Yıldız",
+        "text": "Eleştirilere sahada cevap vereceğim.",
+        "effects": {
+          "trust": -2,
+          "composure": 3,
+          "fans": 6,
+          "media": 5
+        },
+        "goal": "role"
+      },
+      {
+        "id": "honest",
+        "label": "Sert • Gerçekçi",
+        "text": "Bugün kendi seviyemin altındaydım.",
+        "effects": {
+          "trust": -1,
+          "composure": 5,
+          "fans": -1,
+          "media": -2
+        },
+        "goal": "discipline"
+      }
+    ],
+    "next_event": "pressure"
+  },
+  {
+    "event_id": "pressure",
+    "trigger": "pressure",
+    "title": "Soyunma odasında baskı",
+    "arc": "3 • Basın ve soyunma odası",
+    "prompt": "Takım puan kaybetti. Kaptan, soyunma odasında nasıl tepki vereceğini merak ediyor.",
+    "important": false,
+    "choices": [
+      {
+        "id": "team",
+        "label": "Mütevazı • Takım",
+        "text": "Takımı toparlamak için yanındayım.",
+        "effects": {
+          "trust": 2,
+          "composure": 8,
+          "fans": 1,
+          "media": -4
+        },
+        "goal": ""
+      },
+      {
+        "id": "star",
+        "label": "İddialı • Yıldız",
+        "text": "Bir sonraki maçta liderliği üstlenirim.",
+        "effects": {
+          "trust": -2,
+          "composure": 3,
+          "fans": 6,
+          "media": 5
+        },
+        "goal": "role"
+      },
+      {
+        "id": "honest",
+        "label": "Sert • Gerçekçi",
+        "text": "Hatamızı konuşup çalışmalıyız.",
+        "effects": {
+          "trust": -1,
+          "composure": 5,
+          "fans": -1,
+          "media": -2
+        },
+        "goal": "discipline"
+      }
+    ],
+    "next_event": "midseason"
+  },
+  {
+    "event_id": "midseason",
+    "trigger": "midseason",
+    "title": "Sezonun dönüm noktası",
+    "arc": "3 • Forma mücadelesi",
+    "prompt": "Sezonun yarısına geldin. Teknik ekip, kalan haftalar için yaklaşımını öğrenmek istiyor.",
+    "important": false,
+    "choices": [
+      {
+        "id": "team",
+        "label": "Mütevazı • Takım",
+        "text": "Takımın hedefini öne koyacağım.",
+        "effects": {
+          "trust": 2,
+          "composure": 8,
+          "fans": 1,
+          "media": -4
+        },
+        "goal": ""
+      },
+      {
+        "id": "star",
+        "label": "İddialı • Yıldız",
+        "text": "İlk 11 için kendimi kanıtlayacağım.",
+        "effects": {
+          "trust": -2,
+          "composure": 3,
+          "fans": 6,
+          "media": 5
+        },
+        "goal": "role"
+      },
+      {
+        "id": "honest",
+        "label": "Sert • Gerçekçi",
+        "text": "Kendi görevlerime odaklanacağım.",
+        "effects": {
+          "trust": -1,
+          "composure": 5,
+          "fans": -1,
+          "media": -2
+        },
+        "goal": "discipline"
+      }
+    ],
+    "next_event": "final"
+  },
+  {
+    "event_id": "final",
+    "trigger": "final",
+    "title": "Sezon finali",
+    "arc": "4 • Son düdük",
+    "prompt": "Lig sezonu tamamlandı. Taraftarlar yeni sezon için mesajını bekliyor.",
+    "important": true,
+    "choices": [
+      {
+        "id": "team",
+        "label": "Mütevazı • Takım",
+        "text": "Bu sezon öğrendiklerimizi taşıyacağız.",
+        "effects": {
+          "trust": 2,
+          "composure": 8,
+          "fans": 1,
+          "media": -4
+        },
+        "goal": ""
+      },
+      {
+        "id": "star",
+        "label": "İddialı • Yıldız",
+        "text": "Önümüzdeki sezon daha büyük hedeflerim var.",
+        "effects": {
+          "trust": -2,
+          "composure": 3,
+          "fans": 6,
+          "media": 5
+        },
+        "goal": ""
+      },
+      {
+        "id": "honest",
+        "label": "Sert • Gerçekçi",
+        "text": "Sonucu değerlendirelim, sonra konuşalım.",
+        "effects": {
+          "trust": -1,
+          "composure": 5,
+          "fans": -1,
+          "media": -2
+        },
+        "goal": ""
+      }
+    ],
+    "next_event": ""
+  }
+]
