@@ -1,4 +1,5 @@
 extends RefCounted
+const Evolution=preload("res://scripts/match_tactical_evolution.gd")
 ## Runtime-only tactical coordinator. Nothing here changes ball physics,
 ## player ownership, refereeing, saved career fields or human input.
 
@@ -131,7 +132,10 @@ static func contextual_pass_preference(policy_values:Dictionary,distance:float,g
 	return progressive+safe
 
 static func defensive_anchor(p:CharacterBody3D, b:Vector3, side:float, shape:Dictionary)->Vector3:
-	return Vector3(p.home.x*0.88*float(shape.get("defensive_width",1.0))+b.x*0.18,0,b.z*0.58-side*absf(p.home.z)*0.59+side*float(shape.depth))
+	var anchor:=Vector3(p.home.x*0.88*float(shape.get("defensive_width",1.0))+b.x*0.18,0,b.z*0.58-side*absf(p.home.z)*0.59+side*float(shape.depth))
+	if shape.has("formation_phase"):
+		anchor+=Evolution.defence_delta(p.home,b,side,str(shape.formation_phase))
+	return anchor
 
 static func pressing_score(p:CharacterBody3D, b:Vector3, side:float)->float:
 	var delta:=flat(b-p.position)

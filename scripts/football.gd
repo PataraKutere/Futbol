@@ -74,6 +74,17 @@ func strike(direction: Vector3, speed: float, loft: float, curl: float = 0.0, ro
 	spin = clampf(curl,-Tuning.BALL_SPIN_MAX,Tuning.BALL_SPIN_MAX)
 	angular_velocity = Vector3.UP*spin+Vector3.UP.cross(direction)*speed/RADIUS*(1.0 if rolling_pass else 0.45)
 
+# A rebound is a physical impulse rather than a second kick. Retain a
+# little of the incoming spin, lose angular energy instead of manufacturing
+# a new curl/rotation direction. Ball transform is never overwritten.
+func deflect(outgoing:Vector3,spin_retention:float=0.22)->void:
+	apply_central_impulse((outgoing-linear_velocity)*mass)
+	spin*=clampf(spin_retention,0.0,1.0)
+	angular_velocity=angular_velocity.limit_length(maxf(0.0,outgoing.length()/RADIUS))*0.38
+	if outgoing.y<0.40:
+		var planar:=Vector3(outgoing.x,0,outgoing.z)
+		angular_velocity=angular_velocity.lerp(Vector3.UP*spin+Vector3.UP.cross(planar)/RADIUS,0.45)
+
 func guide(target: Vector3, carrier_velocity: Vector3, delta: float) -> void:
 	var offset := target-global_position
 	offset.y = 0

@@ -61,3 +61,40 @@ static func ball_first_window(ball_offset:Vector3,ball_velocity:Vector3,body_off
 		prior_ball=relative_boot
 		prior_body=relative_body
 	return false
+
+
+# Current boot path, not the player's whole body radius. A manually
+# selected challenge cannot claim a ball far to the side of that foot.
+# Immediate contact still works if a stationary ball is already within
+# the committed toe's reachable segment.
+static func boot_contact_now(ball_offset:Vector3,direction:Vector3,defense:float,sliding:bool)->bool:
+	var heading:=direction.normalized()
+	var scale:=clampf(defense,0.55,1.50)
+	var reach:=(1.12 if sliding else 0.90)*scale
+	if heading.length_squared()<0.90 or ball_offset.length()>reach: return false
+	if ball_offset.length()>0.03 and heading.dot(ball_offset.normalized())<=0.30: return false
+	var toe_end:=heading*(0.76 if sliding else 0.52)*scale
+	var closest:=Geometry3D.get_closest_point_to_segment(ball_offset,Vector3.ZERO,toe_end)
+	return ball_offset.distance_to(closest)<=(0.36 if sliding else 0.38)*scale
+
+# A clean standing interception can trap a manageable ball. A genuinely
+# fast or glancing contest instead leaves a live, physically damped ball.
+# The incoming momentum and contact normal distinguish a poke from a
+# guaranteed ownership exchange; the ball is never moved to a new point.
+static func standing_response(incoming:Vector3,actor_velocity:Vector3,contact_normal:Vector3)->Dictionary:
+	var actor:=Vector3(actor_velocity.x,0,actor_velocity.z)
+	var v:=Vector3(incoming.x,0,incoming.z)
+	var relative:=v-actor
+	var normal:=Vector3(contact_normal.x,0,contact_normal.z).normalized()
+	var relative_speed:=relative.length()
+	if relative_speed<=9.0 or normal.length_squared()<0.5:
+		return {"secured":true,"velocity":actor+normal*0.65}
+	var along:=relative.dot(normal)
+	var tangent:=relative-normal*along
+	# A fast perpendicular or incoming touch retains useful tangential
+	# momentum and only a small normal rebound. A fast departing ball
+	# retains motion instead of snapping backwards onto the tackler.
+	var normal_speed:=along*0.55 if along>0.0 else -along*0.18
+	var outgoing:Vector3=actor*0.40+tangent*0.48+normal*(normal_speed+0.45)
+	outgoing=outgoing.limit_length(maxf(1.5,v.length()*0.72+actor.length()*0.20))
+	return {"secured":false,"velocity":outgoing+Vector3.UP*0.08}

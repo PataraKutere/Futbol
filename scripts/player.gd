@@ -555,10 +555,15 @@ func sync_skin() -> void:
 	if head_bone>=0:
 		athlete_skeleton.set_bone_pose_rotation(head_bone,Quaternion.from_euler(-upper_balance*0.58))
 	for i in range(2):
-		var rotations:Array[Vector3]=[legs[i].rotation,knees[i].rotation,ankles[i].rotation,arms[i].rotation,elbows[i].rotation,Vector3.ZERO]
-		for j in range(rotations.size()):
-			var pose:=Quaternion.from_euler(rotations[j])
-			athlete_skeleton.set_bone_pose_rotation(joint_bones[i*6+j],compensate*pose if j==0 else pose)
+		# Identical setter order and rotations, but no temporary joint arrays
+		# or inner Variant loop on every one of 22 athletes' physics ticks.
+		var first:=i*6
+		athlete_skeleton.set_bone_pose_rotation(joint_bones[first],compensate*Quaternion.from_euler(legs[i].rotation))
+		athlete_skeleton.set_bone_pose_rotation(joint_bones[first+1],Quaternion.from_euler(knees[i].rotation))
+		athlete_skeleton.set_bone_pose_rotation(joint_bones[first+2],Quaternion.from_euler(ankles[i].rotation))
+		athlete_skeleton.set_bone_pose_rotation(joint_bones[first+3],Quaternion.from_euler(arms[i].rotation))
+		athlete_skeleton.set_bone_pose_rotation(joint_bones[first+4],Quaternion.from_euler(elbows[i].rotation))
+		athlete_skeleton.set_bone_pose_rotation(joint_bones[first+5],Quaternion.IDENTITY)
 
 enum SlidePhase { NONE, ENTRY, SCRAPE, GETUP }
 
