@@ -15,13 +15,15 @@ with zipfile.ZipFile(apk) as z:
     assert not unexpected, "Non-runtime resources in APK: " + str(unexpected)
     required = {
         "assets/project.binary", "assets/assets/edo_private/crests.json",
+        "assets/data/story_events.json",
         "assets/assets/branding/edo_main_192.png",
         "lib/arm64-v8a/libgodot_android.so",
         "res/mipmap/icon.webp", "res/mipmap/icon_background.webp",
         "res/mipmap/icon_foreground.webp",
     }
     required.update("assets/" + s + ".tscn.remap" for s in
-                    ("entry", "creator", "career", "training", "main"))
+                    ("entry", "creator", "career", "training", "main", "lan_lobby", "lan_match"))
+    assert all(not n.startswith(("lib/armeabi-v7a/", "lib/x86/", "lib/x86_64/")) for n in entries), "Non-ARM64 libraries in APK"
     assert required <= entries, "Required runtime/icon resources absent: " + str(required - entries)
     for resource in ("menu_stadium.webp", "athlete.glb", "crowd.ogg", "broadcast_primitives.svg"):
         assert any(n.startswith("assets/.godot/imported/" + resource + "-") for n in entries), resource
