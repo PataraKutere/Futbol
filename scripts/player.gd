@@ -89,6 +89,7 @@ var head_bone:=-1
 # direction is derived from the weighted head bone.
 var visual_attention_target:=Vector3.INF
 var visual_attention:=Vector2.ZERO
+var visual_arm_activity:=0.0
 # World-space visual stance anchors. Never write the CharacterBody or phase.
 var planted:Array[bool]=[false,false]
 var plant_anchor:Array[Vector3]=[Vector3.ZERO,Vector3.ZERO]
@@ -773,6 +774,7 @@ func cancel_celebration()->void:
 func clear_tackle() -> void:
 	visual_attention_target=Vector3.INF
 	visual_attention=Vector2.ZERO
+	visual_arm_activity=0.0
 	clear_directional_turn()
 	locomotion.clear_pivot()
 	clear_contact_support()
@@ -1502,7 +1504,10 @@ func update_visual_attention(delta:float,ordinary_pose:bool,pace:float)->void:
 			var angle:=atan2(-local.x,-local.z)
 			var range_weight:=lerpf(1.0,0.55,smoothstep(3.0,7.0,pace))
 			desired.x=clampf(angle,-0.52,0.52)*range_weight
-			desired.y=clampf(atan2(local.y-1.45,planar),-0.13,0.13)*range_weight
+			# Tracking a high lob needs a real upward neck pitch; the
+			# old symmetric 7.5 degree cap looked at the ground instead.
+			var vertical:=atan2(local.y-1.45,planar)
+			desired.y=clampf(vertical,-0.16,0.32)*range_weight
 	visual_attention=visual_attention.lerp(desired,Locomotion.response(delta,0.24))
 
 func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> void:
@@ -1528,6 +1533,10 @@ func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> vo
 
 	var run_blend:=locomotion.run_blend
 	var motion:=locomotion.activity
+	# Keep the last arm momentum for a fraction of a stride after braking.
+	# Feet, movement and physical contact cadence keep their existing clock.
+	visual_arm_activity=lerpf(visual_arm_activity,motion,Locomotion.response(delta,0.12))
+	var arm_motion:=maxf(motion,visual_arm_activity) if ordinary_pose else motion
 	var brake:=locomotion.brake
 	var gait_turn:=locomotion.turn
 	var pivot:=locomotion.pivot_load if not is_keeper and anim_bridge.active==AnimBridge.Action.LOCOMOTION and slide_phase()==SlidePhase.NONE and header_time<=0.0 and prepare_time<=0.0 and charge_pose<=0.02 and shield_weight<=0.01 else 0.0
@@ -1580,8 +1589,8 @@ func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> vo
 			var roll:=locomotion.swing_roll(j)*(1.0-smoothstep(0.0,0.45,dribble_weight))
 			# Preserve toe clearance during a low walking stride.
 			ankles[j].rotation.x+=clampf(roll,-swing/0.21,swing/0.13)
-		arms[j].rotation.x=-foot.x*lerpf(0.25,0.92,run_blend)*motion*locomotion.direction.x
-		elbows[j].rotation.x=lerpf(0.12,1.03+0.26*foot.x,motion)
+		arms[j].rotation.x=-foot.x*lerpf(0.25,0.92,run_blend)*arm_motion*locomotion.direction.x
+		elbows[j].rotation.x=lerpf(0.12,1.03+0.26*foot.x,arm_motion)
 	if is_keeper:
 		for j in 2:
 			arms[j].rotation.z=(2*j-1)*0.22

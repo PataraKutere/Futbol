@@ -73,7 +73,7 @@ static func pending(state:Dictionary)->Dictionary:
 	return for_state(state).pending
 static func scene_prompt(event:Dictionary,story:Dictionary)->String:
 	var prompt:=str(event.prompt)
-	if event.event_id not in ["pressure","poor","midseason","final","prematch","renewal"]: return prompt
+	if event.event_id not in ["pressure","poor","midseason","final","prematch","renewal","first_start","comeback"]: return prompt
 	var pages:Array=story.get("history",[])
 	for i in range(pages.size()-1,-1,-1):
 		var page:Dictionary=pages[i]
@@ -152,6 +152,15 @@ static func after_match(before:Dictionary,after:Dictionary,kind:String,stats:Dic
 	var candidates:Array[String]=[]
 	if bool(after.league.get("finished",false)): candidates.append("final")
 	if float(stats.get("seconds",0.0))>=25 and int(before.get("matches",0))==0: candidates.append("debut")
+	# Distinct earned career turning points, using actual prior league
+	# evidence rather than calendar age or manufactured dialogue progress.
+	var played:=float(stats.get("seconds",0.0))>=25.0
+	if played and kind=="starter" and int(before.get("sub_apps",0))>0 and int(before.get("starts",0))==0:
+		candidates.append("first_start")
+	var previous:Dictionary=before.get("last",{})
+	var previous_score:Array=previous.get("score",[])
+	if played and grade>=7.0 and previous.get("kind","") in ["starter","bench"] and previous_score.size()>=2 and int(previous_score[0])<int(previous_score[1]) and score.size()>=2 and int(score[0])>int(score[1]):
+		candidates.append("comeback")
 	if kind=="bench" and float(stats.get("seconds",0.0))<1.0: candidates.append("competition")
 	if grade<5.8 and float(stats.get("seconds",0.0))>=25: candidates.append("poor")
 	if int(stats.get("goals",0))+int(stats.get("assists",0))>0: candidates.append("goal")

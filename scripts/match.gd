@@ -807,20 +807,11 @@ func _ready() -> void:
 			if side==0 and i==user_slot:
 				user = p
 	rebuild_active_roster()
-	var shade:=ShaderMaterial.new()
-	shade.shader=Shader.new()
-	shade.shader.code="""shader_type spatial;
-	render_mode unshaded, blend_mix, depth_draw_never;
-	void fragment(){ALBEDO=vec3(0.012,0.026,0.017); float r=length((UV-vec2(0.5))*vec2(1.0,1.0)); ALPHA=0.26*(1.0-smoothstep(0.02,0.49,r))+0.30*(1.0-smoothstep(0.04,0.25,r));}"""
-	var plane:=PlaneMesh.new()
-	plane.size=Vector2(1.16,0.84)
-	for athlete in active_roster:
-		var shadow:=MeshInstance3D.new()
-		shadow.mesh=plane
-		shadow.material_override=shade
-		shadow.position.y=0.032
-		shadow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		athlete.add_child(shadow)
+	# 22 soft contact footprints share a single transparent draw batch.
+	var shadow_batch:=preload("res://scripts/contact_shadow_batch.gd").new()
+	shadow_batch.name="AthleteContactShadows"
+	add_child(shadow_batch)
+	shadow_batch.configure(players)
 	# Original vector artwork; constant screen size avoids the giant blurry
 	# marker in the close-up and the tiny glyph in broadcast view.
 	var marker:=Sprite3D.new()
@@ -871,6 +862,10 @@ func reset_ball(at: Vector3) -> void:
 	route_receive_target=Vector3.INF
 	route_receive_remaining=0.0
 	aerial_route_active=false
+	aerial_route_refresh_frame=-100
+	aerial_contest_frame=-100
+	aerial_contest_actor=null
+	aerial_contest_point=Vector3.INF
 	reset_tactical_play()
 	chase_air_refresh=-1.0
 	cancel_kick_windup()
@@ -1341,6 +1336,10 @@ func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, cur
 	route_receive_target=Vector3.INF
 	route_receive_remaining=0.0
 	aerial_route_active=false
+	aerial_route_refresh_frame=-100
+	aerial_contest_frame=-100
+	aerial_contest_actor=null
+	aerial_contest_point=Vector3.INF
 	if kind=="pass":
 		match_passes[p.team]+=1
 		diag_inc("user_pass_attempts" if p==user else "ai_pass_attempts",p.team)
@@ -2295,6 +2294,10 @@ func try_aerial_cushion()->bool:
 
 var route_receive_target:=Vector3.INF
 var aerial_route_active:=false
+var aerial_route_refresh_frame:=-100
+var aerial_contest_frame:=-100
+var aerial_contest_actor:CharacterBody3D
+var aerial_contest_point:=Vector3.INF
 var route_receive_remaining:=0.0
 var loose_pass_runner:CharacterBody3D
 var loose_pass_runner_tick:=-100
@@ -2532,7 +2535,83 @@ func update_carrier(delta: float) -> void:
 			ball.guide(carrier.position+offset,flat(carrier.velocity),delta*control)
 		last_touch=carrier.team
 
+# Re-evaluate only the locked receiver's live airborne route at 10 Hz.
+# The original target remains stable during an undisturbed flight. A real
+# rebound/deflection can invalidate it; a contested landing can instead be
+# met on the descending, playable section of the same physical trajectory.
+func refresh_locked_air_route(p:CharacterBody3D)->void:
+	if not aerial_route_active or not pass_awaited or p!=intended_receiver or carrier!=null or not bool(last_pass_intent.get("target_lock",false)): return
+	if ball.position.y<0.30 and ball.linear_velocity.y<=0.8: return
+	var frame:=Engine.get_physics_frames()
+	if frame-aerial_route_refresh_frame<6: return
+	aerial_route_refresh_frame=frame
+	var flight:=SetPieceTarget.forecast(ball.position,ball.linear_velocity,ball.spin)
+	var endpoint:=flat(Vector3(flight.endpoint))
+	var time:=float(flight.seconds)
+	var displaced:=not route_receive_target.is_finite() or endpoint.distance_to(route_receive_target)>0.80
+	var contested:=clearance(endpoint,p.team)<2.8
+	var offset:=endpoint-flat(p.position)
+	var reach:=FirstTouch.approach_distance(offset,p.velocity,receiving_run_speed(p),receiving_accel(p,offset),time)
+	var landing_legal:=absf(endpoint.x)<33.7 and absf(endpoint.z)<52.0 and absf(float(Vector3(flight.endpoint).y)-Football.RADIUS)<0.02
+	if not displaced and not contested and landing_legal and offset.length()<=reach+0.65: return
+	var points:PackedVector3Array=flight.points
+	var times:PackedFloat32Array=flight.sample_times
+	var best:=Vector3.INF
+	var best_time:=0.0
+	var best_gap:=INF
+	for i in range(1,mini(points.size(),times.size())):
+		var point:=points[i]
+		var t:=float(times[i])
+		# Reject lofted/ascending, off-pitch or already expired samples.
+		if t<0.08 or point.y>1.53 or point.y>points[i-1].y or absf(point.x)>=33.7 or absf(point.z)>=52.0: continue
+		var at:=flat(point)
+		var travel:=at-flat(p.position)
+		var reachable:=FirstTouch.approach_distance(travel,p.velocity,receiving_run_speed(p),receiving_accel(p,travel),t)
+		var gap:=travel.length()-reachable
+		if gap<best_gap:
+			best=at
+			best_time=t
+			best_gap=gap
+		if gap<=0.35 and (not contested or clearance(at,p.team)>clearance(endpoint,p.team)+0.35):
+			best=at
+			best_time=t
+			break
+	if best.is_finite():
+		route_receive_target=best
+		route_receive_remaining=best_time
+	elif landing_legal:
+		route_receive_target=endpoint
+		route_receive_remaining=time
+	else:
+		route_receive_target=Vector3.INF
+		route_receive_remaining=0.0
+
+# A defending presser is allowed to contest a named aerial delivery at
+# a reachable, descending sample. This is ordinary movement AI only;
+# existing header/contact/offside gates remain authoritative.
+func aerial_contest_target(p:CharacterBody3D)->Vector3:
+	if not aerial_route_active or carrier!=null or not pass_awaited or not is_instance_valid(intended_receiver) or p.team==intended_receiver.team or (ball.position.y<0.55 and ball.linear_velocity.y<0.8): return Vector3.INF
+	var frame:=Engine.get_physics_frames()
+	if p==aerial_contest_actor and frame-aerial_contest_frame<6: return aerial_contest_point
+	aerial_contest_frame=frame
+	aerial_contest_actor=p
+	aerial_contest_point=Vector3.INF
+	var flight:=SetPieceTarget.forecast(ball.position,ball.linear_velocity,ball.spin)
+	var points:PackedVector3Array=flight.points
+	var times:PackedFloat32Array=flight.sample_times
+	for i in range(1,mini(points.size(),times.size())):
+		var point:=points[i]
+		var t:=float(times[i])
+		if t<0.10 or point.y>2.20 or point.y>points[i-1].y or absf(point.x)>33.7 or absf(point.z)>52.0: continue
+		var offset:=flat(point-p.position)
+		var reach:=FirstTouch.approach_distance(offset,p.velocity,receiving_run_speed(p),receiving_accel(p,offset),t)
+		if offset.length()<=reach+0.40:
+			aerial_contest_point=flat(point)
+			break
+	return aerial_contest_point
+
 func intended_receive_target(p:CharacterBody3D) -> Vector3:
+	refresh_locked_air_route(p)
 	if pass_awaited and not ground_pass_active and p==intended_receiver and (ball.position.y>0.55 or ball.linear_velocity.y>1.0):
 		if clock>=chase_air_refresh:
 			var flight:=SetPieceTarget.forecast(ball.position,ball.linear_velocity,ball.spin)
@@ -2668,6 +2747,8 @@ func chase_direction(manual:Vector3)->Vector3:
 func locked_route_available(p:CharacterBody3D)->bool:
 	if p!=intended_receiver or not route_receive_target.is_finite() or route_receive_remaining<=0.08 or (not ground_pass_active and not aerial_route_active) or not pass_awaited: return false
 	var to_target:=flat(route_receive_target-ball.position)
+	if aerial_route_active and bool(last_pass_intent.get("target_lock",false)):
+		return flat(ball.linear_velocity).dot(to_target)>0.0
 	if bool(last_pass_intent.get("target_lock",false)) and last_pass_intent.get("action","")!="ARA PAS" and ground_pass_active and flat(p.position-route_receive_target).length()<1.25 and flat(p.position-ball.position).length()>2.0:
 		return false
 	var velocity:=flat(ball.linear_velocity)
@@ -4494,6 +4575,9 @@ func team_step(dt: float) -> void:
 				target.z=side*minf(target.z*side,maxf(ball.position.z*side,offside_line(p.team))-0.65)
 		elif press:
 			target=receive_target(p)
+			if bool(last_pass_intent.get("target_lock",false)):
+				var contest:=aerial_contest_target(p)
+				if contest.is_finite(): target=contest
 			if not goal_side_plan.is_empty() and goal_side_plan.get("defender")==p and goal_side_plan.get("attacker")==carrier:
 				target=goal_side_plan.point
 				# Reach the chosen goal-side station before shifting to the ball.

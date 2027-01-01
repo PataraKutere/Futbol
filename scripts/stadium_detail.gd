@@ -125,6 +125,17 @@ func populate(atmosphere:Node3D) -> void:
 	for side in [-1,1]:
 		for z in range(-48,49,12):
 			add_box(style_transforms,style_colors,Vector3(side*48.61,8.12,z),Vector3(0.08,1.72,0.14),upper_dark)
+	# Concourses have a believable access doorway between stand sections.
+	# Four recessed portals reuse the same colored-box draw batch.
+	var portal_dark:=Color("#17222a")
+	var concrete:=Color("#a1a8ac")
+	for side in [-1,1]:
+		for z in [-18.0,18.0]:
+			var x:float=side*48.48
+			add_box(style_transforms,style_colors,Vector3(x,2.22,z),Vector3(0.16,2.25,2.75),portal_dark)
+			add_box(style_transforms,style_colors,Vector3(x-side*0.13,2.22,z-1.46),Vector3(0.28,2.40,0.20),concrete)
+			add_box(style_transforms,style_colors,Vector3(x-side*0.13,2.22,z+1.46),Vector3(0.28,2.40,0.20),concrete)
+			add_box(style_transforms,style_colors,Vector3(x-side*0.13,3.46,z),Vector3(0.28,0.25,3.12),fascia)
 	var architecture:=create_batch("StadiumArchitecture",BoxMesh.new(),style_transforms,style_colors,false)
 	atmosphere.register_stand_material(architecture.material_override,Color.WHITE)
 	architecture_count=style_transforms.size()

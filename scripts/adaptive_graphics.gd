@@ -12,6 +12,7 @@ var frames:=0
 var late_frames:=0
 var bad_windows:=0
 var good_windows:=0
+var severe_windows:=0
 
 func _init(cap:int=60,msaa:bool=false)->void:
 	target_fps=cap if cap in [60,90,120] else 60
@@ -24,6 +25,7 @@ func reset_window()->void:
 	late_frames=0
 	bad_windows=0
 	good_windows=0
+	severe_windows=0
 
 func sample(us:int)->bool:
 	# Ignore background/resume intervals; callers also reset on focus changes.
@@ -42,13 +44,15 @@ func sample(us:int)->bool:
 	var good:=late<0.025 and pacing<=1.04
 	bad_windows=bad_windows+1 if bad else 0
 	good_windows=good_windows+1 if good else 0
+	severe_windows=severe_windows+1 if late>0.50 and pacing>1.42 else 0
 	total_us=0
 	frames=0
 	late_frames=0
 	if elapsed_us<COOLDOWN_US: return false
-	var max_level:=2 if baseline_msaa else 1
+	var normal_limit:=2 if baseline_msaa else 1
+	var max_level:=normal_limit+1 if severe_windows>=3 else normal_limit
 	var next:=level
-	if bad_windows>=3: next=mini(max_level,level+1)
+	if bad_windows>=3 and level<max_level: next=mini(max_level,level+1)
 	elif good_windows>=8: next=maxi(0,level-1)
 	if next==level: return false
 	level=next
@@ -58,7 +62,8 @@ func sample(us:int)->bool:
 
 func apply(viewport:Viewport)->void:
 	viewport.msaa_3d=Viewport.MSAA_2X if baseline_msaa and level==0 else Viewport.MSAA_DISABLED
-	viewport.scaling_3d_scale=0.85 if level==(2 if baseline_msaa else 1) else 1.0
+	var normal_limit:=2 if baseline_msaa else 1
+	viewport.scaling_3d_scale=0.72 if level>normal_limit else (0.85 if level==normal_limit else 1.0)
 
 func restore(viewport:Viewport)->void:
 	level=0

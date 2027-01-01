@@ -377,7 +377,7 @@ jobs:
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error|VULKAN_HUD (missing|actual fixture pass rejected|screenshot save failed)' /tmp/futbol-vulkan-hud.log
           timeout 100 xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1280x720 --script res://tests/render_work_0190.gd -- --render-proof 2>&1 | tee /tmp/edo-render-work-0190.log
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error' /tmp/edo-render-work-0190.log
-          grep -F 'RENDER_WORK_0190 14/14' /tmp/edo-render-work-0190.log
+          grep -F 'RENDER_WORK_0190 16/16' /tmp/edo-render-work-0190.log
           grep -F 'RADAR_STREAM_VULKAN' /tmp/edo-render-work-0190.log
           cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_027_hud/"*.png build/visual-1.1.0/
           test "$(find build/visual-1.1.0 -name '*.png' | wc -l)" -eq 16
@@ -434,7 +434,7 @@ jobs:
           done
           timeout 150 xvfb-run -a -s "-screen 0 1280x576x24" godot --fixed-fps 60 --rendering-method mobile --rendering-driver vulkan --resolution 1280x576 --script res://tests/career_interview_0220.gd -- --render-proof 2>&1 | tee /tmp/edo-interview-render.log
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error|FAIL INTERVIEW_0220' /tmp/edo-interview-render.log
-          grep -F 'INTERVIEW_0220 55/55' /tmp/edo-interview-render.log
+          grep -F 'INTERVIEW_0220 61/61' /tmp/edo-interview-render.log
           test -s "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_interview/interview_20x9.png"
           cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_interview/interview_20x9.png" "$RUNNER_TEMP/interview_20x9.png"
           timeout 150 xvfb-run -a -s "-screen 0 1600x900x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1600x900 --script res://tests/visual_capture_athlete_3d.gd 2>&1 | tee /tmp/edo-athlete3d-render.log

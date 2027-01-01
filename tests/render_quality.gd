@@ -27,6 +27,25 @@ func run() -> void:
 	root.add_child(scene)
 	await process_frame
 	scene.set_physics_process(false)
+	var shadows:=scene.get_node_or_null("AthleteContactShadows") as MultiMeshInstance3D
+	check(shadows!=null and shadows.multimesh.instance_count==22 and shadows.multimesh.visible_instance_count==22,"all player contact shadows share one draw batch")
+	if shadows!=null:
+		var athlete:CharacterBody3D=scene.players[0]
+		var saved:=athlete.position
+		athlete.position+=Vector3(2.0,0,1.0)
+		shadows.update_shadows()
+		# Dummy render backend does not retain instance matrices. Verify
+		# the exact submitted CPU position here; Vulkan checks the actual
+		# MultiMesh matrix in render_work_0190.
+		var point:=shadows.to_global(shadows.last_positions[0])
+		check(Vector2(point.x,point.z).distance_to(Vector2(athlete.position.x,athlete.position.z))<0.001 and absf(point.y-0.052)<0.001,"batched footprint tracks actual athlete on pitch")
+		athlete.hide()
+		shadows.update_shadows()
+		check(shadows.multimesh.visible_instance_count==21,"hidden athlete shadow is removed without resizing mesh")
+		athlete.show()
+		athlete.position=saved
+		shadows.update_shadows()
+		check(shadows.multimesh.visible_instance_count==22,"returning athlete shadow restored")
 	var turf_batches:=0
 	for child in scene.get_children():
 		if child is MultiMeshInstance3D and child.material_override is ShaderMaterial and child.material_override.shader==Turf:

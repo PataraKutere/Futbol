@@ -270,6 +270,9 @@ func run()->void:
 	if capture:
 		var after_blue:=blue_at(h,new_center)
 		check(after_blue>0.20 and after_blue-before_blue>0.18,"actual Vulkan framebuffer blue athlete marker arrives at new location")
+		var shadows:=m.get_node("AthleteContactShadows") as MultiMeshInstance3D
+		var footprint:=shadows.to_global(shadows.multimesh.get_instance_transform(1).origin)
+		check(Vector2(footprint.x,footprint.z).distance_to(Vector2(new_pos.x,new_pos.z))<0.001 and absf(footprint.y-0.052)<0.001,"actual Vulkan instance matrix follows moved athlete")
 		print("RADAR_STREAM_VULKAN before_blue=",before_blue," after_blue=",after_blue," draw_calls=",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 	var rebuilds:int=b.topology_rebuilds
 	m.players[1].discipline_dismissed=true
@@ -277,6 +280,8 @@ func run()->void:
 	check(b.topology_rebuilds==rebuilds+1 and b.vertices.size()==96 and b.indices.size()==144 and b.mesh.get_surface_count()==1,"red-card topology actually removes one marker and rebuilds once")
 	if capture:
 		check(blue_at(h,new_center)<0.18,"actual Vulkan dismissed marker disappears")
+		var shadows:=m.get_node("AthleteContactShadows") as MultiMeshInstance3D
+		check(shadows.multimesh.visible_instance_count==21,"actual Vulkan shadow batch excludes dismissed player")
 	rebuilds=b.topology_rebuilds
 	m.on_field=false
 	await draw_frame(h)

@@ -33,11 +33,26 @@ func measure(hz:int,side:float)->float:
 	p.queue_free()
 	print("VISUAL_ATTENTION hz=",hz," side=",side," head_yaw=",yaw)
 	return yaw
+func high_ball()->void:
+	var p=Player.new()
+	root.add_child(p)
+	p.setup(0,Vector3.ZERO,false)
+	p.visual_attention_target=Vector3(0,6,-5)
+	for i in 60: p.animate(1.0/60.0,0.0,Vector3.ZERO)
+	p.athlete_skeleton.force_update_all_bone_transforms()
+	var head:Quaternion=p.athlete_skeleton.get_bone_pose_rotation(p.head_bone)
+	check(head.get_euler().x>0.20 and head.get_euler().x<0.35,"head raises toward real aerial ball without unbounded neck rotation")
+	p.visual_attention_target=Vector3.ZERO
+	for i in 60: p.animate(1.0/60.0,0.0,Vector3.ZERO)
+	check(p.visual_attention.length()<0.01,"high-ball gaze returns naturally")
+	p.queue_free()
+
 func run()->void:
 	for side in [-1.0,1.0]:
 		var a:=measure(60,side)
 		var b:=measure(120,side)
 		check(absf(a-b)<0.015,"head attention matches at 60/120 Hz")
+	high_ball()
 	await process_frame
 	print("VISUAL_ATTENTION_NEXT %d/%d"%[checks-failures,checks])
 	quit(failures)

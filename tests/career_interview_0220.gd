@@ -46,7 +46,7 @@ func run()->void:
 	Profile.current=Profile.defaults(); Profile.current.first="EDO"; Profile.current.last="Test"; Profile.current.role="CM"
 	Career.save_path=PATH
 	Career.session={}
-	check(Story.events().size()==13,"13 authored Turkish scenes loaded from bundled JSON")
+	check(Story.events().size()==15,"15 authored Turkish scenes loaded from bundled JSON")
 	for id in Story.events():
 		var event:Dictionary=Story.events()[id]
 		check(event.choices.size()==3 and event.choices[0].id=="team" and event.choices[1].id=="star" and event.choices[2].id=="honest","three distinct choices "+id)
@@ -55,6 +55,21 @@ func run()->void:
 	var d:=Career.load_saved(PATH)
 	check(d.wallet==12345 and d.training.pass==3 and d.journey_story.pending.is_empty() and d.journey_story.fans==50,"legacy wallet and progress, optional defaults")
 	var after:=Career.apply_result(d,"starter",play(),"CM",[1,0])
+	# First professional start follows a measured bench appearance;
+	# previous-season/simulated practice never invents an earned chapter.
+	var bench_first:=Career.apply_result(d,"bench",play(),"CM",[0,1])
+	var first_start:=Career.apply_result(bench_first,"starter",play(),"CM",[1,0])
+	check(Story.pending(first_start).get("event_id","")=="first_start","earned first start after bench")
+	var lost:=Career.apply_result(d,"starter",play(),"CM",[0,1])
+	var strong:=play()
+	strong.goals=2
+	strong.shots=3
+	strong.on_target=3
+	var recovered:=Career.apply_result(lost,"starter",strong,"CM",[3,0])
+	check(Story.pending(recovered).get("event_id","")=="comeback","measured performance and previous loss trigger comeback")
+	var reply:=Story.apply_choice(recovered,str(Story.pending(recovered).stamp),"honest")
+	check(not reply.is_empty() and reply.journey_story.promise.goal=="discipline","comeback choice creates actual on-field objective")
+	check(reply.last==recovered.last and reply.league==recovered.league and reply.wallet==recovered.wallet,"new story cannot rewrite career results")
 	var pending:=Story.pending(after)
 	check(pending.get("event_id","")=="debut" and int(after.matches)==1 and int(after.league.round)==1,"first measured appearance triggers debut scene")
 	check(Story.apply_choice(after,"wrong","team").is_empty() and Story.apply_choice(after,str(pending.stamp),"unknown").is_empty(),"stale and unknown answers rejected")

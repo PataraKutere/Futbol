@@ -215,6 +215,40 @@ func lob_matrix()->void:
 	check(m.intended_receiver==null and m.last_pass_intent.get("override_reason","")=="manual_space","unavailable runner becomes space pass instead of phantom receiver")
 	check(m.flat(m.ball.linear_velocity).normalized().dot(Vector3.FORWARD)>0.99,"late invalidation preserves input axis")
 
+func live_air_deflection()->void:
+	setup()
+	near_runner.position=Vector3(0,0.02,-22)
+	far_runner.position=Vector3(25,0.02,30)
+	await physics_frame
+	m.queue_user_kick("LOB",Vector3.FORWARD,0.65)
+	for i in 5: m.advance_kick_windup()
+	await physics_frame
+	var old:Vector3=m.route_receive_target
+	var receiver:CharacterBody3D=m.intended_receiver
+	for i in 12:
+		await physics_frame
+		m.update_carrier(1.0/60.0)
+	# A real lateral deflection changes the physical arrival without a
+	# second kick command, transform edit or ownership transfer.
+	m.ball.apply_central_impulse(Vector3.RIGHT*4.5*m.ball.mass)
+	await physics_frame
+	var forecast:Dictionary=Flight.forecast(m.ball.position,m.ball.linear_velocity,m.ball.spin)
+	m.refresh_locked_air_route(receiver)
+	check(m.intended_receiver==receiver and receiver==near_runner and m.carrier==null,"deflection does not invent a new recipient or possession")
+	check(m.route_receive_target.is_finite() and m.route_receive_target.distance_to(old)>1.0,"air route follows real deflected flight")
+	var nearest:=INF
+	for point in forecast.points:
+		nearest=minf(nearest,m.flat(Vector3(point)-m.route_receive_target).length())
+	check(nearest<0.01 and m.route_receive_remaining>0.0,"updated meeting belongs to actual flight samples")
+	var before:Vector3=m.ball.position
+	m.refresh_locked_air_route(receiver)
+	check(m.ball.position==before,"route refresh is prediction only")
+	var rival:CharacterBody3D=m.players[12]
+	rival.position=m.route_receive_target+Vector3(0.3,0.02,0)
+	rival.velocity=Vector3.ZERO
+	var challenge:Vector3=m.aerial_contest_target(rival)
+	check(challenge.is_finite() and m.carrier==null and m.intended_receiver==receiver,"rival can contest the same aerial route without ownership transfer")
+
 func run()->void:
 	var old:=Pref.get_assist("pass")
 	var old_cross:=Pref.get_assist("cross")
@@ -271,9 +305,10 @@ func run()->void:
 	await opponent_cut()
 	await physical_lane_ranking()
 	await lob_matrix()
+	await live_air_deflection()
 	Pref.set_assist("pass",old)
 	Pref.set_assist("cross",old_cross)
 	m.queue_free()
 	await process_frame
 	print("TARGET_LOCK ",total-failed,"/",total)
-	quit(1 if failed or total!=62 else 0)
+	quit(1 if failed or total!=67 else 0)

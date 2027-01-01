@@ -62,6 +62,16 @@ func run()->void:
 	check(policy.level==1,"long recovery restores resolution with hysteresis")
 	policy.restore(root)
 	check(root.msaa_3d==Viewport.MSAA_2X and is_equal_approx(root.scaling_3d_scale,1.0),"restore baseline graphics")
+	var severe:=Adaptive.new(120,false)
+	for i in 1800: severe.sample(16000)
+	severe.apply(root)
+	check(severe.level==2 and is_equal_approx(root.scaling_3d_scale,0.72),"sustained severe overload unlocks bounded extra render tier")
+	for i in 2500: severe.sample(8400)
+	severe.apply(root)
+	check(severe.level==1 and is_equal_approx(root.scaling_3d_scale,0.85),"recovery restores extra tier gradually")
+	severe.restore(root)
+	policy.restore(root)
+	check(is_equal_approx(root.scaling_3d_scale,1.0),"restore returns native rendering")
 	var old_msaa:=root.msaa_3d
 	Profile.current={}
 	Career.current={}

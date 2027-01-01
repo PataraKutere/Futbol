@@ -604,5 +604,99 @@
         "goal": ""
       }
     ]
+  },
+  {
+    "event_id": "first_start",
+    "trigger": "first_start",
+    "title": "İlk on birin kapısı",
+    "arc": "2 • Yerini kazan",
+    "prompt": "Yedek kulübesinden kalktığın günler geride kaldı. Bu kez teknik direktör adını ilk on birde okudu ve maçın sonunda seni yanına çağırdı. Düzenli forma şansını nasıl değerlendireceksin?",
+    "important": true,
+    "choices": [
+      {
+        "id": "team",
+        "label": "Takım için",
+        "text": "Güveni her hafta sahada yeniden kazanacağım.",
+        "effects": {
+          "trust": 2,
+          "composure": 5,
+          "fans": 2,
+          "media": -3
+        },
+        "goal": ""
+      },
+      {
+        "id": "star",
+        "label": "İddialı",
+        "text": "Bu takımın değişmez ismi olmak istiyorum.",
+        "effects": {
+          "trust": -1,
+          "composure": 3,
+          "fans": 6,
+          "media": 4
+        },
+        "goal": "role"
+      },
+      {
+        "id": "honest",
+        "label": "Gerçekçi",
+        "text": "Temel oyunumu toparlayacağım, sonra daha fazla sorumluluk alacağım.",
+        "effects": {
+          "trust": 1,
+          "composure": 4,
+          "fans": 1,
+          "media": -1
+        },
+        "goal": "discipline"
+      }
+    ],
+    "next_event": "midseason"
+  },
+  {
+    "event_id": "comeback",
+    "trigger": "comeback",
+    "title": "Yenilgiden dönüş",
+    "arc": "2 • Direnç",
+    "prompt": "Geçen lig maçının yenilgisi hâlâ akıllardaydı. Bugünkü galibiyette performansın dikkat çekti. Soyunma odasında kaptan sana söz veriyor. Bu dönüşü nasıl sürdüreceksin?",
+    "important": true,
+    "choices": [
+      {
+        "id": "team",
+        "label": "Takım için",
+        "text": "Bugün birlikte ayakta kaldık. Aynı disiplinle devam.",
+        "effects": {
+          "trust": 2,
+          "composure": 4,
+          "fans": 3,
+          "media": -3
+        },
+        "goal": ""
+      },
+      {
+        "id": "star",
+        "label": "İddialı",
+        "text": "Böyle maçlarda daha fazla sorumluluk almak istiyorum.",
+        "effects": {
+          "trust": -1,
+          "composure": 2,
+          "fans": 5,
+          "media": 4
+        },
+        "goal": "role"
+      },
+      {
+        "id": "honest",
+        "label": "Gerçekçi",
+        "text": "Bir galibiyet yetmez. Top kayıplarımı azaltacağım.",
+        "effects": {
+          "trust": 1,
+          "composure": 5,
+          "fans": 2,
+          "media": -1
+        },
+        "goal": "discipline"
+      }
+    ],
+    "next_event": "final"
   }
 ]
