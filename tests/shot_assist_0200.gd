@@ -223,6 +223,25 @@ func run()->void:
 	check(live.z< -0.9,"automatic full-stick shot physically travels toward goal")
 	# Actual rigid-body travel, not a forecast or a velocity-only assertion.
 	# Disable match logic as in setup(), but keep the pitch and physics live.
+	for wing in [-12.0,12.0]:
+		var wing_origin:=Vector3(wing,0.12,GOAL_Z+16.0)
+		setup(3,wing_origin)
+		await physics_frame
+		var bearing:=Vector3(-wing,0,-16.0).normalized()
+		var aim_plan:Dictionary=m.shot_assist_plan(bearing,3)
+		check(absf(aim_plan.goal_x)<0.01,"off-axis aim at centre stays centred")
+		m.queue_user_kick("ŞUT",bearing,0.85)
+		live=await release_shot()
+		var before_ball:Vector3=m.ball.position
+		var cross_x:=INF
+		for tick in 180:
+			await physics_frame
+			var next_ball:Vector3=m.ball.position
+			if before_ball.z>GOAL_Z and next_ball.z<=GOAL_Z:
+				cross_x=before_ball.lerp(next_ball,(GOAL_Z-before_ball.z)/(next_ball.z-before_ball.z)).x
+				break
+			before_ball=next_ball
+		check(absf(cross_x)<0.5,"physical diagonal shot crosses within half a metre of centre: "+str(cross_x))
 	for distance in [5.0,10.0,20.0,30.0,40.0]:
 		var start:=Vector3(0,0.12,GOAL_Z+distance)
 		setup(3,start)

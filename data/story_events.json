@@ -2,15 +2,15 @@
   {
     "event_id": "signing",
     "trigger": "signing",
-    "title": "İlk sözleşme",
+    "title": "Eski defter",
     "arc": "1 • Yükseliş",
-    "prompt": "İlk profesyonel sözleşmeni imzaladın. Kulüp basını senden bir mesaj bekliyor.",
+    "prompt": "İmza masasında altyapı hocan sana ilk maç defterini uzatıyor. İlk sayfada tek soru var. “Top sana gelmeden kimi gördün?” Kameralar açılıyor.",
     "important": true,
     "choices": [
       {
         "id": "team",
         "label": "Mütevazı • Takım",
-        "text": "Adım adım, takım için çalışacağım.",
+        "text": "İlk pası bana güvenenlere borçluyum.",
         "effects": {
           "trust": 2,
           "composure": 8,
@@ -22,7 +22,7 @@
       {
         "id": "star",
         "label": "İddialı • Yıldız",
-        "text": "Bu formayı kalıcı olarak almak istiyorum.",
+        "text": "Bu formayı bir daha bırakmayacağım.",
         "effects": {
           "trust": -2,
           "composure": 3,
@@ -34,7 +34,7 @@
       {
         "id": "honest",
         "label": "Sert • Gerçekçi",
-        "text": "Söz vermek yerine performansımı göstereceğim.",
+        "text": "Önce sahada doğru kararı vermeyi öğrenmeliyim.",
         "effects": {
           "trust": -1,
           "composure": 5,
@@ -49,9 +49,9 @@
   {
     "event_id": "debut",
     "trigger": "debut",
-    "title": "İlk profesyonel maç",
+    "title": "İlk sayfa",
     "arc": "1 • Yükseliş",
-    "prompt": "Profesyonel ligde ilk kez süre aldın. Muhabir soruyor: Bu seviyede kendini nasıl buldun?",
+    "prompt": "İlk profesyonel maçından sonra telefonuna bir fotoğraf düşüyor. Mahalledeki çocuklar seni izlemek için kulüpte toplanmış. Onlara ne söylersin?",
     "important": true,
     "choices": [
       {
@@ -96,9 +96,9 @@
   {
     "event_id": "competition",
     "trigger": "competition",
-    "title": "Forma rekabeti",
+    "title": "Boş kalan satır",
     "arc": "2 • İlk 11 kapısı",
-    "prompt": "Bu maçta sahaya çıkamadın. Teknik ekip antrenmanlarda vereceğin cevabı izliyor.",
+    "prompt": "Isındın ama oyuna giremedin. Otobüste kaptan yanına oturuyor. “Yarın hocayla konuşacak mısın?”",
     "important": true,
     "choices": [
       {
@@ -143,9 +143,9 @@
   {
     "event_id": "goal",
     "trigger": "goal",
-    "title": "Tribünlerin sesi",
+    "title": "Pastan önce",
     "arc": "2 • İlk 11 kapısı",
-    "prompt": "Skora katkı verdin. Yayın ekibi, başarının arkasındaki sırrı soruyor.",
+    "prompt": "Skora katkını kutlayanlar dağılınca hocandan bir mesaj geliyor. “Pozisyonu başlatan koşuyu gördün mü?” Muhabir mikrofonu uzatıyor.",
     "important": false,
     "choices": [
       {
@@ -190,15 +190,15 @@
   {
     "event_id": "poor",
     "trigger": "poor",
-    "title": "Zor bir gece",
+    "title": "Geri sar",
     "arc": "3 • Basın ve soyunma odası",
-    "prompt": "Beklentinin altında kalan maçtan sonra basının soruları sertleşti. Nasıl yanıt vereceksin?",
+    "prompt": "Analiz odasında kendi hatanı ikinci kez izliyorsun. Hoca kumandayı sana bırakıyor. “Buradan tekrar oynasak neyi değiştirirsin?”",
     "important": true,
     "choices": [
       {
         "id": "team",
         "label": "Mütevazı • Takım",
-        "text": "Sorumluluk hepimizin. Birlikte düzeleceğiz.",
+        "text": "Takımla birlikte o pozisyonu tekrar çalışalım.",
         "effects": {
           "trust": 2,
           "composure": 8,
@@ -210,7 +210,7 @@
       {
         "id": "star",
         "label": "İddialı • Yıldız",
-        "text": "Eleştirilere sahada cevap vereceğim.",
+        "text": "Aynı topu yine isterim. Bu kez hazırlıklıyım.",
         "effects": {
           "trust": -2,
           "composure": 3,
@@ -222,7 +222,7 @@
       {
         "id": "honest",
         "label": "Sert • Gerçekçi",
-        "text": "Bugün kendi seviyemin altındaydım.",
+        "text": "Başımı kaldırıp boştaki arkadaşıma oynardım.",
         "effects": {
           "trust": -1,
           "composure": 5,
@@ -237,9 +237,9 @@
   {
     "event_id": "pressure",
     "trigger": "pressure",
-    "title": "Soyunma odasında baskı",
+    "title": "Son servis",
     "arc": "3 • Basın ve soyunma odası",
-    "prompt": "Takım puan kaybetti. Kaptan, soyunma odasında nasıl tepki vereceğini merak ediyor.",
+    "prompt": "Yenilginin ardından takım otobüsü sessiz. Kaptan, yarınki toplantıda ilk sözü sana vermek istiyor. Ne dersin?",
     "important": false,
     "choices": [
       {
@@ -284,9 +284,9 @@
   {
     "event_id": "midseason",
     "trigger": "midseason",
-    "title": "Sezonun dönüm noktası",
+    "title": "Yarım sezon",
     "arc": "3 • Forma mücadelesi",
-    "prompt": "Sezonun yarısına geldin. Teknik ekip, kalan haftalar için yaklaşımını öğrenmek istiyor.",
+    "prompt": "Defterin ortasına geldin. Bir sayfada dakika hesapları, diğerinde takımın puanları var. İkinci yarı için hangisini öne alacaksın?",
     "important": false,
     "choices": [
       {
@@ -331,15 +331,15 @@
   {
     "event_id": "final",
     "trigger": "final",
-    "title": "Sezon finali",
+    "title": "Son sayfa",
     "arc": "4 • Son düdük",
-    "prompt": "Lig sezonu tamamlandı. Taraftarlar yeni sezon için mesajını bekliyor.",
+    "prompt": "Sezon bitti. Eski hocan defterin son sayfasını mahalle takımının soyunma odasına asmak istiyor. Ne yazarsın?",
     "important": true,
     "choices": [
       {
         "id": "team",
         "label": "Mütevazı • Takım",
-        "text": "Bu sezon öğrendiklerimizi taşıyacağız.",
+        "text": "Yanındaki arkadaşını gör. Ben bunu burada öğrendim.",
         "effects": {
           "trust": 2,
           "composure": 8,
@@ -351,7 +351,7 @@
       {
         "id": "star",
         "label": "İddialı • Yıldız",
-        "text": "Önümüzdeki sezon daha büyük hedeflerim var.",
+        "text": "Bir gün bu deftere kendi rekorunu yaz.",
         "effects": {
           "trust": -2,
           "composure": 3,
@@ -363,7 +363,7 @@
       {
         "id": "honest",
         "label": "Sert • Gerçekçi",
-        "text": "Sonucu değerlendirelim, sonra konuşalım.",
+        "text": "Kaybettiğin maçın sayfasını yırtma.",
         "effects": {
           "trust": -1,
           "composure": 5,
@@ -378,9 +378,9 @@
   {
     "event_id": "prematch",
     "trigger": "prematch",
-    "title": "Maç öncesi brifing",
+    "title": "İlk beş dakika",
     "arc": "4 • Maç günü ve sözleşme",
-    "prompt": "Teknik direktör rakibe karşı bugünkü planını soruyor. Hangi önceliği sahaya taşıyacaksın?",
+    "prompt": "Rakip ilk pası bekleyip baskıya çıkıyor. Kaptan tünelde sana dönüyor. “Topu kazandığımızda ilk işin ne?”",
     "important": false,
     "choices": [
       {
@@ -424,9 +424,9 @@
   {
     "event_id": "lineup",
     "trigger": "lineup",
-    "title": "Forma rekabeti",
+    "title": "İki forma",
     "arc": "4 • Maç günü ve sözleşme",
-    "prompt": "İlk 11 rekabeti sürüyor. Teknik direktör sana gelişmen gereken alanı soruyor.",
+    "prompt": "Hoca antrenmanda aynı mevkideki iki oyuncuyu yan yana çağırıyor. “Süre aldığında takıma ne katacaksın?”",
     "important": true,
     "choices": [
       {
@@ -470,15 +470,15 @@
   {
     "event_id": "transfer",
     "trigger": "transfer",
-    "title": "Yeni kulüpte ilk gün",
+    "title": "Yeni adres",
     "arc": "4 • Maç günü ve sözleşme",
-    "prompt": "Yeni sözleşmenin ardından yeni takım arkadaşlarınla ilk toplantıdasın.",
+    "prompt": "Yeni soyunma odasında defterini açıyorsun. Yanındaki oyuncu boş sayfaya bir koşu çiziyor. “Burada pası nereye istersin?”",
     "important": true,
     "choices": [
       {
         "id": "team",
         "label": "Uyum",
-        "text": "Önce takımı tanıyıp düzenine uyacağım.",
+        "text": "Önce senin koşunu öğreneyim.",
         "effects": {
           "trust": 1,
           "composure": 5,
@@ -490,7 +490,7 @@
       {
         "id": "star",
         "label": "Hedef",
-        "text": "Mevkimin hakkını verip formayı kazanacağım.",
+        "text": "Savunmanın arkasına at, yetişirim.",
         "effects": {
           "trust": 0,
           "composure": 3,
@@ -502,7 +502,7 @@
       {
         "id": "honest",
         "label": "Sabır",
-        "text": "Kendime zaman tanıyacağım.",
+        "text": "Şimdilik ayağıma oyna, birbirimizi tanıyalım.",
         "effects": {
           "trust": 0,
           "composure": 6,
@@ -516,9 +516,9 @@
   {
     "event_id": "renewal",
     "trigger": "renewal",
-    "title": "Yeni sezon sözü",
+    "title": "Bir sezon daha",
     "arc": "4 • Maç günü ve sözleşme",
-    "prompt": "Sözleşme kararı tamamlandı; teknik direktör yeni sezonun görevlerini konuşuyor.",
+    "prompt": "İmzadan sonra kaptan defteri masaya koyuyor. “Bu sezon gençler senden ne öğrensin?”",
     "important": true,
     "choices": [
       {
@@ -562,9 +562,9 @@
   {
     "event_id": "halftime",
     "trigger": "halftime",
-    "title": "Devre arası talimatı",
+    "title": "Tahtada üç yol",
     "arc": "4 • Maç günü ve sözleşme",
-    "prompt": "İkinci yarıda performansını nasıl yönlendireceksin?",
+    "prompt": "Hoca tahtaya üç koşu çiziyor. İkinci yarıda hangi sorumluluğu üstleneceksin?",
     "important": true,
     "choices": [
       {

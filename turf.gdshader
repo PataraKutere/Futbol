@@ -105,7 +105,12 @@ void fragment(){
 	// view. Fade at the pixel footprint; do not add meshes or texture reads.
 	float mower=sin(field.y*0.5984);
 	float mower_fade=1.0-smoothstep(0.9,2.4,footprint);
-	base*=1.0+0.065*mower*mower_fade;
+	// Cross-cut lanes and worn turning areas at the two penalty spots.
+	float lane=smoothstep(-0.28,0.28,sin(field.x*0.462));
+	base*=1.0+(0.065*mower+0.052*(lane-0.5))*mower_fade;
+	vec2 scuff=vec2(field.x,abs(field.y)-41.5);
+	float patch=(1.0-smoothstep(0.24,1.65,length(scuff)+macro*0.46));
+	base=mix(base,vec3(0.21,0.15,0.064),patch*(0.19+0.12*blades));
 	base=mix(base,base*vec3(1.20,1.08,0.77),wear*0.20);
 	base=mix(base,base*vec3(1.42,1.14,0.83),max(goal_wear,centre_wear)*0.29);
 	// Subtle physical blade-normal variation makes a low camera view

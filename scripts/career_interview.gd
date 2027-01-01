@@ -71,6 +71,17 @@ static func queue(state:Dictionary,id:String)->bool:
 	return true
 static func pending(state:Dictionary)->Dictionary:
 	return for_state(state).pending
+static func scene_prompt(event:Dictionary,story:Dictionary)->String:
+	var prompt:=str(event.prompt)
+	if event.event_id not in ["pressure","poor","midseason","final","prematch","renewal"]: return prompt
+	var pages:Array=story.get("history",[])
+	for i in range(pages.size()-1,-1,-1):
+		var page:Dictionary=pages[i]
+		if page.kind!="result" or not str(page.text).begins_with("Saha hedefi "): continue
+		var kept:=str(page.text).contains("tamamlandı")
+		return ("Kaptan son sözünü tuttuğunu hatırlatıyor. " if kept else "Kaptan yarım kalan sözünü hatırlatıyor. ")+prompt
+	return prompt
+
 static func goal_text(goal:String)->String:
 	match goal:
 		"role": return "Sonraki oynadığın lig maçında mevki görevini tamamla veya 7,0 puana ulaş."

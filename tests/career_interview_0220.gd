@@ -81,6 +81,10 @@ func run()->void:
 	var failure:=Career.apply_result(honest,"starter",bad_game,"CM",[0,1])
 	var bad_control:=Career.apply_result(control,"starter",bad_game,"CM",[0,1])
 	check(failure.journey_story.promise.is_empty() and failure.last.xp==bad_control.last.xp and failure.trust==bad_control.trust-2,"failed live goal no XP, measured trust cost")
+	var scene:Dictionary=Story.events()["final"]
+	check(Story.scene_prompt(scene,success.journey_story).contains("tuttuğunu"),"season finale recalls fulfilled on-field promise")
+	check(Story.scene_prompt(scene,failure.journey_story).contains("yarım kalan"),"season finale recalls missed on-field promise")
+	check(Story.scene_prompt(scene,Story.fresh())==scene.prompt,"no invented promise in fresh story")
 	var unused:=Career.apply_result(honest,"bench",Career.events(),"CM",[0,1])
 	check(unused.journey_story.promise.goal=="discipline" and Story.pending(unused).get("event_id","")=="competition","unused bench does not punish or reward unfinished promise")
 	var off:=Story.set_mode(d,"off")

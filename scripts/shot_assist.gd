@@ -15,7 +15,10 @@ static func plan(origin:Vector3,input:Vector3,facing:Vector3,side:float,level:in
 		var goal_z_auto:=side*52.5
 		var center:=Vector3(-origin.x,0,goal_z_auto-origin.z)
 		if center.length()<=42.0 and center.z*side>0.5:
-			var lateral:=stick.normalized().x if stick.length()>0.12 else 0.0
+			# A diagonal stick aimed at the centre from a wing must not
+			# drift to the far post simply because world X is nonzero.
+			var across:=Vector3(center.z*side,0,-center.x*side).normalized()
+			var lateral:=stick.normalized().dot(across) if stick.length()>0.12 else 0.0
 			var pocket:=clampf(lateral*3.0,-2.65,2.65)
 			var guided:=Vector3(pocket-origin.x,0,center.z).normalized()
 			result.direction=guided

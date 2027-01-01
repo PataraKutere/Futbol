@@ -197,24 +197,23 @@ static func set_camera_mode(mode:int,path:String=FILE)->Error:
 	options.set_value("presentation","camera_mode",mode)
 	return options.save(path)
 
-## Assist settings remain independent from profile/career and default to off
-## so an existing installation retains its exact manual control behavior.
+## Assisted delivery is the default for missing preferences. Explicit manual
+## choices and malformed-value rejection remain unchanged.
 const ASSIST_KEYS:Array[String]=["pass","cross","shot"]
 const ASSIST_LABELS:Array[String]=["Kapalı","Az","Normal","Otomatik"]
 const ASSIST_OFF:=0
 const ASSIST_LOW:=1
 const ASSIST_NORMAL:=2
 const ASSIST_AUTO:=3
-## The full automatic mode is a shooting option only. Other actions must
-## never display or accept a setting which their physical solver cannot honor.
+## Automatic locks a teammate for passes/crosses and a goal target for shots.
 static func assist_max(kind:String)->int:
-	return ASSIST_AUTO if kind=="shot" else ASSIST_NORMAL
+	return ASSIST_AUTO
 
 static func get_assist(kind:String,path:String=FILE)->int:
 	if kind not in ASSIST_KEYS: return ASSIST_OFF
 	var options:=ConfigFile.new()
-	if options.load(path)!=OK: return ASSIST_OFF
-	var value:Variant=options.get_value("assist",kind,ASSIST_OFF)
+	if options.load(path)!=OK: return ASSIST_AUTO
+	var value:Variant=options.get_value("assist",kind,ASSIST_AUTO)
 	return int(value) if value is int and value>=ASSIST_OFF and value<=assist_max(kind) else ASSIST_OFF
 
 static func set_assist(kind:String,value:int,path:String=FILE)->Error:

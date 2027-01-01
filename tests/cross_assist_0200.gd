@@ -285,10 +285,10 @@ func run()->void:
 	# accidentally reusing the previous valid preference as a fourth mode.
 	for mode in [Pref.ASSIST_OFF,Pref.ASSIST_LOW,Pref.ASSIST_NORMAL]: await mode_release(mode)
 	var previous_cross:=Pref.get_assist("cross")
-	check(Pref.set_assist("cross",Pref.ASSIST_AUTO)==ERR_INVALID_PARAMETER and Pref.get_assist("cross")==previous_cross,"unsupported automatic cross mode leaves preference unchanged")
+	check(Pref.set_assist("cross",4)==ERR_INVALID_PARAMETER and Pref.get_assist("cross")==previous_cross,"unsupported cross mode leaves preference unchanged")
 	setup(Vector3(18,0.12,-18),heading)
 	place_runner(heading,10.0)
-	var rejected:Dictionary=m.cross_plan(m.user,heading*SOFT,0.50,"",Pref.ASSIST_AUTO)
+	var rejected:Dictionary=m.cross_plan(m.user,heading*SOFT,0.50,"",4)
 	check(rejected==m.cross_plan(m.user,heading*SOFT,0.50,"",Pref.ASSIST_OFF),"unsupported cross plan is not silently automatic")
 	var retained:Dictionary=m.cross_plan(m.user,heading*SOFT,0.50,"",previous_cross)
 	m.queue_user_kick("ORTA",heading*SOFT,0.50)

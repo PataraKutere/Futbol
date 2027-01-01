@@ -438,7 +438,7 @@ func build_settings_controls()->void:
 		choice.name=assist_nodes[kind]
 		choice.custom_minimum_size=Vector2(126,44)
 		choice.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		choice.tooltip_text="Kapalı: yardım yok. Az ve Normal: sınırlı hedef yardımı. Otomatik: şutta kale hedefi." if kind=="shot" else "Kapalı: yardım yok. Az ve Normal: ayrı sınırlı hedef yardımı."
+		choice.tooltip_text="Kapalı: yardım yok. Az ve Normal: sınırlı hedef yardımı. Otomatik: şutta kale hedefi." if kind=="shot" else "Kapalı: yardım yok. Az ve Normal: sınırlı yardım. Otomatik: yön ve güç ile takım arkadaşına kilitlenir."
 		for level in range(ControlPreferences.assist_max(kind)+1):
 			choice.add_item(ControlPreferences.ASSIST_LABELS[level],level)
 		choice.select(ControlPreferences.get_assist(kind,preference_path))

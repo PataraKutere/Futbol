@@ -112,6 +112,7 @@ var shot_power := 0.5
 var style:=""
 var gesture_origin:=Vector2.ZERO
 const HARD_PASS_SECONDS:=0.32
+const FULL_PASS_SECONDS:=0.80
 var pass_finger:=-1
 var pass_hold:=0.0
 var pass_pressed_us:=0
@@ -531,7 +532,7 @@ func update_pass_hold(dt:float)->void:
 		pass_cancelled=true
 	# Monotonic time also covers a missed rendering frame. Accumulated
 	# render delta keeps the existing controls' responsiveness contract.
-	pass_hold=minf(0.8 if is_instance_valid(game) and "restart" in game and game.restart=="Santra" else HARD_PASS_SECONDS,maxf(pass_hold+maxf(0.0,dt),float(Time.get_ticks_usec()-pass_pressed_us)/1000000.0))
+	pass_hold=minf(FULL_PASS_SECONDS,maxf(pass_hold+maxf(0.0,dt),float(Time.get_ticks_usec()-pass_pressed_us)/1000000.0))
 	if pass_hold>=HARD_PASS_SECONDS and not pass_cancelled and not pass_request_at_press and not pass_haptic_sent:
 		pass_haptic_sent=true
 		# Use the existing Android vibration route only; unsupported platforms
@@ -579,7 +580,7 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 			if pos.distance_to(pass_origin)>swipe_cancel_radius: pass_cancelled=true
 			update_pass_hold(0.0)
 			if not pass_cancelled and not defensive() and not (is_instance_valid(game) and game.finished):
-				pass_power=clampf(maxf(pass_hold,float(Time.get_ticks_usec()-pass_pressed_us)*0.000001)/0.8,0.20,1.0)
+				pass_power=clampf(maxf(pass_hold,float(Time.get_ticks_usec()-pass_pressed_us)*0.000001)/FULL_PASS_SECONDS,0.20,1.0)
 				kick_input_axis=movement()
 				var preserve_axis:=kick_input_axis.length()<=0.12 and stick_id==-1 and pass_release_us>0 and Time.get_ticks_usec()-pass_release_us<=120000
 				if preserve_axis: kick_input_axis=last_pass_axis
@@ -1288,6 +1289,23 @@ func radar() -> void:
 		radar_batch.quad(HudPrimitives.centered(star_at,12.0*hud_scale),HudPrimitives.STAR)
 	draw_mesh(radar_batch.finish(),HudPrimitives.TEXTURE)
 
+func draw_receiver_lock()->void:
+	if not is_instance_valid(game) or not ("pending_kick" in game) or not is_instance_valid(game.camera): return
+	var mate:CharacterBody3D=null
+	if game.pending_kick.get("actor")==game.user and game.pending_kick.get("pass_intent",{}).get("target_lock",false):
+		mate=game.pending_kick.get("receiver")
+	elif game.pass_awaited and game.release_player==game.user and game.last_pass_intent.get("target_lock",false):
+		mate=game.intended_receiver
+	if not is_instance_valid(mate): return
+	var point:=mate.global_position+Vector3.UP*2.18
+	if game.camera.is_position_behind(point): return
+	var at:Vector2=game.camera.unproject_position(point)
+	if not Rect2(Vector2.ZERO,size).has_point(at): return
+	var wing:=Vector2(7,-5)*hud_scale
+	var mark:=PackedVector2Array([at+Vector2(-wing.x,wing.y),at,at+wing])
+	draw_polyline(mark,Color("#10222ce6"),5.0*hud_scale,true)
+	draw_polyline(mark,MINT,2.5*hud_scale,true)
+
 func ball_indicator() -> void:
 	if not is_instance_valid(game) or not game.camera or not game.ball:
 		return
@@ -1347,8 +1365,8 @@ func draw_circle_action(key:String)->void:
 	elif key=="DEPAR":
 		primitive_sprite(center,r*1.16,HudPrimitives.SPRINT_RING,control_tint(Color.WHITE if enabled else Color(1,1,1,0.48),key))
 	elif key=="PAS" and action=="PAS" and pass_finger!=-1 and not pass_request_at_press:
-		var progress:=clampf(pass_hold/(0.8 if is_instance_valid(game) and "restart" in game and game.restart=="Santra" else HARD_PASS_SECONDS),0.0,1.0)
-		var tint:=Color("#ff7979") if pass_cancelled else (Color("#ffd063") if progress>=1.0 else MINT)
+		var progress:=clampf(pass_hold/(FULL_PASS_SECONDS),0.0,1.0)
+		var tint:=Color("#ff7979") if pass_cancelled else (Color("#ffd063") if pass_hold>=HARD_PASS_SECONDS else MINT)
 		draw_arc(center,r*0.98,-PI*0.5,-PI*0.5+maxf(0.01,progress)*TAU,28,control_tint(tint,key),3.0*hud_scale,true)
 	var caption:=circle_caption(key,action,pressed)
 	var icon_name:=caption if ICONS.has(caption) else action
@@ -1634,7 +1652,9 @@ func _draw() -> void:
 		return
 	draw_critical_tint()
 	var match_finished:bool=is_instance_valid(game) and game.finished
-	if not match_finished: ball_indicator()
+	if not match_finished:
+		ball_indicator()
+		draw_receiver_lock()
 	if match_finished:
 		draw_finish_button()
 		if game.has_method("analysis_report_available") and game.analysis_report_available():

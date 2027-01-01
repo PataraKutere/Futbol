@@ -71,12 +71,12 @@ func run()->void:
 	var lab:Button=menu.find_child("FirstTouchLab",true,false)
 	var guide:Button=menu.find_child("ControlGuide",true,false)
 	var names:=["RenderFPSLimit","TouchButtonSize","FeelPreset","MatchDuration","MatchAtmosphere","GraphicsMSAA2x","MatchCameraMode","PassAssist","CrossAssist","ShotAssist","FirstTouchLab","ControlGuide"]
-	check(Pref.get_assist("pass",PATH)==Pref.ASSIST_OFF and Pref.get_assist("cross",PATH)==Pref.ASSIST_OFF and Pref.get_assist("shot",PATH)==Pref.ASSIST_OFF,"missing assist preferences preserve fully manual play")
+	check(Pref.get_assist("pass",PATH)==Pref.ASSIST_AUTO and Pref.get_assist("cross",PATH)==Pref.ASSIST_AUTO and Pref.get_assist("shot",PATH)==Pref.ASSIST_AUTO,"missing assist preferences default to automatic play")
 	var actual_levels:=true
 	for choice in [pas,orta,sut]:
-		var expected:=4 if choice==sut else 3
+		var expected:=4
 		actual_levels=actual_levels and choice.item_count==expected and choice.get_item_id(0)==0 and choice.get_item_id(1)==1 and choice.get_item_id(2)==2 and choice.get_item_text(0)=="Kapalı" and choice.get_item_text(1)=="Az" and choice.get_item_text(2)=="Normal"
-	actual_levels=actual_levels and sut.get_item_id(3)==3 and sut.get_item_text(3)=="Otomatik"
+		actual_levels=actual_levels and choice.get_item_id(3)==3 and choice.get_item_text(3)=="Otomatik"
 	check(actual_levels,"actual independent PAS/ORTA/ŞUT options use exact help labels and IDs")
 	for extent in [Vector2i(1280,576),Vector2i(1280,720),Vector2i(900,460),Vector2i(700,400)]:
 		root.size=extent
@@ -170,7 +170,7 @@ func run()->void:
 	var failed_size:HSlider=failing.find_child("TouchButtonSize",true,false)
 	failed_pass.select(2)
 	failed_pass.item_selected.emit(2)
-	check(failed_pass.selected==0 and failing.settings_status.visible,"failed assist write restores persisted manual value and gives feedback")
+	check(failed_pass.selected==3 and failing.settings_status.visible,"failed assist write restores default automatic value and gives feedback")
 	failed_size.value=115
 	check(failed_size.value==100 and failing.find_child("TouchButtonPercent",true,false).text=="%100" and failing.settings_status.visible,"failed size write restores actual persisted value")
 	failing.queue_free()

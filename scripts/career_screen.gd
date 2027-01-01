@@ -1159,10 +1159,10 @@ func open_interview()->bool:
 	var words:=VBoxContainer.new()
 	words.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	top.add_child(words)
-	section(words,"EDO  •  BASIN ODASI  /  "+str(event.arc))
+	section(words,"MAÇ DEFTERİ  /  "+str(event.arc))
 	label(words,str(event.title),26)
 	button(top,"KAPAT",close_interview).size_flags_horizontal=Control.SIZE_SHRINK_END
-	var prompt:=str(event.prompt)
+	var prompt:=Career.Interview.scene_prompt(event,story)
 	if pending.event_id in ["prematch","lineup"]:
 		var fixture:=Career.League.next_fixture(state.league,state.club)
 		var opponent:=Career.League.opponent(str(fixture.get("opponent","")))

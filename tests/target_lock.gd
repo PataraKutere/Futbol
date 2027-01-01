@@ -1,0 +1,188 @@
+extends SceneTree
+const Profile=preload("res://scripts/profile.gd")
+const Career=preload("res://scripts/career.gd")
+const Pref=preload("res://scripts/control_preferences.gd")
+var m
+var near_runner:CharacterBody3D
+var far_runner:CharacterBody3D
+var total:=0
+var failed:=0
+func _initialize()->void: run.call_deferred()
+func check(ok:bool,label:String)->void:
+	total+=1
+	if ok: print("PASS TARGET_LOCK ",label)
+	else:
+		failed+=1
+		push_error("TARGET_LOCK "+label)
+func setup()->void:
+	m.reset_ball(Vector3(0,0.12,0))
+	m.restart=""
+	m.finished=false
+	m.ball.freeze=false
+	m.cooldown=0.0
+	m.touch_delay=0.0
+	m.claim_lock=0.0
+	m.on_field=true
+	for p in m.players:
+		p.position=Vector3(28.0 if p.team==0 else -28.0,0.02,40.0 if p.team==0 else -40.0)
+		p.velocity=Vector3.ZERO
+		p.clear_tackle()
+		p.slide_time=0.0
+		p.slide_recovery=0.0
+		p.stamina=1.0
+	m.user.position=Vector3(0,0.02,0.60)
+	m.user.facing=Vector3.FORWARD
+	m.user.rig.rotation.y=0
+	m.user.identity["pass"]=60
+	m.carrier=m.user
+	m.held_by=m.user
+	m.held_time=0.75
+	m.controls.clear_input()
+	near_runner=m.players[3]
+	far_runner=m.players[4]
+	near_runner.position=Vector3(1.35,0.02,-8)
+	far_runner.position=Vector3(0,0.02,-27)
+	near_runner.facing=Vector3.BACK
+	far_runner.facing=Vector3.BACK
+func delivery(power:float,expected:CharacterBody3D,action:String="PAS")->Dictionary:
+	var attempts:int=m.match_passes[0]
+	var contacts:int=m.user.anim_bridge.contacts
+	m.queue_user_kick(action,Vector3.FORWARD,power)
+	check(not m.pending_kick.is_empty() and m.pending_kick.receiver==expected,"charge %.2f chooses expected actual runner"%power)
+	for i in 4: m.advance_kick_windup()
+	await physics_frame
+	var speed:float=m.flat(m.ball.linear_velocity).length()
+	check(bool(m.last_pass_intent.get("target_lock",false)),"actual release records target lock")
+	check(m.carrier==null and m.intended_receiver==expected and m.match_passes[0]==attempts+1 and m.user.anim_bridge.contacts==contacts+1,"one boot contact and receiver at charge %.2f"%power)
+	check(m.ball.linear_velocity.normalized().dot(Vector3.FORWARD)>cos(deg_to_rad(12.0)),"same manual world ray at charge %.2f"%power)
+	var best:=INF
+	var completions:int=m.match_pass_completed[0]
+	var receiving_contacts:int=expected.anim_bridge.contacts
+	var incoming:=0.0
+	for i in range(250):
+		await physics_frame
+		if action!="PAS":
+			var point:Vector3=m.intended_receive_target(expected)
+			if m.locked_route_available(expected): point=m.route_receive_target
+			var movement:Vector3=m.flat(point-expected.position)
+			expected.drive((movement*1.6).limit_length(),true,1.0/60.0)
+		var gap:float=m.flat(m.ball.position-expected.position).length()
+		best=minf(best,gap)
+		incoming=m.flat(m.ball.linear_velocity).length()
+		m.update_carrier(1.0/60.0)
+		if is_instance_valid(m.carrier): break
+	check(m.carrier==expected and best<0.85 and m.match_pass_completed[0]==completions+1 and expected.anim_bridge.contacts==receiving_contacts+1,"real controlled first touch by selected runner: charge %.2f gap %.3f"%[power,best])
+	await physics_frame
+	var residual:float=m.flat(m.ball.linear_velocity).length()
+	check(residual<incoming and residual>0.1 and m.flat(m.ball.position-expected.position).length()<1.0,"first touch absorbs speed by physical impulse")
+	return {"speed":speed,"gap":best,"arrival":incoming,"residual":residual}
+func cross_delivery()->void:
+	setup()
+	near_runner.position=Vector3(4,0.02,-17)
+	far_runner.position=Vector3(25,0.02,30)
+	Pref.set_assist("cross",Pref.ASSIST_AUTO)
+	await physics_frame
+	m.queue_user_kick("ORTA",Vector3.FORWARD,0.50,"KAVİS")
+	check(m.pending_kick.get("receiver")==near_runner and m.pending_kick.has("locked_cross"),"full joystick cross locks the real receiver")
+	for i in 5: m.advance_kick_windup()
+	await physics_frame
+	check(m.carrier==null and m.intended_receiver==near_runner and m.aerial_route_active,"cross physically launches toward locked recipient")
+	var point:Vector3=m.route_receive_target
+	var gap:=INF
+	for i in 180:
+		await physics_frame
+		gap=minf(gap,m.flat(m.ball.position-point).length())
+		if i>10 and m.ball.position.y<0.18: break
+	check(gap<1.0,"actual curved flight reaches predicted cross landing")
+
+func receiver_run()->void:
+	setup()
+	await physics_frame
+	m.queue_user_kick("PAS",Vector3.FORWARD,0.08)
+	for i in 4: m.advance_kick_windup()
+	await physics_frame
+	var start:Vector3=near_runner.position
+	var toward:Vector3=m.flat(m.ball.position-start).normalized()
+	for i in 6:
+		m.team_step(1.0/60.0)
+		await physics_frame
+	check(m.intended_receiver==near_runner and m.carrier==null,"AI keeps intended recipient while pass is in flight")
+	check(m.flat(near_runner.position-start).dot(toward)>0.04 and m.flat(near_runner.velocity).dot(toward)>0.2,"actual team AI starts the selected receiver toward the ball")
+
+func opponent_cut()->void:
+	setup()
+	await physics_frame
+	m.queue_user_kick("PAS",Vector3.FORWARD,0.08)
+	check(m.pending_kick.get("receiver")==near_runner,"pass locks before defender enters path")
+	var rival:CharacterBody3D=m.players[12]
+	var path:Vector3=m.flat(near_runner.position-m.ball.position).normalized()
+	rival.position=m.flat(m.ball.position)+path*4.0+Vector3.UP*0.02
+	rival.facing=-path
+	for i in 4: m.advance_kick_windup()
+	await physics_frame
+	for i in 100:
+		await physics_frame
+		m.update_carrier(1.0/60.0)
+		if m.carrier!=null: break
+	check(m.carrier==rival,"physical rival contact intercepts locked pass")
+
+func run()->void:
+	var old:=Pref.get_assist("pass")
+	var old_cross:=Pref.get_assist("cross")
+	Pref.set_assist("pass",Pref.ASSIST_AUTO)
+	Career.session={}
+	Profile.current={}
+	m=load("res://main.tscn").instantiate()
+	root.add_child(m)
+	for j in 3: await physics_frame
+	m.set_physics_process(false)
+	setup()
+	await physics_frame
+	var short:=await delivery(0.08,near_runner)
+	setup()
+	await physics_frame
+	var long:=await delivery(1.0,far_runner)
+	check(long.speed>short.speed+2.5,"strong long delivery has physically higher speed")
+	print("PASS_CHARGE_SPEED short=",short.speed," long=",long.speed," gaps=",short.gap,",",long.gap," arrivals=",short.arrival,",",long.arrival," residual=",short.residual,",",long.residual)
+	setup()
+	await physics_frame
+	await delivery(1.0,far_runner,"SERT PAS")
+	setup()
+	await physics_frame
+	await delivery(0.08,near_runner,"ARA PAS")
+	setup()
+	await physics_frame
+	var ahead:Dictionary=m.controlled_route(m.user,near_runner,true,false,0.5,Vector3.FORWARD,true)
+	check(ahead.point.z<near_runner.position.z-0.4,"stationary runner gets reachable space ahead")
+	check(m.flat(ahead.point-near_runner.position).length()<=m.reachable_lead(near_runner,Vector3.FORWARD*10,ahead.time).length()+0.01,"through lead respects receiver acceleration")
+	m.queue_user_kick("ARA PAS",Vector3.FORWARD,0.20)
+	var locked:CharacterBody3D=m.pending_kick.receiver
+	for i in 4: m.advance_kick_windup()
+	await physics_frame
+	check(locked==near_runner and m.intended_receiver==locked and m.route_receive_target.z<locked.position.z-0.4,"through release retains lead")
+	for i in 110:
+		m.team_step(1.0/60.0)
+		await physics_frame
+		m.update_carrier(1.0/60.0)
+		if m.carrier!=null: break
+	check(m.carrier==locked,"AI runner meets through ball at physical contact")
+	setup()
+	# Defender on the path between the two teammates: the distant option
+	# should no longer outrank a real open short outlet just from power.
+	for x in [-0.15,0.15]:
+		var rival:CharacterBody3D=m.players[12 if x<0.0 else 13]
+		rival.position=Vector3(x,0.02,-17.0)
+		rival.facing=Vector3.BACK
+	await physics_frame
+	var target:CharacterBody3D=m.select_pass_receiver(m.user,false,Vector3.FORWARD,false,false,{"level":Pref.ASSIST_AUTO,"power":1.0})
+	check(target==near_runner,"even maximum charge does not substitute a blocked long lane for the open short runner")
+	check(m.passing_risk(m.user,m.pass_intercept_plan(m.user,far_runner,false,false,1.0).point)>m.passing_risk(m.user,m.pass_intercept_plan(m.user,near_runner,false,false,1.0).point),"actual defender distinguishes lane risk")
+	await cross_delivery()
+	await receiver_run()
+	await opponent_cut()
+	Pref.set_assist("pass",old)
+	Pref.set_assist("cross",old_cross)
+	m.queue_free()
+	await process_frame
+	print("TARGET_LOCK ",total-failed,"/",total)
+	quit(1 if failed else 0)
