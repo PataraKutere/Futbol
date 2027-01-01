@@ -286,7 +286,25 @@ func run()->void:
 	m.on_field=false
 	await draw_frame(h)
 	check(b.topology_rebuilds==rebuilds+1 and b.vertices.size()==92 and b.indices.size()==138 and b.uvs[88].is_equal_approx(Atlas.BALL.position/Atlas.SIZE),"bench removes star while ball stays above remaining roster")
+	# The comparison batches and the live radar batch own ArrayMesh RIDs.
+	# Release the test's strong references before dismantling their CanvasItem,
+	# then let the Vulkan server process both deletion and an empty frame.
+	# Never force-terminate after printing a pass: the engine must exit normally.
+	previous=null
+	next=null
+	moved=null
+	b=null
+	m.hide()
 	m.queue_free()
 	await process_frame
+	h=null
+	m=null
+	if capture:
+		for frame in 3:
+			await process_frame
+			await RenderingServer.frame_post_draw
+		RenderingServer.force_sync()
+		print("RENDER_WORK_VULKAN_CLEANUP completed")
 	print("RENDER_WORK_0190 ",checks-failures,"/",checks)
-	quit(1 if failures else 0)
+	# Run returns (releasing coroutine locals) before engine shutdown.
+	quit.call_deferred(1 if failures else 0)

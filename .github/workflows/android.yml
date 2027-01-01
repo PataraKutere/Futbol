@@ -402,9 +402,10 @@ jobs:
           grep -F 'CAREER_DASHBOARD_0200 38/38' /tmp/edo-career-dashboard.log
           timeout 180 xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1920x1080 --script res://tests/visual_capture_027_hud.gd 2>&1 | tee /tmp/futbol-vulkan-hud.log
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error|VULKAN_HUD (missing|actual fixture pass rejected|screenshot save failed)' /tmp/futbol-vulkan-hud.log
-          timeout 100 xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1280x720 --script res://tests/render_work_0190.gd -- --render-proof 2>&1 | tee /tmp/edo-render-work-0190.log
+          timeout 100 xvfb-run -a -s "-screen 0 1280x720x24" godot --audio-driver Dummy --fixed-fps 60 --rendering-method mobile --rendering-driver vulkan --resolution 1280x720 --script res://tests/render_work_0190.gd -- --render-proof 2>&1 | tee /tmp/edo-render-work-0190.log
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error' /tmp/edo-render-work-0190.log
           grep -F 'RENDER_WORK_0190 16/16' /tmp/edo-render-work-0190.log
+          grep -F 'RENDER_WORK_VULKAN_CLEANUP completed' /tmp/edo-render-work-0190.log
           grep -F 'RADAR_STREAM_VULKAN' /tmp/edo-render-work-0190.log
           cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_027_hud/"*.png build/visual-2.1.0/
           test "$(find build/visual-2.1.0 -name '*.png' | wc -l)" -eq 16
