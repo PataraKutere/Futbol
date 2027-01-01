@@ -401,25 +401,31 @@ jobs:
           # Bound software rasterizer worker contention; Android build unchanged.
           export LP_NUM_THREADS=2
           test -s "$VK_ICD_FILENAMES"
-          timeout 150 xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1920x1080 --script res://tests/visual_capture_017.gd 2>&1 | tee /tmp/futbol-vulkan-017.log
+          # The same native teardown lock also occurred in MATCH_REPLAY 29/29.
+          # Use the proven host worker configuration for ALL visual fixtures,
+          # not the Android export. Clean up even when a fixture fails.
+          test ! -e override.cfg
+          printf '[threading]\nworker_pool/max_threads=8\n' >override.cfg
+          trap 'rm -f override.cfg' EXIT
+          timeout 150 xvfb-run -a -s "-screen 0 1920x1080x24" godot --audio-driver Dummy --disable-vsync --rendering-method mobile --rendering-driver vulkan --resolution 1920x1080 --script res://tests/visual_capture_017.gd 2>&1 | tee /tmp/futbol-vulkan-017.log
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error' /tmp/futbol-vulkan-017.log
           cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_017/"*.png build/visual-2.4.0/
           test "$(find build/visual-2.4.0 -name '*.png' | wc -l)" -eq 6
-          timeout 180 xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1920x1080 --script res://tests/visual_capture_atmospheres.gd 2>&1 | tee /tmp/futbol-vulkan-atmosphere.log
+          timeout 180 xvfb-run -a -s "-screen 0 1920x1080x24" godot --audio-driver Dummy --disable-vsync --rendering-method mobile --rendering-driver vulkan --resolution 1920x1080 --script res://tests/visual_capture_atmospheres.gd 2>&1 | tee /tmp/futbol-vulkan-atmosphere.log
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error|ATMOSPHERE_CAPTURE (missing|failed)' /tmp/futbol-vulkan-atmosphere.log
           cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_atmosphere/"*.png build/visual-2.4.0/
           for mode in day sunset night; do test -s build/visual-2.4.0/$mode.png; done
           test "$(find build/visual-2.4.0 -name '*.png' | wc -l)" -eq 9
-          timeout 120 xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1280x720 --script res://tests/stadium_venue_018.gd -- --render-proof 2>&1 | tee /tmp/edo-stadium-018.log
+          timeout 120 xvfb-run -a -s "-screen 0 1280x720x24" godot --audio-driver Dummy --disable-vsync --rendering-method mobile --rendering-driver vulkan --resolution 1280x720 --script res://tests/stadium_venue_018.gd -- --render-proof 2>&1 | tee /tmp/edo-stadium-018.log
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error' /tmp/edo-stadium-018.log
           grep -F 'STADIUM_VENUE_018 108/108' /tmp/edo-stadium-018.log
-          timeout 120 xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1280x720 --script res://tests/contact_feedback.gd -- --render-proof 2>&1 | tee /tmp/edo-contact-feedback.log
+          timeout 120 xvfb-run -a -s "-screen 0 1280x720x24" godot --audio-driver Dummy --disable-vsync --rendering-method mobile --rendering-driver vulkan --resolution 1280x720 --script res://tests/contact_feedback.gd -- --render-proof 2>&1 | tee /tmp/edo-contact-feedback.log
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error' /tmp/edo-contact-feedback.log
           grep -F 'CONTACT_FEEDBACK 25/25' /tmp/edo-contact-feedback.log
-          timeout 120 xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1280x720 --script res://tests/career_dashboard_0200.gd -- --render-proof 2>&1 | tee /tmp/edo-career-dashboard.log
+          timeout 120 xvfb-run -a -s "-screen 0 1280x720x24" godot --audio-driver Dummy --disable-vsync --rendering-method mobile --rendering-driver vulkan --resolution 1280x720 --script res://tests/career_dashboard_0200.gd -- --render-proof 2>&1 | tee /tmp/edo-career-dashboard.log
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error' /tmp/edo-career-dashboard.log
           grep -F 'CAREER_DASHBOARD_0200 38/38' /tmp/edo-career-dashboard.log
-          timeout 180 xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1920x1080 --script res://tests/visual_capture_027_hud.gd 2>&1 | tee /tmp/futbol-vulkan-hud.log
+          timeout 180 xvfb-run -a -s "-screen 0 1920x1080x24" godot --audio-driver Dummy --disable-vsync --rendering-method mobile --rendering-driver vulkan --resolution 1920x1080 --script res://tests/visual_capture_027_hud.gd 2>&1 | tee /tmp/futbol-vulkan-hud.log
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error|VULKAN_HUD (missing|actual fixture pass rejected|screenshot save failed)' /tmp/futbol-vulkan-hud.log
           # Independent GitHub diagnostic 53174805326 proved both 1 and 8
           # Godot CPU workers fully pass all 16 actual Vulkan checks AND exit 0.
@@ -449,30 +455,30 @@ jobs:
           grep -Fx 'RADAR_XVFB_CLEANUP completed' /tmp/edo-render-work-0190.log
           cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_027_hud/"*.png build/visual-2.4.0/
           test "$(find build/visual-2.4.0 -name '*.png' | wc -l)" -eq 16
-          timeout 120 xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1920x1080 --script res://tests/visual_capture_037_athlete.gd 2>&1 | tee /tmp/futbol-vulkan-athlete.log
+          timeout 120 xvfb-run -a -s "-screen 0 1920x1080x24" godot --audio-driver Dummy --disable-vsync --rendering-method mobile --rendering-driver vulkan --resolution 1920x1080 --script res://tests/visual_capture_037_athlete.gd 2>&1 | tee /tmp/futbol-vulkan-athlete.log
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error|VULKAN_ATHLETE (actual 1080p missing|write failed|renderer unavailable)' /tmp/futbol-vulkan-athlete.log
           cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_037_athlete/"*.png build/visual-2.4.0/
           test "$(find build/visual-2.4.0 -name '*.png' | wc -l)" -eq 20
-          timeout 100 xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1280x720 --script res://tests/match_replay_0142.gd -- --render-proof 2>&1 | tee /tmp/futbol-vulkan-replay.log
+          timeout 100 xvfb-run -a -s "-screen 0 1280x720x24" godot --audio-driver Dummy --disable-vsync --rendering-method mobile --rendering-driver vulkan --resolution 1280x720 --script res://tests/match_replay_0142.gd -- --render-proof 2>&1 | tee /tmp/futbol-vulkan-replay.log
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error|FAIL MATCH_REPLAY' /tmp/futbol-vulkan-replay.log
           grep 'REPLAY_VULKAN' /tmp/futbol-vulkan-replay.log
-          timeout 120 xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1280x720 --script res://tests/camera_presentation_0170.gd -- --render-proof 2>&1 | tee /tmp/edo-camera-0170.log
+          timeout 120 xvfb-run -a -s "-screen 0 1280x720x24" godot --audio-driver Dummy --disable-vsync --rendering-method mobile --rendering-driver vulkan --resolution 1280x720 --script res://tests/camera_presentation_0170.gd -- --render-proof 2>&1 | tee /tmp/edo-camera-0170.log
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error|FAIL CAMERA' /tmp/edo-camera-0170.log
           for angle in 0 1 2; do grep -F "CAMERA_017_VULKAN angle=$angle " /tmp/edo-camera-0170.log; done
           grep -F 'CAMERA_PRESENTATION_0170 37/37' /tmp/edo-camera-0170.log
-          timeout 100 xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1280x720 --script res://tests/cmu_motion_0143.gd -- --render-proof 2>&1 | tee /tmp/futbol-vulkan-cmu.log
+          timeout 100 xvfb-run -a -s "-screen 0 1280x720x24" godot --audio-driver Dummy --disable-vsync --rendering-method mobile --rendering-driver vulkan --resolution 1280x720 --script res://tests/cmu_motion_0143.gd -- --render-proof 2>&1 | tee /tmp/futbol-vulkan-cmu.log
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error|FAIL CMU_MOTION' /tmp/futbol-vulkan-cmu.log
           grep 'CMU_VULKAN' /tmp/futbol-vulkan-cmu.log
-          timeout 100 xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1280x720 --script res://tests/shot_cancel_hud_0151.gd -- --render-proof 2>&1 | tee /tmp/edo-vulkan-cancel.log
+          timeout 100 xvfb-run -a -s "-screen 0 1280x720x24" godot --audio-driver Dummy --disable-vsync --rendering-method mobile --rendering-driver vulkan --resolution 1280x720 --script res://tests/shot_cancel_hud_0151.gd -- --render-proof 2>&1 | tee /tmp/edo-vulkan-cancel.log
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error|FAIL SHOT_CANCEL' /tmp/edo-vulkan-cancel.log
           grep 'SHOT_CANCEL_VULKAN' /tmp/edo-vulkan-cancel.log
-          timeout 120 xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1280x720 --script res://tests/entry_settings_modal.gd -- --render-proof 2>&1 | tee /tmp/edo-vulkan-settings.log
+          timeout 120 xvfb-run -a -s "-screen 0 1280x720x24" godot --audio-driver Dummy --disable-vsync --rendering-method mobile --rendering-driver vulkan --resolution 1280x720 --script res://tests/entry_settings_modal.gd -- --render-proof 2>&1 | tee /tmp/edo-vulkan-settings.log
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error|FAIL ENTRY_SETTINGS' /tmp/edo-vulkan-settings.log
           test -s "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_entry_settings/settings_1280x576.png"
           test -s "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_entry_settings/settings_1280x720.png"
           cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_entry_settings/settings_1280x576.png" "$RUNNER_TEMP/settings_1280x576.png"
           cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_entry_settings/settings_1280x720.png" "$RUNNER_TEMP/settings_1280x720.png"
-          timeout 120 xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1280x720 --script res://tests/visual_capture_athlete_templates.gd 2>&1 | tee /tmp/edo-vulkan-templates.log
+          timeout 120 xvfb-run -a -s "-screen 0 1280x720x24" godot --audio-driver Dummy --disable-vsync --rendering-method mobile --rendering-driver vulkan --resolution 1280x720 --script res://tests/visual_capture_athlete_templates.gd 2>&1 | tee /tmp/edo-vulkan-templates.log
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error' /tmp/edo-vulkan-templates.log
           for view in 01_templates_close 02_templates_threequarter 03_templates_back_kit; do
             grep -F "ATHLETE_TEMPLATE_VULKAN $view (1280, 720) luma_span=" /tmp/edo-vulkan-templates.log
@@ -482,12 +488,12 @@ jobs:
           cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_athlete_templates/02_templates_threequarter.png" "$RUNNER_TEMP/02_templates_threequarter.png"
           cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_athlete_templates/03_templates_back_kit.png" "$RUNNER_TEMP/03_templates_back_kit.png"
           for menu in entry career; do
-            timeout 120 xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1920x1080 --script "res://tests/visual_capture_0146_${menu}.gd" 2>&1 | tee "/tmp/futbol-vulkan-menu-${menu}.log"
+            timeout 120 xvfb-run -a -s "-screen 0 1920x1080x24" godot --audio-driver Dummy --disable-vsync --rendering-method mobile --rendering-driver vulkan --resolution 1920x1080 --script "res://tests/visual_capture_0146_${menu}.gd" 2>&1 | tee "/tmp/futbol-vulkan-menu-${menu}.log"
             ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error' "/tmp/futbol-vulkan-menu-${menu}.log"
             cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_0146_${menu}/"*.png build/visual-2.4.0/
           done
           test "$(find build/visual-2.4.0 -name '*.png' | wc -l)" -eq 22
-          timeout 150 xvfb-run -a -s "-screen 0 1600x720x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1600x720 --script res://tests/visual_capture_live_020.gd 2>&1 | tee /tmp/edo-live-visual.log
+          timeout 150 xvfb-run -a -s "-screen 0 1600x720x24" godot --audio-driver Dummy --disable-vsync --rendering-method mobile --rendering-driver vulkan --resolution 1600x720 --script res://tests/visual_capture_live_020.gd 2>&1 | tee /tmp/edo-live-visual.log
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error|LIVE_VISUAL_020 (invalid|write failed|presentation altered)' /tmp/edo-live-visual.log
           for view in live_day_20x9 live_night_20x9 live_sunset_20x9 live_broadcast_20x9 live_close_20x9; do
             test -s "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_live_020/$view.png"
@@ -505,13 +511,13 @@ jobs:
           grep -F 'INTERVIEW_0220 61/61' /tmp/edo-interview-render.log
           test -s "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_interview/interview_20x9.png"
           cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_interview/interview_20x9.png" "$RUNNER_TEMP/interview_20x9.png"
-          timeout 150 xvfb-run -a -s "-screen 0 1600x900x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1600x900 --script res://tests/visual_capture_athlete_3d.gd 2>&1 | tee /tmp/edo-athlete3d-render.log
+          timeout 150 xvfb-run -a -s "-screen 0 1600x900x24" godot --audio-driver Dummy --disable-vsync --rendering-method mobile --rendering-driver vulkan --resolution 1600x900 --script res://tests/visual_capture_athlete_3d.gd 2>&1 | tee /tmp/edo-athlete3d-render.log
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error|ATHLETE_3D_VULKAN (missing renderer|blank or unsaved|no actual framebuffer)' /tmp/edo-athlete3d-render.log
           for view in 01_front_three_quarter 02_back_three_quarter 03_boots_and_cuff 04_weighted_strike 08_foot_recovery 09_foot_landing 10_head_neutral 11_head_ball_tracking 12_step_over 13_sole_roll 14_curved_finish 15_standing_tackle 16_slide_recovery 17_header_leap 18_body_build_variation; do
             test -s "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/athlete_3d_capture/$view.png"
             cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/athlete_3d_capture/$view.png" "$RUNNER_TEMP/$view.png"
           done
-          timeout 150 xvfb-run -a -s "-screen 0 1600x900x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1600x900 --script res://tests/visual_capture_net_next.gd 2>&1 | tee /tmp/edo-net3d-render.log
+          timeout 150 xvfb-run -a -s "-screen 0 1600x900x24" godot --audio-driver Dummy --disable-vsync --rendering-method mobile --rendering-driver vulkan --resolution 1600x900 --script res://tests/visual_capture_net_next.gd 2>&1 | tee /tmp/edo-net3d-render.log
           grep -F 'NET_VULKAN displaced_pixels=' /tmp/edo-net3d-render.log
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error' /tmp/edo-net3d-render.log
           for view in 05_net_rest 06_net_impact 07_ball_material; do
@@ -574,6 +580,7 @@ jobs:
         if: env.BUILD_PRIVATE_APK == 'true'
         run: |
           set -euo pipefail
+          test ! -e override.cfg # host-only visual settings must never ship
           godot --headless --export-debug Android build/EDO-2.4.0.apk
           test -s build/EDO-2.4.0.apk
           signer="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
