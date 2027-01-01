@@ -1018,7 +1018,11 @@ func keeper_ready_pose(extension:float)->void:
 		elbows[j].rotation.x=0.84-0.4*e
 	if e>0:
 		var lead:=0 if side<0 else 1
-		var directional:=absf(side)*e
+		# Both the direction and extension are independently eased; using
+		# their product double-eases the first read of the incoming shot.
+		# The geometric mean preserves a readable, mirrored leading glove
+		# from the first physics frame while remaining zero at rest.
+		var directional:=sqrt(absf(side)*e)
 		arms[lead].rotation.z+=float(2*lead-1)*0.63*directional
 		arms[lead].rotation.x+=lift*0.48*directional
 		elbows[lead].rotation.x=lerpf(elbows[lead].rotation.x,0.12,directional)
