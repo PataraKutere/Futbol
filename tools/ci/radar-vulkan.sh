@@ -7,13 +7,17 @@ export XDG_DATA_HOME="$HOME/data" XDG_CACHE_HOME="$HOME/cache" XDG_CONFIG_HOME="
 mkdir -p "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME"
 export VK_ICD_FILENAMES="${RADAR_VULKAN_ICD:-/usr/share/vulkan/icd.d/lvp_icd.json}"
 export LD_LIBRARY_PATH="${RADAR_LIBRARY_PATH:-${LD_LIBRARY_PATH:-}}"
+# Host exports are not inherited by docker run; configure the renderer inside
+# the isolated process. This matches locally proven LLVM19 runtime.
+export LP_NUM_THREADS=2
 test -s "$VK_ICD_FILENAMES"
-# Container is isolated, uses only its own local display and no network.
+# Container has --network none; only loopback is reachable. Use TCP on
+# that private loopback to match the verified local X11/Vulkan transport.
 # The test's Godot exit code is checked independently of the X server wrapper.
 display_file=$(mktemp)
 xlog=$(mktemp)
 xvfb="${RADAR_XVFB:-Xvfb}"
-"$xvfb" -displayfd 3 -screen 0 1280x720x24 -nolisten tcp -ac 3>"$display_file" >"$xlog" 2>&1 &
+"$xvfb" -displayfd 3 -screen 0 1280x720x24 -listen tcp -nolisten unix -nolisten local -ac 3>"$display_file" >"$xlog" 2>&1 &
 xpid=$!
 cleanup() {
   # Only Xvfb may be force-killed here, never Godot. Bound server
@@ -38,7 +42,7 @@ for i in {1..100}; do
   sleep 0.1
 done
 test -s "$display_file" || { cat "$xlog"; exit 1; }
-export DISPLAY=":$(cat "$display_file")"
+export DISPLAY="127.0.0.1:$(cat "$display_file")"
 cd "${RADAR_PROJECT:-/tmp/edo-radar-project}"
 godot="${RADAR_GODOT:-/usr/local/bin/godot}"
 # Fresh import is part of the isolated environment proof.
