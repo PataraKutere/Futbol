@@ -5,6 +5,9 @@ const SHIN := 0.405
 const ATHLETE_SCENE = preload("res://assets/athlete.glb")
 const AnimBridge=preload("res://scripts/player_anim_bridge.gd")
 const Locomotion=preload("res://scripts/player_locomotion.gd")
+const CloseRig=preload("res://scripts/athlete_close_rig.gd")
+var detail_rig:Node3D
+var detail_original_visible:=true
 const CMUMotion=preload("res://scripts/cmu_motion.gd")
 const ReceivePose=preload("res://scripts/receive_pose_profile.gd")
 const AthleteVisuals=preload("res://scripts/athlete_visuals.gd")
@@ -220,7 +223,7 @@ func kit(tint:Color) -> ShaderMaterial:
 		uniform sampler2D club_badge_tex:source_color,filter_linear_mipmap,repeat_disable;
 		uniform bool has_badge=false;
 		uniform float badge_aspect=1.0;
-		instance uniform float match_wear=0.0;
+		instance uniform float match_wear : instance_index(0)=0.0;
 		varying vec3 local;
 		void vertex(){local=VERTEX;}
 		void fragment(){
@@ -609,6 +612,35 @@ func set_skin_coalescing(enabled:bool)->void:
 func flush_skin_pose()->void:
 	if skin_pose_pending: sync_skin()
 
+func set_close_detail(enabled:bool)->bool:
+	if enabled:
+		if is_instance_valid(detail_rig): return true
+		if not is_instance_valid(athlete_mesh) or discipline_dismissed: return false
+		flush_skin_pose()
+		var detailed:=CloseRig.new()
+		detailed.name="ClosePresentationRig"
+		add_child(detailed)
+		if not detailed.setup(self):
+			remove_child(detailed)
+			detailed.free()
+			return false
+		detail_rig=detailed
+		detail_original_visible=athlete_mesh.visible
+		detail_rig.sync(self,1.0/60.0)
+		athlete_mesh.hide()
+		return true
+	if is_instance_valid(detail_rig):
+		remove_child(detail_rig)
+		detail_rig.free()
+		detail_rig=null
+		if is_instance_valid(athlete_mesh): athlete_mesh.visible=detail_original_visible
+	return false
+
+func sync_close_detail(dt:float)->void:
+	if is_instance_valid(detail_rig):
+		flush_skin_pose()
+		detail_rig.sync(self,dt)
+
 func sync_skin() -> void:
 	skin_pose_pending=false
 	# The imported glTF bones are aligned to the same local axes as the joint control nodes.
@@ -726,6 +758,11 @@ func apply_shoulder_reaction(delta:float)->void:
 	upper_balance.z-=side*0.24*load
 	upper_balance.y+=side*0.22*load
 	upper_balance.x-=fore*0.16*load
+	# Bounded damped follow-through after the accepted physical shoulder
+	# impulse; the weighted torso rebounds while the feet keep their IK.
+	var rebound:=sin(TAU*t)*exp(-4.2*t)*smoothstep(0.0,0.12,t)*(1.0-smoothstep(0.72,1.0,t))*shoulder_reaction_strength
+	upper_balance.z-=side*0.09*rebound
+	upper_balance.x-=fore*0.06*rebound
 	for j in 2:
 		var brace:=0.60+float(2*j-1)*side*0.28
 		arms[j].rotation.z=lerpf(arms[j].rotation.z,(2*j-1)*(0.38+0.28*brace),load)
@@ -802,7 +839,7 @@ var celebration_yaw:=0.0
 var celebration_restore:Dictionary={}
 
 func begin_celebration(style:String,origin:Vector3,heading:Vector3,slide:float=0.0)->bool:
-	if is_keeper or style not in ["knee_slide","arms_wide","team_response","fist_pump","victory_jump","disappointed"] or not is_instance_valid(rig):
+	if is_keeper or style not in ["knee_slide","arms_wide","team_response","team_embrace","fist_pump","victory_jump","disappointed"] or not is_instance_valid(rig):
 		return false
 	cancel_celebration()
 	var joints:Array[Vector3]=[]
@@ -858,6 +895,12 @@ func celebration_step(delta:float)->void:
 				var landing:=sin(PI*clampf((t-0.64)/0.22,0.0,1.0))
 				legs[j].rotation.x=0.36*maxf(crouch,landing)
 				knees[j].rotation.x=-0.72*maxf(crouch,landing)
+		elif celebration_style=="team_embrace":
+			# Both actors face each other and close on the shared midpoint;
+			# the arms reach at shoulder height and wrap, not a generic cheer.
+			var wrap:=smoothstep(0.16,0.52,t)
+			arms[j].rotation=Vector3(1.48,lr*0.15,lr*lerpf(0.78,0.40,wrap))
+			elbows[j].rotation=Vector3(lerpf(0.18,1.05,wrap),0.0,-lr*0.15*wrap)
 		elif celebration_style=="disappointed":
 			arms[j].rotation=Vector3(2.08,0.0,lr*0.52)
 			elbows[j].rotation=Vector3(1.40,0.0,-lr*0.18)
@@ -2404,6 +2447,7 @@ func animate(delta:float,pace:float,actual_motion:Vector3=Vector3.INF)->void:
 
 func set_match_keeper(value:bool)->void:
 	if is_keeper==value: return
+	set_close_detail(false)
 	is_keeper=value
 	shirt=Color("#d7b932") if team==0 else Color("#59ad73")
 	if not value: shirt=match_original_shirt
@@ -2418,6 +2462,7 @@ func set_match_dismissed(value:bool)->void:
 	if discipline_dismissed==value: return
 	discipline_dismissed=value
 	if value:
+		set_close_detail(false)
 		velocity=Vector3.ZERO
 		clear_tackle()
 	collision_layer=0 if value else 2

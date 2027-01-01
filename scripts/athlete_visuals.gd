@@ -6,6 +6,8 @@ const HEAD_REST := Vector3(0.0,1.52,0.0)
 static var hair_cache: Dictionary = {}
 static var face_mesh_cache: Dictionary = {}
 static var body_mesh_cache: Dictionary = {}
+static var detail_face_cache: Dictionary = {}
+static var detail_body_cache: Dictionary = {}
 static var hair_materials: Dictionary = {}
 static var skin_materials: Dictionary = {}
 const MAX_SKIN_MATERIALS:=96
@@ -85,9 +87,10 @@ static func morph_position(p:Vector3,face:int)->Vector3:
 
 # The skin surface is shared per face, retains all glTF bone weights and UVs,
 # and changes only the small lower-face region. No extra draw surfaces.
-static func face_mesh(body:Mesh,face:int)->Mesh:
+static func face_mesh(body:Mesh,face:int,detail:bool=false)->Mesh:
 	if face<3 or face>7: return body
-	if face_mesh_cache.has(face): return face_mesh_cache[face]
+	var cache:=detail_face_cache if detail else face_mesh_cache
+	if cache.has(face): return cache[face]
 	var mesh:=ArrayMesh.new()
 	for i in body.get_surface_count():
 		var arrays:=body.surface_get_arrays(i)
@@ -112,7 +115,7 @@ static func face_mesh(body:Mesh,face:int)->Mesh:
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,[],{},body.surface_get_format(i)&(Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS))
 		mesh.surface_set_material(i,mat)
 	mesh.resource_name="AthleteFace_%d"%face
-	face_mesh_cache[face]=mesh
+	cache[face]=mesh
 	return mesh
 
 # Three deterministic build silhouettes for otherwise identical AI bodies.
@@ -130,9 +133,10 @@ static func torso_shape(p:Vector3,build:int)->Vector3:
 	var width:float=-0.13 if build==1 else 0.14
 	return Vector3(p.x*(1.0+width*trunk*side*band),p.y,p.z)
 
-static func npc_body(body:Mesh,build:int)->Mesh:
+static func npc_body(body:Mesh,build:int,detail:bool=false)->Mesh:
 	if build<1 or build>2: return body
-	if body_mesh_cache.has(build): return body_mesh_cache[build]
+	var cache:=detail_body_cache if detail else body_mesh_cache
+	if cache.has(build): return cache[build]
 	var mesh:=ArrayMesh.new()
 	for i in body.get_surface_count():
 		var arrays:=body.surface_get_arrays(i)
@@ -157,7 +161,7 @@ static func npc_body(body:Mesh,build:int)->Mesh:
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,[],{},body.surface_get_format(i)&Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
 		mesh.surface_set_material(i,mat)
 	mesh.resource_name="AthleteBuild_%d"%build
-	body_mesh_cache[build]=mesh
+	cache[build]=mesh
 	return mesh
 
 static func scalp_distance(p:Vector3,style:int) -> float:
@@ -306,7 +310,7 @@ static func skin(skin_tint:Color,hair_tint:Color,stubble:float,face:int=0,beard:
 		face_shader=Shader.new()
 		face_shader.code="""shader_type spatial;
 uniform vec4 skin_tint:source_color;
-instance uniform float reaction_expression : hint_range(-1.0,1.0) = 0.0;
+instance uniform float reaction_expression : instance_index(1) = 0.0;
 uniform vec4 brow_tint:source_color;
 uniform float stubble;
 uniform int beard_style;

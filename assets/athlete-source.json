@@ -59,5 +59,14 @@
     "front_panel_deviation_before_m": 0.0026726316973940734,
     "front_panel_deviation_after_m": 0.0007294457231104934,
     "panel_samples": 100
+  },
+  "detail_variant": {
+    "asset": "athlete_detail.glb",
+    "sha256": "15cb966d668e4a9c47fa94f3788b0981811ad4b1d69ca9dca89e4de1fc2a7e04",
+    "license": "CC0-1.0",
+    "triangles": 20796,
+    "bones": 61,
+    "build": "EDO_DETAILED_RIG=1 tools/build_athlete.py; tools/refine_athlete_glb.py; tools/fit_jersey_drape_210.py",
+    "source_assets": "same exact pinned CC0 sources above; weights retain 47 additional source-derived joints"
   }
 }

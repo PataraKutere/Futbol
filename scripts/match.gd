@@ -5381,10 +5381,21 @@ func collect_goal_reaction(attack:int,goal_point:Vector3)->Array[Dictionary]:
 		if athlete==leader or athlete.team!=attack or athlete.is_keeper: continue
 		if flat(athlete.position-leader.position).length_squared()<=64.0: nearby.append(athlete)
 	nearby.sort_custom(func(a,b): return a.position.distance_squared_to(leader.position)<b.position.distance_squared_to(leader.position))
+	# A paired celebration only when a real nearby teammate is in reach.
+	# Never teleport a remote teammate or alter restart body positions.
+	var paired:=false
+	if style=="arms_wide" and not nearby.is_empty():
+		var gap:=flat(nearby[0].position-leader.position).length()
+		if gap>=0.75 and gap<=1.65:
+			var toward:=flat(nearby[0].position-leader.position).normalized()
+			members[0].style="team_embrace"
+			members[0].heading=toward
+			members[0].slide=clampf((gap-0.72)*0.5,0,0.46)
+			paired=true
 	for i in mini(2,nearby.size()):
 		var mate:=nearby[i]
 		var toward:=flat(leader.position-mate.position)
-		members.append({"player":mate,"origin":mate.position,"heading":toward.normalized(),"style":"team_response","slide":clampf(toward.length()-1.0,0,0.55)})
+		members.append({"player":mate,"origin":mate.position,"heading":toward.normalized(),"style":"team_embrace" if paired and i==0 else "team_response","slide":clampf((toward.length()-0.72)*0.5,0,0.46) if paired and i==0 else clampf(toward.length()-1.0,0,0.55)})
 	return members
 
 func begin_goal_reaction(members:Array[Dictionary],attack:int,prior_camera:Transform3D,prior_fov:float,visible_leader:bool)->void:
@@ -5408,6 +5419,16 @@ func begin_goal_reaction(members:Array[Dictionary],attack:int,prior_camera:Trans
 		# ordinary kickoff view. Offscreen goals keep the normal kickoff view.
 		var aim:=Vector3(members[0].origin)+Vector3.UP*1.0
 		goal_camera_target=prior_camera.interpolate_with(prior_camera.looking_at(aim,Vector3.UP),0.24)
+		# Near the scorer, push in along the existing line of sight instead
+		# of cutting to a new camera. Stay within playable pitch margins.
+		var gap:=prior_camera.origin.distance_to(aim)
+		if gap<13.0:
+			var wanted:=aim+(prior_camera.origin-aim).normalized()*maxf(4.8,gap-3.8)
+			wanted.x=clampf(wanted.x,-HALF_X+0.5,HALF_X-0.5)
+			wanted.z=clampf(wanted.z,-HALF_Z+0.5,HALF_Z-0.5)
+			wanted.y=maxf(1.75,wanted.y)
+			if wanted.distance_squared_to(aim)>9.0:
+				goal_camera_target=Transform3D(prior_camera.basis,wanted).looking_at(aim,Vector3.UP)
 	var margin:int=score[attack]-score[1-attack]
 	var late:bool=MatchDuration.reference_clock(clock,match_duration_seconds)>=200.0
 	sounds.goal_reaction(margin,late)
@@ -7261,6 +7282,7 @@ func record_replay_event(title:String)->void:
 
 func start_replay()->bool:
 	if not replay_available(): return false
+	clear_close_detail()
 	# Opt-in only. A replay requested during a natural stoppage preserves
 	# its existing wait timer and resumes it after playback or skip.
 	var budget:=4.0
@@ -7784,6 +7806,47 @@ func update_normal_skin_budget(dt:float,fps:float)->void:
 		normal_skin_coalescing=next
 		set_skin_upload_budget(next)
 
+const CLOSE_DETAIL_ENTER:=7.5
+const CLOSE_DETAIL_EXIT:=9.0
+const CLOSE_DETAIL_MAX:=2
+var close_detail_actors:Array[CharacterBody3D]=[]
+var close_detail_timer:=0.0
+
+func clear_close_detail()->void:
+	for actor in close_detail_actors:
+		if is_instance_valid(actor): actor.set_close_detail(false)
+	close_detail_actors.clear()
+
+func update_close_detail(delta:float,fps:float)->void:
+	# Keep the expensive mesh off the distant match camera, bench fast-forward
+	# and replay snapshots. Hysteresis avoids rapid skin switching at the edge.
+	if not is_instance_valid(camera) or replay_running() or (rate>1 and not on_field) or finished:
+		clear_close_detail()
+		return
+	close_detail_timer+=maxf(delta,0.0)
+	if close_detail_timer>=0.15:
+		close_detail_timer=0.0
+		var budget:=CLOSE_DETAIL_MAX if fps>=55.0 else (1 if fps>=40.0 else 0)
+		var eligible:Array[CharacterBody3D]=[]
+		if budget>0:
+			for actor in active_roster:
+				if not is_instance_valid(actor) or not actor.visible: continue
+				var center:Vector3=actor.rig.global_position+Vector3.UP*0.9
+				var reach:=CLOSE_DETAIL_EXIT if close_detail_actors.has(actor) else CLOSE_DETAIL_ENTER
+				if camera.global_position.distance_squared_to(center)>reach*reach or not camera.is_position_in_frustum(center): continue
+				eligible.append(actor)
+			eligible.sort_custom(func(a,b): return camera.global_position.distance_squared_to(a.rig.global_position)<camera.global_position.distance_squared_to(b.rig.global_position))
+			eligible.resize(mini(budget,eligible.size()))
+		for actor in close_detail_actors.duplicate():
+			if not eligible.has(actor):
+				if is_instance_valid(actor): actor.set_close_detail(false)
+				close_detail_actors.erase(actor)
+		for actor in eligible:
+			if not is_instance_valid(actor.detail_rig): actor.set_close_detail(true)
+			if is_instance_valid(actor.detail_rig) and not close_detail_actors.has(actor): close_detail_actors.append(actor)
+	for actor in close_detail_actors:
+		if is_instance_valid(actor): actor.sync_close_detail(delta)
+
 func _process(dt:float)->void:
 	if match_exit_pending or pause_owns_tree: return
 	# Keep headless deterministic fixtures at their explicit requested pace;
@@ -7797,6 +7860,8 @@ func _process(dt:float)->void:
 		for p in players:
 			if is_instance_valid(p): p.flush_skin_pose()
 		if is_instance_valid(referee): referee.flush_skin_pose()
+	if DisplayServer.get_name()!="headless":
+		update_close_detail(dt,Engine.get_frames_per_second())
 	if rate>1 and not on_field and not finished and not replay_running():
 		var next:=bench_governor.frame(Time.get_ticks_usec(),Engine.physics_ticks_per_second)
 		if next!=bench_effective_rate:

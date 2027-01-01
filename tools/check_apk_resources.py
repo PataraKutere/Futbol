@@ -25,7 +25,7 @@ with zipfile.ZipFile(apk) as z:
                     ("entry", "creator", "career", "training", "main", "lan_lobby", "lan_match"))
     assert all(not n.startswith(("lib/armeabi-v7a/", "lib/x86/", "lib/x86_64/")) for n in entries), "Non-ARM64 libraries in APK"
     assert required <= entries, "Required runtime/icon resources absent: " + str(required - entries)
-    for resource in ("menu_stadium.webp", "athlete.glb", "crowd.ogg", "broadcast_primitives.svg"):
+    for resource in ("menu_stadium.webp", "athlete.glb", "athlete_detail.glb", "crowd.ogg", "broadcast_primitives.svg"):
         assert any(n.startswith("assets/.godot/imported/" + resource + "-") for n in entries), resource
     packed = sum(e.compress_size for e in z.infolist() if e.filename.startswith("assets/"))
     print(f"EDO_APK_RESOURCE_CLEANUP passed: {len(entries)} ZIP entries, {packed} compressed resource bytes; no docs/tests/tools/build or redundant icon source files")

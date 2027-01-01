@@ -2,11 +2,12 @@
 Run: blender -b --python tools/build_athlete.py -- base.obj default_weights.mhw male.target assets/athlete.glb [preview.png]
 Source: makehumancommunity/makehuman@a8bc2d54ff0ac92e78ff71431b1023eda42bf482.
 """
-import bpy, bmesh, sys, json, collections, math
+import bpy, bmesh, sys, json, collections, math, os
 from mathutils import Vector, Quaternion
 from pathlib import Path
 args=sys.argv[sys.argv.index("--")+1:]
 source,weights_path,male_target,output=map(Path,args[:4])
+detail=os.environ.get("EDO_DETAILED_RIG")=="1"
 vertices=[]; groups=collections.defaultdict(list); group=""
 for line in source.read_text().splitlines():
     if line.startswith("v "): vertices.append(tuple(map(float,line.split()[1:4])))
@@ -57,11 +58,57 @@ def mapped(name):
     if name.startswith(("wrist","finger","metacarpal")): return "hand_"+side
     if name.startswith(("head","jaw","eye","oculi","oris","orbicularis","levator","risorius","special","neck")): return "head"
     return "torso"
+# Keep the exact base transform for every vertex, even when weights are
+# retained on the higher fidelity secondary skeleton. New joints are in
+# the transformed rest space of their original 14-bone owner.
+def at_owner(v,owner):
+    tr=transforms[owner]
+    return tr[1]+tr[2]@(v-tr[0]) if tr else v
+def new_joint(name,src,owner,parent):
+    bones[name]=(at_owner(joint(src),owner),parent)
+detail_map={}
+if detail:
+    for side in ("L","R"):
+        tiny=side.lower()
+        for f in range(1,6):
+            for k in range(1,4):
+                name=f"finger{f}-{k}.{side}"
+                parent=f"finger{f}-{k-1}.{side}" if k>1 else "hand_"+side
+                new_joint(name,f"{tiny}-finger-{f}-{k}","hand_"+side,parent)
+                detail_map[name]=name
+        for f in range(1,5):
+            name=f"metacarpal{f}.{side}"
+            new_joint(name,f"{tiny}-finger-{f+1}-1","hand_"+side,"hand_"+side)
+            detail_map[name]=name
+        name="clavicle."+side
+        new_joint(name,tiny+"-clavicle","torso","torso")
+        detail_map[name]=name
+        name="toe."+side
+        new_joint(name,tiny+"-toe-1-1","foot_"+side,"foot_"+side)
+        for f in range(1,6):
+            for k in range(1,4): detail_map[f"toe{f}-{k}.{side}"]=name
+    for k in range(1,4):
+        name=f"spine_detail{k}"
+        new_joint(name,f"spine-{k}","torso","torso")
+    for k in range(1,6): detail_map[f"spine0{k}"]=f"spine_detail{min(3,(k+1)//2)}"
+    new_joint("neck_detail","neck","head","head")
+    for k in range(1,4): detail_map[f"neck0{k}"]="neck_detail"
+    new_joint("jaw_detail","jaw","head","head")
+    detail_map["jaw"]="jaw_detail"
 collapsed=collections.defaultdict(lambda:collections.defaultdict(float))
-for name,pairs in json.loads(weights_path.read_text())["weights"].items():
+original_weights=json.loads(weights_path.read_text())["weights"]
+deform_weights=collections.defaultdict(lambda:collections.defaultdict(float))
+for name,pairs in original_weights.items():
     part=mapped(name)
     if part not in bones: part="torso"
-    for i,w in pairs: collapsed[i][part]+=w
+    for i,w in pairs:
+        collapsed[i][part]+=w
+        deform_weights[i][detail_map.get(name,part)]+=w
+def retained(i):
+    if not detail: return normalized(i)
+    ws=sorted(deform_weights[i].items(),key=lambda p:p[1],reverse=True)[:4]
+    total=sum(w for _,w in ws)
+    return [(k,w/total) for k,w in ws] if total>1e-7 else [("torso",1.)]
 def normalized(i):
     ws=sorted(collapsed[i].items(),key=lambda p:p[1],reverse=True)[:4]
     total=sum(w for _,w in ws)
@@ -113,9 +160,9 @@ for v in mesh.vertices:
         v.co+=v.normal*(.008 if all(x in [1,2] for x in c) else .004)
 for name in bones: obj.vertex_groups.new(name=name)
 for j,i in enumerate(ids):
-    for part,w in normalized(i): obj.vertex_groups[part].add([j],w,"REPLACE")
+    for part,w in retained(i): obj.vertex_groups[part].add([j],w,"REPLACE")
 bpy.context.view_layer.objects.active=obj;obj.select_set(True)
-dec=obj.modifiers.new("Mobile geometry","DECIMATE");dec.ratio=.30
+dec=obj.modifiers.new("Mobile geometry","DECIMATE");dec.ratio=.72 if detail else .30
 bpy.ops.object.modifier_apply(modifier=dec.name)
 # Slice the neutral mesh along clothing edges so cuffs, shorts and sock hems
 # follow smooth continuous boundaries rather than jagged source face edges.
@@ -125,12 +172,19 @@ for height in [.11,.36,.68,.96,1.27,1.51]:
         dist=1e-6,plane_co=(0,0,height),plane_no=(0,0,1),clear_outer=False,clear_inner=False)
 deform=bm.verts.layers.deform.active
 names={g.index:g.name for g in obj.vertex_groups}
+def surface_owner(name):
+    if not detail: return name
+    if name.startswith(("finger","metacarpal")): return "hand_"+name[-1]
+    if name.startswith("toe."): return "foot_"+name[-1]
+    if name in ("neck_detail","jaw_detail"): return "head"
+    if name.startswith(("spine_detail","clavicle.")): return "torso"
+    return name
 for face in bm.faces:
     y=sum(v.co.z for v in face.verts)/len(face.verts)
     influence=collections.defaultdict(float)
     for v in face.verts:
         if deform:
-            for idx,w in v[deform].items(): influence[names[idx]]+=w
+            for idx,w in v[deform].items(): influence[surface_owner(names[idx])]+=w
     dom=max(influence,key=influence.get) if influence else "torso"
     if dom=="head" or y>1.51: i=0
     elif dom.startswith(("hand_","lower_")):i=0
@@ -177,6 +231,14 @@ for side in ("L","R"):
     shoe_mesh.materials.append(bpy.data.materials["boots"])
     for poly in shoe_mesh.polygons:poly.use_smooth=True
     vg=shoe.vertex_groups.new(name="foot_"+side);vg.add(list(range(len(boot_v))),1,"REPLACE")
+    if detail:
+        tv=shoe.vertex_groups.new(name="toe."+side)
+        for j in range(len(boot_v)):
+            t=rings[j//12][0]
+            blend=max(0.,min(1.,(.37-t)/.25))
+            if blend>0.:
+                vg.add([j],1.-blend,"REPLACE")
+                tv.add([j],blend,"REPLACE")
     bpy.ops.object.select_all(action='DESELECT');shoe.select_set(True);obj.select_set(True);bpy.context.view_layer.objects.active=obj
     bpy.ops.object.join()
 arm_data=bpy.data.armatures.new("AthleteSkeleton")
