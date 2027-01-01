@@ -1,8 +1,9 @@
 extends SceneTree
-# 240 distinct live rigid-body flights through actual match input and windup.
+# 240 constant-run and 80 automatic-run live rigid-body flights through actual match input and windup.
 # Suppress possession only for the measurement; no ball transform correction.
 const Career=preload("res://scripts/career.gd")
 const Profile=preload("res://scripts/profile.gd")
+const Pref=preload("res://scripts/control_preferences.gd")
 const DT:=1.0/60.0
 var m
 var failures:=0
@@ -51,9 +52,9 @@ func setup(direction:Vector3,distance:float,motion:int)->CharacterBody3D:
  m.redirect_ready=false
  m.ai_targets.clear()
  return receiver
-func flight(direction:Vector3,distance:float,action:String,motion:int)->void:
+func flight(direction:Vector3,distance:float,action:String,motion:int,automatic_run:bool=false)->void:
  cases+=1
- var label:="%s %sm axis=%s motion=%s"%[action,distance,direction,motion]
+ var label:="%s %sm axis=%s motion=%s auto=%s"%[action,distance,direction,motion,automatic_run]
  var receiver:=setup(direction,distance,motion)
  await physics_frame
  var velocity:=receiver.velocity
@@ -71,7 +72,13 @@ func flight(direction:Vector3,distance:float,action:String,motion:int)->void:
  var move_input:Vector3=velocity/(5.0*receiver.skill("speed"))
  for tick in range(1,240):
   await physics_frame
-  receiver.drive(move_input,false,DT)
+  if automatic_run:
+   # Use the production team runner and the same clock as update_carrier.
+   # Suppress possession only for measurement, as in the original matrix.
+   m.route_receive_remaining=maxf(0.0,m.route_receive_remaining-DT)
+   m.team_step(DT)
+  else:
+   receiver.drive(move_input,false,DT)
   var relative:Vector3=m.flat(m.ball.position-receiver.position)
   var segment:=relative-previous
   var fraction:=clampf(-previous.dot(segment)/maxf(0.000001,segment.length_squared()),0.0,1.0)
@@ -87,7 +94,7 @@ func flight(direction:Vector3,distance:float,action:String,motion:int)->void:
  check(best<=(0.30 if motion==0 else 0.75),label+" physical miss="+str(best))
  check(absf(best_time-arrival)<=0.16,label+" timing error="+str(absf(best_time-arrival)))
  check((planned-origin).normalized().dot(direction)>=0.67,label+" outside joystick sector")
- print("PASS_CASE ",JSON.stringify({"action":action,"distance":distance,"axis":str(direction),"motion":motion,"gap":best,"time":best_time,"planned_time":arrival}))
+ print("PASS_CASE ",JSON.stringify({"action":action,"auto":automatic_run,"distance":distance,"axis":str(direction),"motion":motion,"gap":best,"time":best_time,"planned_time":arrival}))
 func targeted_cases()->void:
  # A closer teammate outside the indicated sector must not steal the pass.
  var receiver:=setup(Vector3.FORWARD,20.0,1)
@@ -115,8 +122,11 @@ func run()->void:
  root.add_child(m)
  for i in range(4): await physics_frame
  m.set_physics_process(false)
+ var old:=Pref.get_assist("pass")
+ Pref.set_assist("pass",Pref.ASSIST_OFF)
  await targeted_cases()
  if "--targeted-only" in OS.get_cmdline_user_args():
+  Pref.set_assist("pass",old)
   quit(0 if failures==0 else 1)
   return
  for direction in [Vector3.FORWARD,Vector3.BACK,Vector3.LEFT,Vector3.RIGHT]:
@@ -124,8 +134,22 @@ func run()->void:
    for action in ["PAS","SERT PAS","ARA PAS"]:
     for motion in range(4):
      await flight(direction,distance,action,motion)
- check(cases==240,"complete test matrix")
+ check(cases==240,"complete original constant-run test matrix")
  print("PASS_INTERCEPT_RESULT ",JSON.stringify({"scenarios":cases,"failures":failures,"stationary_max_m":stationary_max,"moving_max_m":moving_max,"time_error_max_s":time_max}))
+ # The automatic through pass deliberately invites a new run rather than
+ # freezing the previous velocity. Exercise the actual AI movement with
+ # the original physical miss and arrival thresholds, not looser limits.
+ Pref.set_assist("pass",Pref.ASSIST_AUTO)
+ stationary_max=0.0
+ moving_max=0.0
+ time_max=0.0
+ for direction in [Vector3.FORWARD,Vector3.BACK,Vector3.LEFT,Vector3.RIGHT]:
+  for distance in [5.0,10.0,15.0,20.0,30.0]:
+   for motion in range(4):
+    await flight(direction,distance,"ARA PAS",motion,true)
+ check(cases==320,"original 240 plus automatic 80 through runs")
+ print("PASS_AUTO_INTERCEPT_RESULT ",JSON.stringify({"scenarios":80,"failures":failures,"stationary_max_m":stationary_max,"moving_max_m":moving_max,"time_error_max_s":time_max}))
+ Pref.set_assist("pass",old)
  m.queue_free()
  await process_frame
  quit(0 if failures==0 else 1)

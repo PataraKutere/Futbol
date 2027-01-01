@@ -2620,7 +2620,7 @@ func chase_direction(manual:Vector3)->Vector3:
 func locked_route_available(p:CharacterBody3D)->bool:
 	if p!=intended_receiver or not route_receive_target.is_finite() or route_receive_remaining<=0.08 or (not ground_pass_active and not aerial_route_active) or not pass_awaited: return false
 	var to_target:=flat(route_receive_target-ball.position)
-	if bool(last_pass_intent.get("target_lock",false)) and ground_pass_active and flat(p.position-route_receive_target).length()<1.25 and flat(p.position-ball.position).length()>2.0:
+	if bool(last_pass_intent.get("target_lock",false)) and last_pass_intent.get("action","")!="ARA PAS" and ground_pass_active and flat(p.position-route_receive_target).length()<1.25 and flat(p.position-ball.position).length()>2.0:
 		return false
 	var velocity:=flat(ball.linear_velocity)
 	return velocity.dot(to_target)>0.0 and absf(velocity.normalized().cross(to_target).y)<0.8 and clearance(route_receive_target,p.team)>2.8 and clearance(p.position,p.team)>2.2
