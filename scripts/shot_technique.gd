@@ -5,7 +5,15 @@ const Tuning=preload("res://scripts/match_tuning.gd")
 const SkillEffects=preload("res://scripts/player_skill_effects.gd")
 const POWER_STYLE:="POWER"
 const POWER_WINDUP_TICKS:=24
-const POWER_MAX_SPEED:=30.5
+const POWER_MAX_SPEED:=30.8
+
+# Use the actual career shot rating, not the old capped hard-shot bonus.
+# A novice still gets a useful powerful strike; mastery never plateaus
+# at the mid-career cap. Charge and imperfect contact reduce that ceiling.
+static func progression_power_speed(charge:float,skill:float,weight:float)->float:
+	var skill_ceiling:=lerpf(25.3,30.0,1.0-SkillEffects.weakness(skill))
+	skill_ceiling+=0.8*SkillEffects.mastery(skill)
+	return clampf(skill_ceiling*lerpf(0.91,1.0,clampf(charge,0.0,1.0))*clampf(weight,0.0,1.0),Tuning.SHOT_MIN,POWER_MAX_SPEED)
 
 static func profile(style:String,power:float,skill:float,weight:float,distance:float,height:float,speed:float,loft:float,foot:int,contact_factor:float,damping:float)->Dictionary:
 	var spin:=0.0
@@ -45,6 +53,6 @@ static func profile(style:String,power:float,skill:float,weight:float,distance:f
 		POWER_STYLE:
 			# Additional speed is technique-specific. No global ball or
 			# AI balance change. A long plant/backswing exposes the ball.
-			speed=clampf(SkillEffects.power_shot_speed(power,skill)*weight+lerpf(2.2,4.1,power),Tuning.SHOT_MIN,POWER_MAX_SPEED)
+			speed=progression_power_speed(power,skill,weight)
 			loft=clampf(0.55+power*0.70,0.55,1.25)
 	return {"speed":speed,"lift":loft,"spin":spin,"offset":offset}

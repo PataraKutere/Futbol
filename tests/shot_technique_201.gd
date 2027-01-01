@@ -83,15 +83,16 @@ func drag(id:int,at:Vector2)->void:
 	m.controls._input(e)
 
 
-func flight(style:String,foot:int,distance:float=15.0)->Dictionary:
+func flight(style:String,foot:int,distance:float=15.0,rating:int=60,charge:float=0.92)->Dictionary:
 	var origin:=Vector3(0,0.12,GOAL_Z+distance)
 	setup(0,origin)
 	m.user.identity["dominant_foot"]="right" if foot==1 else "left"
 	m.user.identity["weak_foot"]=5
 	m.user.kick_leg=foot
+	m.user.identity["shot"]=rating
 	await physics_frame
 	var before:int=m.match_shots[0]
-	m.queue_user_kick("ŞUT",Vector3.FORWARD,0.92,style)
+	m.queue_user_kick("ŞUT",Vector3.FORWARD,charge,style)
 	check(not m.pending_kick.is_empty(),style+" accepted")
 	if m.pending_kick.is_empty(): return {}
 	var plan:Dictionary=m.pending_kick.duplicate()
@@ -121,7 +122,7 @@ func flight(style:String,foot:int,distance:float=15.0)->Dictionary:
 		last=pos
 		if pos.z>origin.z+2 or absf(pos.x)>33: break
 	var info:Dictionary={"launch":launch,"middle":mid_x,"endpoint":endpoint,"peak":peak,"descending":descending,"crossed":crossed,"ticks":ticks,"spin":plan.curl}
-	print("SHOT_TRAJECTORY ",style," foot=",foot," dist=",distance," ",info)
+	print("SHOT_TRAJECTORY ",style," foot=",foot," dist=",distance," rating=",rating," charge=",charge," ",info)
 	return info
 
 func run()->void:
@@ -146,6 +147,21 @@ func run()->void:
 	var power:=await flight("POWER",1)
 	check(power.ticks==24 and normal.ticks==6,"power shot quadruple preparation time")
 	check(m.flat(power.launch).length()>m.flat(normal.launch).length()+2.0 and absf(power.spin)<0.001 and absf(power.middle)<0.25,"power shot faster and straight")
+	# The same physical match contact at progressively trained shot ratings.
+	var speeds:Array[float]=[]
+	for rating in [35,45,60,80,90,99]:
+		var shot:=await flight("POWER",1,15.0,rating,0.92)
+		var actual:float=m.flat(shot.launch).length()
+		speeds.append(actual)
+		check(shot.crossed and shot.ticks==24 and absf(shot.spin)<0.001,"rating "+str(rating)+" retains physical power technique")
+	for i in range(1,speeds.size()):
+		check(speeds[i]>speeds[i-1]+0.10,"career progression raises measured shot pace "+str(i))
+	check(speeds[0]>=24.5 and speeds[0]<=26.0,"novice strong but not elite")
+	check(speeds[-1]<=31.0 and speeds[-1]>speeds[0]+4.5,"elite faster within existing engine budget")
+	var low_charge:=await flight("POWER",1,15.0,45,0.82)
+	var high_charge:=await flight("POWER",1,15.0,45,1.0)
+	check(m.flat(high_charge.launch).length()>m.flat(low_charge.launch).length()+0.25,"same rating manual power still matters")
+	print("POWER_PROGRESSION_SPEEDS ",speeds)
 	setup(0)
 	await physics_frame
 	var h=m.controls
