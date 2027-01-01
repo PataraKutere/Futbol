@@ -429,7 +429,7 @@ var diagnostic_counts:Dictionary={
 	"ai_air_shots":[0,0],"ai_volleys":[0,0],"ai_header_shots":[0,0],"ai_wall_returns":[0,0],"ai_wall_completions":[0,0],"ai_support_calls":[0,0],"ai_counter_regains":[0,0],"ai_counter_passes":[0,0],"ai_context_progressive":[0,0],"ai_context_recycle":[0,0],"ai_short_passes":[0,0],
 	"ai_lane_checks":[0,0],"ai_open_lanes":[0,0],"ai_blocked_lanes":[0,0],"ai_progressive":[0,0],"ai_distribution":[0,0],"ai_fallback":[0,0],
 	"ai_pass_attempts":[0,0],"ai_pass_completed":[0,0],"user_pass_attempts":[0,0],"user_pass_completed":[0,0],
-	"event_depth_run_candidates":[0,0],"event_depth_run_starts":[0,0],"event_depth_run_frames":[0,0],"event_depth_run_near_frames":[0,0],"event_depth_run_beyond_frames":[0,0],"wide_switches":[0,0],"wide_switch_opportunities":[0,0],"receiver_intended":[0,0],"receiver_other":[0,0],"receiver_intercepted":[0,0],"receiver_self":[0,0],"receiver_timeout":[0,0],"first_touch_clean":[0,0],"first_touch_pressured":[0,0],"first_touch_contested_fast":[0,0],"aerial_receive_frames":0,"wide_outlets":[0,0],"wide_crosses":[0,0],"ai_aerial_passes":[0,0],"ai_requested_crosses":[0,0],"boundary_clearances":[0,0],"boundary_blocks":[0,0],"keeper_angled_parries":[0,0],"central_shot_waits":[0,0],"central_shot_deflections":[0,0]
+	"event_depth_run_candidates":[0,0],"event_depth_run_starts":[0,0],"event_depth_run_frames":[0,0],"event_depth_run_near_frames":[0,0],"event_depth_run_beyond_frames":[0,0],"wide_switches":[0,0],"wide_switch_opportunities":[0,0],"receiver_intended":[0,0],"receiver_other":[0,0],"receiver_intercepted":[0,0],"receiver_self":[0,0],"receiver_timeout":[0,0],"first_touch_clean":[0,0],"first_touch_pressured":[0,0],"first_touch_contested_fast":[0,0],"aerial_receive_frames":0,"wide_outlets":[0,0],"wide_crosses":[0,0],"open_play_cutbacks":[0,0],"box_run_assignments":[0,0],"ai_aerial_passes":[0,0],"ai_requested_crosses":[0,0],"boundary_clearances":[0,0],"boundary_blocks":[0,0],"keeper_angled_parries":[0,0],"central_shot_waits":[0,0],"central_shot_deflections":[0,0]
 }
 func diag_inc(key:String,team:int=-1,amount:int=1)->void:
 	if not diagnostics_enabled: return
@@ -3205,6 +3205,88 @@ func wide_delivery_launch(p:CharacterBody3D,q:CharacterBody3D)->Dictionary:
 	if landing.distance_to(target)>1.2 or absf(landing.x)>33.0 or absf(landing.z)>51.0: return {}
 	return {"aim":target,"speed":speed,"lift":lift,"landing":landing,"seconds":forecast.seconds}
 
+# Open-play runs are different from set-piece choreography. Assign up to
+# three independent lanes without commandeering either human.
+var open_box_runs:Dictionary={}
+var open_box_carrier:CharacterBody3D
+var open_box_tick:=-100
+
+func prepare_arriving_receiver(p:CharacterBody3D)->void:
+	if not is_instance_valid(p) or carrier!=null or p!=intended_receiver or receive_window<=0.0: return
+	var weight:=preload("res://scripts/receive_pose_profile.gd").arrival_readiness(p.position,ball.position,ball.linear_velocity,p.velocity)
+	if weight>0.0:
+		p.prepare_receive_pose(ball.position,weight,ball.linear_velocity,clearance(p.position,p.team))
+
+func refresh_open_box_runs()->void:
+	if not is_instance_valid(carrier) or carrier.is_keeper or restart!="" or absf(carrier.position.x)<20.0:
+		open_box_runs.clear()
+		open_box_carrier=null
+		open_box_tick=-100
+		return
+	var side:float=-1.0 if carrier.team==0 else 1.0
+	var depth:float=carrier.position.z*side
+	if depth<25.0:
+		open_box_runs.clear()
+		open_box_carrier=null
+		return
+	if open_box_carrier==carrier and ai_tick-open_box_tick<6: return
+	var old:=open_box_runs if open_box_carrier==carrier else {}
+	open_box_carrier=carrier
+	open_box_tick=ai_tick
+	var flank:=signf(carrier.position.x)
+	var legal:=maxf(ball.position.z*side,offside_line(carrier.team))-0.65
+	var next:Dictionary={}
+	# A near-post run, a staggered penalty-spot outlet and an optional
+	# far-post run. Keep defenders in rest defence; no forced third runner.
+	for lane in [Vector2(flank*7.0,minf(46.4,legal)),Vector2(0.0,minf(39.8,legal-2.5)),Vector2(-flank*8.0,minf(44.8,legal-0.2))]:
+		var point:=Vector3(lane.x,0,side*lane.y)
+		var gap:=clearance(point,carrier.team)
+		if gap<1.65: continue
+		var winner:CharacterBody3D
+		var best:=-INF
+		for q in active_roster:
+			if q==carrier or manual_actor(q) or q.team!=carrier.team or q.is_keeper or not receive_eligible(q) or next.has(q) or active_wall_runner(q): continue
+			if absf(q.home.z)>=27.0 or q.stamina<0.30 or likely_offside(q,q.team): continue
+			var travel:=flat(q.position-point).length()
+			if travel>15.5 or q.position.z*side<depth-18.0: continue
+			var value:float=gap*0.45-travel*0.65+q.stamina*0.7
+			if old.has(q) and Vector3(old[q]).distance_to(point)<3.0: value+=1.8
+			if value>best:
+				best=value
+				winner=q
+		if is_instance_valid(winner):
+			next[winner]=point
+			if not old.has(winner): diag_inc("box_run_assignments",carrier.team)
+	open_box_runs=next
+
+# A cutback is a rolling pass to a real, deeper teammate in a clear lane;
+# it is not a scripted cross or a guaranteed goal. Preserve player requests.
+func try_open_play_cutback(p:CharacterBody3D,side:float)->bool:
+	if carrier!=p or manual_actor(p) or p.is_keeper or held_time<0.55 or p.position.z*side<43.0 or absf(p.position.x)<20.0 or absf(p.position.x)>33.0: return false
+	if request>0.0 and p.team==user.team: return false
+	var receiver:CharacterBody3D
+	var target:=Vector3.ZERO
+	var best:=-INF
+	for q in active_roster:
+		if q==p or q.team!=p.team or q.is_keeper or not receive_eligible(q) or likely_offside(q,p.team): continue
+		# Cheap broad phase first; no prediction for remote defenders.
+		if absf(q.position.x)>21.0 or q.position.z*side<25.0 or flat(q.position-ball.position).length()>37.0: continue
+		var aim:=ground_pass_aim(p,q)
+		var drop:float=(p.position.z-aim.z)*side
+		var travel:=flat(aim-ball.position).length()
+		if drop<2.0 or drop>14.0 or absf(aim.x)>13.5 or aim.z*side<32.5 or travel<7.0 or travel>29.0: continue
+		var space:=clearance(aim,p.team)
+		if space<2.5 or receiver_margin(p,q,aim)<-0.18: continue
+		var risk:=passing_risk(p,aim)
+		if risk>0.32: continue
+		var value:=space*1.25-risk*10.0-absf(aim.z*side-40.5)*0.20-travel*0.10
+		if value>best:
+			best=value
+			receiver=q
+			target=aim
+	if not is_instance_valid(receiver): return false
+	return schedule_kick(p,target,ground_speed_to(target,p.skill("pass")),0.12,0.0,"pass",receiver,false,true,"open_play_cutbacks",true,false,true)
+
 func try_wide_delivery(p:CharacterBody3D,side:float)->bool:
 	if absf(p.position.x)<Balance.CROSS_MIN_X or p.position.z*side<Balance.CROSS_MIN_DEPTH or held_time<Balance.CROSS_MIN_HOLD:
 		return false
@@ -3554,6 +3636,9 @@ func counter_active(team:int)->bool:
 	return tactic_profiles[team]=="COUNTER" and clock<tactical_transition_until[team]
 
 func reset_tactical_play()->void:
+	open_box_runs.clear()
+	open_box_carrier=null
+	open_box_tick=-100
 	arc_press_memory.clear()
 	tactical_help.clear()
 	tactical_help_tick=-100
@@ -3915,6 +4000,7 @@ func team_step(dt: float) -> void:
 	held_time+=dt
 	update_tactical_play()
 	refresh_event_depth_run()
+	refresh_open_box_runs()
 	var team_policy:=[tactical_policy(0),tactical_policy(1)]
 	var pressers := [nearest(0),nearest(1)]
 	# For a genuinely free rolling ball, choose the runner who can intercept
@@ -4088,6 +4174,8 @@ func team_step(dt: float) -> void:
 				var open_edge_shot:bool=not should_carry and shot_depth>edge_range and absf(p.position.x)<15 and held_time>0.68 and p.facing.dot(goal_direction)>0.60 and long_shot_rest>10.0 and ((danger and open_lane<3.5) or (goal_open and held_time>0.86) or held_time>2.2)
 				if try_requested_cross(p):
 					pass
+				elif try_open_play_cutback(p,side):
+					pass
 				elif try_wide_delivery(p,side):
 					pass
 				elif in_box and (clearance(p.position,p.team)>0.90 or shot_depth>40.0):
@@ -4118,8 +4206,7 @@ func team_step(dt: float) -> void:
 		elif carrier==null and p==intended_receiver and receive_window>0:
 			target=intended_receive_target(p)
 			if locked_route_available(p): target=route_receive_target
-			if (ball.position.y<0.48 or (ball.position.y<1.80 and ball.linear_velocity.y< -0.25)) and flat(ball.position-p.position).length()<2.2:
-				p.prepare_receive_pose(ball.position,0.45,ball.linear_velocity,clearance(p.position,p.team))
+			prepare_arriving_receiver(p)
 		elif carrier!=null and carrier.team==p.team:
 			# Retain width and staggered supporting lines instead of collapsing all players onto the ball.
 			var role_depth:=absf(p.home.z)
@@ -4198,6 +4285,11 @@ func team_step(dt: float) -> void:
 					if actual_gap< -0.05: diag_inc("event_depth_run_beyond_frames",p.team)
 				elif target.z*side>maxf(0.0,legal_line)-0.35:
 					target.z=side*(maxf(0.0,legal_line)-0.35)
+			# Keep support/one-two/real offside runs authoritative. Box targets
+			# re-check the live defensive line between cached assignments.
+			if open_box_runs.has(p) and not attack_help.has(p) and p!=event_depth_runner and not active_wall_runner(p):
+				target=Vector3(open_box_runs[p])
+				target.z=side*minf(target.z*side,maxf(ball.position.z*side,offside_line(p.team))-0.65)
 		elif press:
 			target=receive_target(p)
 			if not goal_side_plan.is_empty() and goal_side_plan.get("defender")==p and goal_side_plan.get("attacker")==carrier:
@@ -6111,8 +6203,8 @@ func _physics_process(delta: float) -> void:
 					nearest_sq=dist
 		user.protect_from(challenger)
 		if carrier==user or carrier==null or carrier.team!=user.team: user.signal_time=0
-		if carrier==null and pass_awaited and intended_receiver==user and receive_window>0 and (ball.position.y<0.48 or (ball.position.y<1.80 and ball.linear_velocity.y< -0.25)) and flat(ball.position-user.position).length()<2.2:
-			user.prepare_receive_pose(ball.position,0.45,ball.linear_velocity,clearance(user.position,user.team))
+		if pass_awaited:
+			prepare_arriving_receiver(user)
 		var chasing:bool=controls.chasing_ball()
 		var motion:=chase_direction(manual) if chasing else reception_direction(manual)
 		user.drive(motion if chasing else press_direction(motion),sprinting or (chasing and manual.length()<=0.12),delta)

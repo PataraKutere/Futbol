@@ -47,3 +47,17 @@ static func bounded_arc(rest:Vector3,target:Vector3,minimum:Vector3,maximum:Vect
 	if rest.length_squared()<0.0001 or target.length_squared()<0.0001: return Vector3.ZERO
 	var angle:=Quaternion(rest.normalized(),target.normalized()).get_euler()
 	return Vector3(clampf(angle.x,minimum.x,maximum.x),clampf(angle.y,minimum.y,maximum.y),clampf(angle.z,minimum.z,maximum.z))
+
+
+# A visual readiness window is based on relative approaching velocity, not
+# a circular trigger that also fires when the ball has already passed.
+static func arrival_readiness(origin:Vector3,ball_world:Vector3,incoming:Vector3,player_velocity:Vector3)->float:
+	var offset:=flat(ball_world-origin)
+	var relative:=flat(incoming-player_velocity)
+	var gap:=offset.length()
+	if ball_world.y-origin.y>1.80 or (ball_world.y-origin.y>0.48 and incoming.y>=-0.25): return 0.0
+	if gap<0.45: return 0.52 if relative.length_squared()<0.25 or offset.dot(relative)<=0.0 else 0.0
+	if relative.length_squared()<0.25 or offset.dot(relative)>=0.0: return 0.0
+	var t:=-offset.dot(relative)/relative.length_squared()
+	if t>0.28 or (offset+relative*t).length()>0.73: return 0.0
+	return lerpf(0.24,0.65,1.0-smoothstep(0.04,0.28,t))
