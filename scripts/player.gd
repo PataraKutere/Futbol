@@ -9,6 +9,11 @@ const CMUMotion=preload("res://scripts/cmu_motion.gd")
 const ReceivePose=preload("res://scripts/receive_pose_profile.gd")
 const AthleteVisuals=preload("res://scripts/athlete_visuals.gd")
 const HIP_Y := 0.89
+# Measured from original weighted boot rest vertices: min Y -0.0246461
+# and ankle rest Y 0.055. The old ankle proxy ignored the 24.6mm sole
+# below the model origin, letting planted real boots sink into grass.
+const BOOT_ANKLE_SOLE := 0.0796461
+const BOOT_GROUND_CLEARANCE := 0.002
 static var material_cache: Dictionary = {}
 static var mesh_cache: Dictionary = {}
 var home := Vector3.ZERO
@@ -249,9 +254,13 @@ func kit(tint:Color) -> ShaderMaterial:
 			vec3 fabric_color=mix(team_color.rgb,second_color.rgb,pattern_mask);
 			// Broad, subdued cloth drape; fade decorative pinstripe at distance.
 			float drape=0.5+0.5*cos(local.x*23.0+local.y*8.0+local.z*12.0);
+			// Radial fabric tension from arm seams into the waist, soft not
+			// uniform stripes. Restrict fine folds to readable close views.
+			float underarm_fold=smoothstep(0.105,0.19,abs(local.x))*(1.0-smoothstep(0.20,0.27,abs(local.x)))*smoothstep(1.08,1.20,local.y)*(1.0-smoothstep(1.34,1.43,local.y));
+			float waist_fold=(1.0-smoothstep(0.04,0.15,abs(local.y-1.025)))*sides;
 			float band_visibility=1.0-smoothstep(0.007,0.019,footprint);
 			ALBEDO=fabric_color*(0.94+0.048*band*band_visibility+0.055*drape)*(1.0-0.09*sides);
-			ALBEDO*=1.0-0.11*max(shoulder,side_seam);
+			ALBEDO*=1.0-0.11*max(shoulder,side_seam)-0.062*underarm_fold-0.045*waist_fold;
 			vec3 edge_color=kit_pattern>0 ? second_color.rgb : clamp(team_color.rgb*1.10+vec3(0.075),vec3(0.0),vec3(1.0));
 			ALBEDO=mix(ALBEDO,edge_color,max(max(sleeve,collar),bottom)*0.80);
 			float weave=sin(local.x*520.0)*sin(local.y*520.0);
@@ -684,7 +693,7 @@ var shield_weight:=0.0
 var signal_time:=0.0
 var signal_run:=false
 
-func protect_from(opponent:CharacterBody3D)->void:
+func protect_from(opponent:CharacterBody3D,ball_point:Vector3=Vector3.INF)->void:
 	shield_axis=Vector3.ZERO
 	shield_weight=0.0
 	if opponent==null or is_keeper or charge_pose>0 or anim_bridge.active!=AnimBridge.Action.LOCOMOTION: return
@@ -692,9 +701,19 @@ func protect_from(opponent:CharacterBody3D)->void:
 	away.y=0
 	if away.length_squared()<0.01 or away.length_squared()>2.25: return
 	if facing.dot(away.normalized())< -0.35: return
-	shield_axis=away.normalized()
+	var shelter:=away.normalized()
+	var ball_shelter:=1.0
+	if ball_point.is_finite():
+		var offset:=ball_point-position
+		offset.y=0.0
+		# A shield cannot drag the exposed ball through the athlete or
+		# protect a ball outside the actual controlling boot pocket.
+		if offset.length()>1.10 or offset.length()<0.12: return
+		ball_shelter=smoothstep(0.05,0.50,offset.normalized().dot(shelter))
+		if ball_shelter<=0.01: return
 	var advantage:float=skill("physical")-opponent.skill("physical")+rig.scale.y-opponent.rig.scale.y
-	shield_weight=clampf(0.68+advantage,0.35,1.0)*smoothstep(-0.1,0.85,facing.dot(shield_axis))
+	shield_weight=clampf(0.68+advantage,0.35,1.0)*smoothstep(-0.1,0.85,facing.dot(shelter))*ball_shelter
+	if shield_weight>0.01: shield_axis=shelter
 
 func ask_ball(run:bool)->void:
 	signal_run=run
@@ -1239,6 +1258,8 @@ func begin_kick_windup(power:float,kind:String,style:String,cross:bool,ticks:int
 	clear_preparation()
 	clear_foot_anchors()
 	windup_anchor=ankle_world(1-striking_foot())
+	if absf(windup_anchor.y-grounded_ankle_y())<0.08:
+		windup_anchor.y=grounded_ankle_y()
 	anim_bridge.cross=cross
 	kick_power=power
 	technique=style
@@ -1367,8 +1388,8 @@ func overhead_pose(t:float,w:float)->void:
 		elbows[j].rotation.x=lerpf(elbows[j].rotation.x,0.55*arc,w)
 
 # Two-link sagittal leg IK. Feet alternate planted and swing phases.
-func pose_leg(index: int, forward: float, lift: float, lateral:float=0.0) -> void:
-	var down := HIP_Y-0.055-lift+rig.position.y/maxf(0.1,rig.scale.y)
+func pose_leg(index: int, forward: float, lift: float, lateral:float=0.0,ankle_height:float=0.055) -> void:
+	var down := HIP_Y-ankle_height-lift+rig.position.y/maxf(0.1,rig.scale.y)
 	# Add lateral foot placement before solving the sagittal chain. Lateral
 	# rotation remains bounded, and the ankle counterrotates onto the grass.
 	var roll:=clampf(atan2(lateral,maxf(down,0.1)),-0.42,0.42)
@@ -1526,6 +1547,12 @@ func clear_foot_anchors()->void:
 	plant_release_weight=[0.0,0.0]
 	plant_previous=Vector3.INF
 
+func grounded_ankle_y()->float:
+	# Flat pitch; no physics/raycast or root movement. The tiny body-floor
+	# margin is removed in actual ground contact. Preserve preview elevations.
+	var base_y:=global_position.y-clampf(position.y,-0.04,0.04)
+	return base_y+BOOT_ANKLE_SOLE*rig.scale.y+BOOT_GROUND_CLEARANCE
+
 func update_foot_anchors(pace:float)->void:
 	# Synthetic pose previews and stopped/teleported bodies retain base gait.
 	var moved:=0.0 if not plant_previous.is_finite() else Vector2(position.x-plant_previous.x,position.z-plant_previous.z).length()
@@ -1554,8 +1581,10 @@ func update_foot_anchors(pace:float)->void:
 		var shin:=thigh*Basis.from_euler(knees[j].rotation)
 		var gait_target:=rig.to_global(hip+thigh*Vector3(0,-THIGH,0)+shin*Vector3(0,-SHIN,0))
 		if not planted[j] and not plant_releasing[j]:
-			# The actual current procedural target becomes a fixed ground anchor.
-			plant_anchor[j]=gait_target
+			# Horizontal placement follows the real gait, while the measured
+			# sole rests on the pitch rather than beneath it. The world height
+			# stays fixed for the full stance, even through a loaded turn.
+			plant_anchor[j]=Vector3(gait_target.x,grounded_ankle_y(),gait_target.z)
 			var foot_forward:=rig.global_basis*shin*Basis.from_euler(ankles[j].rotation)*Vector3.FORWARD
 			plant_forward[j]=Vector3(foot_forward.x,0,foot_forward.z).normalized()
 			planted[j]=true
@@ -1645,7 +1674,14 @@ func plant_contact_support(index:int)->void:
 	var ankle:=ankle_world(index)
 	# A support foot must be close to the ground, not caught mid-air in a
 	# sprint/tackle. Do not force an aerial stance into an impossible IK target.
-	if not ankle.is_finite() or absf(ankle.y-position.y)>0.16: return
+	if not ankle.is_finite() or absf(ankle.y-global_position.y)>0.16: return
+	if absf(ankle.y-grounded_ankle_y())<0.08:
+		var target:=Vector3(ankle.x,grounded_ankle_y(),ankle.z)
+		if solve_ankle(index,target):
+			ankle=target
+			# The striking leg and its registered physics contact are
+			# untouched; only the opposing boot is corrected in this frame.
+			sync_skin()
 	contact_support_leg=index
 	contact_support_world=ankle
 	contact_support_forward=facing
@@ -1837,7 +1873,8 @@ func animate(delta:float,pace:float,actual_motion:Vector3=Vector3.INF)->void:
 	# A little hip lowering keeps planned foot targets within actual leg reach.
 	# Shoulders lean/counter-turn independently; stance legs compensate in sync_skin.
 	var reach_down:=sqrt(maxf(0.01,pow(THIGH+SHIN-0.014,2)-pow(locomotion.half_stride,2)))
-	var drop:=maxf(HIP_Y-0.055-reach_down,lerpf(0.022,0.065,run_blend)*motion)+0.010*motion
+	var neutral_ankle:=BOOT_ANKLE_SOLE if ordinary_pose else 0.055
+	var drop:=maxf(HIP_Y-neutral_ankle-reach_down,lerpf(0.022,0.065,run_blend)*motion)+0.010*motion
 	var bob_target:=(-drop+0.010*absf(sin(locomotion.phase*TAU))*motion-0.042*brake-0.042*pivot-0.022*planted_turn-0.012*departure)*rig.scale.y
 	pelvis_bob=lerpf(pelvis_bob,bob_target,pose_response)
 	rig.position.y=pelvis_bob
@@ -1857,6 +1894,7 @@ func animate(delta:float,pace:float,actual_motion:Vector3=Vector3.INF)->void:
 		upper_target.z-=0.08*locomotion.side_shuffle
 		upper_target.x-=0.072*control_posture
 		upper_target.z+=0.14*visual_dribble_load
+		upper_target.z-=0.043*locomotion.support_bias()*(1.0-0.45*absf(locomotion.side_shuffle))
 	if is_keeper: upper_target=Vector3.ZERO
 	upper_balance=upper_balance.lerp(upper_target,pose_response)
 	kick_time=anim_bridge.remaining if anim_bridge.active in [AnimBridge.Action.PASS,AnimBridge.Action.SHOOT] else 0.0
@@ -1876,7 +1914,10 @@ func animate(delta:float,pace:float,actual_motion:Vector3=Vector3.INF)->void:
 		var outside:=0.5+0.5*float(2*j-1)*pivot_side
 		lateral+=pivot*foot.y*pivot_side*(0.035+0.085*outside)
 		swing+=0.060*pivot*foot.y*(0.45+0.55*outside)+0.025*departure*foot.y
-		pose_leg(j,forward,swing+0.032*tap,lateral)
+		var ankle_height:=0.055
+		if ordinary_pose:
+			ankle_height=(grounded_ankle_y()-global_position.y)/maxf(0.1,rig.scale.y)
+		pose_leg(j,forward,swing+0.032*tap,lateral,ankle_height)
 		ankles[j].rotation.y=(1-2*j)*tap*0.32+0.10*gait_turn*foot.y
 		# The true ankle bone articulates during foot recovery, while the
 		# world-locked stance boot, physical dribble tap and contact IK win.

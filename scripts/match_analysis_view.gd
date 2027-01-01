@@ -2,6 +2,7 @@ extends Control
 ## Shared full-screen postmatch view. Created on demand only, never during
 ## play. No SubViewport, network, new assets, persistence or physics.
 signal closed
+signal replay_requested
 const Analysis=preload("res://scripts/player_match_analysis.gd")
 const Pitch=preload("res://scripts/match_analysis_pitch.gd")
 const FONT=preload("res://assets/hud/fonts/Inter-MenuRegular.ttf")
@@ -23,6 +24,9 @@ var side:VBoxContainer
 var scroll:ScrollContainer
 var close_button:Button
 var outer:MarginContainer
+var metric_values:Dictionary={}
+var show_all:Button
+var replay_button:Button
 
 func configure(value:Dictionary)->void:
 	report=value.duplicate(true)
@@ -36,6 +40,54 @@ func panel_style()->StyleBoxFlat:
 	s.set_corner_radius_all(11)
 	for n in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]: s.set_content_margin(n,12)
 	return s
+
+func metric(parent:Control,key:String,caption:String,value:String,accent:Color=MINT)->void:
+	var card:=PanelContainer.new()
+	card.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var style:=panel_style()
+	style.bg_color=Color("#142c40")
+	for n in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]: style.set_content_margin(n,8 if n in [SIDE_TOP,SIDE_BOTTOM] else 12)
+	card.add_theme_stylebox_override("panel",style)
+	parent.add_child(card)
+	var stack:=VBoxContainer.new()
+	stack.add_theme_constant_override("separation",2)
+	card.add_child(stack)
+	label(stack,caption,12,MUTED,true).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	var amount:=label(stack,value,23,accent,true)
+	amount.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	metric_values[key]=amount
+
+func team_row(parent:Control,caption:String,left:float,right:float,suffix:String="")->void:
+	var values:=HBoxContainer.new()
+	parent.add_child(values)
+	var a:=label(values,"%s%s"%[str(roundi(left)),suffix],14,Color("#79baff"),true)
+	a.custom_minimum_size.x=43
+	var name:=label(values,caption,13,MUTED)
+	name.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var b:=label(values,"%s%s"%[str(roundi(right)),suffix],14,Color("#ff9c9a"),true)
+	b.custom_minimum_size.x=43
+	b.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	var bars:=HBoxContainer.new()
+	bars.add_theme_constant_override("separation",3)
+	parent.add_child(bars)
+	var base:=maxf(1.0,left+right)
+	for fraction in [left/base,right/base]:
+		var bar:=ProgressBar.new()
+		bar.show_percentage=false
+		bar.max_value=1.0
+		bar.value=fraction
+		bar.custom_minimum_size.y=5
+		bar.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		var bg:=StyleBoxFlat.new()
+		bg.bg_color=Color("#293f52")
+		bg.set_corner_radius_all(2)
+		bar.add_theme_stylebox_override("background",bg)
+		var fill:=StyleBoxFlat.new()
+		fill.bg_color=Color("#4c98e3") if bars.get_child_count()==0 else Color("#da6668")
+		fill.set_corner_radius_all(2)
+		bar.add_theme_stylebox_override("fill",fill)
+		bars.add_child(bar)
 
 func label(parent:Control,text:String,px:int=15,color:Color=TEXT,bold:bool=false)->Label:
 	var l:=Label.new()
@@ -83,12 +135,36 @@ func _ready()->void:
 	outer.add_child(stack)
 	var top:=HBoxContainer.new()
 	stack.add_child(top)
-	var title:=label(top,"MAÇ ANALİZİ",25,MINT,true)
-	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var heading:=VBoxContainer.new()
+	heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	heading.add_theme_constant_override("separation",1)
+	top.add_child(heading)
+	var title:=label(heading,"MAÇ ANALİZİ",23,MINT,true)
+	var names:Array=report.get("team_names",["MAV","KIR"])
+	var scores:Array=report.get("score",[0,0])
+	var header:="%s  %d – %d  %s"%[str(names[0]),scores[0],scores[1],str(names[1])] if names.size()==2 and scores.size()==2 else "MAÇ SONU"
+	label(heading,header,18,TEXT,true)
+	if bool(report.get("replay",false)):
+		replay_button=button(top,"3B TEKRAR  ▸",func():replay_requested.emit())
+		replay_button.name="AnalysisReplay"
+		replay_button.custom_minimum_size.x=144
+		replay_button.size_flags_horizontal=Control.SIZE_SHRINK_END
 	close_button=button(top,"KAPAT",close)
 	close_button.name="MatchAnalysisClose"
 	close_button.custom_minimum_size.x=110
 	close_button.size_flags_horizontal=Control.SIZE_SHRINK_END
+	var metrics:=HBoxContainer.new()
+	metrics.add_theme_constant_override("separation",7)
+	stack.add_child(metrics)
+	var data0:Dictionary=report.data
+	var total:int=int(data0.get("pass_attempts",0))
+	var completed:int=int(data0.get("pass_completed",0))
+	metric(metrics,"grade","MAÇ PUANI","%.1f / 10"%float(report.grade) if bool(report.get("career",false)) and float(report.get("grade",0.0))>0.0 else "—")
+	metric(metrics,"pass","PAS İSABETİ","%%%d  •  %d/%d"%[roundi(float(completed)/maxi(1,total)*100.0),completed,total] if total>0 else "—")
+	metric(metrics,"shots","ŞUT / GOL","%d / %d"%[data0.get("shot_attempts",0),data0.get("goals",0)] if not data0.is_empty() else "—")
+	var time:=float(data0.get("position_seconds",0.0))
+	var position:=roundi(float(data0.get("position_sum",0.0))/maxf(0.001,time)*100.0)
+	metric(metrics,"position","KONUM PUANI","%d / 100"%position if time>=2.0 else "—")
 	var tabs:=HBoxContainer.new()
 	stack.add_child(tabs)
 	for key in ["heat","pass","shot"]:
@@ -116,6 +192,7 @@ func _ready()->void:
 	pitch.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	pitch.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	pitch.data=report.data
+	pitch.event_selected.connect(select_event)
 	map_box.add_child(pitch)
 	info=label(map_box,"",14,MUTED)
 	info.name="AnalysisMapInfo"
@@ -123,6 +200,8 @@ func _ready()->void:
 	map_box.add_child(nav)
 	prev=button(nav,"‹ ÖNCEKİ",step.bind(-1))
 	prev.name="AnalysisPrevious"
+	show_all=button(nav,"TÜMÜ",select_event.bind(-1))
+	show_all.name="AnalysisAll"
 	next=button(nav,"SONRAKİ ›",step.bind(1))
 	next.name="AnalysisNext"
 	detail=label(map_box,"",15,TEXT)
@@ -135,13 +214,20 @@ func _ready()->void:
 	side.custom_minimum_size.x=250
 	side.add_theme_constant_override("separation",7)
 	card.add_child(side)
+	var team:Dictionary=report.get("team_stats",{})
+	if not team.is_empty():
+		label(side,"TAKIM KARŞILAŞTIRMASI",17,MINT,true)
+		label(side,str(team.get("scope","Maç geneli"))+" • "+str(names[0])+" / "+str(names[1]),12,MUTED)
+		for spec in [["shots","Şut"],["passes","Pas"],["complete","İsabetli pas"],["possession","Topla oynama"],["throws","Taç"],["corners","Korner"],["fouls","Faul"],["offsides","Ofsayt"],["penalties","Penaltı"],["yellow","Sarı kart"],["red","Kırmızı kart"]]:
+			var values:Variant=team.get(spec[0],[])
+			if values is Array and values.size()==2: team_row(side,spec[1],float(values[0]),float(values[1]),"%" if spec[0]=="possession" else "")
 	label(side,"TEKNİK DİREKTÖR",20,MINT,true)
 	var data:Dictionary=report.data
 	if data.is_empty():
 		label(side,"Bu maçta kaydedilmiş kişisel saha verisi yok.")
 	else:
-		var score:Array=report.get("score",[0,0])
-		if score.size()==2: label(side,"Maç sonucu  %d - %d"%[score[0],score[1]],18,TEXT,true)
+		if not str(report.get("name","")).is_empty():
+			label(side,str(report.name),16,TEXT,true)
 		for line in Analysis.coach_lines(data,report.get("stats",{}),str(report.get("kind","")),float(report.get("grade",0.0)),bool(report.get("career",false))):
 			label(side,line,15,TEXT)
 		label(side,"Gerçek temaslar",16,MINT,true)
@@ -161,13 +247,19 @@ func adapt()->void:
 			outer.add_theme_constant_override("margin_right",maxi(14,roundi((screen.x-safe.end.x)*size.x/screen.x)+10))
 			outer.add_theme_constant_override("margin_top",maxi(14,roundi(safe.position.y*size.y/screen.y)+10))
 			outer.add_theme_constant_override("margin_bottom",maxi(14,roundi((screen.y-safe.end.y)*size.y/screen.y)+10))
-	pitch.custom_minimum_size.y=clampf(size.y*0.50,190,380)
+	pitch.custom_minimum_size.y=clampf(size.y*0.46,180,350)
 	side.custom_minimum_size.x=220 if body.vertical else 250
 
 func set_mode(value:String)->void:
 	if value not in ["heat","pass","shot"]: return
 	mode=value
 	selected=-1
+	refresh()
+
+func select_event(index:int)->void:
+	if mode=="heat": return
+	var rows:Array=report.data.get("passes" if mode=="pass" else "shots",[])
+	selected=clampi(index,-1,rows.size()-1)
 	refresh()
 
 func step(direction:int)->void:
@@ -187,6 +279,8 @@ func refresh()->void:
 	var data:Dictionary=report.data
 	prev.visible=mode!="heat"
 	next.visible=mode!="heat"
+	show_all.visible=mode!="heat"
+	show_all.disabled=selected<0
 	if data.is_empty():
 		info.text="Ölçüm yok."
 		detail.text=""
@@ -195,7 +289,9 @@ func refresh()->void:
 		return
 	if mode=="heat":
 		info.text="Gerçek aktif süre: %.1f sn • Saha içi: %.1f sn • Saha dışı: %.1f sn"%[data.position_seconds,Analysis.heat_total(data),data.outside_seconds]
-		detail.text="Soğuk ton = az süre • Sıcak ton = daha uzun kalış. Isı haritası gerçek fizik adımlarından oluşur."
+		var peak:=0.0
+		for cell in data.heat: peak=maxf(peak,float(cell))
+		detail.text="Hücre yoğunluğu: 0–%.1f sn • Mavi düşük, altın yüksek. Gerçek fizik adımları."%peak
 		return
 	var rows:Array=data.passes if mode=="pass" else data.shots
 	var total:int=data.pass_attempts if mode=="pass" else data.shot_attempts
@@ -208,7 +304,7 @@ func refresh()->void:
 		var row:Dictionary=rows[selected]
 		detail.text="%d. kayıt • %d. dk • %s\nBaşlangıç: %s | Hedef: %s | Sonuç: %s"%[selected+1,row.minute,Analysis.result_label(row.result),coordinate(row.origin),coordinate(row.aim),coordinate(row.end)]
 	else:
-		detail.text="Tümü • Yeşil: başarılı/gol • Kırmızı: rakip/blok • Sarı: kaleci/direk/sekme • Mor: dışarı/ofsayt • Gri: kesildi. Tek tek görmek için SONRAKİ."
+		detail.text="Tümü • Yeşil: başarılı/gol • Kırmızı: rakip/blok • Sarı: kaleci/direk/sekme • Mor: dışarı/ofsayt • Gri: kesildi. Bir noktaya dokun veya SONRAKİ ile seç."
 
 func close()->void:
 	closed.emit()

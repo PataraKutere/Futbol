@@ -1,0 +1,286 @@
+{
+  "base": "7cdcb4d15e50657d77dad882956fab6ff08d775d",
+  "physical_phone_measured": false,
+  "paired_pressure_support_host": {
+    "host_only": true,
+    "new_median": 86863,
+    "new_us": [
+      57560,
+      70218,
+      86863,
+      88479,
+      88935
+    ],
+    "old_median": 279489,
+    "old_us": [
+      217944,
+      247167,
+      279489,
+      281517,
+      285579
+    ],
+    "plans_per_round": 200,
+    "receiver_checks": 1400
+  },
+  "headless_crowd_geometry": {
+    "max_avoided_person_triangles": 16344,
+    "max_conservative_outside_instances": 908,
+    "roof_cache_hits": 21,
+    "total_persons": 1370,
+    "upload_count": 16
+  },
+  "actual_mobile_vulkan_software": {
+    "adapter": "llvmpipe (LLVM 19.1.7, 256 bits)",
+    "culled": 462,
+    "full_scene_pixel_samples": 46080,
+    "full_scene_sample_differences": 2,
+    "isolated_stadium_exact": true,
+    "new_draw": 80,
+    "new_tri": 324286,
+    "old_draw": 80,
+    "old_tri": 332602,
+    "phone": false
+  },
+  "bench_fixed_tick_determinism": {
+    "base": {
+      "checks": [
+        "de48033ea057aabbc890d401d210c6cb3535657a961cfcec6d3729ec79b6afdd",
+        "eca614e6fe2a7b99b5326d9454e2bcef3d83cae93371ac10a45ffa990ac62ead",
+        "9f62577a740fd18348901875de95ebdc9c93271dba20b90ec5932e9f6f584e78",
+        "e3c166285503799c1697eb482e77a8838335cbd6814fab07fb49651746437e97",
+        "b3a0753332713e6de25b122dc2f1ae7088dc11219b35c7610becc666c635bbd3",
+        "1297e905bc7d079b2927bfb8f198a2a3cab5869988319aa03815ec9d05383da6",
+        "7c61fe69622f0f83a01839cbca4e519d4d24abec0e566f35854b992a25498900",
+        "2fc492afa5d50c03c614385a516513700c2e3f8c98e6913c180e87cd26abc8e1",
+        "b56887a3a6fd98abb385332f4640a3a0901b095d517cff257c47cd0b141d1b1a",
+        "3d212693bec29cdc95a2907bc7797e00dba02c6150245084a033acbb7069e3c4",
+        "ad67ad476c26fd4e2e30af0a49ea43391462b19e278224afc7eb0c087ef5fa8b",
+        "b92edaa2e306de17e75fcd6762e50ca15f85f7ac85be303c55e94c8a18963217",
+        "9e0e56de878ef5eb368049c0f9ffb12570877dfd76329e377c5156dfc1086adc",
+        "91135cb4eb00d7f114949e9ffff683cd0eaab8ba0cb89fe0c154d75b136d1a32",
+        "3b08e3286e91a057e6f3b6671ea4bde3e6136a5233f743452466f08aa5fb6531",
+        "000665b28923cf3c50d53dc8421eb7040bdfc777b0e4abec3e311fa95ca8787b",
+        "e54a3889fac4a2c64de611f7d7da0f824baf7f4d47e3e5bd7c362cbb23259dfb",
+        "f8d6f30bcc88e58131c08dbb1e9cacf15bee511cef0528389e01c57ab5d0f6fb",
+        "a14d49d6838bde6f8c8696b7d892887bf6b79756c6cdb1cac3c58ba3b8865b33",
+        "5792f2147ae4989179c52ffc696b57694391795154d03f1ee3e03e30e4bc199f",
+        "c28d1b04118d73a8798bd638fb986342c866105cbdf29fc70e0d125ce006311a",
+        "7f42ad9136f34574512414728acac7294e3156c50347b991ddc44f977a5d080e",
+        "56c39cab032e66a6aefe910ad9cc8a52c2c6e7a84442afe51ea3900688dfcb03",
+        "18e6988eed1c4fc63c63d397b21a9b0bc6d072a39100c31d8a2f00c760be4a91",
+        "feac5b989b8be8bc68c36964db2175af788e34a7bcaccd0c799704779b8a5f3c",
+        "4103395f4c95dba6617473b5310827f6afe9f8dfbd2bca3a7b0a7f22c0152be0",
+        "feefada2a295bfde322b44ebc92e03cc51e9b3664a2af5950c80bbd3b3403558",
+        "b33365dd9744a81cbdd5ad0cca9853f4afbc4b04afa4e1a40512121cb88774f7",
+        "4eedc8de72337f635cf284c05402732c7d7535665986e3621eea93ed2313fbf8",
+        "f1c465e00c2bdcfdea54801784304dc672fd8e423621cdf6a36ce874df136e35"
+      ],
+      "clock": 29.9999999999996,
+      "hash": "1b00391aef8e32907f287a0612d6cb52242711efacb271b50b1ead75a37359ca",
+      "passes": [
+        3,
+        5
+      ],
+      "score": [
+        0,
+        0
+      ],
+      "shots": [
+        1,
+        2
+      ],
+      "ticks": 1800
+    },
+    "candidate": {
+      "checks": [
+        "de48033ea057aabbc890d401d210c6cb3535657a961cfcec6d3729ec79b6afdd",
+        "eca614e6fe2a7b99b5326d9454e2bcef3d83cae93371ac10a45ffa990ac62ead",
+        "9f62577a740fd18348901875de95ebdc9c93271dba20b90ec5932e9f6f584e78",
+        "e3c166285503799c1697eb482e77a8838335cbd6814fab07fb49651746437e97",
+        "b3a0753332713e6de25b122dc2f1ae7088dc11219b35c7610becc666c635bbd3",
+        "1297e905bc7d079b2927bfb8f198a2a3cab5869988319aa03815ec9d05383da6",
+        "7c61fe69622f0f83a01839cbca4e519d4d24abec0e566f35854b992a25498900",
+        "2fc492afa5d50c03c614385a516513700c2e3f8c98e6913c180e87cd26abc8e1",
+        "b56887a3a6fd98abb385332f4640a3a0901b095d517cff257c47cd0b141d1b1a",
+        "3d212693bec29cdc95a2907bc7797e00dba02c6150245084a033acbb7069e3c4",
+        "ad67ad476c26fd4e2e30af0a49ea43391462b19e278224afc7eb0c087ef5fa8b",
+        "b92edaa2e306de17e75fcd6762e50ca15f85f7ac85be303c55e94c8a18963217",
+        "9e0e56de878ef5eb368049c0f9ffb12570877dfd76329e377c5156dfc1086adc",
+        "91135cb4eb00d7f114949e9ffff683cd0eaab8ba0cb89fe0c154d75b136d1a32",
+        "3b08e3286e91a057e6f3b6671ea4bde3e6136a5233f743452466f08aa5fb6531",
+        "000665b28923cf3c50d53dc8421eb7040bdfc777b0e4abec3e311fa95ca8787b",
+        "e54a3889fac4a2c64de611f7d7da0f824baf7f4d47e3e5bd7c362cbb23259dfb",
+        "f8d6f30bcc88e58131c08dbb1e9cacf15bee511cef0528389e01c57ab5d0f6fb",
+        "a14d49d6838bde6f8c8696b7d892887bf6b79756c6cdb1cac3c58ba3b8865b33",
+        "5792f2147ae4989179c52ffc696b57694391795154d03f1ee3e03e30e4bc199f",
+        "c28d1b04118d73a8798bd638fb986342c866105cbdf29fc70e0d125ce006311a",
+        "7f42ad9136f34574512414728acac7294e3156c50347b991ddc44f977a5d080e",
+        "56c39cab032e66a6aefe910ad9cc8a52c2c6e7a84442afe51ea3900688dfcb03",
+        "18e6988eed1c4fc63c63d397b21a9b0bc6d072a39100c31d8a2f00c760be4a91",
+        "feac5b989b8be8bc68c36964db2175af788e34a7bcaccd0c799704779b8a5f3c",
+        "4103395f4c95dba6617473b5310827f6afe9f8dfbd2bca3a7b0a7f22c0152be0",
+        "feefada2a295bfde322b44ebc92e03cc51e9b3664a2af5950c80bbd3b3403558",
+        "b33365dd9744a81cbdd5ad0cca9853f4afbc4b04afa4e1a40512121cb88774f7",
+        "4eedc8de72337f635cf284c05402732c7d7535665986e3621eea93ed2313fbf8",
+        "f1c465e00c2bdcfdea54801784304dc672fd8e423621cdf6a36ce874df136e35"
+      ],
+      "clock": 29.9999999999996,
+      "hash": "1b00391aef8e32907f287a0612d6cb52242711efacb271b50b1ead75a37359ca",
+      "passes": [
+        3,
+        5
+      ],
+      "score": [
+        0,
+        0
+      ],
+      "shots": [
+        1,
+        2
+      ],
+      "ticks": 1800
+    },
+    "all_30_checkpoints_equal": true
+  },
+  "wall_headless_shared_host_illustrative_not_device": {
+    "base_0": {
+      "animate_calls": 5267,
+      "animate_ms_tick": 5.21043231441048,
+      "effective": 1,
+      "effective_rates": {
+        "1": {
+          "fps": 8.32073930006417,
+          "frames": 35,
+          "wall_s": 4.206357
+        }
+      },
+      "fps": 7.2670835877631,
+      "governor_switches": 0,
+      "headless": true,
+      "match_elapsed": 3.81666666666665,
+      "p95_ms": 463.478,
+      "requested": 0,
+      "simulated_seconds": {
+        "1": 3.81666666666666
+      },
+      "skin_avoided": 0,
+      "skin_uploads": 5042,
+      "team_ms_tick": 12.8955545851528,
+      "tick_count": 229,
+      "tick_ms_mean": 16.3073580786026,
+      "wall_s": 5.091451
+    },
+    "base_4": {
+      "animate_calls": 5129,
+      "animate_ms_tick": 5.32014798206278,
+      "effective": 1,
+      "effective_rates": {
+        "1": {
+          "fps": 9.10430219661982,
+          "frames": 44,
+          "wall_s": 4.83288
+        }
+      },
+      "fps": 8.996094521574,
+      "governor_switches": 1,
+      "headless": true,
+      "match_elapsed": 3.71666666666665,
+      "p95_ms": 262.939,
+      "requested": 4,
+      "simulated_seconds": {
+        "1": 3.71666666666666
+      },
+      "skin_avoided": 0,
+      "skin_uploads": 4909,
+      "team_ms_tick": 13.2381569506726,
+      "tick_count": 223,
+      "tick_ms_mean": 15.1362376681614,
+      "wall_s": 5.11333
+    },
+    "candidate_0": {
+      "animate_calls": 5658,
+      "animate_ms_tick": 4.86047154471545,
+      "effective": 1,
+      "effective_rates": {
+        "1": {
+          "fps": 7.12557612378718,
+          "frames": 34,
+          "wall_s": 4.771544
+        }
+      },
+      "fps": 7.18777216199801,
+      "governor_switches": 0,
+      "headless": true,
+      "match_elapsed": 4.09999999999999,
+      "p95_ms": 206.679,
+      "requested": 0,
+      "simulated_seconds": {
+        "1": 4.09999999999999
+      },
+      "skin_avoided": 0,
+      "skin_uploads": 5416,
+      "team_ms_tick": 12.2137601626016,
+      "tick_count": 246,
+      "tick_ms_mean": 14.1470243902439,
+      "wall_s": 5.008506
+    },
+    "candidate_4": {
+      "animate_calls": 7337,
+      "animate_ms_tick": 4.10513166144201,
+      "effective": 1,
+      "effective_rates": {
+        "1": {
+          "fps": 18.8602364371873,
+          "frames": 86,
+          "wall_s": 4.559858
+        },
+        "4": {
+          "fps": 11.1154646681061,
+          "frames": 4,
+          "wall_s": 0.359859
+        }
+      },
+      "fps": 18.3458503879948,
+      "governor_switches": 1,
+      "headless": true,
+      "match_elapsed": 5.31666666666665,
+      "p95_ms": 111.716,
+      "requested": 4,
+      "simulated_seconds": {
+        "1": 4.66666666666666,
+        "4": 0.65
+      },
+      "skin_avoided": 616,
+      "skin_uploads": 6430,
+      "team_ms_tick": 9.65957680250784,
+      "tick_count": 319,
+      "tick_ms_mean": 10.7569122257053,
+      "wall_s": 5.014758
+    }
+  },
+  "regression": {
+    "performance_240_headless": "7/7",
+    "performance_240_Vulkan": "9/9",
+    "camera_stadium_clearance_0201": "300/300",
+    "stadium_detail": "13/13",
+    "stadium_venue_018": "90/90",
+    "graphics_210_quality": "12/12",
+    "graphics_220_quality": "57/57",
+    "team_ai_0140": "11/11",
+    "rival_support_0180": "21/21",
+    "performance_220": "25/25",
+    "render_quality": "30/30"
+  },
+  "actual_mobile_vulkan_software_repeat": {
+    "adapter": "llvmpipe (LLVM 19.1.7, 256 bits)",
+    "culled": 462,
+    "full_scene_pixel_samples": 46080,
+    "full_scene_sample_differences": 7,
+    "isolated_stadium_exact": true,
+    "new_draw": 80,
+    "new_tri": 324286,
+    "old_draw": 80,
+    "old_tri": 332602,
+    "phone": false
+  }
+}

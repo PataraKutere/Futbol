@@ -367,7 +367,11 @@ void fragment(){
 		float cheek_plane=oval(vec2(x-0.044,local.y-1.649),vec2(0.027,0.012),0.9)*front;
 		float jaw_plane=oval(vec2(x-0.048,local.y-1.573),vec2(0.024,0.017),0.75)*side;
 		float bridge=oval(vec2(local.x,local.y-1.644),vec2(0.010,0.026),0.85)*front;
-		ALBEDO*=1.0-0.10*temple-0.065*jaw_plane+0.070*cheek_plane+0.040*bridge;
+		// Softer orbital/ear relief: existing weighted skin geometry,
+		// not an extra painted face plane. Fade fine marks at distance.
+		float eye_plane=oval(vec2(x-landmarks.x,local.y-1.657),vec2(landmarks.y+0.006,0.005),0.80)*front*detail;
+		float ear_fold=oval(vec2(x-0.076,local.y-1.648),vec2(0.007,0.015),0.75)*side*detail;
+		ALBEDO*=1.0-0.10*temple-0.065*jaw_plane+0.070*cheek_plane+0.040*bridge-0.058*eye_plane-0.14*ear_fold;
 		ROUGHNESS=clamp(ROUGHNESS-0.075*bridge-0.030*cheek_plane,0.60,0.86);
 		float socket=oval(vec2(x-landmarks.x,local.y-1.669),vec2(landmarks.y+0.004,0.009),0.7)*front;
 		ALBEDO*=1.0-socket*0.15*detail;

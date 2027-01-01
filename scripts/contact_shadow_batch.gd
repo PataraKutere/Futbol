@@ -39,7 +39,9 @@ func configure(athletes:Array)->void:
 		void fragment(){
 			ALBEDO=vec3(0.012,0.026,0.017);
 			float r=length(UV-vec2(0.5));
-			ALPHA=0.26*(1.0-smoothstep(0.02,0.49,r))+0.30*(1.0-smoothstep(0.04,0.25,r));
+			// Broad soft ambient occlusion with smaller dense contact pad.
+			// One existing plane, no extra transparency or shadows.
+			ALPHA=0.22*(1.0-smoothstep(0.02,0.49,r))+0.35*(1.0-smoothstep(0.025,0.20,r));
 		}"""
 	material_override=shared_shade
 	cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

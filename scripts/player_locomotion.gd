@@ -133,3 +133,13 @@ func swing_roll(index:int)->float:
 	# Avoid toe-down in a backward or lateral shuffle where the sole must
 	# stay more level. The visual only gait follows achieved direction.
 	return roll*activity*lerpf(0.30,1.0,smoothstep(0.1,0.8,direction.x))
+
+# Phase-aware balance over the actual supporting side. During the brief
+# flight phase of a sprint neither side bears weight; during double support
+# both smoothly cancel. No changes to cadence or physical locomotion.
+func support_bias()->float:
+	var left:=fposmod(phase,1.0)
+	var right:=fposmod(phase+0.5,1.0)
+	var left_load:=sin(PI*left/maxf(stance,0.001)) if left<stance else 0.0
+	var right_load:=sin(PI*right/maxf(stance,0.001)) if right<stance else 0.0
+	return (right_load-left_load)*activity

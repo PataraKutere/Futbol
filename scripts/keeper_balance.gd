@@ -90,7 +90,7 @@ static func damp_parry(outgoing:Vector3,incoming:Vector3,ball_at:Vector3,side:fl
 
 # A contact response uses the keeper-relative hand/body offset as well as
 # the incoming velocity. It is evaluated once, at the actual contact.
-static func save_response(ball_at:Vector3,incoming:Vector3,goal:Vector3,side:float,keeper_at:Vector3,keeper_velocity:Vector3,edge:float,direct:bool)->Dictionary:
+static func save_response(ball_at:Vector3,incoming:Vector3,goal:Vector3,side:float,keeper_at:Vector3,keeper_velocity:Vector3,edge:float,direct:bool,handling:float=1.0)->Dictionary:
 	var relative:=incoming-keeper_velocity
 	var speed:=Vector2(relative.x,relative.z).length()
 	var lateral:=ball_at.x-keeper_at.x
@@ -103,10 +103,11 @@ static func save_response(ball_at:Vector3,incoming:Vector3,goal:Vector3,side:flo
 	var contact_speed:=relative.length()
 	# A steeply descending ball can have little horizontal speed but still
 	# carry too much energy to secure. Use full relative contact speed.
-	var secured:=direct and absf(lateral)<0.85 and ball_at.y<0.48 and absf(goal.x)<2.45 and contact_speed<21.5
+	var quality:=clampf(handling,0.85,1.12)
+	var secured:=direct and absf(lateral)<0.85 and ball_at.y<0.48 and absf(goal.x)<2.45 and contact_speed<21.5*quality
 	if secured:
 		return {"kind":"hold" if contact_speed>=12.0 else "catch","secured":true,"velocity":Vector3(keeper_velocity.x,0,keeper_velocity.z)*0.40+Vector3(0,0,side)*0.55}
-	if direct and edge<0.50 and ball_at.y>=0.48 and ball_at.y<0.98 and contact_speed<13.0 and absf(lateral)<0.52:
+	if direct and edge<0.50 and ball_at.y>=0.48 and ball_at.y<0.98 and contact_speed<13.0*quality and absf(lateral)<0.52:
 		return {"kind":"catch","secured":true,"velocity":Vector3(keeper_velocity.x,0,keeper_velocity.z)*0.35+Vector3(0,0,side)*0.45}
 	# Preserve the verified near-post corner path; ordinary saves do not
 	# use its minimum speed or its fixed longitudinal component.

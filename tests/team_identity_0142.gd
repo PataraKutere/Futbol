@@ -142,16 +142,21 @@ func run()->void:
 	var saw_run:=false
 	var saw_relay:=false
 	var returned:=false
+	var station:=Vector3.INF
+	var retained_frames:=0
 	for tick in range(200):
 		await tick_live()
 		if m.ai_targets.has(m.players.find(passer)) and not m.tactical_wall.is_empty() and m.tactical_wall.phase=="outgoing":
 			var target:Vector3=m.ai_targets[m.players.find(passer)]
 			if target.z<passer.position.z-1.0: saw_run=true
+			if not station.is_finite(): station=target
+			elif station.distance_to(target)<0.02: retained_frames+=1
 		if m.tactical_wall.get("phase","")=="received": saw_relay=true
 		if m.diagnostic_counts.ai_wall_completions[0]>0:
 			returned=true
 			break
 	check(saw_run,"off-ball original passer actually runs into a forward return lane")
+	check(retained_frames>=8,"clear committed return station remains fixed during actual pass flight")
 	check(saw_relay,"physical first receiving contact activates wall return")
 	check(returned and m.diagnostic_counts.ai_wall_returns[0]==1,"relay physically returns the ball and actual reception completes one-two")
 	# Same fixture with opponent control must not preserve a return plan.

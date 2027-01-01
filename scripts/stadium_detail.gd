@@ -3,6 +3,13 @@ extends Node3D
 ## batch. Stable instance distribution (never uses match RNG), no collisions,
 ## animation/skeletons, light/shadow draw passes or per-frame CPU work.
 const ROWS:=5
+const InstanceBuffer=preload("res://scripts/multimesh_buffer.gd")
+var roof_bulk_uploads:=0
+var roof_variant_hits:=0
+var crowd_bindings:Array[Dictionary]=[]
+var crowd_bulk_uploads:=0
+var crowd_culled_instances:=0
+var crowd_render_enabled:=DisplayServer.get_name()!="headless"
 const CameraClearance=preload("res://scripts/stadium_camera_clearance.gd")
 const Venue=preload("res://scripts/stadium_venue.gd")
 const Turf=preload("res://turf.gdshader")
@@ -63,6 +70,8 @@ func populate(atmosphere:Node3D) -> void:
 					append_person(end_transforms,end_colors,Vector3(x,row*0.66+0.52,z),PI if end>0 else 0.0,h,venue,Venue.visiting_sector(venue,true,end,block))
 	var side_crowd:=create_batch("SideSpectators",crowd_mesh,side_transforms,side_colors,true)
 	var end_crowd:=create_batch("EndSpectators",crowd_mesh,end_transforms,end_colors,true)
+	register_crowd_batch(side_crowd,side_transforms,side_colors,true)
+	register_crowd_batch(end_crowd,end_transforms,end_colors,false)
 	atmosphere.register_stand_material(side_crowd.material_override,Color.WHITE)
 	atmosphere.register_stand_material(end_crowd.material_override,Color.WHITE)
 	spectator_count=side_transforms.size()+end_transforms.size()
@@ -84,7 +93,7 @@ func populate(atmosphere:Node3D) -> void:
 		for block in range(8):
 			var z:float=-51.0+block*12.0+10.6
 			for row in range(ROWS):
-				add_box(style_transforms,style_colors,Vector3(side*(39.0+row*1.8),row*0.66+0.337,z),Vector3(1.7,0.035,1.45),stair)
+				add_box(style_transforms,style_colors,Vector3(side*(39.0+row*1.8),row*0.66+0.337,z),Vector3(1.7,0.035,1.45),stair.lerp(rear,float(row)*0.024))
 				add_box(style_transforms,style_colors,Vector3(side*(39.0+row*1.8),row*0.66+0.68,z+0.8),Vector3(0.09,0.66,0.09),rails)
 	for end in [-1,1]:
 		add_box(style_transforms,style_colors,Vector3(0,6.46,end*56.15),Vector3(78,0.52,0.22),fascia)
@@ -94,7 +103,7 @@ func populate(atmosphere:Node3D) -> void:
 		for block in range(7):
 			var x:float=-36.4+block*9.7+7.4
 			for row in range(ROWS):
-				add_box(style_transforms,style_colors,Vector3(x,row*0.66+0.337,end*(57.2+row*1.8)),Vector3(1.6,0.035,1.7),stair)
+				add_box(style_transforms,style_colors,Vector3(x,row*0.66+0.337,end*(57.2+row*1.8)),Vector3(1.6,0.035,1.7),stair.lerp(rear,float(row)*0.024))
 				add_box(style_transforms,style_colors,Vector3(x+0.9,row*0.66+0.68,end*(57.2+row*1.8)),Vector3(0.09,0.66,0.09),rails)
 	# Two technical-area shelters with bench backs, a low rear wall and
 	# roof ribs. Behind advertising and entirely outside the playable pitch.
@@ -178,30 +187,105 @@ func register_occluder_batch(batch:MultiMeshInstance3D,transforms:Array[Transfor
 		tagged=true
 		if not roof_bounds.has(category): roof_bounds[category]=[]
 		roof_bounds[category].append(transforms[i]*AABB(Vector3.ONE*-0.5,Vector3.ONE))
-	if tagged: occluder_bindings.append({"batch":batch,"transforms":transforms,"categories":categories,"colors":colors})
+	if tagged:
+		occluder_bindings.append({"batch":batch,"transforms":transforms,"categories":categories,"colors":colors,
+			"source":InstanceBuffer.pack(transforms,colors),"variants":{}})
 
 func apply_roof_visibility()->void:
+	var normalized:=hidden_roof_sides.duplicate()
+	normalized.sort()
+	var key:=str(normalized)
 	for binding in occluder_bindings:
 		var batch:MultiMeshInstance3D=binding.batch
 		var mm:=batch.multimesh
-		var transforms:Array=binding.transforms
 		var categories:Array=binding.categories
 		var colors:Array=binding.colors
-		var visible_count:=0
-		var hidden_indices:Array[int]=[]
-		for i in categories.size():
-			if hidden_roof_sides.has(categories[i]):
-				hidden_indices.append(i)
-			else:
-				mm.set_instance_transform(visible_count,transforms[i])
-				if not colors.is_empty(): mm.set_instance_color(visible_count,colors[i])
-				visible_count+=1
-		var next:=visible_count
-		for i in hidden_indices:
-			mm.set_instance_transform(next,transforms[i])
-			if not colors.is_empty(): mm.set_instance_color(next,colors[i])
-			next+=1
-		mm.visible_instance_count=visible_count
+		var variants:Dictionary=binding.variants
+		if variants.has(key):
+			roof_variant_hits+=1
+		else:
+			var order:Array[int]=[]
+			var hidden_indices:Array[int]=[]
+			for i in categories.size():
+				if hidden_roof_sides.has(categories[i]): hidden_indices.append(i)
+				else: order.append(i)
+			var visible_count:=order.size()
+			order.append_array(hidden_indices)
+			if variants.size()>=8: variants.erase(variants.keys()[0])
+			variants[key]={"buffer":InstanceBuffer.reorder(binding.source,12 if colors.is_empty() else 16,order),"visible":visible_count}
+		var variant:Dictionary=variants[key]
+		mm.buffer=variant.buffer
+		mm.visible_instance_count=variant.visible
+		roof_bulk_uploads+=1
+
+# Each MultiMesh still contains both original stands, with the same static
+# mesh, materials and complete roster. When an entire stand is outside a
+# camera-frustum plane by a conservative margin, submit only the other
+# prefix. No visible person's triangles can intersect the viewport.
+func register_crowd_batch(batch:MultiMeshInstance3D,transforms:Array[Transform3D],colors:Array[Color],side_stand:bool)->void:
+	var groups:Array=[[],[]]
+	var bounds:Array=[AABB(),AABB()]
+	var mesh_bounds:=batch.multimesh.mesh.get_aabb()
+	for i in transforms.size():
+		var t:=transforms[i]
+		var g:=0 if (t.origin.x if side_stand else t.origin.z)<0.0 else 1
+		var instance_bounds:=t*mesh_bounds
+		if groups[g].is_empty(): bounds[g]=instance_bounds
+		else: bounds[g]=bounds[g].merge(instance_bounds)
+		groups[g].append(i)
+	var source:=InstanceBuffer.pack(transforms,colors)
+	batch.multimesh.visible_instance_count=transforms.size()
+	# No buffer copy is required when zero or all groups are drawn; one
+	# contiguous prefix may also use the same source allocation.
+	var variants:Dictionary={0:{"buffer":source,"visible":0},3:{"buffer":source,"visible":transforms.size()}}
+	for mask in [1,2]:
+		var order:Array[int]=[]
+		for g in 2:
+			if mask&(1<<g): order.append_array(groups[g])
+		var visible:=order.size()
+		for g in 2:
+			if not (mask&(1<<g)): order.append_array(groups[g])
+		var source_order:=true
+		for i in order.size():
+			if order[i]!=i:
+				source_order=false
+				break
+		variants[mask]={"buffer":source if source_order else InstanceBuffer.reorder(source,16,order),"visible":visible}
+	crowd_bindings.append({"batch":batch,"bounds":bounds,"groups":groups,"mask":3,"variants":variants})
+
+# The camera interior point establishes the sign independently of the
+# renderer's plane orientation. Test the entire transformed mesh AABB,
+# never an athlete center or distance LOD. Margin prevents edge flicker.
+static func bounds_outside(bounds:AABB,planes:Array[Plane],interior:Vector3,margin:float)->bool:
+	var center:=bounds.get_center()
+	var half:=bounds.size*0.5
+	for plane in planes:
+		var radius:=plane.normal.abs().dot(half)
+		var gap:=plane.distance_to(center)
+		var inside:=plane.distance_to(interior)
+		if inside< -0.0001 and gap-radius>margin: return true
+		if inside>0.0001 and gap+radius< -margin: return true
+	return false
+
+func update_crowd_visibility(camera:Camera3D)->void:
+	var planes:=camera.get_frustum()
+	var interior:=camera.project_position(camera.get_viewport().get_visible_rect().size*0.5,maxf(camera.near*2.0,minf(5.0,camera.far*0.5)))
+	crowd_culled_instances=0
+	for binding in crowd_bindings:
+		var batch:MultiMeshInstance3D=binding.batch
+		var mask:=0
+		for g in 2:
+			if binding.groups[g].is_empty(): continue
+			var formerly_visible:bool=(int(binding.mask)&(1<<g))!=0
+			var margin:=1.0 if formerly_visible else 0.5
+			if not bounds_outside(batch.global_transform*binding.bounds[g],planes,interior,margin): mask|=1<<g
+		if mask!=int(binding.mask):
+			var variant:Dictionary=binding.variants[mask]
+			batch.multimesh.buffer=variant.buffer
+			batch.multimesh.visible_instance_count=variant.visible
+			binding.mask=mask
+			crowd_bulk_uploads+=1
+		crowd_culled_instances+=batch.multimesh.instance_count-int(binding.variants[mask].visible)
 
 func update_camera_occlusion(camera:Camera3D)->void:
 	var hidden:=CameraClearance.hidden_sides(camera.global_position,camera.global_basis.z,hidden_roof_sides)
@@ -212,7 +296,9 @@ func update_camera_occlusion(camera:Camera3D)->void:
 func _process(_dt:float)->void:
 	# Also follows the actual camera in replay, capture and menu views.
 	var camera:=get_viewport().get_camera_3d()
-	if is_instance_valid(camera): update_camera_occlusion(camera)
+	if is_instance_valid(camera):
+		update_camera_occlusion(camera)
+		if crowd_render_enabled: update_crowd_visibility(camera)
 
 func camera_roof_blocks(from:Vector3,to:Vector3,include_hidden:bool=false)->bool:
 	# Real source mesh-instance bounds, not an invented camera envelope.
@@ -258,9 +344,7 @@ func create_batch(batch_name:String,mesh:Mesh,transforms:Array[Transform3D],colo
 	mm.use_colors=true
 	mm.mesh=mesh
 	mm.instance_count=transforms.size()
-	for i in transforms.size():
-		mm.set_instance_transform(i,transforms[i])
-		mm.set_instance_color(i,colors[i])
+	mm.buffer=InstanceBuffer.pack(transforms,colors)
 	batch.multimesh=mm
 	var material:=StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo=true
@@ -319,10 +403,10 @@ func spectator_mesh() -> ArrayMesh:
 	for i in range(4):
 		for v in [top,belt[i],belt[(i+1)%4]]:
 			st.set_normal(((v-center)/Vector3(0.091,0.135,0.101)).normalized())
-			st.set_color(Color("#40372e") if v==top else Color("#d0a584"))
+			st.set_color(Color("#40372e") if v==top else Color("#c29a7b"))
 			st.add_vertex(v)
 		for v in [bottom,belt[(i+1)%4],belt[i]]:
 			st.set_normal(((v-center)/Vector3(0.091,0.135,0.101)).normalized())
-			st.set_color(Color("#ac8066") if v==bottom else Color("#d0a584"))
+			st.set_color(Color("#94735e") if v==bottom else Color("#c29a7b"))
 			st.add_vertex(v)
 	return st.commit()

@@ -14,6 +14,7 @@ const Depth=preload("res://scripts/career_depth.gd")
 const SeasonJourney=preload("res://scripts/career_season_journey.gd")
 const Management=preload("res://scripts/career_management.gd")
 const Lifecycle=preload("res://scripts/career_lifecycle.gd")
+const Office=preload("res://scripts/career_office.gd")
 const Interview=preload("res://scripts/career_interview.gd")
 const SKILL_KEYS:=["speed","shot","pass","dribble","defense","stamina","physical"]
 const CLUBS:=[
@@ -50,7 +51,7 @@ const WEEKLY_DRILL_MAX_SECONDS:=60.0
 const WEEKLY_DRILL_XP_PER_HIT:=5
 
 static func fresh() -> Dictionary:
-	return {"save_version":SAVE_VERSION,"start_age":0,"retirement":{},"journey_story":Interview.fresh(),"press_history":[],"story_pending":{},"story_history":[],"story_tactic":"","composure":50,"injury_risk":0.0,"injury_weeks":0,"rested_matches":0,"growth_window":[],"role_form":[],"selection_history":[],"season_role_form":{},"season_objective":{},"contract_promise":{},"season_archive":[],"season_journey":{},"season_journey_archive":[],"agent_priority":"minutes","loan":{},"national_callup":{},"milestones":[],"coach_feedback":"","stage":"academy","club":"","trial_count":0,"trial_sum":0.0,"trial_engaged":0,"academy_matches":0,
+	return {"save_version":SAVE_VERSION,"start_age":0,"retirement":{},"journey_story":Interview.fresh(),"career_office":Office.fresh(),"press_history":[],"story_pending":{},"story_history":[],"story_tactic":"","composure":50,"injury_risk":0.0,"injury_weeks":0,"rested_matches":0,"growth_window":[],"role_form":[],"selection_history":[],"season_role_form":{},"season_objective":{},"contract_promise":{},"season_archive":[],"season_journey":{},"season_journey_archive":[],"agent_priority":"minutes","loan":{},"national_callup":{},"milestones":[],"coach_feedback":"","stage":"academy","club":"","trial_count":0,"trial_sum":0.0,"trial_engaged":0,"academy_matches":0,
 		"trust":45,"matches":0,"starts":0,"sub_apps":0,"goals":0,"assists":0,"rating_sum":0.0,
 		"contract":{},"last":{},"level":1,"xp":0,"skill_points":0,"training":{},"weekly_training_last":{},"league":{},"previous_season":{},"wallet":0,"earnings":0,"season_form":{},"negotiations":{},"transfers":[],"club_cup":{},"national":{},"national_caps":0,"national_goals":0,"national_assists":0,"trophies":[],"message":"Bir akademi seç ve sahada kendini göster."}
 
@@ -115,6 +116,7 @@ static func load_saved(path:String=FILE) -> Dictionary:
 	d.story_history=story_entries.slice(-24)
 	d.press_history=clean_microcards(d.press_history)
 	d.journey_story=Interview.for_state(d)
+	d.career_office=Office.for_state(d)
 	if d.last.has("microcard"):
 		var card:Dictionary=clean_microcard(d.last.microcard)
 		if card.is_empty():
@@ -398,6 +400,7 @@ static func advance_reserve_week() -> bool:
 			trophy(next,"performance","Sezon performans ödülü",next.club)
 	advance_depth(next,false,false,0.0)
 	SeasonJourney.record(next,prior_round,"reserve_skip",{},str(Profile.current.get("role","")),0.0,{})
+	Office.advance(current,next,"reserve_skip",{},str(Profile.current.get("role","")),{})
 	season_personal_awards(next)
 	story_log(next,next.message)
 	update_milestones(next)
@@ -761,6 +764,7 @@ static func story_choice(state:Dictionary,choice:String) -> Dictionary:
 			next.message="Dinlendin. Takım sensiz %d-%d biten maçını simülasyonla oynadı; kişisel maç ve XP yazılmadı." % score
 			advance_depth(next,false,false,0.0,true)
 			SeasonJourney.record(next,int(state.league.round),"rest",{},str(Profile.current.get("role","")),0.0,{})
+			Office.advance(state,next,"rest",{},str(Profile.current.get("role","")),{})
 			season_personal_awards(next)
 		else:
 			next.injury_weeks=maxi(1,int(next.injury_weeks))
@@ -1101,6 +1105,7 @@ static func apply_result(state:Dictionary,kind:String,e:Dictionary,role:String,s
 	add_match_microcard(state,next,kind,e,role,score)
 	var trust_before_interview:=int(next.trust)
 	var interview_xp:=Interview.after_match(state,next,kind,e,grade,role_result,score)
+	Office.advance(state,next,kind,e,role,role_result)
 	next.last.trust_change=int(next.last.trust_change)+int(next.trust)-trust_before_interview
 	if interview_xp>0 and int(next.level)<99:
 		next.last.xp=int(next.last.xp)+interview_xp
@@ -1185,11 +1190,34 @@ static func offers(base:Dictionary,state:Dictionary) -> Array:
 		var negotiation:Dictionary=state.negotiations.get(offer_id,{})
 		if negotiation.get("declined",false):
 			continue
+		var counter_mode:=str(negotiation.get("mode","salary10"))
+		var years:=2 if state.trust>=65 else 1
 		if negotiation.get("accepted",false):
-			proposed+=roundi(proposed*0.10)
-		out.append({"id":offer_id,"club":c.id,"kind":"transfer","salary":proposed,"years":2 if state.trust>=65 else 1,"bonus":roundi(proposed*0.5),"negotiated":negotiation.get("attempted",false),"counter_accepted":negotiation.get("accepted",false),"scout":scout,"recent":recent,"expectation":Depth.offer_role(gen,minimum_gen,average,int(state.trust),scout)})
+			match counter_mode:
+				"salary5": proposed+=roundi(proposed*0.05)
+				"duration": years=mini(4,years+1)
+				_: proposed+=roundi(proposed*0.10)
+		out.append({"id":offer_id,"club":c.id,"kind":"transfer","salary":proposed,"years":years,"bonus":roundi(proposed*0.5),"negotiated":negotiation.get("attempted",false),"counter_accepted":negotiation.get("accepted",false),"counter_mode":counter_mode,"scout":scout,"recent":recent,"expectation":Depth.offer_role(gen,minimum_gen,average,int(state.trust),scout)})
 	out.append_array(Management.loan_candidates(state,base,gen,average,all_clubs()))
 	return out
+
+static func choose_agent_meeting(stamp_id:String,priority:String)->bool:
+	ensure()
+	if active_fixture_locked(): return false
+	var next:=Office.agent(current,stamp_id,priority)
+	return not next.is_empty() and persist(next)
+
+static func choose_press_conference(stamp_id:String,answer:String)->bool:
+	ensure()
+	if active_fixture_locked(): return false
+	var next:=Office.press(current,stamp_id,answer)
+	return not next.is_empty() and persist(next)
+
+static func choose_coach_plan(stamp_id:String,goal:String)->bool:
+	ensure()
+	if active_fixture_locked(): return false
+	var next:=Office.coach(current,stamp_id,str(Profile.current.get("role","")),goal)
+	return not next.is_empty() and persist(next)
 
 static func set_agent_priority(priority:String)->bool:
 	ensure()
@@ -1202,15 +1230,23 @@ static func agent_advice(base:Dictionary,state:Dictionary)->Dictionary:
 	return Management.recommend(offers(base,state),state,base,Profile.rating(effective_profile(base,state)))
 
 static func negotiate(base:Dictionary,offer_id:String) -> bool:
+	return negotiate_terms(base,offer_id,"salary10")
+
+static func negotiate_terms(base:Dictionary,offer_id:String,mode:String)->bool:
 	ensure()
-	if active_fixture_locked() or current.negotiations.has(offer_id):
-		return false
+	if mode not in ["salary5","salary10","duration"] or active_fixture_locked() or current.negotiations.has(offer_id): return false
 	for offer in offers(base,current):
 		if offer.id==offer_id and offer.kind=="transfer":
+			if mode=="duration" and int(offer.years)>=4: return false
 			var next:=current.duplicate(true)
-			var accepted:bool=season_average(current)>=6.9 and int(current.trust)>=65
-			next.negotiations[offer_id]={"attempted":true,"accepted":accepted}
-			next.message="Kulüp %10 maaş artışını kabul etti." if accepted else "Kulüp karşı teklifi reddetti. İlk teklif hâlâ geçerli."
+			var accepted:bool=false
+			match mode:
+				"salary5": accepted=season_average(current)>=6.6 and int(current.trust)>=60
+				"salary10": accepted=season_average(current)>=6.9 and int(current.trust)>=65
+				"duration": accepted=season_average(current)>=6.7 and int(current.trust)>=62
+			next.negotiations[offer_id]={"attempted":true,"accepted":accepted,"mode":mode}
+			var request:String={"salary5":"%5 maaş artışını","salary10":"%10 maaş artışını","duration":"bir sezonluk ek süreyi"}[mode]
+			next.message="Kulüp "+request+" kabul etti." if accepted else "Kulüp karşı teklifi reddetti. İlk teklif hâlâ geçerli."
 			return persist(next)
 	return false
 
@@ -1273,6 +1309,7 @@ static func accept_contract(base:Dictionary,offer_id:String) -> bool:
 	next.wallet=clampi(next.wallet+int(selected.bonus),0,2000000000)
 	next.earnings=clampi(next.earnings+int(selected.bonus),0,2000000000)
 	next.league=League.rollover(next.league,new_club,new_year)
+	next.career_office=Office.for_state(next)
 	next.season_objective=Depth.new_objective(new_club,new_year)
 	next.contract_promise=Depth.new_promise(selected,new_club,new_year) if new_club!=old_club else {}
 	normalize_competitions(next)
@@ -1344,6 +1381,7 @@ static func forfeit_active_match()->bool:
 			if int(next.league.round)!=prior_round+1: return false
 			var role:=str(Profile.current.get("role","ST"))
 			SeasonJourney.record(next,prior_round,"forfeit",{},role,0.0,{})
+			Office.advance(current,next,"forfeit",{},role,{})
 			advance_depth(next,false,false,0.0)
 			season_personal_awards(next)
 			message="Lig maçı hükmen 0-3 kaybedildi. Fikstür ilerledi; kişisel maç istatistiği, XP veya prim verilmedi."

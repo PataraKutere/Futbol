@@ -1,4 +1,5 @@
 extends Control
+signal event_selected(index:int)
 const Analysis=preload("res://scripts/player_match_analysis.gd")
 const TEXT=Color("#eaf1fc")
 const LINE=Color("#a0cdb9")
@@ -8,7 +9,7 @@ var selected:=-1
 
 func _ready()->void:
 	custom_minimum_size=Vector2(260,210)
-	mouse_filter=Control.MOUSE_FILTER_IGNORE
+	mouse_filter=Control.MOUSE_FILTER_PASS
 	resized.connect(queue_redraw)
 
 func pitch_rect()->Rect2:
@@ -37,10 +38,30 @@ func arrow(from:Vector2,to:Vector2,tint:Color,width:float)->void:
 		var p:=dir.orthogonal()
 		draw_colored_polygon(PackedVector2Array([to,to-dir*7+p*3.3,to-dir*7-p*3.3]),tint)
 
+func _gui_input(event:InputEvent)->void:
+	if mode=="heat" or data.is_empty(): return
+	if (event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed) or (event is InputEventScreenTouch and event.pressed):
+		var at:Vector2=event.position
+		var field:=pitch_rect()
+		if not field.grow(12.0).has_point(at): return
+		var rows:Array=data.passes if mode=="pass" else data.shots
+		var closest:=-1
+		var distance:=18.0
+		for i in rows.size():
+			for key in ["origin","end"]:
+				if rows[i][key].is_empty(): continue
+				var gap:=at.distance_to(project(rows[i][key],field))
+				if gap<distance: distance=gap; closest=i
+		if closest>=0:
+			event_selected.emit(closest)
+			accept_event()
+
 func _draw()->void:
 	if data.is_empty() or size.x<21 or size.y<21: return
 	var field:=pitch_rect()
-	draw_rect(field,Color("#173c36"))
+	draw_rect(field,Color("#183f38"))
+	for i in 8:
+		if i%2==0: draw_rect(Rect2(field.position+Vector2(field.size.x*i/8.0,0),Vector2(field.size.x/8.0,field.size.y)),Color("#1e4b41"))
 	if mode=="heat":
 		var peak:=0.0
 		for value in data.heat: peak=maxf(peak,float(value))

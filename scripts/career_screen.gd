@@ -8,6 +8,8 @@ const MatchAnalysisView=preload("res://scripts/match_analysis_view.gd")
 const FormChart=preload("res://scripts/career_form_chart.gd")
 var last_match_analysis_overlay:Control
 var interview_overlay:Control
+var office_overlay:Control
+var office_grid:GridContainer
 const ControlPreferences=preload("res://scripts/control_preferences.gd")
 
 const Career=preload("res://scripts/career.gd")
@@ -387,6 +389,7 @@ func apply_responsive()->void:
 			surface.set_content_margin(SIDE_BOTTOM,8.0 if compact else 12.0)
 			var stack:VBoxContainer=card.get_child(0)
 			stack.add_theme_constant_override("separation",4 if compact else 5)
+	if is_instance_valid(office_grid): office_grid.columns=3 if usable_width>=1060.0 else 1
 	if is_instance_valid(market_layout): market_layout.vertical=usable_width<1080.0
 	if is_instance_valid(weekly_layout): weekly_layout.vertical=usable_width<890.0
 	if is_instance_valid(menu_stack):
@@ -974,14 +977,26 @@ func render() -> void:
 				var counter_btn:=button(actions_row,"%10 daha iste",review_counter.bind(offer.id))
 				counter_btn.custom_minimum_size.y=48
 				counter_btn.name="ContractCounter_"+offer_key
-				counter_btn.disabled=offer.get("negotiated",false) or not Career.session.is_empty()
+				counter_btn.disabled=offer.get("negotiated",false) or Career.active_fixture_locked()
+				var options_row:=HBoxContainer.new()
+				options_row.add_theme_constant_override("separation",5)
+				actions_row.add_child(options_row)
+				var safe_counter:=button(options_row,"%5 maaş iste",review_counter.bind(offer.id,"salary5"))
+				safe_counter.name="ContractCounterSafe_"+offer_key
+				safe_counter.custom_minimum_size.y=48
+				safe_counter.disabled=counter_btn.disabled
+				var duration_counter:=button(options_row,"+1 sezon iste",review_counter.bind(offer.id,"duration"))
+				duration_counter.name="ContractCounterDuration_"+offer_key
+				duration_counter.custom_minimum_size.y=48
+				duration_counter.disabled=counter_btn.disabled or int(offer.years)>=4
 				var decline:=button(actions_row,"Reddet",review_rejection.bind(offer.id))
 				decline.custom_minimum_size.y=48
 				decline.disabled=not Career.session.is_empty()
 				if offer.get("negotiated",false):
 					var negotiation:=panel(offer_panel,1,8,true)
 					label(negotiation,"KARŞI TEKLİF KABUL EDİLDİ" if offer.get("counter_accepted",false) else "KARŞI TEKLİF REDDEDİLDİ",15,MINT if offer.get("counter_accepted",false) else AMBER).name="CareerNegotiation_"+offer_key
-					label(negotiation,"Güncel şartlar yukarıda. İmzalama kararın ayrı." if offer.get("counter_accepted",false) else "İlk teklif hâlâ geçerli. İmzalamak zorunda değilsin.",14,MUTED)
+					var request:String={"salary5":"%5 maaş artışı","salary10":"%10 maaş artışı","duration":"+1 sezon sözleşme"}.get(offer.get("counter_mode","salary10"),"%10 maaş artışı")
+					label(negotiation,"İstek: "+request+" • "+("Güncel şartlar yukarıda. İmzalama kararın ayrı." if offer.get("counter_accepted",false) else "İlk teklif hâlâ geçerli. İmzalamak zorunda değilsin."),14,MUTED)
 	if d.stage in ["professional","retired"]:
 		var league_panel:=panel(content)
 		section_links["league"]=league_panel.get_parent()
@@ -1023,6 +1038,7 @@ func render() -> void:
 	var journey:=panel(content)
 	section_links["journey"]=journey.get_parent()
 	label(journey,"KARİYER YOLCULUĞU",24)
+	if d.stage in ["professional","retired"]: render_career_office(journey,d,p)
 	if d.stage in ["professional","retired"]: render_season_journey(journey,d,str(p.role))
 	var archived:Array=d.get("season_archive",[])
 	if not archived.is_empty():
@@ -1203,6 +1219,171 @@ func render() -> void:
 	info=label(content,d.message,17,Color("#adc5cd"))
 	animate_cards()
 	sync_navigation_to_scroll.call_deferred()
+
+func lineup_summary(state:Dictionary,role:String)->String:
+	var depth:=Career.Selection.lineup(state,role,Career.RoleForm.starter(state,role))
+	var form:Dictionary=depth.form
+	if not depth.ready: return "İlk 11 değerlendirmesi için mevki bazlı gerçek maç örnekleri birikiyor. Şimdilik güven ve mevcut seçim kuralı geçerli."
+	var missing:=PackedStringArray()
+	if int(state.trust)<58: missing.append("TD güveni ≥58")
+	if int(form.appearances)<2: missing.append("en az 2 maç")
+	if float(form.minutes)<4.0: missing.append("en az 4 referans dk")
+	if int(form.measured)<2: missing.append("2 mevki ölçümü")
+	if float(form.grade)<6.1: missing.append("reyting ≥6,1")
+	if int(depth.score)<int(depth.required): missing.append("rekabet puanı ≥%d"%int(depth.required))
+	return "İlk 11 koşulları karşılanıyor." if missing.is_empty() else "Eksik: "+", ".join(missing)+"."
+
+func render_career_office(parent:Control,state:Dictionary,p:Dictionary)->void:
+	var office:=panel(parent,1,10,true)
+	section_links["office"]=office.get_parent()
+	section(office,"KARİYER OFİSİ  /  MENAJER • BASIN • FORMA")
+	var model:=Career.Office.for_state(state)
+	var locked:bool=Career.active_fixture_locked() or state.stage=="retired"
+	var columns:=GridContainer.new()
+	columns.name="CareerOfficeLayout"
+	office_grid=columns
+	columns.columns=3 if size.x-base_safe_left-base_safe_right>=1060 else 1
+	columns.add_theme_constant_override("h_separation",8)
+	columns.add_theme_constant_override("v_separation",8)
+	office.add_child(columns)
+	var agent:=panel(columns,1,9,true)
+	section(agent,"MENAJER TOPLANTISI")
+	var priority:String=Career.Management.PRIORITY_NAMES[Career.Management.PRIORITIES.find(Career.Management.clean_priority(state.get("agent_priority","minutes")))]
+	label(agent,"Öncelik: "+priority,18,TEXT).name="CareerOfficePriority"
+	label(agent,"Menajerinin gerçek transfer tekliflerini hangi hedefe göre değerlendireceğini belirle.",14,MUTED)
+	var advice:=Career.agent_advice(Profile.current,state)
+	if not advice.is_empty():
+		label(agent,"Güncel öneri: "+Career.club(advice.club).name+" • "+str(advice.reason),14,MINT).name="CareerOfficeRecommendation"
+	var agent_btn:=button(agent,"MENAJERLE GÖRÜŞ",open_office.bind("agent"))
+	agent_btn.name="CareerOfficeAgent"
+	agent_btn.custom_minimum_size.y=48
+	agent_btn.disabled=locked or not Career.Office.can_agent(state)
+	if not Career.Office.can_agent(state): label(agent,"Bu haftanın görüşmesi tamamlandı.",13,MUTED)
+	var press:=panel(columns,1,9,true)
+	section(press,"BASIN TOPLANTISI")
+	var prompt:=Career.Office.press_prompt(state)
+	label(press,prompt if not prompt.is_empty() else "Ölçümlü lig maçı sonrası, hikâye röportajı yoksa basın toplantısı açılır. Tüm sahneler açık olmalı.",15,TEXT).name="CareerOfficePressStatus"
+	var press_btn:=button(press,"BASIN KARŞISINA ÇIK",open_office.bind("press"))
+	press_btn.name="CareerOfficePress"
+	press_btn.custom_minimum_size.y=48
+	press_btn.disabled=locked or not Career.Office.can_press(state)
+	var coach:=panel(columns,1,9,true)
+	section(coach,"İLK 11 REKABETİ")
+	var depth:=Career.Selection.lineup(state,str(p.role),Career.RoleForm.starter(state,str(p.role)))
+	label(coach,"%d / %d"%[depth.score,depth.required],27,MINT).name="CareerOfficeLineupScore"
+	meter(coach,depth.score,maxi(1,int(depth.required)),UI.ACTIVE)
+	if depth.ready:
+		label(coach,"Mevki adayı %d • güven %d • form %.1f • görev %d/100"%[depth.rank,state.trust,depth.form.grade,depth.form.points],13,MUTED)
+	label(coach,lineup_summary(state,str(p.role)),14,MUTED).name="CareerOfficeLineupEvidence"
+	var plan:Dictionary=model.coach
+	if not plan.is_empty():
+		label(coach,"HEDEF • "+str(Career.Office.GOALS[plan.goal]),15,UI.BLUE)
+		label(coach,"%d/2 başarı • Son tarih %d. hafta"%[plan.hits,plan.end],15,MINT).name="CareerOfficePlanProgress"
+		meter(coach,plan.hits,2)
+	var coach_btn:=button(coach,"TEKNİK DİREKTÖRLE GÖRÜŞ",open_office.bind("coach"))
+	coach_btn.name="CareerOfficeCoach"
+	coach_btn.custom_minimum_size.y=48
+	coach_btn.disabled=locked or not Career.Office.can_coach(state)
+	if not model.history.is_empty():
+		var history:=panel(office,1,8,true)
+		section(history,"GÖRÜŞME GEÇMİŞİ")
+		for item in model.history.slice(-4):
+			label(history,str(item.text),14,TEXT)
+
+func close_office()->void:
+	if is_instance_valid(office_overlay):
+		office_overlay.hide()
+		office_overlay.queue_free()
+		office_overlay=null
+
+func answer_office(kind:String,stamp_id:String,choice:String)->void:
+	if not is_instance_valid(office_overlay): return
+	var ok:=false
+	match kind:
+		"agent": ok=Career.choose_agent_meeting(stamp_id,choice)
+		"press": ok=Career.choose_press_conference(stamp_id,choice)
+		"coach": ok=Career.choose_coach_plan(stamp_id,choice)
+	if ok:
+		close_office()
+		render()
+		jump_to.call_deferred("office")
+	else:
+		var error:=office_overlay.find_child("OfficeError",true,false) as Label
+		if error: error.text="Görüşme artık geçerli değil veya maç devam ediyor."
+
+func open_office(kind:String)->bool:
+	if is_instance_valid(office_overlay) or is_instance_valid(interview_overlay) or Career.active_fixture_locked(): return false
+	var state:=Career.current
+	match kind:
+		"agent": if not Career.Office.can_agent(state): return false
+		"press": if not Career.Office.can_press(state): return false
+		"coach": if not Career.Office.can_coach(state): return false
+		_: return false
+	var overlay:=Control.new()
+	overlay.name="CareerOfficeOverlay"
+	overlay.z_index=35
+	overlay.mouse_filter=Control.MOUSE_FILTER_STOP
+	add_child(overlay)
+	overlay.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	office_overlay=overlay
+	var backdrop:=ColorRect.new()
+	backdrop.color=Color("#0b1523ed")
+	backdrop.mouse_filter=Control.MOUSE_FILTER_STOP
+	overlay.add_child(backdrop)
+	backdrop.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	var margin:=MarginContainer.new()
+	overlay.add_child(margin)
+	margin.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	for pair in [["left",base_safe_left+10],["right",base_safe_right+10],["top",base_safe_top+10],["bottom",base_safe_bottom+10]]:
+		margin.add_theme_constant_override("margin_"+str(pair[0]),int(pair[1]))
+	var col:=panel(margin,1,12)
+	var header:=HBoxContainer.new()
+	col.add_child(header)
+	var title:=label(header,{"agent":"MENAJER TOPLANTISI","press":"BASIN TOPLANTISI","coach":"İLK 11 GÖRÜŞMESİ"}[kind],24,UI.TEXT)
+	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var close:=button(header,"KAPAT",close_office)
+	close.name="OfficeClose"
+	close.custom_minimum_size=Vector2(100,48)
+	close.size_flags_horizontal=Control.SIZE_SHRINK_END
+	divider(col)
+	var body_scroll:=ScrollContainer.new()
+	body_scroll.name="OfficeScroll"
+	body_scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	body_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	body_scroll.scroll_deadzone=10
+	col.add_child(body_scroll)
+	var body:=VBoxContainer.new()
+	body.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation",7)
+	body_scroll.add_child(body)
+	var stamp_id:=Career.Office.stamp(state)
+	var choices:Array=[]
+	match kind:
+		"agent":
+			label(body,"Menajer: Şu anki sözleşmeni değiştirmeden sonraki tekliflerde sana neyin öncelikli olduğunu soruyorum.",17,TEXT)
+			choices=[["minutes","FORMA ŞANSI","Mevki rekabeti ve oynamaya elverişli teklif öne çıkar."],["earnings","KAZANÇ","Toplam sözleşme maaşı ve imza primi öne çıkar."],["development","GELİŞİM","Mevki rekabeti ve sözleşme güvencesi birlikte değerlendirilir."]]
+		"press":
+			label(body,Career.Office.press_prompt(state),18,TEXT)
+			var story:=Career.Interview.for_state(state)
+			for key in Career.Office.PRESS:
+				var e:Dictionary=Career.Office.PRESS[key]
+				choices.append([key,str(e.title).to_upper(),"%s • Taraftar %+d • Medya %+d • Soğukkanlılık %+d"%[e.text,clampi(int(story.fans)+int(e.fans),0,100)-int(story.fans),clampi(int(story.media)+int(e.media),0,100)-int(story.media),clampi(int(state.composure)+int(e.composure),0,100)-int(state.composure)]])
+		"coach":
+			label(body,lineup_summary(state,str(Profile.current.role)),17,TEXT)
+			label(body,"Önümüzdeki 3 lig haftasında iki gerçek başarı hedefle. Başarı güven +3; yeterli ölçümle kaçırırsan -2. Yeterli süre yoksa ceza yok. İlk 11 garanti değil.",15,MUTED)
+			for key in Career.Office.GOALS:
+				choices.append([key,str(Career.Office.GOALS[key]).to_upper(),"İki ölçümlü başarı gerekli. Puanlar yalnızca oynadığın lig maçından hesaplanır."])
+	for item in choices:
+		var tile:=panel(body,1,7,true)
+		var choose:=button(tile,str(item[1]),answer_office.bind(kind,stamp_id,str(item[0])))
+		choose.name="OfficeChoice_"+str(item[0])
+		choose.custom_minimum_size.y=48
+		label(tile,str(item[2]),14,MUTED)
+	enable_interview_scroll(body)
+	divider(col)
+	label(col,"Kapatırsan hiçbir karar verilmez.",14,MUTED)
+	label(col,"",14,AMBER).name="OfficeError"
+	return true
 
 func toggle_season_archive()->void:
 	show_all_seasons=not show_all_seasons
@@ -1539,10 +1720,13 @@ func review_market(id:String) -> void:
 		terms+="\n"+expectation
 	show_market_dialog("Sözleşmeyi onayla",terms,"İmzala",accept_market.bind(id))
 
-func review_counter(id:String)->void:
+func review_counter(id:String,mode:String="salary10")->void:
 	var offer:=current_market_offer(id)
-	if offer.is_empty() or offer.kind!="transfer" or offer.get("negotiated",false) or not Career.session.is_empty(): return
-	show_market_dialog("Menajer görüşmesi","%s\nGüncel aylık teklif: ₺%d.\nMenajerin %%10 daha yüksek maaş isteyecek. Kulüp kabul etmeyebilir; ilk teklif geçerli kalır. Bu işlem sözleşme imzalamaz."%[Career.club(offer.club).name,offer.salary],"Karşı teklif gönder",counter.bind(id))
+	if offer.is_empty() or offer.kind!="transfer" or offer.get("negotiated",false) or Career.active_fixture_locked(): return
+	var request:String={"salary5":"%5 maaş artışı • gereken sezon ort. 6,6 ve güven 60","salary10":"%10 maaş artışı • gereken sezon ort. 6,9 ve güven 65","duration":"+1 sezon • gereken sezon ort. 6,7 ve güven 62"}.get(mode,"")
+	if request.is_empty(): return
+	var terms:="%s\nGüncel teklif: ₺%d / ay • %d sezon\nKarşı teklif: %s.\nHer kulübe yalnızca bir karşı teklif. Reddedilirse ilk teklif geçerli kalır. Bu işlem sözleşme imzalamaz."%[Career.club(offer.club).name,offer.salary,offer.years,request]
+	show_market_dialog("Menajer görüşmesi",terms,"Karşı teklif gönder",counter.bind(id,mode))
 
 func review_rejection(id:String) -> void:
 	var offer:=current_market_offer(id)
@@ -1582,8 +1766,8 @@ func accept_market(id:String) -> void:
 	else:
 		info.text="Teklif artık geçerli değil."
 
-func counter(id:String) -> void:
-	if Career.negotiate(Profile.current,id):
+func counter(id:String,mode:String="salary10") -> void:
+	if Career.negotiate_terms(Profile.current,id,mode):
 		render()
 	else:
 		info.text="Karşı teklif yapılamadı."
@@ -1647,7 +1831,8 @@ func open_last_match_analysis()->bool:
 
 func _notification(what:int)->void:
 	if what==NOTIFICATION_WM_GO_BACK_REQUEST:
-		if is_instance_valid(interview_overlay): close_interview()
+		if is_instance_valid(office_overlay): close_office()
+		elif is_instance_valid(interview_overlay): close_interview()
 		elif is_instance_valid(last_match_analysis_overlay): last_match_analysis_overlay.close()
 		else: select_slot()
 

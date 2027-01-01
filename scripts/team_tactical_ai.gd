@@ -99,6 +99,7 @@ static func pressure_support_plan(carrier:CharacterBody3D,players:Array[Characte
 			# At a boundary the clamp cannot collapse the two lanes into one.
 			if delta.length()<4.0: continue
 			if last_target.is_finite() and (candidate.distance_to(last_target)<5.0 or delta.normalized().dot((last_target-origin).normalized())>0.62): continue
+			var geometry:Array=[]
 			for p in players:
 				if p==carrier or p==user or p.team!=carrier.team or p.is_keeper or selected.has(p): continue
 				if p.stamina<0.20 or p.discipline_dismissed or p.slide_time>0.0 or p.slide_recovery>0.0: continue
@@ -107,7 +108,8 @@ static func pressure_support_plan(carrier:CharacterBody3D,players:Array[Characte
 				if deep and (absf(p.home.x)<20.0 or signf(p.home.x)!=signf(origin.x) or phase==1): continue
 				var travel:=flat(p.position-candidate).length()
 				if travel>16.0 or flat(p.position-origin).length()>19.0: continue
-				var value:float=lane_score(candidate,p,carrier,players)-travel*0.32+(p.stamina-0.5)*0.65
+				if geometry.is_empty(): geometry=shared_lane_geometry(candidate,carrier,players)
+				var value:float=shared_lane_score(geometry,p)-travel*0.32+(p.stamina-0.5)*0.65
 				if deep: value-=1.3
 				if phase==1: value+=delta.z*side*(0.10+float(shape.get("chase",0.0))*0.18)
 				# Keep a still-useful route instead of swapping runners every refresh.
@@ -153,7 +155,7 @@ static func marking_projection(position:Vector3,velocity:Vector3,anchor:Vector3)
 	var predicted:=flat(position)+flat(velocity).limit_length(8.0)*horizon
 	return Vector3(clampf(predicted.x,-33.5,33.5),0.0,clampf(predicted.z,-51.5,51.5))
 
-static func mark_assignments(players:Array[CharacterBody3D], team:int, carrier:CharacterBody3D, user:CharacterBody3D, presser:CharacterBody3D, screen:CharacterBody3D, b:Vector3, shape:Dictionary)->Dictionary:
+static func mark_assignments(players:Array[CharacterBody3D], team:int, carrier:CharacterBody3D, user:CharacterBody3D, presser:CharacterBody3D, screen:CharacterBody3D, b:Vector3, shape:Dictionary,previous:Dictionary={})->Dictionary:
 	var side:float=-1.0 if team==0 else 1.0
 	var pairs:Array[Dictionary]=[]
 	for p in players:
@@ -166,7 +168,10 @@ static func mark_assignments(players:Array[CharacterBody3D], team:int, carrier:C
 			var gap:=flat(predicted-anchor).length()
 			if gap>=9.0: continue
 			var threat:=clampf(-predicted.z*side/45.0,0.0,1.0)
-			pairs.append({"defender":p,"opponent":q,"cost":gap-threat*1.1})
+			# A still-valid marker retains his opponent when the estimated
+			# costs are virtually equal; a real new threat still wins.
+			var continuity:=0.65 if previous.get(p)==q else 0.0
+			pairs.append({"defender":p,"opponent":q,"cost":gap-threat*1.1-continuity})
 	pairs.sort_custom(func(a,b_pair):return float(a.cost)<float(b_pair.cost))
 	var assigned:Dictionary={}
 	var used:Dictionary={}
@@ -224,6 +229,56 @@ static func lane_score(target:Vector3,p:CharacterBody3D,carrier:CharacterBody3D,
 			if t>0.12 and t<0.92:
 				lane=minf(lane,lane_position.distance_to(origin+path*t))
 	return minf(open,5.0)*1.1+minf(spacing,4.0)*0.65+minf(lane,3.0)*0.9
+
+# Every pressure-support candidate is evaluated for several receivers,
+# all from the carrier's team. Opponent forecasts cannot change inside
+# that pure candidate evaluation. Retain the two closest teammate
+# distances so excluding the evaluated receiver is mathematically exact.
+static func shared_lane_geometry(target:Vector3,carrier:CharacterBody3D,players:Array[CharacterBody3D])->Array:
+	var open:=8.0
+	var spacing:=8.0
+	var second:=8.0
+	var closest:CharacterBody3D
+	var lane:=5.0
+	var origin:=flat(carrier.position)
+	var path:=target-origin
+	var length_squared:=maxf(0.01,path.length_squared())
+	var lane_length:=path.length()
+	var lane_axis:=path/lane_length if lane_length>=0.01 else Vector3.ZERO
+	var lane_speed:=GroundPass.speed_for(lane_length)
+	var endpoint_time:=lane_arrival(lane_length,lane_speed)
+	for q in players:
+		if q==carrier or q.discipline_dismissed: continue
+		var at:=q.position
+		var velocity:=q.velocity
+		var projected:=flat(at+velocity*0.24)
+		if q.team==carrier.team:
+			if q.is_keeper: continue
+			var gap:=projected.distance_to(target)
+			if gap<spacing:
+				second=spacing
+				spacing=gap
+				closest=q
+			elif gap<second:
+				second=gap
+		else:
+			var drift:=flat(velocity).limit_length(8.0)
+			var arrived:=flat(at)+drift*endpoint_time
+			open=minf(open,minf(projected.distance_to(target),arrived.distance_to(target)))
+			var lane_position:=flat(at)
+			if lane_length>=0.01:
+				var along:=clampf(flat(at-origin).dot(lane_axis),0.0,lane_length)
+				var arrival:=lane_arrival(along,lane_speed)
+				lane_position+=drift*arrival
+			var t:=clampf((lane_position-origin).dot(path)/length_squared,0.0,1.0)
+			if t>0.12 and t<0.92:
+				lane=minf(lane,lane_position.distance_to(origin+path*t))
+	return [open,spacing,second,closest,lane]
+
+static func shared_lane_score(geometry:Array,receiver:CharacterBody3D)->float:
+	var spacing:float=geometry[2] if geometry[3]==receiver else geometry[1]
+	# Keep the original addition order and exact weights; no AI tuning.
+	return minf(float(geometry[0]),5.0)*1.1+minf(spacing,4.0)*0.65+minf(float(geometry[4]),3.0)*0.9
 
 static func support_target(base:Vector3,p:CharacterBody3D,carrier:CharacterBody3D,players:Array[CharacterBody3D], line:float, side:float)->Vector3:
 	var depth:=absf(p.home.z)

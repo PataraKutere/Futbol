@@ -108,11 +108,13 @@ void fragment(){
 	// Compress the rigid mesh stripe into a natural mower contrast and
 	// bias it to olive green instead of fluorescent blue-green.
 	vec3 base=mix(vec3(0.038,0.118,0.037),grass.rgb,0.83)*vec3(0.80,0.69,0.45);
-	base*=vec3(1.0+0.18*moisture,1.0+0.08*moisture,1.0-0.14*moisture);
+	// Damp broad patches retain natural olive/chlorophyll variation rather
+	// than one neon hue. Existing LUT, no added sample or draw.
+	base*=vec3(1.0+0.21*moisture,1.0+0.045*moisture,1.0-0.17*moisture);
 	// Warm/dark blades produce actual chroma variation, instead
 	// of monochrome brightness noise on a uniformly painted field.
 	base*=vec3(1.0+0.22*macro+0.15*blades,1.0+0.15*macro+0.17*blades,1.0+0.10*macro+0.20*blades);
-	base*=1.0-0.075*edge+0.22*cut;
+	base*=1.0-0.090*edge+0.20*cut;
 	// Long mower passes and subtle blade lay visible in the broadcast
 	// view. Fade at the pixel footprint; do not add meshes or texture reads.
 	// Real mowing lanes read as broad, softened direction changes, not
@@ -126,7 +128,7 @@ void fragment(){
 	float patch=(1.0-smoothstep(0.24,1.65,length(scuff)+macro*0.46));
 	base=mix(base,vec3(0.21,0.15,0.064),patch*(0.22+0.18*blades+0.11*macro));
 	base=mix(base,base*vec3(1.20,1.08,0.77),wear*0.20);
-	base=mix(base,base*vec3(1.42,1.14,0.83),max(goal_wear,centre_wear)*(0.31+0.22*macro+0.12*moisture));
+	base=mix(base,base*vec3(1.42,1.14,0.83),max(goal_wear,centre_wear)*(0.33+0.24*macro+0.15*moisture));
 	// Subtle physical blade-normal variation makes a low camera view
 	// read as short grass rather than flat painted plastic. The existing
 	// derivative footprint fades it completely at broadcast distance.

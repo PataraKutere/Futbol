@@ -2,6 +2,7 @@ extends Control
 const Career=preload("res://scripts/career.gd")
 const MatchAnalysisView=preload("res://scripts/match_analysis_view.gd")
 var match_analysis_overlay:Control
+var replay_seek_finger:=-1
 const League=preload("res://scripts/league.gd")
 const Identity=preload("res://scripts/club_identity.gd")
 const ControlPreferences=preload("res://scripts/control_preferences.gd")
@@ -420,9 +421,18 @@ func _input(event: InputEvent) -> void:
 		return
 	if is_instance_valid(game) and game.has_method("replay_running") and game.replay_running():
 		if event is InputEventScreenTouch: touch(event.index,event.position,event.pressed and not event.canceled)
+		elif event is InputEventScreenDrag and event.index==replay_seek_finger:
+			replay_seek(event.position)
+			get_viewport().set_input_as_handled()
 		elif event is InputEventKey and event.pressed and not event.echo:
-			if event.keycode==KEY_C: game.match_replay.cycle_angle()
-			else: game.skip_replay()
+			match event.keycode:
+				KEY_C: game.match_replay.cycle_angle()
+				KEY_SPACE: game.match_replay.toggle_paused()
+				KEY_LEFT: game.match_replay.seek_seconds(-0.5)
+				KEY_RIGHT: game.match_replay.seek_seconds(0.5)
+				KEY_V: game.match_replay.cycle_speed()
+				_: game.skip_replay()
+			queue_redraw()
 			get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_T:
@@ -596,11 +606,19 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 			if down_touch_ids.has(id) or blocked_touch_ids.has(id): return
 			if replay_angle_rect().has_point(pos):
 				game.match_replay.cycle_angle()
-				queue_redraw()
+			elif replay_pause_rect().has_point(pos):
+				game.match_replay.toggle_paused()
+			elif replay_speed_rect().has_point(pos):
+				game.match_replay.cycle_speed()
+			elif replay_timeline_rect().grow(8.0).has_point(pos):
+				replay_seek_finger=id
+				replay_seek(pos)
 			else: game.skip_replay()
+			queue_redraw()
 			down_touch_ids[id]=true
 			blocked_touch_ids[id]=true
 		else:
+			if replay_seek_finger==id: replay_seek_finger=-1
 			down_touch_ids.erase(id)
 			blocked_touch_ids.erase(id)
 		return
@@ -1276,6 +1294,7 @@ func top_mid()->Vector2:
 	return Vector2(size.x*0.5,safe_top+89.5*top_scale)
 
 func clear_input() -> void:
+	replay_seek_finger=-1
 	chase_key_blocked=Input.is_physical_key_pressed(KEY_V)
 	reset_pass_hold()
 	for id in down_touch_ids:
@@ -1768,6 +1787,10 @@ func open_match_analysis()->bool:
 	match_analysis_overlay=MatchAnalysisView.new()
 	match_analysis_overlay.configure(report)
 	match_analysis_overlay.closed.connect(func():match_analysis_overlay=null)
+	match_analysis_overlay.replay_requested.connect(func():
+		close_match_analysis()
+		game.start_replay()
+	)
 	add_child(match_analysis_overlay)
 	return true
 
@@ -1791,6 +1814,24 @@ func replay_button_rect()->Rect2:
 func replay_angle_rect()->Rect2:
 	return Rect2(Vector2(inset,safe_top+24*top_scale),Vector2(132,40)*top_scale)
 
+func replay_timeline_rect()->Rect2:
+	var sc:=top_scale
+	var width:=minf(520.0*sc,maxf(100.0,size.x-2*inset-240.0*sc))
+	return Rect2(Vector2((size.x-width)*0.5,size.y-safe_bottom-46.0*sc),Vector2(width,30.0*sc))
+
+func replay_pause_rect()->Rect2:
+	var r:=replay_timeline_rect()
+	return Rect2(Vector2(r.position.x-112.0*top_scale-8.0*top_scale,r.position.y),Vector2(112,30)*top_scale)
+
+func replay_speed_rect()->Rect2:
+	var r:=replay_timeline_rect()
+	return Rect2(Vector2(r.end.x+8.0*top_scale,r.position.y),Vector2(94,30)*top_scale)
+
+func replay_seek(pos:Vector2)->void:
+	var rect:=replay_timeline_rect()
+	game.match_replay.seek_fraction((pos.x-rect.position.x)/maxf(1.0,rect.size.x))
+	queue_redraw()
+
 func replay_event_detail()->String:
 	var data:Dictionary=game.match_replay.clip_context
 	var result:=str(data.get("time",""))
@@ -1799,6 +1840,7 @@ func replay_event_detail()->String:
 		var side:int=clampi(int(data.team),0,1)
 		var fallback:="MAV" if side==0 else "KIR"
 		var name:=Identity.short_for(ids[side],fallback)
+		if "analysis_team_names" in game: name=game.analysis_team_names[side]
 		result+=" • "+name
 	if data.has("distance_m") and data.has("speed_kmh"):
 		result+=" • %.1f m • %.0f km/sa"%[float(data.distance_m),float(data.speed_kmh)]
@@ -1806,21 +1848,36 @@ func replay_event_detail()->String:
 
 func draw_replay_overlay()->void:
 	var sc:=top_scale
-	var width:=minf(328*sc,maxf(80,size.x-2*inset-282*sc))
-	var r:=Rect2(Vector2((size.x-width)*0.5,safe_top+20*sc),Vector2(width,76*sc))
+	var width:=minf(410*sc,maxf(80,size.x-2*inset-282*sc))
+	var r:=Rect2(Vector2((size.x-width)*0.5,safe_top+20*sc),Vector2(width,64*sc))
 	broadcast_panel(r,true)
-	hud_text("TEKRAR • "+str(game.match_replay.clip_title),r.position+Vector2(width*0.5,16*sc),hud_font_size(17,sc),MINT,true,r.size.x-12*sc)
+	var actor_name:=str(game.match_replay.clip_context.get("actor_name",""))
+	var title:="TEKRAR • "+str(game.match_replay.clip_title)
+	if actor_name!="": title+=" • "+actor_name
+	hud_text(title,r.position+Vector2(width*0.5,17*sc),hud_font_size(17,sc),MINT,true,r.size.x-12*sc)
 	var detail:=replay_event_detail()
-	hud_text(detail,r.position+Vector2(width*0.5,41*sc),hud_font_size(13,sc),Color("#cbdde6"),true,r.size.x-12*sc)
-	var bar:=Rect2(r.position+Vector2(12*sc,62*sc),Vector2(width-24*sc,4*sc))
-	draw_rect(bar,Color("#263947"))
-	draw_rect(Rect2(bar.position,Vector2(bar.size.x*game.match_replay.progress(),bar.size.y)),MINT)
+	hud_text(detail,r.position+Vector2(width*0.5,43*sc),hud_font_size(13,sc),Color("#cbdde6"),true,r.size.x-12*sc)
 	var angle:=replay_angle_rect()
 	broadcast_panel(angle,true)
 	hud_text("AÇI • "+str(game.match_replay.ANGLE_LABELS[game.match_replay.angle_index]),angle.get_center(),hud_font_size(13,sc),Color.WHITE,true,angle.size.x-8*sc)
 	var skip:=Rect2(Vector2(size.x-inset-132*sc,safe_top+24*sc),Vector2(132,40)*sc)
 	broadcast_panel(skip,true)
 	hud_text("GEÇ  ▸",skip.get_center(),hud_font_size(16,sc),Color.WHITE,true)
+	var timeline:=replay_timeline_rect()
+	var progress:float=game.match_replay.progress()
+	broadcast_panel(timeline)
+	var bar:=Rect2(timeline.position+Vector2(10,17)*sc,Vector2(timeline.size.x-20*sc,4*sc))
+	draw_rect(bar,Color("#344657"))
+	draw_rect(Rect2(bar.position,Vector2(bar.size.x*progress,bar.size.y)),MINT)
+	draw_circle(bar.position+Vector2(bar.size.x*progress,bar.size.y*0.5),5.0*sc,Color.WHITE,true,-1,true)
+	var duration:float=game.match_replay.playback_duration
+	hud_text("%.1f / %.1f sn"%[progress*duration,duration],timeline.position+Vector2(timeline.size.x*0.5,7*sc),hud_font_size(10,sc),Color("#cbdde6"),false)
+	var pause:=replay_pause_rect()
+	broadcast_panel(pause,game.match_replay.paused)
+	hud_text("DEVAM  ▸" if game.match_replay.paused else "DURAKLAT",pause.get_center(),hud_font_size(13,sc),Color.WHITE,true,pause.size.x-8*sc)
+	var speed:=replay_speed_rect()
+	broadcast_panel(speed,game.match_replay.speed_index!=0)
+	hud_text("HIZ %.1f×"%float(game.match_replay.SPEEDS[game.match_replay.speed_index]),speed.get_center(),hud_font_size(13,sc),Color.WHITE,true,speed.size.x-8*sc)
 
 func _draw() -> void:
 	if is_instance_valid(game) and game.has_method("replay_running") and game.replay_running():
