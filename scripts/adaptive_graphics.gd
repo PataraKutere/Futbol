@@ -18,6 +18,7 @@ func _init(cap:int=60,msaa:bool=false)->void:
 	baseline_msaa=msaa
 
 func reset_window()->void:
+	elapsed_us=0
 	total_us=0
 	frames=0
 	late_frames=0
@@ -52,7 +53,6 @@ func sample(us:int)->bool:
 	if next==level: return false
 	level=next
 	switches+=1
-	elapsed_us=0
 	reset_window()
 	return true
 

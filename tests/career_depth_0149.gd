@@ -16,6 +16,13 @@ func good_match()->Dictionary:
 	e.merge({"seconds":240.0,"position_seconds":240.0,"position_score_sum":216.0,"pass_attempts":9,"pass_completed":8,"shots":3,"on_target":2,"goals":1,"assists":1,"recoveries":2},true)
 	return e
 func run()->void:
+	var venue_history:Dictionary={"history":[]}
+	for i in 4:
+		venue_history.history.append([{"home":"yildirim","away":"marti","hs":3,"as":0}])
+	check(League.venue_form_factor(venue_history,"yildirim",true)>1.0 and League.venue_form_factor(venue_history,"marti",false)<1.0,"home/away history influences future fixtures")
+	check(League.venue_form_factor(venue_history,"yildirim",false)==1.0,"unknown venue stays neutral")
+	check(League.simulated_fixture_score(venue_history,"yildirim","marti")==League.simulated_fixture_score(venue_history,"yildirim","marti"),"simulation remains deterministic")
+
 	Career.save_path="user://career_depth_0149.json"
 	Profile.save_path="user://career_depth_0149_profile.json"
 	Profile.current=Profile.defaults()

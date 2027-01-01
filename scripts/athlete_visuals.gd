@@ -413,9 +413,15 @@ void fragment(){
 		panel=smoothstep(0.014,0.038,abs(local.z))*0.3;
 		seam=(0.5+0.5*cos(local.x*310.0))*detail*0.30;
 	}
-	ALBEDO=tint.rgb*(0.96+0.04*panel)*(1.0-seam*0.065);
+	// Fabric weave is visible only near the camera. This uses the shared
+	// material and bind-space coordinates, so no texture reads or extra draws.
+	float weave=0.0;
+	if(detail>0.0){
+		weave=sin(local.x*430.0)*sin(local.y*370.0)*detail;
+	}
+	ALBEDO=tint.rgb*(0.96+0.04*panel)*(1.0-seam*0.065+0.035*weave);
 	ALBEDO=mix(ALBEDO,clamp(tint.rgb*1.18+vec3(0.025),vec3(0.0),vec3(1.0)),hem*0.68);
-	ROUGHNESS=0.88;
+	ROUGHNESS=clamp(0.88+0.035*weave-0.06*hem,0.72,0.96);
 	SPECULAR=0.25;
 }"""
 	var material:=ShaderMaterial.new()

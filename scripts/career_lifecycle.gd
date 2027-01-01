@@ -56,6 +56,26 @@ static func chapter(base:Dictionary,state:Dictionary,club_name:String="")->Dicti
 		return {"title":"Sahanın tecrübesi", "text":"Hızın zamanla değişirken teknik becerilerin ve doğru kararların önem kazanıyor."}
 	return {"title":"Son forma", "text":"Sezonu tamamla; kariyerini sürdürmek veya emekliliğe geçmek artık senin kararın." if years<FINAL_AGE else "Son sezonunu tamamla ve kariyer arşivini gelecek nesle bırak."}
 
+# A contextual journal beat, separate from the lifelong chapter. Recomputed
+# from existing save fields, so old saves never require a migration.
+static func chapter_context(state:Dictionary)->String:
+	var stage:=str(state.get("stage",""))
+	if stage=="retired": return "Kariyerin tamamlandı; sezon arşivinde tüm yolculuğu yeniden inceleyebilirsin."
+	if stage=="offer": return "Seçmeler geride kaldı. İlk sözleşmenin şartları şimdi önünde."
+	if stage!="professional":
+		var trials:=clampi(int(state.get("trial_count",0)),0,2)
+		return "Seçme maçları: %d/2. Her maç yeni bir fırsat." % trials
+	var injury:=int(state.get("injury_weeks",0))
+	if injury>0: return "Sakatlık sonrası dönüş: %d hafta. Forma rekabetine dönerken sabırlı ol." % injury
+	var league:Dictionary=state.get("league",{})
+	if bool(league.get("finished",false)):
+		return "Sezon tamamlandı. Sözleşme ve gelecek sezon kararların kariyerinin yeni bölümünü belirleyecek."
+	var trust:=int(state.get("trust",45))
+	if trust<30: return "Teknik ekip henüz sana güvenmiyor. Antrenman ve süre aldığın maçlar yeniden ilk 11 yolunu açabilir."
+	if trust<60: return "Forma rekabeti sürüyor. Antrenmanlarda ve verilen maç fırsatlarında istikrar göster."
+	if int(state.get("national_caps",0))>0: return "Milli forma tecrüben var. Kulübündeki istikrar yeni davetler için önemli."
+	return "Teknik ekibin güvenini kazandın. Formanı korumak ve sezon hedeflerine yaklaşmak şimdi senin elinde."
+
 static func can_retire(base:Dictionary,state:Dictionary)->bool:
 	return state.get("stage","")=="professional" and state.get("league",{}).get("finished",false) and age(base,state)>=FIRST_RETIRE_AGE
 

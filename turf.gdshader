@@ -116,7 +116,9 @@ void fragment(){
 	// Subtle physical blade-normal variation makes a low camera view
 	// read as short grass rather than flat painted plastic. The existing
 	// derivative footprint fades it completely at broadcast distance.
-	float relief=fade*0.075;
+	float trampled=max(goal_wear,centre_wear)*0.55+wear*0.12;
+	float relief=fade*0.075*(1.0-0.55*trampled);
+	float paint_roughness=0.0;
 	if(runoff){
 		// Muted perimeter, distinct service path and painted technical area.
 		// Existing mesh, no extra geometry, no collision or gameplay changes.
@@ -137,6 +139,7 @@ void fragment(){
 		// Painted chalk is less glossy and the relief fades where blades
 		// are coated, retaining the already antialiased visible line.
 		relief*=1.0-0.85*paint;
+		paint_roughness=paint;
 	}
 	NORMAL_MAP=vec3(0.5,0.5,1.0);
 	if(relief>0.0){
@@ -144,6 +147,6 @@ void fragment(){
 		NORMAL_MAP.xy+=clamp(vec2(-blade_slope.x,blade_slope.y)*0.80+vec2(0.32*mower,0.0),vec2(-1.10),vec2(1.10))*relief;
 	}
 	NORMAL_MAP_DEPTH=0.55;
-	ROUGHNESS=0.94;
+	ROUGHNESS=clamp(0.94-0.13*trampled+0.045*paint_roughness,0.78,0.98);
 	SPECULAR=0.12;
 }

@@ -248,6 +248,25 @@ static func fixture_context(state:Dictionary,own:String,enemy:String)->Dictionar
 		stake="Formda rakip"
 	return {"rank":rank,"opponent_rank":rival_rank,"points":own_points,"opponent_points":opponent_points,"leader_gap":title_gap,"own_form":own_form,"opponent_form":opponent_form,"stake":stake}
 
+# Venue form is derived from already-played fixtures. Never regenerate the
+# history of an old save; a new fixture is the only place using this factor.
+static func venue_form_factor(state:Dictionary,id:String,home:bool)->float:
+	var sample:=0
+	var points:=0
+	var history:Array=state.get("history",[])
+	for week in range(history.size()-1,-1,-1):
+		if not history[week] is Array: continue
+		for game in history[week]:
+			if not game is Dictionary or str(game.get("home" if home else "away",""))!=id: continue
+			var scored:=int(game.get("hs" if home else "as",0))
+			var conceded:=int(game.get("as" if home else "hs",0))
+			points+=3 if scored>conceded else (1 if scored==conceded else 0)
+			sample+=1
+			break
+		if sample>=4: break
+	if sample<3: return 1.0
+	return clampf(1.0+(float(points)/float(sample)-1.5)*0.035,0.95,1.05)
+
 # Deterministic off-screen results respond to real prior results and a small
 # home advantage instead of drawing the same ability range every round.
 static func simulated_fixture_score(state:Dictionary,home:String,away:String,home_fallback:int=60,away_fallback:int=60)->Array:
@@ -255,8 +274,8 @@ static func simulated_fixture_score(state:Dictionary,home:String,away:String,hom
 	rng.seed=hash("%s:%s:%d:%d" % [home,away,int(state.get("season",1)),int(state.get("round",0))])
 	var h:=float(effective_strength(state,home,home_fallback))/60.0
 	var a:=float(effective_strength(state,away,away_fallback))/60.0
-	var home_chance:=1.6*h/maxf(0.8,a)+0.15
-	var away_chance:=1.45*a/maxf(0.8,h)
+	var home_chance:=(1.6*h/maxf(0.8,a)+0.15)*venue_form_factor(state,home,true)
+	var away_chance:=1.45*a/maxf(0.8,h)*venue_form_factor(state,away,false)
 	# Six independent chances: score range remains 0-6, extreme ability
 	# differences cannot guarantee goals, and seed is reproducible.
 	var hs:=0

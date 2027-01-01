@@ -162,6 +162,59 @@ func physical_lane_ranking()->void:
 	check(m.intended_receiver==null and m.flat(m.ball.linear_velocity).normalized().dot(Vector3.FORWARD)>0.99,"neutral space pass physically preserves facing and no target lock")
 	check(absf(m.flat(m.ball.linear_velocity).length()-expected)<0.5,"space delivery uses recoverable physical launch pace")
 
+func lob_matrix()->void:
+	# Real rigid body: the selected runner's landing remains valid across
+	# near/mid/far ranges and lateral velocity at the actual boot contact.
+	for distance in [10.0,20.0,30.0]:
+		setup()
+		near_runner.position=Vector3(1.0,0.02,-distance)
+		near_runner.velocity=Vector3.RIGHT*2.0
+		far_runner.position=Vector3(25,0.02,30)
+		await physics_frame
+		var route:Dictionary=m.locked_lob_route(m.user,near_runner,false)
+		check(route.feasible,"lob %.0fm has reachable physical landing"%distance)
+		m.queue_user_kick("LOB",Vector3.FORWARD,clampf(distance/32.0,0,1))
+		check(m.pending_kick.get("receiver")==near_runner,"lob %.0fm locks moving teammate"%distance)
+		for i in 5: m.advance_kick_windup()
+		await physics_frame
+		check(m.intended_receiver==near_runner and m.aerial_route_active,"lob %.0fm publishes timed arrival"%distance)
+		var point:Vector3=m.route_receive_target
+		var gap:=INF
+		for i in 220:
+			await physics_frame
+			if i>10 and m.ball.position.y<0.18:
+				gap=m.flat(m.ball.position-point).length()
+				break
+		check(gap<0.85,"lob %.0fm real landing error %.3fm"%[distance,gap])
+	# In a real team step the named runner converges on the airborne delivery
+	# and takes a legal touch, without gravity or ownership being overridden.
+	setup()
+	near_runner.position=Vector3(1,0.02,-20)
+	near_runner.velocity=Vector3.RIGHT*3.0
+	far_runner.position=Vector3(25,0.02,30)
+	await physics_frame
+	m.queue_user_kick("LOB",Vector3.FORWARD,0.6)
+	for i in 5: m.advance_kick_windup()
+	await physics_frame
+	var initial:Vector3=near_runner.position
+	var contacts:int=near_runner.anim_bridge.contacts
+	for i in 200:
+		m.team_step(1.0/60.0)
+		await physics_frame
+		m.update_carrier(1.0/60.0)
+		if is_instance_valid(m.carrier): break
+	check(m.flat(near_runner.position-initial).length()>0.4,"selected aerial runner physically approaches arrival")
+	check(m.carrier==near_runner and near_runner.anim_bridge.contacts>contacts,"selected aerial runner controls the live ball")
+	setup()
+	await physics_frame
+	m.queue_user_kick("PAS",Vector3.FORWARD,0.08)
+	check(m.pending_kick.get("receiver")==near_runner,"original lock before late tackle")
+	near_runner.slide_recovery=0.3
+	for i in 4: m.advance_kick_windup()
+	await physics_frame
+	check(m.intended_receiver==null and m.last_pass_intent.get("override_reason","")=="manual_space","unavailable runner becomes space pass instead of phantom receiver")
+	check(m.flat(m.ball.linear_velocity).normalized().dot(Vector3.FORWARD)>0.99,"late invalidation preserves input axis")
+
 func run()->void:
 	var old:=Pref.get_assist("pass")
 	var old_cross:=Pref.get_assist("cross")
@@ -217,9 +270,10 @@ func run()->void:
 	await receiver_run()
 	await opponent_cut()
 	await physical_lane_ranking()
+	await lob_matrix()
 	Pref.set_assist("pass",old)
 	Pref.set_assist("cross",old_cross)
 	m.queue_free()
 	await process_frame
 	print("TARGET_LOCK ",total-failed,"/",total)
-	quit(1 if failed else 0)
+	quit(1 if failed or total!=62 else 0)

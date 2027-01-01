@@ -56,6 +56,17 @@ func run()->void:
 	root.add_child(m)
 	for i in range(3): await physics_frame
 	m.set_physics_process(false)
+	# Same current defender position; sprinting toward the far outlet
+	# should reduce its actual arrival-time safety before the pass is made.
+	fixture("PRESS",3.0)
+	var runner:CharacterBody3D=m.players[3]
+	var defender:CharacterBody3D=m.players[12]
+	var outlet:=Vector3(0,0,-24)
+	defender.position=outlet+Vector3(7,0.02,0)
+	defender.velocity=Vector3.RIGHT*7
+	var departing:=AI.lane_score(outlet,runner,m.user,m.active_roster)
+	defender.velocity=Vector3.LEFT*7
+	check(AI.lane_score(outlet,runner,m.user,m.active_roster)<departing,"support detects defender closing at delivery arrival")
 	var base:Dictionary=m.TACTICS.SHORT_PASS
 	var normal:=AI.rival_policy(base,"SHORT_PASS","BALANCED",0,0.25,1.0)
 	var press:=AI.rival_policy(base,"SHORT_PASS","PRESS",0,0.25,1.0)

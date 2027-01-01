@@ -955,7 +955,7 @@ func render() -> void:
 	# dashboard retains its compact landscape layout at every viewport.
 	var chapter:=Career.Lifecycle.chapter(p,d,str(c.get("name","")))
 	label(interview_journal,str(chapter.title),15,TEXT).name="CareerStoryChapter"
-	label(interview_journal,str(chapter.text),13,MUTED).name="CareerStoryContext"
+	label(interview_journal,str(chapter.text)+" "+Career.Lifecycle.chapter_context(d),13,MUTED).name="CareerStoryContext"
 	label(interview_journal,"Taraftar: %d/100  •  Medya tansiyonu: %d/100" % [interview_story.fans,interview_story.media],16,MINT)
 	var settings:=HBoxContainer.new()
 	interview_journal.add_child(settings)

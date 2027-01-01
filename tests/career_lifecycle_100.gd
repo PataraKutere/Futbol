@@ -63,6 +63,10 @@ func run()->void:
 	use_slot(1)
 	check(Career.current.start_age==16 and LIFE.age(Profile.current,Career.current)==16,"slot 1 starts age 16")
 	check(LIFE.chapter(Profile.current,Career.current).title=="İlk adım","academy story uses initial stage")
+	check(LIFE.chapter_context({"stage":"academy","trial_count":1}).contains("1/2"),"journal follows actual academy progress")
+	check(LIFE.chapter_context({"stage":"professional","injury_weeks":2}).contains("2 hafta"),"injury return context is derived")
+	check(LIFE.chapter_context({"stage":"professional","trust":25})!=LIFE.chapter_context({"stage":"professional","trust":80}),"selection context responds to trust")
+	check(LIFE.chapter_context({"stage":"professional","league":{"finished":true}}).contains("Sezon tamamlandı"),"season story follows real completion")
 	check(Career.choose("marmara"),"choose real academy")
 	check(not Career.retire(Profile.current),"young active academy cannot retire")
 	for i in 2:

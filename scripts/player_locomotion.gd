@@ -87,8 +87,16 @@ func update(dt:float,speed:float,local_direction:Vector2,turn_signal:float,body_
 	departure_load=lerpf(departure_load,departure_target,response(dt,0.12))
 	pace_mode=Pace.IDLE if pace<0.10 else (Pace.WALK if pace<1.9 else (Pace.JOG if pace<3.8 else (Pace.BURST if pace>=5.6 or departure_load>0.48 else Pace.STRIDE)))
 	if dt>0.0001: last_speed=pace
-	if local_direction.length_squared()>0.02:
-		direction=direction.lerp(local_direction.normalized(),a)
+	if local_direction.length_squared()>0.02 and pace>0.08:
+		# Interpolate the angle, not the vector length. A forward-to-back
+		# transition used to shrink the stride through zero even at pace.
+		# World anchored support feet still release on excessive rotation.
+		var desired_angle:=travel.angle()
+		var current_angle:=direction.angle()
+		var arc:=angle_difference(current_angle,desired_angle)
+		if absf(absf(arc)-PI)<0.001 and absf(turn_signal)>0.05:
+			arc=signf(turn_signal)*PI
+		direction=Vector2.from_angle(current_angle+arc*a)
 	var desired_turn:=clampf(0.62*local_direction.y*activity+0.48*turn_signal,-1,1)
 	turn=lerpf(turn,desired_turn,a)
 	backpedal=lerpf(backpedal,smoothstep(0.15,0.80,-travel.x)*activity,a)

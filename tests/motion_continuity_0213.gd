@@ -81,6 +81,10 @@ func directional_case(hz:int)->void:
 	for i in roundi(float(hz)/2.0): p.animate(dt,4.0,Vector3.BACK*4.0)
 	print("DIRECTIONAL_GAIT hz=",hz," shuffle=",shuffle," spread=",shuffle_arms," forward_spread=",forward_arms," backpedal=",p.locomotion.backpedal)
 	check(shuffle>0.9 and shuffle_arms>forward_arms+0.08 and p.locomotion.backpedal>0.9,"actual lateral travel and backpedal read differently from forward gait")
+	# At constant speed a reversal cannot collapse the visual stride axis.
+	for i in roundi(float(hz)/4.0):
+		p.animate(dt,4.0,Vector3.FORWARD*4.0)
+		check(absf(p.locomotion.direction.length()-1.0)<0.001,"unit gait axis through full reversal")
 	for i in roundi(float(hz)/2.0): p.animate(dt,0.0,Vector3.ZERO)
 	check(absf(p.locomotion.side_shuffle)<0.01 and p.locomotion.backpedal<0.01,"directional pose returns to standing")
 func windup_case()->void:

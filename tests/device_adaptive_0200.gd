@@ -42,6 +42,11 @@ func run()->void:
 	budget_probe.frame_us(33333)
 	var budget_report:=budget_probe.finalize(0.0,[0,0])
 	check(is_equal_approx(budget_report.missed_budget_pct,200.0/3.0) and budget_report.estimated_missed_slots==4,"late frames and missed slots calculated against chosen cap")
+	var interrupted:=Adaptive.new(120,true)
+	for i in range(600): interrupted.sample(14000)
+	interrupted.sample(2500000)
+	for i in range(600): interrupted.sample(14000)
+	check(interrupted.level==0 and interrupted.switches==0,"resume discards stale cooldown and performance evidence")
 	var policy:=Adaptive.new(120,true)
 	Engine.max_fps=120
 	for i in range(1000): policy.sample(14000)

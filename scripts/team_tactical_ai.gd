@@ -203,13 +203,18 @@ static func lane_score(target:Vector3,p:CharacterBody3D,carrier:CharacterBody3D,
 	var lane_length:=path.length()
 	var lane_axis:=path/lane_length if lane_length>=0.01 else Vector3.ZERO
 	var lane_speed:=GroundPass.speed_for(lane_length)
+	var endpoint_time:=lane_arrival(lane_length,lane_speed)
 	for q in players:
 		if q==p or q==carrier or q.discipline_dismissed: continue
 		var projected:=flat(q.position+q.velocity*0.24)
 		if q.team==p.team:
 			if not q.is_keeper: spacing=minf(spacing,projected.distance_to(target))
 		else:
-			open=minf(open,projected.distance_to(target))
+			# The destination is judged at ball arrival, not a fixed 0.24s
+			# snapshot. Keep the present gap too: a defender standing on the
+			# target cannot become safe merely by extrapolating his motion.
+			var arrived:=flat(q.position)+flat(q.velocity).limit_length(8.0)*endpoint_time
+			open=minf(open,minf(projected.distance_to(target),arrived.distance_to(target)))
 			var lane_position:=flat(q.position)
 			if lane_length>=0.01:
 				var along:=clampf(flat(q.position-origin).dot(lane_axis),0.0,lane_length)

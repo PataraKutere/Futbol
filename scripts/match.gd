@@ -1111,14 +1111,14 @@ func kick_metrics(p:CharacterBody3D,event:String,count_ai:bool,called:bool,recei
 		notice=("Orta sana geliyor" if event=="ai_requested_crosses" else "Pas sana geliyor") if receiver==user else "Takım arkadaşına pas"
 		notice_time=1.1
 
-func schedule_kick(p:CharacterBody3D,target:Vector3,strength:float,loft:float,curl:float=0.0,kind:String="pass",receiver:CharacterBody3D=null,cross:bool=false,ground_pass:bool=false,event:String="",count_ai:bool=false,called:bool=false,aimed_ground:bool=false,ai_style:String="")->bool:
+func schedule_kick(p:CharacterBody3D,target:Vector3,strength:float,loft:float,curl:float=0.0,kind:String="pass",receiver:CharacterBody3D=null,cross:bool=false,ground_pass:bool=false,event:String="",count_ai:bool=false,called:bool=false,aimed_ground:bool=false,ai_style:String="",forecast_aerial:bool=false)->bool:
 	if not pending_kick.is_empty(): return false
 	# Actual first-time redirects, airborne volleys and keeper distribution
 	# already have a physical contact now; delaying would miss that ball.
 	aimed_ground=aimed_ground or (ground_pass and called and receiver==user)
 	var quick:bool=(manual_actor(p) and redirect_ready and carrier==p) or p.is_keeper or (carrier==null and kind=="shot" and ball.position.y>0.55)
 	if quick:
-		if kick(p,target,strength,loft,curl,kind,receiver,cross,ground_pass,aimed_ground,ai_style):
+		if kick(p,target,strength,loft,curl,kind,receiver,cross,ground_pass,aimed_ground,ai_style,forecast_aerial):
 			kick_metrics(p,event,count_ai,called,receiver)
 			return true
 		return false
@@ -1134,7 +1134,7 @@ func schedule_kick(p:CharacterBody3D,target:Vector3,strength:float,loft:float,cu
 		speed_ratio=strength/maxf(0.001,pass_speed_for_actor(p,target,action=="ARA PAS",action=="SERT PAS"))
 	var ticks:int=6 if kind=="shot" else (5 if cross or not ground_pass else 4)
 	if not p.begin_kick_windup(clampf(strength/Tuning.KICK_MAX_SPEED,0,1),kind,style,cross,ticks): return false
-	pending_kick={"actor":p,"target":target,"strength":strength,"loft":loft,"curl":curl,"kind":kind,"receiver":receiver,"receiver_start":receiver.position if is_instance_valid(receiver) else Vector3.ZERO,"cross":cross,"ground":ground_pass,"speed_ratio":speed_ratio,"ticks":ticks,"style":style,"action":action,"loose":loose,"event":event,"count_ai":count_ai,"called":called,"aimed_ground":aimed_ground,"pass_intent":active_pass_intent.duplicate(true),"route_through":queued_action=="ARA PAS" if manual_actor(p) else (called and through_request)}
+	pending_kick={"actor":p,"target":target,"strength":strength,"loft":loft,"curl":curl,"kind":kind,"receiver":receiver,"receiver_start":receiver.position if is_instance_valid(receiver) else Vector3.ZERO,"had_receiver":is_instance_valid(receiver),"cross":cross,"ground":ground_pass,"speed_ratio":speed_ratio,"ticks":ticks,"style":style,"action":action,"loose":loose,"event":event,"count_ai":count_ai,"called":called,"aimed_ground":aimed_ground,"pass_intent":active_pass_intent.duplicate(true),"route_through":queued_action=="ARA PAS" if manual_actor(p) else (called and through_request)}
 	return true
 
 func advance_kick_windup()->void:
@@ -1170,6 +1170,11 @@ func advance_kick_windup()->void:
 			strength=space_pass_speed(p,target,through,driven,charge)
 			receiver=null
 			plan.pass_intent["reason"]="manual_space"
+	elif plan.ground and plan.aimed_ground and bool(plan.get("had_receiver",false)) and not is_instance_valid(receiver) and bool(plan.pass_intent.get("target_lock",false)):
+		var charge:=float(plan.pass_intent.get("charge",0.5))
+		target=directed_space(flat(ball.position),plan.pass_intent.heading,Delivery.charge_range(charge,plan.action=="ARA PAS",false))
+		strength=space_pass_speed(p,target,plan.action=="ARA PAS",plan.action=="SERT PAS",charge)
+		plan.pass_intent["reason"]="manual_space"
 	elif plan.ground and is_instance_valid(receiver):
 		# Keep the planned sector/space intent while following only the
 		# recipient's actual short movement since the decision.
@@ -1181,8 +1186,23 @@ func advance_kick_windup()->void:
 		if not is_instance_valid(receiver): plan.erase("aerial_target")
 		var lob_aim:=pass_aim(p,receiver,bool(plan.get("lob_through",plan.route_through)),true) if is_instance_valid(receiver) else target
 		if not is_instance_valid(receiver) and bool(plan.pass_intent.get("manual",false)):
-			lob_aim=directed_space(flat(ball.position),plan.pass_intent.heading,flat(target-ball.position).length())
+			var range_hint:=flat(target-ball.position).length()
+			if bool(plan.get("had_receiver",false)) and bool(plan.pass_intent.get("target_lock",false)):
+				range_hint=Delivery.charge_range(float(plan.pass_intent.get("charge",0.5)),bool(plan.get("lob_through",false)),true)
+				plan.pass_intent["reason"]="manual_space"
+			lob_aim=directed_space(flat(ball.position),plan.pass_intent.heading,range_hint)
 		var lob:=lob_launch(p,lob_aim)
+		if is_instance_valid(receiver) and bool(plan.pass_intent.get("target_lock",false)):
+			var route:=locked_lob_route(p,receiver,bool(plan.get("lob_through",plan.route_through)))
+			if route.feasible:
+				lob_aim=route.point
+				lob=route.launch
+			else:
+				receiver=null
+				plan.erase("aerial_target")
+				lob_aim=directed_space(flat(ball.position),plan.pass_intent.heading,Delivery.charge_range(float(plan.pass_intent.get("charge",0.5)),bool(plan.get("lob_through",false)),true))
+				lob=lob_launch(p,lob_aim)
+				plan.pass_intent["reason"]="manual_space"
 		target=lob_aim
 		strength=lob.speed
 		plan.loft=lob.lift
@@ -1472,7 +1492,12 @@ func select_pass_receiver(p: CharacterBody3D, through: bool = false, intent: Vec
 		var alignment:=aim_direction.dot(direction)
 		var lead_plan:Variant=null
 		var target:Vector3
-		if assist_active:
+		var air_route:Dictionary={}
+		if auto_lock and lob:
+			air_route=locked_lob_route(p,other,through)
+			if not air_route.feasible: continue
+			target=air_route.point
+		elif assist_active:
 			lead_plan=pass_intercept_plan(p,other,through,driven,charge)
 			target=lead_plan.point
 		elif (manual or auto_lock) and not lob:
@@ -1489,17 +1514,14 @@ func select_pass_receiver(p: CharacterBody3D, through: bool = false, intent: Vec
 			if future.length()<1.2: continue
 			alignment=future.normalized().dot(aim_direction)
 			if alignment<MANUAL_PASS_CONE: continue
-		var risk:=passing_risk(p,target,through,false,driven,float(lead_plan.speed) if auto_lock and lead_plan!=null else -1.0)
+		var risk:=0.0 if auto_lock and lob else passing_risk(p,target,through,false,driven,float(lead_plan.speed) if auto_lock and lead_plan!=null else -1.0)
 		var reception_space:=minf(5.0,clearance(target,p.team))
 		var margin:=float(lead_plan.time)-lane_intercept_time(other,target) if auto_lock and lead_plan!=null else receiver_margin(p,other,target)
 		if auto_lock and lob:
 			# Airborne deliveries must not use a ground-only interception
 			# score: a defender cannot cut a ball above head height.
-			var launch:=lob_launch(p,target)
-			var ray:=flat(target-ball.position).normalized()
-			var flight:=SetPieceTarget.forecast(ball.position,ray*float(launch.speed)+Vector3.UP*float(launch.lift),0.0)
-			risk=aerial_delivery_risk(p,flight)
-			margin=float(flight.seconds)-lane_intercept_time(other,flat(flight.endpoint))
+			risk=aerial_delivery_risk(p,air_route.flight)
+			margin=float(air_route.time)-lane_intercept_time(other,target)
 		# Passing assistance chooses the safe nearby outlet in the requested
 		# direction. The ball still follows its original rigid-body trajectory.
 		var value:=alignment*16.0-offset.length()*0.31+reception_space*1.15-risk*(17.0+pressure*10.0)+clampf(margin,-1.0,1.0)*3.0
@@ -1774,8 +1796,12 @@ func play_pass_impl(p: CharacterBody3D, through: bool, intent: Vector3 = Vector3
 		speed=space_pass_speed(p,aim,through,driven,assist_power)
 	if lob:
 		var launch:=lob_launch(p,aim)
+		if assist_level==ControlPreferences.ASSIST_AUTO and manual_actor(p) and is_instance_valid(receiver):
+			var route:=locked_lob_route(p,receiver,through)
+			aim=route.point
+			launch=route.launch
 		if timed:
-			var accepted:=schedule_kick(p,aim,launch.speed,launch.lift,0,"pass",receiver)
+			var accepted:=schedule_kick(p,aim,launch.speed,launch.lift,0,"pass",receiver,false,false,"",false,false,false,"",manual_actor(p) and is_instance_valid(receiver))
 			if accepted and not pending_kick.is_empty() and manual_actor(p):
 				pending_kick["lob_route"]=true
 				pending_kick["lob_through"]=through
@@ -1791,6 +1817,28 @@ func lob_launch(p:CharacterBody3D,aim:Vector3)->Dictionary:
 	if manual_actor(p): duration=clampf(duration*SkillEffects.delivery_time_scale(p.skill("pass")),0.65,2.35)
 	var damping:=float(ProjectSettings.get_setting("physics/3d/default_linear_damp",0.1))
 	return {"speed":clampf(Delivery.launch_for_distance(dist,duration,damping),3.0,28.0),"lift":Delivery.loft_for_height(Football.RADIUS-ball.position.y,duration,damping),"seconds":duration}
+
+# Auto-lob planning uses the discrete physical landing rather than a
+# continuous drag equation alone. Correct launch pace for integrator error,
+# then test the same runner's acceleration envelope at the actual arrival.
+func locked_lob_route(p:CharacterBody3D,mate:CharacterBody3D,through:bool)->Dictionary:
+	var aim:=pass_aim(p,mate,through,true)
+	var launch:=lob_launch(p,aim)
+	var origin:=ball.position
+	var distance:=flat(aim-origin).length()
+	var ray:=flat(aim-origin).normalized()
+	var flight:Dictionary={}
+	for iteration in range(3):
+		flight=SetPieceTarget.forecast(origin,ray*float(launch.speed)+Vector3.UP*float(launch.lift),0.0)
+		var actual:=flat(Vector3(flight.endpoint)-origin).dot(ray)
+		if absf(actual-distance)<0.12 or actual<0.1 or iteration==2: break
+		launch.speed=clampf(float(launch.speed)*distance/actual,Tuning.KICK_MIN_SPEED,28.0)
+	var point:=flat(Vector3(flight.endpoint))
+	var time:=float(flight.seconds)
+	var offset:=flat(point-mate.position)
+	var reachable:=FirstTouch.approach_distance(offset,mate.velocity,receiving_run_speed(mate),receiving_accel(mate,offset),time)
+	var feasible:bool=bool(flight.airborne) and absf(float(Vector3(flight.endpoint).y)-Football.RADIUS)<0.02 and point.distance_to(aim)<0.65 and offset.length()<=reachable+0.65 and absf(point.x)<33.7 and absf(point.z)<52.0
+	return {"point":aim,"launch":launch,"flight":flight,"time":time,"feasible":feasible}
 
 const ShotAssist=preload("res://scripts/shot_assist.gd")
 var queued_shot_assist:=0
