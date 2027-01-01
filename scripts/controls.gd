@@ -728,7 +728,7 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 	# Only one pending kick gesture at a time; stick and sprint still work
 	# concurrently, while an accidental second kick finger cannot double-fire.
 	if action in ["PAS","ARA PAS","ORTA","ŞUT","ÇALIM"] and (pass_finger!=-1 or cross_id!=-1 or shot_finger!=-1): return
-	if action in ["PAS","ARA PAS","ORTA","ŞUT","ÇALIM"] and fingers.values().has("ÇALIM"): return
+	if action=="ÇALIM" and fingers.values().has("ÇALIM"): return
 	fingers[id]=action
 	if action=="DEPAR":
 		sprint=true
@@ -1521,8 +1521,8 @@ func draw_chase_button()->void:
 
 func draw_skill_button()->void:
 	if not skill_available(): return
-	var enabled:=skill_available()
-	var held:=enabled and fingers.values().has("ÇALIM")
+	var enabled:bool=skill_available() and float(game.skill_move_cooldown)<=0.0 and game.user.stamina>=0.16
+	var held:=fingers.values().has("ÇALIM")
 	var center:=skill_button.get_center()
 	var r:=button_radius("ÇALIM")*(ControlPreferences.press_scale(feel_preset) if held else 1.0)
 	primitive_sprite(center,r*1.16,HudPrimitives.body_region(broadcast_atmosphere(),enabled,held),control_tint(Color.WHITE,"ÇALIM"))
@@ -1530,6 +1530,9 @@ func draw_skill_button()->void:
 	var icon_size:=Vector2.ONE*r*0.86
 	draw_texture_rect(ICONS["ÇALIM"],Rect2(center-Vector2(0,r*0.19)-icon_size*0.5,icon_size),false,ink)
 	hud_text("ÇALIM",center+Vector2(0,r*0.46),hud_font_size(16,r/46.0),ink,true,r*1.75)
+	if float(game.skill_move_cooldown)>0.0:
+		var recovery:=1.0-clampf(float(game.skill_move_cooldown)/1.15,0.0,1.0)
+		draw_arc(center,r*0.96,-PI*0.5,-PI*0.5+TAU*recovery,24,Color("#65ddcf"),2.5*hud_scale,true)
 
 func draw_shot_cancel_target()->void:
 	if not shot_cancel_visible(): return

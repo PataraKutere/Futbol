@@ -79,7 +79,7 @@ func run()->void:
 	m.update_kit_wear()
 	check(absf(m.user.match_wear-Player.wear_amount(120.0,0.5))<0.007,"wear uses display-equivalent elapsed time")
 	var role_load:=0.78 if m.user.identity.get("role","ST")=="GK" else (1.06 if m.user.identity.get("role","ST") in ["LW","RW","LB","RB","CM"] else 0.96)
-	var expected_stamina:float=m.user.stamina-0.0175*role_load/60.0/clampf(m.user.skill("stamina"),0.7,1.4)*(2.0/3.0)
+	var expected_stamina:float=m.user.stamina-0.0155*role_load/60.0/clampf(m.user.skill("stamina"),0.7,1.4)*(2.0/3.0)
 	m.user.drive(Vector3.FORWARD,true,1.0/60.0)
 	check(is_equal_approx(m.user.stamina,expected_stamina),"actual athlete sprint drains scaled fatigue only")
 	m.clock=179.995
@@ -91,7 +91,10 @@ func run()->void:
 	m._physics_process(1.0/60.0)
 	check(m.half and m.restart=="Santra","real halftime occurs at 180 seconds in six minute mode")
 	check(is_equal_approx(m.career_stats.seconds-old_stats,(1.0/60.0)*(2.0/3.0)) and is_equal_approx(m.career_stats.real_seconds-old_real,1.0/60.0),"career legacy-equivalent minutes and actual active time tracked separately")
+	m.user.stamina=0.15
+	m.user.sprint_recovery_locked=true
 	var snapshot:Dictionary=m.match_resume_snapshot()
+	check(bool(snapshot.athletes[m.players.find(m.user)].get("sprint_recovery_locked",false)),"exhaustion latch serialized only while active")
 	check(snapshot.get("match_duration_seconds")==360 and snapshot.stats.get("match_duration_seconds")==360,"suspension stores optional duration and actual career time")
 	Career.session["resume"]=snapshot
 	check(Career.save_resume(),"long match resume serialized to isolated disk")
@@ -106,6 +109,7 @@ func run()->void:
 	await physics_frame
 	resumed.set_physics_process(false)
 	check(resumed.match_duration_seconds==360 and is_equal_approx(resumed.user.stamina_clock_scale,2.0/3.0) and absf(resumed.clock-saved_clock)<0.034,"resumed match retains duration despite eight-minute preference")
+	check(resumed.user.sprint_recovery_locked and not resumed.user.sprint_available() and is_equal_approx(resumed.user.stamina,0.15),"actual resume preserves exhausted recovery window")
 	var legacy:Dictionary=resumed.match_resume_snapshot()
 	legacy.erase("match_duration_seconds")
 	legacy.stats.erase("match_duration_seconds")

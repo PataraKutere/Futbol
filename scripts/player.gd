@@ -875,6 +875,20 @@ func header_height() -> float:
 func header_ready() -> bool:
 	return header_time>0.0 and not header_resolved and jump_height>0.09
 
+# Below the exhaustion floor, recover at ordinary running pace until there
+# is enough energy to sustain another sprint. Holding the button cannot
+# repeatedly enter/exit sprint on consecutive physics ticks.
+var sprint_recovery_locked:=false
+func halftime_recovery()->void:
+	stamina=MatchFatigue.halftime(stamina,skill("stamina"))
+	if stamina>=0.22: sprint_recovery_locked=false
+
+func sprint_available()->bool:
+	return stamina>=0.22 if sprint_recovery_locked else stamina>0.09
+
+func available_run_speed()->float:
+	return lerpf(5.6,7.4,smoothstep(0.08,0.46,stamina))*skill("speed") if sprint_available() else 5.0*skill("speed")
+
 func fatigue_acceleration() -> float:
 	return lerpf(0.66,1.0,smoothstep(0.08,0.46,stamina))
 
@@ -2082,8 +2096,11 @@ func drive(direction: Vector3, sprint: bool, delta: float) -> void:
 		slide_recovery=maxf(0,slide_recovery-recovery_delta)
 		speed*=0.45
 		sprint=false
-	if sprint and stamina > 0.08 and d.length()>0.15 and slide_time<=0 and slide_recovery<=0:
-		speed = lerpf(5.6,7.4,smoothstep(0.08,0.46,stamina))*skill("speed")
+	if stamina<=0.09: sprint_recovery_locked=true
+	elif stamina>=0.22: sprint_recovery_locked=false
+	var sprint_active:=sprint and sprint_available() and d.length()>0.15 and slide_time<=0 and slide_recovery<=0
+	if sprint_active:
+		speed=available_run_speed()
 		stamina=MatchFatigue.step(stamina,delta,stamina_clock_scale,skill("stamina"),str(identity.get("role","GK" if is_keeper else "CM")),d.length(),true,false)
 	elif slide_time<=0 and slide_recovery<=0:
 		stamina=MatchFatigue.step(stamina,delta,stamina_clock_scale,skill("stamina"),str(identity.get("role","GK" if is_keeper else "CM")),d.length(),false,false)
@@ -2093,7 +2110,7 @@ func drive(direction: Vector3, sprint: bool, delta: float) -> void:
 	var accel := (14.0 if d.length()>0.12 else 20.0)*skill("physical")*sqrt(skill("speed"))
 	if horizontal.length()>1.0 and d.dot(horizontal.normalized()) < 0.15:
 		accel = 19.0
-	if sprint:
+	if sprint_active:
 		accel*=fatigue_acceleration()
 	if header_time>0.0:
 		accel*=0.45

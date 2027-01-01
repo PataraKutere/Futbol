@@ -27,6 +27,7 @@ const FirstTouchLab=preload("res://scripts/first_touch_lab.gd")
 const MatchDuration=preload("res://scripts/match_duration.gd")
 const ControlPreferences=preload("res://scripts/control_preferences.gd")
 const StadiumAtmosphere=preload("res://scripts/stadium_atmosphere.gd")
+const StadiumCameraClearance=preload("res://scripts/stadium_camera_clearance.gd")
 var atmosphere_mode:String="day"
 var stadium_atmosphere:Node3D
 # Scene variants may use the original neutral bowl. The career match scene
@@ -873,8 +874,7 @@ func _ready() -> void:
 	if career_match:
 		restore_match()
 		if half and clock<=half_briefing_deadline(): show_half_briefing()
-	camera.position = user.position+Vector3(0,9.5,12.8)
-	camera.look_at(user.position+Vector3(0,0,-3.5))
+	StadiumCameraClearance.place(camera,user.position+Vector3(0,9.5,12.8),user.position+Vector3(0,0,-3.5))
 	if controls.mode!=0 and restart=="": camera_step(0.0)
 
 func apply_test_weather()->void:
@@ -1718,13 +1718,13 @@ func pass_aim(p:CharacterBody3D, best:CharacterBody3D, through:bool,lob:bool=fal
 
 # Match prediction uses the same stamina/acceleration envelope as player.drive.
 func receiving_run_speed(p:CharacterBody3D)->float:
-	return maxf(3.2,lerpf(5.6,7.4,smoothstep(0.08,0.46,p.stamina))*p.skill("speed") if p.stamina>0.08 else 5.0*p.skill("speed"))
+	return maxf(3.2,p.available_run_speed())
 
 func receiving_accel(p:CharacterBody3D,offset:Vector3)->float:
 	var existing:=flat(p.velocity)
 	var acceleration:float=14.0*p.skill("physical")*sqrt(p.skill("speed"))
 	if existing.length()>1.0 and offset.normalized().dot(existing.normalized())<0.15: acceleration=19.0
-	return maxf(5.0,acceleration*p.fatigue_acceleration())
+	return maxf(5.0,acceleration*(p.fatigue_acceleration() if p.sprint_available() else 1.0))
 
 func reachable_lead(p:CharacterBody3D,offset:Vector3,elapsed:float)->Vector3:
 	if offset.length_squared()<0.0001: return offset
@@ -2477,6 +2477,7 @@ var loose_pass_runner:CharacterBody3D
 var loose_pass_runner_tick:=-100
 
 func update_carrier(delta: float) -> void:
+	if not skill_exit.is_empty() and carrier!=skill_exit.actor: skill_exit.clear()
 	# Let the one actual contested dribble impulse enter the physics solver
 	# before another contact is evaluated. Next physics tick is fully live.
 	if carrier==null and skill_move_release_frame==Engine.get_physics_frames(): return
@@ -2713,6 +2714,10 @@ func update_carrier(delta: float) -> void:
 			offset=offset.lerp(carrier.shield_axis*0.66,carrier.shield_weight)
 		if carrier==user and feint_time>0:
 			offset=offset.lerp(feint_direction*0.62,clampf(feint_time/0.24,0.0,1.0))
+		if not skill_exit.is_empty() and skill_exit.actor==carrier:
+			# Retain the physical cut direction until the exit footstep. The
+			# normal guide is acceleration-limited and remains contestable.
+			offset=offset.lerp(Vector3(skill_exit.direction)*0.69,smoothstep(0.0,0.24,float(skill_exit.remaining)))
 		# Let the rigid body coast between foot contacts at running speed.
 		var contact:float=pow(absf(cos(carrier.phase*TAU)),4.0)
 		var control:float=lerpf(1.0,0.72+contact*1.18,smoothstep(1.5,5.0,pace))
@@ -2948,22 +2953,60 @@ func locked_route_available(p:CharacterBody3D)->bool:
 	var velocity:=flat(ball.linear_velocity)
 	return velocity.dot(to_target)>0.0 and absf(velocity.normalized().cross(to_target).y)<0.8 and clearance(route_receive_target,p.team)>2.8 and clearance(p.position,p.team)>2.2
 
+# The named receiver can keep running towards a real delivery even if the
+# original locked point is stale. This never assigns possession or changes
+# pass statistics, and the manual stick wins before a movement is chosen.
+func reception_is_live()->bool:
+	if not on_field or finished or restart!="" or carrier!=null or not pass_awaited or user.slide_time>0.0 or user.slide_recovery>0.0 or user.is_keeper or user.discipline_dismissed or flagged.has(user):
+		return false
+	if last_pass_side!=user.team or last_touch!=user.team or release_player==user or not active_roster.has(user):
+		return false
+	if intended_receiver==user and receive_window>0.0: return true
+	# The ordinary AI sometimes passes into open space, rather than naming
+	# a receiver. Only a real incoming route at the user's feet qualifies.
+	# A chosen teammate's delivery is never taken over.
+	if is_instance_valid(intended_receiver) or receive_window<=0.0 or ball.position.y>0.48: return false
+	var flight:=flat(ball.linear_velocity)
+	var distance:=flat(user.position-ball.position)
+	if flight.length()<1.2 or distance.length()>18.0 or distance.dot(flight)<=0.0: return false
+	var ray:=flight.normalized()
+	var lateral:=distance-ray*distance.dot(ray)
+	if lateral.length()>1.05: return false
+	var time:=GroundPass.time_for(distance.dot(ray),flight.length())
+	if time>2.0: return false
+	for mate in active_roster:
+		if mate==user or mate==release_player or mate.team!=user.team or mate.is_keeper or not receive_eligible(mate): continue
+		if flat(mate.position-ball.position).length()+1.25<distance.length() and absf(flat(mate.position-ball.position).cross(ray).y)<1.0: return false
+	return true
+
 func reception_direction(manual:Vector3)->Vector3:
-	# A neutral stick helps the named recipient, including ordinary AI
-	# passes, and never overrides deliberate movement or fabricates contact.
-	if manual.length()>0.12 or not pass_awaited or carrier!=null or intended_receiver!=user or receive_window<=0.0 or user.slide_time>0 or user.is_keeper or flagged.has(user):
-		return manual
-	if last_pass_side!=user.team or not on_field or restart!="" or finished: return manual
-	if flat(ball.linear_velocity).length()<0.5: return manual
-	var target:=intended_receive_target(user)
-	if locked_route_available(user): target=route_receive_target
+	if manual.length()>0.12 or not reception_is_live(): return manual
+	var velocity:=flat(ball.linear_velocity)
+	var ball_offset:=flat(ball.position-user.position)
+	var ball_gap:=ball_offset.length()
+	if ball_gap>33.0: return manual
+	if velocity.length()<0.50:
+		return ball_offset.normalized()*clampf((ball_gap-0.45)*0.75,0.0,0.55) if ball_gap<4.5 and ball.position.y<0.48 else manual
+	# Use the earliest live interception, not the static aim on the grass.
+	# A cross still waits for a playable descending sample, while ground
+	# passes can be met before the ball reaches its original destination.
+	var target:=intended_receive_target(user) if intended_receiver==user else receive_target(user)
+	if aerial_route_active and ball.position.y>0.55 and locked_route_available(user): target=route_receive_target
 	var offset:=flat(target-user.position)
-	var ball_gap:=flat(ball.position-user.position).length()
-	# Locally cushion by walking; a genuinely longer incoming route can
-	# require jogging. Don't chase stale/remote trajectories across the pitch.
-	if offset.length()>11.0 or ball_gap>30.0 or offset.length()<0.35: return manual
-	var max_assist:=lerpf(0.45,0.94,smoothstep(3.0,8.0,offset.length()))
-	return offset.normalized()*clampf((offset.length()-0.35)*0.38,0.0,max_assist)
+	if not offset.is_finite(): return manual
+	# When waiting at the anticipated point, take the final approach to
+	# the actual ball rather than standing immobile a stride away.
+	if offset.length()<0.55 and ball.position.y<0.48 and ball_gap>0.85 and ball_gap<4.0 and ball_offset.dot(velocity)<-0.1:
+		offset=ball_offset.normalized()*minf(ball_gap-0.45,1.1)
+	if offset.length()<0.35: return manual
+	# Analog remains bounded close to arrival, but a long run uses the
+	# full stick and actual sprint acceleration rather than jogging at 45%.
+	var maximum:=lerpf(0.45,1.0,smoothstep(2.7,5.2,offset.length()))
+	if ball_gap<4.5: maximum=minf(maximum,0.45)
+	return offset.normalized()*clampf((offset.length()-0.25)*0.58,0.0,maximum)
+
+func reception_sprint(manual:Vector3,motion:Vector3)->bool:
+	return manual.length()<=0.12 and reception_is_live() and motion.length()>=0.44 and flat(ball.position-user.position).length()>1.8
 
 const ArcPress=preload("res://scripts/arc_press.gd")
 var arc_press_memory:Dictionary={}
@@ -5060,6 +5103,7 @@ func frame_goal_reaction()->void:
 	var hold_view:=goal_camera_from.interpolate_with(goal_camera_target,smoothstep(0.0,0.30,progress))
 	var blend:=smoothstep(0.46,1.0,progress)
 	camera.global_transform=hold_view.interpolate_with(camera.global_transform,blend)
+	StadiumCameraClearance.constrain_blended(camera)
 	camera.fov=lerpf(goal_camera_fov,camera.fov,blend)
 
 func stop_play(kind:String, team:int, location:Vector3, adapt_corner:bool=false) -> void:
@@ -5200,18 +5244,15 @@ func resume_play(dt:float) -> void:
 	if active:
 		var height:=4.3+piece_pitch*3.3
 		var cam_pos:=spot-direction*7.3+Vector3.UP*height
-		camera.position=cam_pos
 		camera.fov=63.0
-		camera.look_at(spot+direction*7.0+Vector3.UP*(0.65+piece_pitch*1.9))
+		StadiumCameraClearance.place_restart(camera,cam_pos,spot+direction*7.0+Vector3.UP*(0.65+piece_pitch*1.9))
 	else:
-		camera.position=taker.position-restart_dir*6.4+Vector3.UP*(4.6 if restart in ["Korner","Taç","Aut"] else 2.9)
 		camera.fov=57
-		camera.look_at(spot+restart_dir*6+Vector3.UP*0.65)
+		StadiumCameraClearance.place_restart(camera,taker.position-restart_dir*6.4+Vector3.UP*(4.6 if restart in ["Korner","Taç","Aut"] else 2.9),spot+restart_dir*6+Vector3.UP*0.65)
 	if can_restart_user_move() and not piece_engaged and controls.movement().length()>0.12 and not camera.is_position_in_frustum(user.position+Vector3.UP):
 		var center:=flat(user.position).lerp(flat(spot),0.32)
-		camera.position=center+Vector3(0,19.0,20.0)
 		camera.fov=61.0
-		camera.look_at(center+Vector3.UP)
+		StadiumCameraClearance.place(camera,center+Vector3(0,19.0,20.0),center+Vector3.UP)
 	frame_goal_reaction()
 	var manual:bool=taker==user and not controls.actions.is_empty()
 	if restart=="Santra":
@@ -5648,6 +5689,7 @@ var skill_move:Dictionary={}
 var skill_move_cooldown:=0.0
 var skill_move_last:Dictionary={}
 var skill_move_release_frame:=-1
+var skill_exit:Dictionary={}
 
 func skill_move_pressure(direction:Vector3,actor:CharacterBody3D=null)->Dictionary:
 	if actor==null: actor=user
@@ -5670,6 +5712,7 @@ func skill_move_pressure(direction:Vector3,actor:CharacterBody3D=null)->Dictiona
 	return {"nearest_offset":nearest_offset,"ball_gap":ball_gap,"path_clearance":path_clearance}
 
 func cancel_skill_move(reason:String="interrupted")->void:
+	if reason!="completed": skill_exit.clear()
 	if skill_move.is_empty(): return
 	if not bool(skill_move.get("contacted",false)):
 		skill_move_last={"kind":skill_move.get("kind",""),"result":reason}
@@ -5688,17 +5731,23 @@ func begin_actor_skill_move(actor:CharacterBody3D,intent:Vector3)->bool:
 	var facing:=flat(actor.facing).normalized()
 	if facing.length_squared()<0.1: facing=Vector3.FORWARD
 	var direction:=flat(intent)
-	if direction.length()<0.12:
+	var neutral:=direction.length()<0.12
+	if neutral:
 		direction=DribbleSkill.choose_neutral(facing,skill_move_pressure(facing,actor).nearest_offset)
 	else: direction=direction.normalized()
 	var pace:=flat(actor.velocity).length()
 	var quality:float=actor.skill("dribble")
 	var kind:=DribbleSkill.technique(direction,facing,actor.velocity.length())
 	actor.begin_feint(direction)
-	if actor.anim_bridge.active!=SkillAnimBridge.Action.FEINT: return false
+	if actor.anim_bridge.active!=SkillAnimBridge.Action.FEINT:
+		# A recent physical kick/slide cannot be visually overwritten. Do not
+		# expose an apparently usable button while this recovery is locked.
+		notice="Çalım için dengeni sağla"
+		notice_time=0.55
+		return false
 	# The existing authored action chooses the matching visible foot style.
 	kind=actor.anim_bridge.technique
-	skill_move={"actor":actor,"direction":direction,"facing":facing,"kind":kind,"elapsed":0.0,"contacted":false}
+	skill_move={"actor":actor,"direction":direction,"facing":facing,"kind":kind,"elapsed":0.0,"contacted":false,"neutral":neutral}
 	skill_move_last={"kind":kind,"result":"preparing"}
 	actor.stamina=maxf(0.0,actor.stamina-DribbleSkill.stamina_cost(kind,pace,quality)*actor.stamina_clock_scale)
 	skill_move_cooldown=DribbleSkill.recovery(quality,actor.stamina)
@@ -5712,7 +5761,7 @@ func advance_skill_move(dt:float)->void:
 	if skill_move.is_empty(): return
 	var actor:CharacterBody3D=skill_move.get("actor",user)
 	if not is_instance_valid(actor): cancel_skill_move(); return
-	if not on_field or carrier!=actor or ball.freeze or restart!="" or actor.slide_time>0 or actor.header_time>0 or not pending_kick.is_empty() or actor.anim_bridge.active!=SkillAnimBridge.Action.FEINT:
+	if not on_field or carrier!=actor or ball.freeze or restart!="" or actor.slide_time>0 or actor.header_time>0 or not pending_kick.is_empty() or (not bool(skill_move.contacted) and actor.anim_bridge.active!=SkillAnimBridge.Action.FEINT):
 		cancel_skill_move()
 		return
 	var elapsed:float=float(skill_move.elapsed)+dt
@@ -5740,6 +5789,8 @@ func advance_skill_move(dt:float)->void:
 	ball.apply_central_impulse((outgoing-incoming)*ball.mass)
 	actor.anim_bridge.contact()
 	skill_move.contacted=true
+	if not bool(response.contested):
+		skill_exit={"actor":actor,"direction":direction,"remaining":DribbleSkill.EXIT_DURATION,"neutral":bool(skill_move.neutral)}
 	touch_settle_owner=actor
 	touch_settle_left=TOUCH_SETTLE_TIME
 	last_touch=actor.team
@@ -5757,6 +5808,27 @@ func advance_skill_move(dt:float)->void:
 		notice="Çalımda top boşta"
 		notice_time=0.8
 		skill_move.clear()
+
+# A genuine skill touch is followed by a short physical exit step. It does
+# not grant possession or suppress tackles; opposing manual input takes over.
+func skill_motion(actor:CharacterBody3D,manual:Vector3,dt:float)->Vector3:
+	if skill_exit.is_empty(): return manual
+	if skill_exit.actor!=actor: return manual
+	if carrier!=actor or restart!="" or actor.slide_time>0 or actor.header_time>0 or not pending_kick.is_empty():
+		skill_exit.clear()
+		return manual
+	var direction:Vector3=skill_exit.direction
+	if manual.length()>0.12 and manual.normalized().dot(direction)<0.35:
+		skill_exit.clear()
+		return manual
+	var remaining:float=skill_exit.remaining
+	skill_exit.remaining=remaining-dt
+	if remaining<=0.0:
+		skill_exit.clear()
+		return manual
+	# Only a short, decaying authored step; an explicit stick remains in control.
+	if manual.length()>0.12: return manual
+	return direction*lerpf(0.30,0.80,smoothstep(0.0,0.22,remaining))
 
 var feint_cooldown:=0.0
 var feint_time:=0.0
@@ -5993,6 +6065,7 @@ func match_resume_snapshot() -> Dictionary:
 	var athletes:Array=[]
 	for p in players:
 		athletes.append({"position":p.position,"velocity":p.velocity,"stamina":p.stamina,"facing":p.facing})
+		if p.sprint_recovery_locked: athletes.back()["sprint_recovery_locked"]=true
 	var snapshot:Dictionary={"clock":clock,"score":score.duplicate(),"half":half,"on_field":on_field,"sub_at":sub_at,"stats":career_stats.duplicate(true),"athletes":athletes,"ball":ball.position,"velocity":ball.linear_velocity,"spin":ball.spin,"carrier":players.find(carrier),"restart":restart,"spot":spot,"taker":players.find(taker),"wait":wait_time,"restart_dir":restart_dir,"set_piece":{"style":piece_style,"contact":Vector2(piece_contact),"power":piece_power,"yaw":piece_yaw,"pitch":piece_pitch,"engaged":piece_engaged,"idle":piece_idle},"piece_runs":set_piece_runs.save_state(players) if is_instance_valid(set_piece_runs) else {},"width":attack_width.duplicate(),"tempo":attack_tempo.duplicate(),"rng":match_rng.state,"keeper_balance":{"seed":match_rng.seed,"latched":keeper_contact_latched.duplicate(),"index":keeper_contact_index.duplicate()},"tactics":tactic_profiles.duplicate(),"intended":players.find(intended_receiver),"release":players.find(release_player),"receive_window":receive_window,"ground_pass_active":ground_pass_active,"touch_delay":touch_delay,"cooldown":cooldown,"claim_lock":claim_lock,"pass_pending":pass_pending,"pressured_pending":pressured_pending,"last_kicker":players.find(last_kicker),"assisted":players.find(assisted_player),"user_shot_pending":user_shot_pending,"last_pass_distance":last_pass_distance,"pass_awaited":pass_awaited,"last_pass_side":last_pass_side,"flagged":flagged.map(func(p):return players.find(p))}
 	if not observed.is_empty(): snapshot.stats["match_analysis"]=observed
 	else: snapshot.stats.erase("match_analysis")
@@ -6064,6 +6137,7 @@ func restore_match() -> void:
 		p.position=a.position
 		p.velocity=a.velocity
 		p.stamina=a.stamina
+		p.sprint_recovery_locked=bool(a.get("sprint_recovery_locked",p.stamina<=0.09)) and p.stamina<0.22
 		p.facing=a.facing
 	restore_discipline(saved_discipline)
 	reset_ball(d.ball)
@@ -6480,6 +6554,7 @@ func finish_current_period()->void:
 		period_attack_side=-1
 		period_attack_deadline=0.0
 		half=true
+		for athlete in active_roster: athlete.halftime_recovery()
 		stop_play("Santra",1,Vector3.ZERO)
 		controls.hud="45:00   %d - %d"%score
 		controls.status="İkinci yarı"
@@ -6756,7 +6831,7 @@ func _physics_process(delta: float) -> void:
 				user.begin_feint(feint_direction)
 		previous_manual=manual
 		var challenger:CharacterBody3D=null
-		if carrier==user and not sprinting and manual.length()<0.45 and flat(user.velocity).length()<2.4:
+		if carrier==user and skill_move.is_empty() and skill_exit.is_empty() and not sprinting and manual.length()<0.45 and flat(user.velocity).length()<2.4:
 			var nearest_sq:=2.25
 			for rival in active_roster:
 				if rival.team==user.team: continue
@@ -6770,7 +6845,8 @@ func _physics_process(delta: float) -> void:
 			prepare_arriving_receiver(user)
 		var chasing:bool=controls.chasing_ball()
 		var motion:=chase_direction(manual) if chasing else reception_direction(manual)
-		user.drive(motion if chasing else press_direction(motion),sprinting or (chasing and manual.length()<=0.12),delta)
+		motion=skill_motion(user,motion,delta)
+		user.drive(motion if chasing else press_direction(motion),sprinting or (chasing and manual.length()<=0.12) or (not chasing and reception_sprint(manual,motion)),delta)
 		if sounds.footsteps_actor(user,delta):
 			var turf_load:=maxf(user.locomotion.brake,smoothstep(4.5,7.4,user.locomotion.last_speed)*0.60)
 			var foot_side:=1.0 if sounds.step_contact_foot==0 else -1.0
@@ -6996,8 +7072,16 @@ func camera_step(dt:float) -> void:
 	camera.v_offset=0.045*impact*sin(impact*PI*2.0)
 	var blend:=1.0 if previous_mode!=mode or camera_recovery_remaining>0.0 else 1.0-exp(-dt*controls.camera_response_rate)
 	previous_mode=mode
-	focus=focus.lerp(aim,blend)
-	camera.position=camera.position.lerp(center+offset,blend)
+	var safe_eye:=StadiumCameraClearance.position_inside(center+offset)
+	# Shoulder camera's forward look-ahead must not aim several metres
+	# beyond a corner. Keep the intended close angle but look into grass;
+	# the manual restart aim is independent and remains untouched.
+	if mode==2 and on_field:
+		aim.x=clampf(aim.x,-32.5,32.5)
+		aim.z=clampf(aim.z,-50.5,50.5)
+	var safe_aim:=StadiumCameraClearance.focus_inside(aim,safe_eye)
+	focus=focus.lerp(safe_aim,blend)
+	camera.position=StadiumCameraClearance.position_inside(camera.position.lerp(safe_eye,blend))
 	camera.fov=lerpf(camera.fov,lens,blend)
 	camera.look_at(focus)
 	if camera_recovery_remaining>0.0:
@@ -7011,6 +7095,7 @@ func camera_step(dt:float) -> void:
 		camera_recovery_remaining=maxf(0.0,camera_recovery_remaining-dt)
 		var progress:=smoothstep(0.0,1.0,1.0-camera_recovery_remaining/CAMERA_RECOVERY_TIME)
 		camera.global_transform=camera_recovery_from.interpolate_with(normal_view,progress)
+		StadiumCameraClearance.constrain_blended(camera)
 		camera.fov=lerpf(camera_recovery_fov,normal_fov,progress)
 		var tracked:=user.position+Vector3.UP if on_field else ball.position
 		if not camera.is_position_in_frustum(tracked):

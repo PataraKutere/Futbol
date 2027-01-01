@@ -1,4 +1,5 @@
 extends Node3D
+const StadiumCameraClearance=preload("res://scripts/stadium_camera_clearance.gd")
 ## Presentation-only match replay. Never writes a live body's transform, velocity,
 ## clock, score, animation state, RNG or input. The stadium is rendered once.
 const SAMPLE_INTERVAL := 1.0/12.0
@@ -274,9 +275,8 @@ func apply_angle()->void:
 		2:
 			camera_pos=Vector3(clampf(point.x+camera_side*12.0,-32,32),27.0,clampf(point.z+camera_depth_offset,-50,50))
 			lens=66.0
-	replay_camera.global_position=camera_pos
 	replay_camera.fov=lens
-	replay_camera.look_at(aim)
+	StadiumCameraClearance.place(replay_camera,camera_pos,aim)
 
 func cycle_angle()->bool:
 	if not active: return false

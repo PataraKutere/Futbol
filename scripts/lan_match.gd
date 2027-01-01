@@ -180,7 +180,7 @@ func lan_drive_both(dt:float)->void:
 		var axis:Vector3=data.get("axis",Vector3.ZERO)
 		if axis.length()<0.12 and data.get("chase",false) and carrier!=p:
 			axis=flat(ball.position-p.position).limit_length()
-		p.drive(axis,bool(data.get("sprint",false)) or bool(data.get("chase",false)),dt)
+		p.drive(skill_motion(p,axis,dt),bool(data.get("sprint",false)) or bool(data.get("chase",false)),dt)
 		resolve_header(p)
 		if p.slide_time>0 and not p.slide_resolved:
 			resolve_actor_tackle(p,true,p.slide_direction,tracked_slide[side])
@@ -216,7 +216,7 @@ func lan_action(p:CharacterBody3D,data:Dictionary,side:int)->bool:
 	if action=="ŞUT" and can_request_header(p) and aerial_style not in ["VOLE","YARIM VOLE","RÖVEŞATA"]:
 		return p.begin_header(direction if aim.length()>0.12 else flat(Vector3(0,0,-52.5 if side==0 else 52.5)-p.position),ball.position,ball.linear_velocity)
 	if (carrier!=p and aerial_style not in ["VOLE","YARIM VOLE","RÖVEŞATA"]) or cooldown>0.0 or not pending_kick.is_empty(): return false
-	if action=="ÇALIM": return begin_actor_skill_move(p,direction)
+	if action=="ÇALIM": return begin_actor_skill_move(p,aim)
 	cancel_skill_move("kick")
 	queued_action=action; queued_style=str(data.style)
 	if action=="ŞUT" and aerial_style in ["VOLE","YARIM VOLE","RÖVEŞATA"]:

@@ -2,9 +2,10 @@ extends RefCounted
 ## Dedicated dribble action. A requested direction is never replaced by AI.
 ## The physics caller must first confirm real close grounded boot contact.
 const DURATION:=0.24
-const CONTACT_OPEN:=0.085
-const CONTACT_CLOSE:=0.185
-const MAX_REACH:=0.91
+const CONTACT_OPEN:=0.067
+const CONTACT_CLOSE:=0.20
+const MAX_REACH:=0.98
+const EXIT_DURATION:=0.38
 const MAX_HEIGHT:=0.34
 static func technique(direction:Vector3,facing:Vector3,pace:float)->String:
 	if direction.dot(facing)<-0.35: return "chop_cut"
@@ -24,7 +25,7 @@ static func recovery(skill:float,stamina:float)->float:
 
 static func choose_neutral(facing:Vector3,opponent_offset:Vector3)->Vector3:
 	if not opponent_offset.is_finite() or opponent_offset.length()>2.6 or opponent_offset.normalized().dot(facing)<0.25:
-		return facing
+		return (facing*0.56+facing.cross(Vector3.UP)*0.83).normalized()
 	var lateral:=facing.cross(Vector3.UP)
 	var side:float=-1.0 if opponent_offset.dot(lateral)>0.0 else 1.0
 	return (facing*0.55+lateral*side*0.83).normalized()
