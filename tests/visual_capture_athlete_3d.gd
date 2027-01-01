@@ -98,7 +98,15 @@ func run()->void:
 	m.ball.freeze=true
 	m.ball.position=center+Vector3(7.0,0.12,-5.0)
 	p.visual_attention_target=m.ball.position
+	# The frozen fixture advances sixty physics animations in one render
+	# frame. Exercise the same coalesced skin publication as the live
+	# match _process before inspecting the native weighted skeleton.
+	p.set_skin_coalescing(true)
 	for i in 60: p.animate(1.0/60.0,0.0,Vector3.ZERO)
+	if not p.skin_pose_pending:
+		failures+=1
+		push_error("ATHLETE_3D_VULKAN expected pending coalesced pose")
+	p.flush_skin_pose()
 	p.athlete_skeleton.force_update_all_bone_transforms()
 	var gaze_yaw:float=p.athlete_skeleton.get_bone_pose_rotation(p.head_bone).get_euler().y
 	if absf(p.visual_attention.x)<0.35 or gaze_yaw> -0.35:
