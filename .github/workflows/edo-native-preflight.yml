@@ -1,0 +1,143 @@
+name: EDO remaining native graphics preflight
+'on':
+  push:
+    branches:
+    - edo-240-native-preflight
+permissions:
+  contents: read
+jobs:
+  athlete-net:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+    - uses: actions/checkout@v4
+    - name: Actual remaining Vulkan tests
+      run: |
+        set -euo pipefail
+        sudo apt-get update -qq
+        sudo apt-get install -y -qq xvfb mesa-vulkan-drivers
+        curl -fL --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/godot.zip
+        unzip -q /tmp/godot.zip -d /tmp/godot
+        sudo install /tmp/godot/Godot_v4.8-stable_linux.x86_64 /usr/local/bin/godot
+        godot --headless --editor --import --quit
+        export XDG_DATA_HOME="$RUNNER_TEMP/futbol-visual-data"
+        mkdir -p "$XDG_DATA_HOME"
+        export VK_ICD_FILENAMES="$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' | head -n 1)"
+        export LP_NUM_THREADS=2
+        test ! -e override.cfg
+        printf '[threading]\nworker_pool/max_threads=8\n' >override.cfg
+        trap 'rm -f override.cfg' EXIT
+        timeout 150 xvfb-run -a -s "-screen 0 1600x900x24" godot --audio-driver Dummy --disable-vsync --rendering-method mobile --rendering-driver vulkan --resolution 1600x900 --script res://tests/visual_capture_athlete_3d.gd 2>&1 | tee /tmp/edo-athlete3d-render.log
+        ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error|ATHLETE_3D_VULKAN (missing renderer|blank or unsaved|no actual framebuffer)' /tmp/edo-athlete3d-render.log
+        for view in 01_front_three_quarter 02_back_three_quarter 03_boots_and_cuff 04_weighted_strike 08_foot_recovery 09_foot_landing 10_head_neutral 11_head_ball_tracking 12_step_over 13_sole_roll 14_curved_finish 15_standing_tackle 16_slide_recovery 17_header_leap 18_body_build_variation; do
+          test -s "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/athlete_3d_capture/$view.png"
+          cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/athlete_3d_capture/$view.png" "$RUNNER_TEMP/$view.png"
+        done
+        timeout 150 xvfb-run -a -s "-screen 0 1600x900x24" godot --audio-driver Dummy --disable-vsync --rendering-method mobile --rendering-driver vulkan --resolution 1600x900 --script res://tests/visual_capture_net_next.gd 2>&1 | tee /tmp/edo-net3d-render.log
+        grep -F 'NET_VULKAN displaced_pixels=' /tmp/edo-net3d-render.log
+        ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error' /tmp/edo-net3d-render.log
+        for view in 05_net_rest 06_net_impact 07_ball_material; do
+          test -s "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/net_3d_capture/$view.png"
+          cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/net_3d_capture/$view.png" "$RUNNER_TEMP/$view.png"
+        done
+  camera-controls:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+    - uses: actions/checkout@v4
+    - name: Actual remaining Vulkan tests
+      run: |
+        set -euo pipefail
+        sudo apt-get update -qq
+        sudo apt-get install -y -qq xvfb mesa-vulkan-drivers
+        curl -fL --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/godot.zip
+        unzip -q /tmp/godot.zip -d /tmp/godot
+        sudo install /tmp/godot/Godot_v4.8-stable_linux.x86_64 /usr/local/bin/godot
+        godot --headless --editor --import --quit
+        export XDG_DATA_HOME="$RUNNER_TEMP/futbol-visual-data"
+        mkdir -p "$XDG_DATA_HOME"
+        export VK_ICD_FILENAMES="$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' | head -n 1)"
+        export LP_NUM_THREADS=2
+        test ! -e override.cfg
+        printf '[threading]\nworker_pool/max_threads=8\n' >override.cfg
+        trap 'rm -f override.cfg' EXIT
+        timeout 150 xvfb-run -a -s "-screen 0 1280x720x24" godot --fixed-fps 60 --rendering-method mobile --rendering-driver vulkan --resolution 1280x720 --script res://tests/visual_capture_200.gd 2>&1 | tee /tmp/edo-200-render.log
+        test "$(find "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_200" -name '*.png' | wc -l)" -eq 4
+        ! grep -E "SHADER ERROR|SCRIPT ERROR|Parse Error" /tmp/edo-200-render.log
+        timeout 150 xvfb-run -a -s "-screen 0 1280x576x24" godot --fixed-fps 60 --rendering-method mobile --rendering-driver vulkan --resolution 1280x576 --script res://tests/pro_controls_2000.gd -- --render-proof 2>&1 | tee /tmp/edo-200-control-render.log
+        grep -F "PRO_CONTROL_VULKAN" /tmp/edo-200-control-render.log
+        ! grep -E "SHADER ERROR|SCRIPT ERROR|Parse Error" /tmp/edo-200-control-render.log
+        timeout 300 xvfb-run -a -s "-screen 0 1280x720x24" godot --fixed-fps 60 --rendering-method mobile --rendering-driver vulkan --resolution 1280x720 --script res://tests/camera_stadium_clearance_0201.gd -- --render-proof 2>&1 | tee /tmp/edo-201-camera-render.log
+        test "$(find "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/camera_clearance_0201" -name '*.png' | wc -l)" -eq 3
+        ! grep -E "SHADER ERROR|SCRIPT ERROR|Parse Error" /tmp/edo-201-camera-render.log
+  career-training:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+    - uses: actions/checkout@v4
+    - name: Actual remaining Vulkan tests
+      run: |
+        set -euo pipefail
+        sudo apt-get update -qq
+        sudo apt-get install -y -qq xvfb mesa-vulkan-drivers
+        curl -fL --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/godot.zip
+        unzip -q /tmp/godot.zip -d /tmp/godot
+        sudo install /tmp/godot/Godot_v4.8-stable_linux.x86_64 /usr/local/bin/godot
+        godot --headless --editor --import --quit
+        export XDG_DATA_HOME="$RUNNER_TEMP/futbol-visual-data"
+        mkdir -p "$XDG_DATA_HOME"
+        export VK_ICD_FILENAMES="$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' | head -n 1)"
+        export LP_NUM_THREADS=2
+        test ! -e override.cfg
+        printf '[threading]\nworker_pool/max_threads=8\n' >override.cfg
+        trap 'rm -f override.cfg' EXIT
+        timeout 240 xvfb-run -a -s "-screen 0 1280x576x24" godot --fixed-fps 60 --rendering-method mobile --rendering-driver vulkan --resolution 1280x576 --script res://tests/career_presentation_210.gd -- --render-proof 2>&1 | tee /tmp/edo-210-career-render.log
+        grep -F 'CAREER_PRESENTATION 156/156' /tmp/edo-210-career-render.log
+        ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error' /tmp/edo-210-career-render.log
+        test "$(find "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_career_210" -name '*.png' | wc -l)" -eq 3
+        timeout 240 xvfb-run -a -s "-screen 0 1280x576x24" godot --fixed-fps 60 --rendering-method mobile --rendering-driver vulkan --resolution 1280x576 --script res://tests/training_facility_210.gd -- --render-proof 2>&1 | tee /tmp/edo-210-training-render.log
+        grep -F 'TRAINING_FACILITY_210 103/103 captures=9' /tmp/edo-210-training-render.log
+        ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error' /tmp/edo-210-training-render.log
+        test "$(find "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_training_facility_210" -name '*.png' | wc -l)" -eq 14
+        timeout 180 xvfb-run -a -s "-screen 0 1280x576x24" godot --audio-driver Dummy --fixed-fps 60 --rendering-method mobile --rendering-driver vulkan --resolution 1280x576 --script res://tests/graphics_210_render.gd 2>&1 | tee /tmp/edo-210-graphics-render.log
+        test "$(grep -c 'GRAPHICS_210_RENDER {' /tmp/edo-210-graphics-render.log)" -eq 4
+        ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error' /tmp/edo-210-graphics-render.log
+        test "$(find "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/graphics_210" -name '*.png' | wc -l)" -eq 4
+  home-replay-performance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+    - uses: actions/checkout@v4
+    - name: Actual remaining Vulkan tests
+      run: |
+        set -euo pipefail
+        sudo apt-get update -qq
+        sudo apt-get install -y -qq xvfb mesa-vulkan-drivers
+        curl -fL --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/godot.zip
+        unzip -q /tmp/godot.zip -d /tmp/godot
+        sudo install /tmp/godot/Godot_v4.8-stable_linux.x86_64 /usr/local/bin/godot
+        godot --headless --editor --import --quit
+        export XDG_DATA_HOME="$RUNNER_TEMP/futbol-visual-data"
+        mkdir -p "$XDG_DATA_HOME"
+        export VK_ICD_FILENAMES="$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' | head -n 1)"
+        export LP_NUM_THREADS=2
+        test ! -e override.cfg
+        printf '[threading]\nworker_pool/max_threads=8\n' >override.cfg
+        trap 'rm -f override.cfg' EXIT
+        timeout 240 xvfb-run -a -s "-screen 0 1600x900x24" godot --audio-driver Dummy --fixed-fps 60 --rendering-method mobile --rendering-driver vulkan --resolution 1600x720 --script res://tests/home_hud_220.gd 2>&1 | tee /tmp/edo-220-home-hud.log
+        grep -F 'HOME_HUD_220 33/33' /tmp/edo-220-home-hud.log
+        ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error' /tmp/edo-220-home-hud.log
+        test "$(find "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_home_hud_220" -name '*.png' | wc -l)" -eq 7
+        timeout 240 xvfb-run -a -s "-screen 0 1280x720x24" godot --audio-driver Dummy --fixed-fps 60 --rendering-method mobile --rendering-driver vulkan --resolution 1280x576 --script res://tests/career_ui_220.gd -- --render-proof 2>&1 | tee /tmp/edo-220-career-ui.log
+        grep -F 'CAREER_UI_220 86/86' /tmp/edo-220-career-ui.log
+        ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error' /tmp/edo-220-career-ui.log
+        test "$(find "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_career_ui_220" -name '*.png' | wc -l)" -eq 4
+        timeout 240 xvfb-run -a -s "-screen 0 1280x720x24" godot --audio-driver Dummy --fixed-fps 60 --rendering-method mobile --rendering-driver vulkan --resolution 1280x576 --script res://tests/replay_analysis_240.gd -- --render-proof 2>&1 | tee /tmp/edo-240-replay-render.log
+        grep -F 'REPLAY_ANALYSIS_240 35/35' /tmp/edo-240-replay-render.log
+        ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error' /tmp/edo-240-replay-render.log
+        test -s "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/replay_analysis_240/01_postmatch_analysis.png"
+        test -s "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/replay_analysis_240/02_goal_replay.png"
+        timeout 240 xvfb-run -a -s "-screen 0 1280x720x24" godot --audio-driver Dummy --fixed-fps 60 --rendering-method mobile --rendering-driver vulkan --resolution 1280x576 --script res://tests/performance_240.gd -- --render-proof 2>&1 | tee /tmp/edo-240-performance-render.log
+        grep -F 'PERFORMANCE_240 9/9' /tmp/edo-240-performance-render.log
+        grep -F '"isolated_stadium_exact":true' /tmp/edo-240-performance-render.log
+        ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error' /tmp/edo-240-performance-render.log
