@@ -53,7 +53,7 @@ func _draw()->void:
 		var entry:Dictionary=by_week[week]
 		var grade:=float(entry.grade)
 		if grade<3.0:
-			var mark:="D" if entry.kind=="rest" else ("R" if entry.kind=="reserve_skip" else ("Y" if float(entry.seconds)<1.0 else ("K" if float(entry.seconds)<25.0 else "?")))
+			var mark:="H" if entry.kind=="forfeit" else ("D" if entry.kind=="rest" else ("R" if entry.kind=="reserve_skip" else ("Y" if float(entry.seconds)<1.0 else ("K" if float(entry.seconds)<25.0 else "?"))))
 			_draw_text_center(mark,Vector2(x,area.end.y-4),MUTED)
 			continue
 		var point:=Vector2(x,area.end.y-area.size.y*grade/10.0)

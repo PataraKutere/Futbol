@@ -1246,6 +1246,9 @@ func reset_to_draft()->void:
 	sync_draft_fields()
 
 func save_and_continue()->void:
+	if Career.active_fixture_locked():
+		info.text="Devam eden maç varken futbolcu özellikleri değiştirilemez."
+		return
 	if not fresh:
 		var stored:=Profile.load_saved(profile_path)
 		if not stored.is_empty(): data.age=stored.age

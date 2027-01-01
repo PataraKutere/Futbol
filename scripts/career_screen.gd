@@ -463,13 +463,15 @@ func render_header(p:Dictionary,d:Dictionary,c:Dictionary)->void:
 	nav.size_flags_stretch_ratio=1.95
 	header.add_child(nav)
 	navigation_button(nav,"Özet",jump_to.bind("overview"),"CareerJumpOverview","overview")
-	navigation_button(nav,"Antrenman",jump_to.bind("training"),"CareerJumpTraining","training")
+	var training_nav:=navigation_button(nav,"Antrenman",jump_to.bind("training"),"CareerJumpTraining","training")
+	training_nav.disabled=Career.active_fixture_locked()
 	navigation_button(nav,"Günlük",jump_to.bind("journey"),"CareerJumpJourney","journey").tooltip_text="Kariyer günlüğü ve maç ayrıntıları"
 	var league_btn:=navigation_button(nav,"Lig",jump_to.bind("league"),"CareerJumpMarket","league")
 	league_btn.tooltip_text="Lig tablosu ve sezon hedefleri"
 	league_btn.disabled=d.stage not in ["professional","retired"]
-	var edit_button:=navigation_button(nav,"Futbolcum",func():SceneLoading.open(get_tree(),"res://creator.tscn"),"CareerEditProfile")
-	edit_button.disabled=d.stage=="retired"
+	var edit_button:=navigation_button(nav,"Futbolcum",func():
+		if not Career.active_fixture_locked(): SceneLoading.open(get_tree(),"res://creator.tscn"),"CareerEditProfile")
+	edit_button.disabled=d.stage=="retired" or Career.active_fixture_locked()
 	navigation_button(nav,"Kariyer seç",select_slot,"CareerSelectSlot")
 
 func atmosphere_settings(parent:Control)->void:
@@ -481,12 +483,14 @@ func atmosphere_settings(parent:Control)->void:
 	atmosphere_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var atmosphere_choice:=OptionButton.new()
 	atmosphere_choice.name="CareerMatchAtmosphere"
+	atmosphere_choice.disabled=Career.active_fixture_locked()
 	atmosphere_choice.custom_minimum_size=Vector2(170,40)
 	for atmosphere_label_text in ControlPreferences.ATMOSPHERE_LABELS:
 		atmosphere_choice.add_item(atmosphere_label_text)
 	atmosphere_choice.select(ControlPreferences.ATMOSPHERE_MODES.find(ControlPreferences.get_atmosphere()))
 	atmosphere_row.add_child(atmosphere_choice)
 	atmosphere_choice.item_selected.connect(func(index:int):
+		if Career.active_fixture_locked(): return
 		var result:=ControlPreferences.set_atmosphere(ControlPreferences.ATMOSPHERE_MODES[index])
 		if result!=OK:
 			atmosphere_label.text="Stadyum atmosferi kaydedilemedi."
@@ -505,6 +509,15 @@ func render() -> void:
 	var c:=Career.club(d.club)
 	build_portrait(p,c)
 	render_header(p,d,c)
+	if Career.active_fixture_locked():
+		var locked:=panel(content,1,9,true)
+		locked.get_parent().name="CareerFixtureLocked"
+		label(locked,"DEVAM EDEN MAÇ • GELİŞİM KİLİTLİ",18,UI.MINT)
+		label(locked,"Kayıtlı karşılaşmanı bitir veya maç menüsünden ayrıl. Puan dağıtımı, profil ve antrenman bu sırada kapalı.",14,MUTED)
+		if Career.session.has("resume"):
+			var resume_action:=button(locked,"KAYITLI MAÇA DEVAM ET",launch,true)
+			resume_action.name="CareerResumeLocked"
+			resume_action.custom_minimum_size.y=48
 	dashboard=BoxContainer.new()
 	dashboard.name="CareerDashboard"
 	dashboard.add_theme_constant_override("separation",12)
@@ -587,7 +600,7 @@ func render() -> void:
 		section(middle,"SEÇMELER")
 		for club in Career.academy_clubs():
 			var chosen:bool=d.club==club.id
-			button(middle,("✓ " if chosen else "")+club.name+" • "+str(club.threshold),func():if_choose(club.id),chosen)
+			button(middle,("✓ " if chosen else "")+club.name+" • "+str(club.threshold),func():if_choose(club.id),chosen).disabled=Career.active_fixture_locked()
 		if not c.is_empty():
 			label(middle,"Seçme: %d / 2  •  Gerekli ort. %.2f" % [d.trial_count,c.threshold],16)
 			var trial_button:=button(middle,"MAÇA DEVAM ET" if Career.session.has("resume") else "SEÇME MAÇINA ÇIK",launch,true)
@@ -825,13 +838,19 @@ func render() -> void:
 			var callup:=Career.national_callup(Profile.current,d) if is_national else {}
 			if is_national and callup.get("status","")=="invited":
 				label(card,"%s • milli takım daveti"%callup.country,18,MINT).name="CareerCallupStatus"
-				button(card,"Daveti kabul et",decide_callup.bind(true),true).name="CareerCallupAccept"
-				button(card,"Bu sezon daveti reddet",confirm_callup_decline).name="CareerCallupDecline"
+				var yes:=button(card,"Daveti kabul et",decide_callup.bind(true),true)
+				yes.name="CareerCallupAccept"
+				yes.disabled=Career.active_fixture_locked()
+				var no:=button(card,"Bu sezon daveti reddet",confirm_callup_decline)
+				no.name="CareerCallupDecline"
+				no.disabled=Career.active_fixture_locked()
 			elif is_national and callup.get("status","")=="declined":
 				label(card,"%s • bu sezon milli takım daveti reddedildi."%callup.country,16,MUTED).name="CareerCallupStatus"
 			elif not fixture.is_empty():
 				label(card,fixture.label+" • "+fixture.opponent_name,18)
-				button(card,"Milli maça çık" if is_national else "Kupa maçına çık",launch_competition.bind(kind),true).name="CareerCompetition_"+kind
+				var competition_action:=button(card,"Milli maça çık" if is_national else "Kupa maçına çık",launch_competition.bind(kind),true)
+				competition_action.name="CareerCompetition_"+kind
+				competition_action.disabled=Career.active_fixture_locked()
 			elif comp.status=="active":
 				if is_national and comp.country.is_empty():
 					label(card,"Davet: en az 64 GEN, 65 güven, 6,7 sezon ortalaması ve 4. hafta.",16,Color("#adc5cd"))
@@ -1109,8 +1128,8 @@ func render() -> void:
 	var drill_last:Dictionary=d.get("weekly_training_last",{})
 	var can_reward:=Career.weekly_drill_available(d)
 	var can_practice:=Career.weekly_drill_access(d)
-	var drill_names:Dictionary={"pass":"Pas hedefi","shot":"Şut bölgesi","sprint":"Depar ve denge","dribble":"Çalım ve top kontrolü"}
-	var drill_help:Dictionary={"pass":"Yerden pası hedef çizgisinden geçir.","shot":"Vuruş yönü, gücü ve yüksekliğiyle hedefi bul.","sprint":"Sarı halkaya deparla; yeşil halkada dur ve dengelen.","dribble":"Topu sür, çalım yap ve hedef kapısından geçir."}
+	var drill_names:Dictionary={"pass":"Koşuya pas","shot":"Kaleciyi geç","sprint":"Hızlan ve kes","dribble":"Koni slalomu"}
+	var drill_help:Dictionary={"pass":"Hareketli takım arkadaşının önüne zamanlı pas.","shot":"Boş köşeyi seç, gücü ayarla, hareketli kaleciyi geç.","sprint":"Deparla ilk kapıyı geç, hız kes ve yön değiştir.","dribble":"İki kapılı slalom; gerçek top kontrolü ve çalım."}
 	var this_week:bool=not drill_last.is_empty() and drill_last.get("week_key","")==Career.weekly_drill_week_key(d)
 	weekly_layout=BoxContainer.new()
 	weekly_layout.name="CareerWeeklyLayout"
@@ -1179,7 +1198,8 @@ func render() -> void:
 		var cost:=Career.training_cost(Profile.current,key,d)
 		var title_text:String="%s  %d  →  %d   (%d puan)" % [names[key],value,value+1,cost] if cost>0 else "%s  %d  •  %s" % [names[key],value,"ARŞİV" if d.stage=="retired" else ("TAVAN" if int(p.age)>30 else "MAKS")]
 		var upgrade:=button(grid,title_text,train.bind(key))
-		upgrade.disabled=cost<=0 or d.skill_points<cost
+		upgrade.name="CareerSkillUpgrade_"+key
+		upgrade.disabled=cost<=0 or d.skill_points<cost or Career.active_fixture_locked()
 	info=label(content,d.message,17,Color("#adc5cd"))
 	animate_cards()
 	sync_navigation_to_scroll.call_deferred()
@@ -1233,11 +1253,11 @@ func render_season_journey(parent:Control,state:Dictionary,current_role:String)-
 		chart.name="CareerSeasonFormChart"
 		card.add_child(chart)
 		chart.setup(tracker,float(target.grade))
-		label(card,"Yeşil: hedef mevki • Mor: diğer mevki • Altın kesik çizgi: reyting hedefi • D: dinlenme • R: rezerv • Y: süre almadı • K: kısa süre • ?: ölçüm yok",13,MUTED)
+		label(card,"Yeşil: hedef mevki • Mor: diğer mevki • Altın kesik çizgi: reyting hedefi • D: dinlenme • R: rezerv • H: hükmen • Y: süre almadı • K: kısa süre • ?: ölçüm yok",13,MUTED)
 		var latest:Array=tracker.entries.slice(-3)
 		var texts:=PackedStringArray()
 		for item in latest:
-			var display:="Dinlendi" if item.kind=="rest" else ("Rezervde kaldı" if item.kind=="reserve_skip" else ("Süre almadı" if float(item.seconds)<1.0 else ("Kısa süre" if float(item.seconds)<25.0 else ("Ölçüm yok" if float(item.grade)<3.0 else "%.1f"%float(item.grade)))))
+			var display:="Hükmen yenilgi" if item.kind=="forfeit" else ("Dinlendi" if item.kind=="rest" else ("Rezervde kaldı" if item.kind=="reserve_skip" else ("Süre almadı" if float(item.seconds)<1.0 else ("Kısa süre" if float(item.seconds)<25.0 else ("Ölçüm yok" if float(item.grade)<3.0 else "%.1f"%float(item.grade))))))
 			texts.append("%d. hafta: %s" % [item.week,display])
 		label(card,"Son haftalar • "+"  |  ".join(texts),14,MUTED).name="CareerSeasonRecentWeeks"
 

@@ -95,6 +95,10 @@ func set_piece_active()->bool:
 func replay_available()->bool: return false
 func capture_controls()->Dictionary:
 	net_sequence+=1
+	if pause_menu_open():
+		controls.clear_input()
+		pending_inputs[local_team].clear()
+		return Link.clean_input({"seq":net_sequence,"axis":Vector3.ZERO,"aim":Vector3.ZERO,"action":"","power":0.5,"sprint":false,"chase":false,"style":""})
 	var action:=""
 	var aim:=Vector3.ZERO
 	var power:=0.5
@@ -120,7 +124,7 @@ func _physics_process(dt:float)->void:
 	link.poll()
 	if link.phase=="lost":
 		ball.freeze=true
-		net_note.text=link.error+" • ANA MENÜ ile çık"
+		net_note.text=link.error+" • MENÜ ile çık"
 		controls.clear_actions()
 		return
 	if link.phase=="start":
@@ -426,10 +430,21 @@ func camera_step(dt:float)->void:
 	if controls.mode==1: offset=Vector3(-23,19,0); lens=53.0
 	elif controls.mode==2: offset=Vector3(-0.65,2.8,-5.1); lens=68.0; center=user.position+Vector3(0,1,4)
 	elif controls.mode==3: offset=Vector3(0,27,-23); lens=66.0
-	var blend:=1.0 if previous_mode!=controls.mode else 1.0-exp(-dt*controls.camera_response_rate)
+	var changed:bool=previous_mode!=controls.mode
+	var blend:=1.0 if changed else 1.0-exp(-dt*controls.camera_response_rate)
 	previous_mode=controls.mode
-	camera.position=camera.position.lerp(center+offset,blend); camera.fov=lerpf(camera.fov,lens,blend)
+	camera_base_eye=center+offset if changed or not camera_base_eye.is_finite() else camera_base_eye.lerp(center+offset,blend)
+	camera.position=camera_base_eye
+	camera.fov=lerpf(camera.fov,lens,blend)
 	camera.look_at(center+Vector3.UP*0.5)
+	if changed: camera_composition_offset=Vector3.ZERO
+	var view:=camera.global_basis
+	camera_composition_offset=(view.x*camera_composition_offset.dot(view.x)+view.y*camera_composition_offset.dot(view.y))*exp(-maxf(dt,0.0)*5.0)
+	camera.position+=camera_composition_offset
+	var extra:=FieldCameraComposition.correction(camera,user,ball,controls)
+	camera.position+=extra
+	camera_composition_offset+=extra
+	StadiumCameraClearance.update_occlusion(camera)
 func leave_match()->void:
 	if leaving: return
 	leaving=true
@@ -439,19 +454,14 @@ func leave_match()->void:
 	SceneLoading.open.call_deferred(get_tree(),"res://entry.tscn")
 func suspend_match()->void: back_request()
 func back_request()->void:
-	if finished or link==null or link.phase=="lost": leave_match(); return
-	if is_instance_valid(exit_dialog): return
-	controls.clear_input()
-	exit_dialog=ConfirmationDialog.new()
-	exit_dialog.title="Wi-Fi maçından ayrıl"
-	exit_dialog.dialog_text="Ayrılırsan rakibin bağlantısı kapanır. Yerel maç kariyer kaydını etkilemez."
-	exit_dialog.ok_button_text="Ayrıl"; exit_dialog.cancel_button_text="Devam et"
-	add_child(exit_dialog)
-	exit_dialog.confirmed.connect(leave_match)
-	exit_dialog.visibility_changed.connect(func():
-		if is_instance_valid(exit_dialog) and not exit_dialog.visible:
-			exit_dialog.queue_free(); exit_dialog=null)
-	exit_dialog.popup_centered()
+	if match_exit_pending: return
+	if pause_menu_open():
+		exit_dialog.back()
+		return
+	if finished or link==null or link.phase=="lost":
+		leave_match()
+		return
+	open_pause_menu()
 
 
 func _exit_tree()->void:

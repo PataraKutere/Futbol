@@ -110,7 +110,7 @@ func run()->void:
 		check(camera!=null and camera.name=="TrainingCamera","actual gameplay camera "+mode)
 		check(drill.training_facility.goal.visible==(mode=="shot"),"goal only for shot "+mode)
 		var count:int=drill.find_children("*","CollisionObject3D",true,false).size()
-		check(count==2+(1 if mode!="sprint" else 0)+(1 if mode=="dribble" else 0),"existing body budget preserved "+mode)
+		check(count==2+(1 if mode!="sprint" else 0)+(1 if mode in ["pass","shot"] else 0)+(2 if mode=="dribble" else 0),"new physical receiver/keeper/two cones, bounded body count "+mode)
 		for extent in [Vector2i(1280,576),Vector2i(960,540)]:
 			root.size=extent
 			await frames(5)
@@ -123,7 +123,7 @@ func run()->void:
 			var target:Vector3=drill.gate.position+Vector3.UP*0.08
 			var projected:=camera.unproject_position(target)
 			check(camera.is_position_in_frustum(target) and projected.x<hud.position.x-4.0,"actual target clear of side HUD "+mode+" "+str(extent))
-			if mode=="dribble":
+			if mode in ["sprint","dribble"]:
 				var pad:Rect2=drill.movement_pad.get_global_rect()
 				check(rect.encloses(pad) and not pad.intersects(hud),"movement pad and action HUD independent "+str(extent))
 		root.size=Vector2i(1280,576)

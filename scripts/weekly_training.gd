@@ -1,9 +1,7 @@
 extends Node3D
-## Physical, bounded weekly drills. No full-match tuning is modified.
+## Four physical weekly field sessions. Career tickets and score persistence
+## retain the existing six-repetition, 60-second, +5 XP contract.
 const UI=preload("res://scripts/edo_career_ui.gd")
-var state_label:Label
-var attempt_badges:Array[Label]=[]
-var action_started:=false
 const Career=preload("res://scripts/career.gd")
 const Profile=preload("res://scripts/profile.gd")
 const Football=preload("res://scripts/football.gd")
@@ -15,88 +13,107 @@ const GroundPass=preload("res://scripts/ground_pass_profile.gd")
 const AnimBridge=preload("res://scripts/player_anim_bridge.gd")
 const SceneLoading=preload("res://scripts/scene_loading.gd")
 const Facility=preload("res://scripts/training_facility.gd")
-const TARGETS:=[Vector2(-2,-8),Vector2(3,-10),Vector2(0,-13),Vector2(-4,-11),Vector2(4,-14),Vector2(-1.5,-15)]
-const HALF_GATE:=0.75
-const SHOT_TARGETS:=[Vector2(-2.55,0.47),Vector2(2.55,0.47),Vector2(0,1.7),Vector2(-2.55,1.7),Vector2(2.55,1.7),Vector2(0,0.47)]
+const Analog=preload("res://scripts/weekly_analog.gd")
 const SHOT_PLANE:=-14.0
-const SHOT_HALF_WIDTH:=0.68
-const SHOT_HALF_HEIGHT:=0.43
-const COURSE:=[Vector2(-2,-4),Vector2(3,-7),Vector2(-3,-9),Vector2(3,-12),Vector2(-2,-15),Vector2(0,-17)]
-const COURSE_RADIUS:=1.10
-const COURSE_LEG_SECONDS:=9.0
-const SPRINT_MIN_SPEED:=5.6
-const BALANCE_MAX_SPEED:=0.85
-const BALANCE_HOLD:=0.40
+const KEEPER_PLANE:=-12.85
 const BALL_HOME:=Vector3(0,Football.RADIUS+0.02,0)
-# Six bounded independent stations. Each begins behind a genuine collidable cone.
-const DRIBBLE_GATES:=[Vector2(-2.05,-3.2),Vector2(2.05,-3.6),Vector2(-2.35,-4.0),Vector2(2.35,-4.0),Vector2(-2.7,-4.4),Vector2(2.7,-4.4)]
-const DRIBBLE_GATE_HALF:=0.83
-const CONE_RADIUS:=0.36
+const CONE_RADIUS:=0.30
+const LEG_LIMIT:=9.0
+const SPRINT_MIN_SPEED:=5.6
+const CUT_GATE_Z:=-4.0
+const EXIT_GATE_Z:=-7.7
+const EXIT_HALF:=1.12
+const SLALOM_HALF:=1.02
 const SETTLE_SECONDS:=0.18
+const PASS_REACH:=0.70
+const PASS_DEPTHS:=[-7.0,-8.0,-7.5,-8.5,-7.0,-9.0]
+const PASS_RUN_SPEED:=1.9
+const SHOT_MAX_CHARGE_TIME:=0.78
 
 var ticket:Dictionary={}
 var player:CharacterBody3D
+var receiver:CharacterBody3D
+var keeper:CharacterBody3D
 var ball:RigidBody3D
 var gate:Node3D
-var aim_line:MeshInstance3D
-var aim:HSlider
-var power:HSlider
+var setup_geometry:Node3D
+var cone:StaticBody3D
+var cones:Array[StaticBody3D]=[]
+var training_facility:Node3D
+var camera:Camera3D
 var pass_button:Button
 var quit_button:Button
+var sprint_button:Button
+var skill_button:Button
+var movement_pad:Control
+var analog:Control
+var training_panel:PanelContainer
 var score:Label
 var feedback:Label
 var target_label:Label
+var state_label:Label
+var timer_label:Label
+var timer_bar:ProgressBar
+var power_bar:ProgressBar
+var route_label:Label
+var target_pointer:Label
+var trajectory_guide:Line2D
+var trajectory_endpoint:Line2D
+var attempt_segments:Array[ColorRect]=[]
+var attempt_badges:Array[Label]=[]
+var mode:="pass"
+var practice:=false
 var attempts:=0
 var hits:=0
-var flying:=false
 var finished:=false
 var saved:=false
 var returning:=false
+var timed_out:=false
+var started:=false
+var flying:=false
+var charging:=false
+var charge_age:=0.0
+var charge_canceled:=false
+var charge:=0.35
+var elapsed:=0.0
+var course_age:=0.0
 var age:=0.0
 var ready_delay:=0.0
 var previous:=BALL_HOME
-var mode:="pass"
-var practice:=false
-var timed_out:=false
-var elapsed:=0.0
-var timer_label:Label
-var timer_bar:ProgressBar
-var attempt_segments:Array[ColorRect]=[]
-var training_facility:Node3D
-var training_panel:PanelContainer
-var movement_pad:PanelContainer
-var loft:HSlider
-var sprint_button:Button
+var previous_actor:=Vector3.ZERO
+var aim_world:=Vector3.ZERO
+var preview_crossing:=Vector3.INF
+var flight_crossing:=Vector3.INF
+var pass_contact_error:=INF
+var pass_run_direction:=1.0
+var keeper_direction:=1.0
 var sprinting:=false
-var move_buttons:Dictionary={}
-var course_age:=0.0
-var balance_hold:=0.0
-var started:=false
-var cone:StaticBody3D
-var skill_button:Button
+var movement_id:=-1
+var aim_id:=-1
+var charge_id:=-1
+var action_touch_ids:Dictionary={}
+var movement_vector:=Vector2.ZERO
+var mouse_aim:=false
+var mouse_movement:=false
+var route_stage:=0
+var turn_speed_low:=INF
+var first_gate_speed:=0.0
+var station_contact:=false
 var dribble_carrier:=false
 var skill_move:Dictionary={}
 var skill_cooldown:=0.0
 var settle:=0.0
 var skill_contacts:=0
 var total_skill_contacts:=0
-var station_contact:=false
 var skill_attempts:=0
-var dribble_hint:Label
-var touch_move_ids:Dictionary={}
-var dribble_pad_buttons:Dictionary={}
-var trajectory_guide:Line2D
-var trajectory_endpoint:Line2D
-var target_pointer:Label
-var start_hint:Label
-var flight_crossing:=Vector3.INF
-var preview_crossing:=Vector3.INF
-var preview_points:PackedVector3Array=[]
-var action_touch_ids:Dictionary={}
+var passed_gates:=0
+var total_passed_gates:=0
+var total_received:=0
+var total_saves:=0
+var total_cuts:=0
+var last_station_detail:Dictionary={}
 
-
-
-func _ready() -> void:
+func _ready()->void:
 	ticket=Career.weekly_drill_ticket.duplicate(true)
 	if ticket.is_empty():
 		SceneLoading.open.call_deferred(get_tree(),"res://career.tscn")
@@ -106,16 +123,9 @@ func _ready() -> void:
 	practice=bool(ticket.get("practice",false))
 	var world:=WorldEnvironment.new()
 	var env:=Environment.new()
-	env.background_mode=Environment.BG_COLOR
-	env.background_color=Color("#193e44")
-	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color=Color("#dcebe5")
-	env.ambient_light_energy=0.85
 	world.environment=env
 	add_child(world)
 	var light:=DirectionalLight3D.new()
-	light.rotation_degrees=Vector3(-55,-35,0)
-	light.light_energy=1.1
 	add_child(light)
 	Facility.style_environment(env,light)
 	var pitch:=StaticBody3D.new()
@@ -123,226 +133,189 @@ func _ready() -> void:
 	pitch.collision_mask=0
 	add_child(pitch)
 	pitch.position=Vector3(0,-0.1,-7.5)
-	var col:=CollisionShape3D.new()
-	var shape:=BoxShape3D.new()
-	shape.size=Vector3(22,0.2,23)
-	col.shape=shape
-	pitch.add_child(col)
-	# Shared visual facility, not part of the drill's physical floor.
+	var floor_shape:=BoxShape3D.new()
+	floor_shape.size=Vector3(22,0.2,23)
+	var floor_collision:=CollisionShape3D.new()
+	floor_collision.shape=floor_shape
+	pitch.add_child(floor_collision)
 	training_facility=Facility.create(SHOT_PLANE)
 	add_child(training_facility)
 	training_facility.mode(mode)
-	var cam:=Camera3D.new()
-	add_child(cam)
-	cam.name="TrainingCamera"
-	cam.position=Vector3(2.4,10.4,9.2)
-	cam.look_at(Vector3(2.4,0.4,-7.4))
-	cam.fov=53
-	if mode=="sprint":
-		# The entire six-leg course, but with both movement and target
-		# clear of the two separate touch control regions.
-		cam.position=Vector3(2.6,13.5,11.4)
-		cam.look_at(Vector3(2.6,0.4,-8.2))
-		cam.fov=51
-	cam.current=true
-	if mode=="dribble":
-		# Keep this short station comfortably visible between the movement pad
-		# and action buttons, rather than zooming to an unused full pitch.
-		cam.position=Vector3(1.35,7.0,6.3)
-		cam.look_at(Vector3(1.35,0.35,-2.15))
-		cam.fov=52
-	player=Player.new()
-	var identity:=Career.effective_profile(Profile.current)
-	player.setup(0,Vector3(0,0,0.7),false,int(identity.get("number",9)),identity,Color(Career.club(Career.current.club).get("color","#277bad")))
-	add_child(player)
-	Facility.contact_shadow(player,Vector2(0.40,0.28))
+	camera=Camera3D.new()
+	camera.name="TrainingCamera"
+	add_child(camera)
+	camera.current=true
+	match mode:
+		"pass":
+			camera.position=Vector3(2.1,8.3,7.3)
+			camera.look_at(Vector3(2.1,0.4,-4.8))
+			camera.fov=56
+		"shot":
+			camera.position=Vector3(2.5,9.0,7.3)
+			camera.look_at(Vector3(2.5,0.5,-7.0))
+			camera.fov=55
+		"sprint":
+			camera.position=Vector3(1.8,9.2,8.2)
+			camera.look_at(Vector3(1.8,0.35,-3.9))
+			camera.fov=54
+		_:
+			camera.position=Vector3(1.6,9.4,8.0)
+			camera.look_at(Vector3(1.6,0.4,-3.9))
+			camera.fov=53
+	player=make_player(false,0,Vector3(0,0,0.7))
 	gate=Node3D.new()
 	gate.name="TrainingActiveGate"
 	add_child(gate)
+	setup_geometry=Node3D.new()
+	setup_geometry.name="WeeklyFieldLayout"
+	add_child(setup_geometry)
 	if mode!="sprint":
 		ball=Football.new()
 		add_child(ball)
-		if mode!="dribble":
-			aim_line=Facility.box(self,"TrainingAimLine",Vector3.ZERO,Vector3(0.040,0.012,4),Facility.AMBER,true)
-			Facility.box(aim_line,"AimTip",Vector3(0,0,-1.9),Vector3(0.21,0.01,0.10),Facility.AMBER,true)
-		else:
-			setup_cone()
-			ball.contact_monitor=true
-			ball.max_contacts_reported=4
-			ball.body_entered.connect(func(body:Node):
-				if body==cone and mode=="dribble" and started and not finished and ready_delay<=0.0:
-					station_contact=true)
+	if mode=="pass": receiver=make_player(false,1,Vector3(0,0,-7.0))
+	if mode=="shot": keeper=make_player(true,1,Vector3(0,0,KEEPER_PLANE))
+	if mode=="dribble":
+		for i in range(2): cones.append(make_cone())
+		cone=cones[0]
+		ball.contact_monitor=true
+		ball.max_contacts_reported=6
+		ball.body_entered.connect(func(body:Node):
+			if body in cones and started and not finished and ready_delay<=0.0: station_contact=true)
 	build_ui()
 	reset_attempt()
 
-func box(parent:Node3D,at:Vector3,dimensions:Vector3,tint:Color) -> MeshInstance3D:
-	var mesh:=MeshInstance3D.new()
-	var geometry:=BoxMesh.new()
-	geometry.size=dimensions
-	mesh.mesh=geometry
-	var material:=StandardMaterial3D.new()
-	material.albedo_color=tint
-	mesh.material_override=material
-	parent.add_child(mesh)
-	mesh.position=at
-	return mesh
+func make_player(gk:bool,side:int,at:Vector3)->CharacterBody3D:
+	var actor=Player.new()
+	var identity:=Career.effective_profile(Profile.current) if side==0 else {}
+	actor.setup(side,at,gk,int(identity.get("number",1 if gk else 8)),identity,Color(Career.club(Career.current.club).get("color","#277bad")) if side==0 else Color("#e9b74d"))
+	add_child(actor)
+	Facility.contact_shadow(actor,Vector2(0.40,0.28))
+	return actor
 
-func build_ui() -> void:
+func build_ui()->void:
 	var layer:=CanvasLayer.new()
 	add_child(layer)
 	trajectory_guide=Line2D.new()
 	trajectory_guide.name="EstimatedBallPath"
-	trajectory_guide.width=2.25
-	trajectory_guide.default_color=Color("#ebf4d3c9")
+	trajectory_guide.width=2.5
+	trajectory_guide.default_color=Color("#e6f2b9d9")
 	layer.add_child(trajectory_guide)
 	trajectory_endpoint=Line2D.new()
-	trajectory_endpoint.name="EstimatedBallCrossing"
-	trajectory_endpoint.width=2.25
-	trajectory_endpoint.default_color=Color("#ebf4d3")
+	trajectory_endpoint.name="AimTargetCursor"
+	trajectory_endpoint.width=2
+	trajectory_endpoint.default_color=Color("#e6f2b9")
 	layer.add_child(trajectory_endpoint)
 	target_pointer=Label.new()
 	target_pointer.name="ActualTargetPointer"
 	target_pointer.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	target_pointer.add_theme_color_override("font_color",Facility.AMBER)
-	target_pointer.add_theme_color_override("font_outline_color",Color("#14251d"))
+	target_pointer.add_theme_color_override("font_outline_color",Color("#152a20"))
 	target_pointer.add_theme_constant_override("outline_size",5)
-	target_pointer.add_theme_font_size_override("font_size",16)
+	target_pointer.add_theme_font_size_override("font_size",17)
 	layer.add_child(target_pointer)
-	var panel:=PanelContainer.new()
-	training_panel=panel
-	panel.name="TrainingHUD"
-	panel.theme=UI.theme_for()
-	layer.add_child(panel)
-	panel.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
-	panel.offset_left=-330
-	panel.offset_right=-16
-	panel.offset_top=18
-	panel.offset_bottom=-18
-	if OS.get_name()=="Android":
-		var safe:=DisplayServer.get_display_safe_area()
-		var screen:=DisplayServer.screen_get_size()
-		if screen.x>0 and safe.size.x>0:
-			var inset:=maxf(16.0,float(screen.x-safe.end.x)*get_viewport().get_visible_rect().size.x/float(screen.x)+12.0)
-			panel.offset_left-=inset-16
-			panel.offset_right=-inset
-	panel.add_theme_stylebox_override("panel",UI.surface(9,Color("#1c2938f5"),UI.STROKE))
-	var scroll:=ScrollContainer.new()
-	scroll.name="TrainingHUDScroll"
-	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	training_panel=PanelContainer.new()
+	training_panel.name="TrainingHUD"
+	training_panel.theme=UI.theme_for()
+	training_panel.add_theme_stylebox_override("panel",UI.surface(12,Color("#132433f5"),Color("#4a6d78")))
+	layer.add_child(training_panel)
+	training_panel.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
 	var shell:=VBoxContainer.new()
-	shell.add_theme_constant_override("separation",5)
-	panel.add_child(shell)
-	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
-	shell.add_child(scroll)
-	var v:=VBoxContainer.new()
-	v.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	v.size_flags_vertical=Control.SIZE_EXPAND_FILL
-	v.add_theme_constant_override("separation",2)
-	scroll.add_child(v)
+	shell.add_theme_constant_override("separation",6)
+	training_panel.add_child(shell)
 	var header:=HBoxContainer.new()
-	v.add_child(header)
-	var brand:=title(header,"EDO / ANTRENMAN",12)
+	shell.add_child(header)
+	var brand:=title(header,"EDO / SAHA ANTRENMANI",12)
 	brand.modulate=UI.MINT
 	brand.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	state_label=UI.badge(header,"HAZIR",UI.MINT)
-	state_label.name="TrainingState"
-	title(v,{"pass":"PAS HEDEFİ","shot":"ŞUT BÖLGESİ","sprint":"DEPAR / DENGE","dribble":"ÇALIM PARKURU"}.get(mode,"ANTRENMAN"),21)
-	timer_label=title(v,"60 sn • "+("Serbest çalışma" if practice else "Haftalık XP"),17)
+	title(shell,{"pass":"KOŞUYA PAS","shot":"KALECİYİ GEÇ","sprint":"HIZLAN & KES","dribble":"KONİ SLALOMU"}[mode],23)
+	timer_label=title(shell,"60 sn",16)
 	timer_bar=ProgressBar.new()
-	timer_bar.name="TrainingTimerBar"
-	timer_bar.min_value=0
-	timer_bar.max_value=Career.WEEKLY_DRILL_MAX_SECONDS
-	timer_bar.value=Career.WEEKLY_DRILL_MAX_SECONDS
 	timer_bar.show_percentage=false
+	timer_bar.min_value=0
+	timer_bar.max_value=60
+	timer_bar.value=60
 	timer_bar.custom_minimum_size.y=6
-	for state in ["background","fill"]:
-		var bar_style:=StyleBoxFlat.new()
-		bar_style.set_corner_radius_all(3)
-		bar_style.bg_color=UI.ACTIVE if state=="fill" else Color("#304354")
-		timer_bar.add_theme_stylebox_override(state,bar_style)
-	v.add_child(timer_bar)
-	var progress_row:=HBoxContainer.new()
-	progress_row.name="TrainingAttempts"
-	progress_row.add_theme_constant_override("separation",4)
-	v.add_child(progress_row)
+	shell.add_child(timer_bar)
+	var badges:=HBoxContainer.new()
+	shell.add_child(badges)
 	for i in range(Career.WEEKLY_DRILL_ATTEMPTS):
 		var segment:=ColorRect.new()
-		segment.color=Color("#304354")
+		segment.color=Color("#344b58")
 		segment.custom_minimum_size.y=21
 		segment.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		segment.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		progress_row.add_child(segment)
-		attempt_segments.append(segment)
+		badges.add_child(segment)
 		var number:=Label.new()
 		number.text=str(i+1)
 		number.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		number.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-		number.add_theme_font_size_override("font_size",12)
 		number.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		segment.add_child(number)
 		number.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		attempt_segments.append(segment)
 		attempt_badges.append(number)
-	score=title(v,"",17)
-	target_label=title(v,"",15)
-	feedback=title(v,"Hedefi tamamla." if mode=="sprint" else ("Topu sür, çalım yap ve sarı kapıdan geçir." if mode=="dribble" else "Yönü ve gücü ayarla; topu hedef bölgesinden geçir."),16)
-	if mode=="sprint":
-		build_dribble_pad(layer)
-		start_hint=title(v,"Sol tuşlarla ilerle. Sarı halka: depar. Yeşil: dur ve bekle.",14)
-		sprint_button=button(shell,"Depar: KAPALI","SprintToggle",toggle_sprint)
-		pass_button=button(shell,"Parkura başla","PassButton",start_course)
-	elif mode=="dribble":
-		dribble_hint=title(v,"Sol yön tuşu + ÇALIM • top ayağa yakın",14)
-		build_dribble_pad(layer)
-		skill_button=button(shell,"ÇALIM","SkillButton",request_skill)
-		skill_button.disabled=true
-		sprint_button=button(shell,"Depar: KAPALI","SprintToggle",toggle_sprint)
-		pass_button=button(shell,"Parkura başla","PassButton",start_dribble)
-	else:
-		var aim_value:=title(v,"Yön: 0° (− sol / + sağ)",15)
-		aim=slider(v,"Aim",-35,35,0,0.25)
-		aim.value_changed.connect(func(value:float):aim_value.text="Yön: %.1f° (− sol / + sağ)" % value)
-		var power_value:=title(v,"Güç: %65",15)
-		power=slider(v,"Power",0.15,1.0,0.65,0.05)
-		power.value_changed.connect(func(value:float):power_value.text="Güç: %d%%" % roundi(value*100))
-		if mode=="shot":
-			var loft_value:=title(v,"Yükseklik: %25 (yerden / havadan)",15)
-			loft=slider(v,"Loft",0.45,8.7,2.5,0.05)
-			loft.value_changed.connect(func(value:float):loft_value.text="Yükseklik: %d%% (yerden / havadan)" % roundi(inverse_lerp(0.45,8.7,value)*100))
-		start_hint=title(v,"Sarı hedef • açık renkli çizgi tahmini gidiş. Vuruş ayrı düğmeyle.",14)
-		pass_button=button(shell,"ŞUT" if mode=="shot" else "PAS","PassButton",shoot)
+	score=title(shell,"",17)
+	target_label=title(shell,"",17)
+	route_label=title(shell,{"pass":"Sarı arkadaşının önüne dokun. PAS basılı: güç. Uzağa sürükle: iptal.","shot":"Kalede boşluğu seç. ŞUT basılı: güç. Uzağa sürükle: iptal.","sprint":"Sol analogla hızlan. İlk kapıda depar, sonra keskin dönüş ve ikinci kapı.","dribble":"Analogla topu taşı. İki dar kapıdan sırayla geç, ilk veya ikinci dönüşte ÇALIM yap."}[mode],15)
+	feedback=title(shell,"",15)
 	var spacer:=Control.new()
 	spacer.size_flags_vertical=Control.SIZE_EXPAND_FILL
-	v.add_child(spacer)
-	quit_button=button(shell,"Vazgeç / Çık","QuitButton",leave)
+	shell.add_child(spacer)
+	if mode in ["pass","shot"]:
+		power_bar=ProgressBar.new()
+		power_bar.show_percentage=false
+		power_bar.min_value=0
+		power_bar.max_value=1
+		power_bar.custom_minimum_size.y=13
+		shell.add_child(power_bar)
+		pass_button=button(shell,"BASILI TUT • "+("PAS" if mode=="pass" else "ŞUT"),"PassButton",func():pass)
+		pass_button.button_down.connect(start_charge)
+		pass_button.button_up.connect(release_charge)
+	else:
+		movement_pad=PanelContainer.new()
+		movement_pad.name="WeeklyAnalog"
+		movement_pad.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		movement_pad.add_theme_stylebox_override("panel",UI.surface(0,Color.TRANSPARENT,Color.TRANSPARENT))
+		layer.add_child(movement_pad)
+		movement_pad.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+		analog=Analog.new()
+		analog.custom_minimum_size=Vector2(156,156)
+		movement_pad.add_child(analog)
+		if mode=="dribble":
+			skill_button=button(shell,"ÇALIM","SkillButton",request_skill)
+			skill_button.disabled=true
+		sprint_button=button(shell,"DEPAR: KAPALI","SprintToggle",toggle_sprint)
+		pass_button=button(shell,"PARKURA BAŞLA","PassButton",start_course)
+	quit_button=button(shell,"Kariyere dön","QuitButton",leave)
 	layout_training_hud()
 	get_viewport().size_changed.connect(layout_training_hud)
-	get_viewport().size_changed.connect(func():refresh_training_guides.call_deferred())
 
 func layout_training_hud()->void:
-	if not is_instance_valid(training_panel): return
 	var extent:=get_viewport().get_visible_rect().size
 	var inset:=Vector4(16,18,16,18)
 	if OS.get_name()=="Android":
 		var safe:=DisplayServer.get_display_safe_area()
 		var screen:=DisplayServer.screen_get_size()
 		if screen.x>0 and safe.size.x>0:
-			inset.x=maxf(inset.x,float(safe.position.x)*extent.x/screen.x+12.0)
-			inset.z=maxf(inset.z,float(screen.x-safe.end.x)*extent.x/screen.x+12.0)
+			inset.x=maxf(inset.x,float(safe.position.x)*extent.x/screen.x+12)
+			inset.z=maxf(inset.z,float(screen.x-safe.end.x)*extent.x/screen.x+12)
 		if screen.y>0 and safe.size.y>0:
-			inset.y=maxf(inset.y,float(safe.position.y)*extent.y/screen.y+8.0)
-			inset.w=maxf(inset.w,float(screen.y-safe.end.y)*extent.y/screen.y+8.0)
-	var width:=clampf(extent.x*0.255,292.0,330.0)
+			inset.y=maxf(inset.y,float(safe.position.y)*extent.y/screen.y+8)
+			inset.w=maxf(inset.w,float(screen.y-safe.end.y)*extent.y/screen.y+8)
+	var width:=clampf(extent.x*0.255,292,330)
 	training_panel.offset_left=-width-inset.z
 	training_panel.offset_right=-inset.z
 	training_panel.offset_top=inset.y
 	training_panel.offset_bottom=-inset.w
 	if is_instance_valid(movement_pad):
 		movement_pad.offset_left=inset.x
-		movement_pad.offset_right=inset.x+234.0
-		movement_pad.offset_top=-inset.w-168.0
+		movement_pad.offset_right=inset.x+178
+		movement_pad.offset_top=-inset.w-178
 		movement_pad.offset_bottom=-inset.w
+	refresh_guide.call_deferred()
 
-func title(parent:Control,content:String,font:int) -> Label:
+func title(parent:Control,content:String,font:int)->Label:
 	var l:=Label.new()
 	l.text=content
 	l.add_theme_font_size_override("font_size",font)
@@ -350,565 +323,500 @@ func title(parent:Control,content:String,font:int) -> Label:
 	parent.add_child(l)
 	return l
 
-func slider(parent:Control,id:String,minimum:float,maximum:float,value:float,step:float) -> HSlider:
-	var s:=HSlider.new()
-	s.name=id
-	s.min_value=minimum
-	s.max_value=maximum
-	s.step=step
-	s.value=value
-	s.custom_minimum_size.y=30
-	s.value_changed.connect(func(_v):preview_aim())
-	parent.add_child(s)
-	return s
-
-func button(parent:Control,content:String,id:String,callback:Callable) -> Button:
+func button(parent:Control,caption:String,id:String,callback:Callable)->Button:
 	var b:=Button.new()
 	b.name=id
-	b.text=content
+	b.text=caption
 	UI.decorate_button(b,id in ["PassButton","SkillButton"],44)
 	b.add_theme_font_size_override("font_size",17)
 	b.pressed.connect(callback)
 	parent.add_child(b)
 	return b
 
-func direction() -> Vector3:
-	var theta:=deg_to_rad(aim.value)
-	return Vector3(sin(theta),0,-cos(theta))
-
-func launch_velocity() -> Vector3:
-	var speed:float=lerpf(3.0,19.0,power.value)*clampf(player.skill("pass"),0.75,1.15)
-	var lift:=Tuning.PASS_GROUND_LOFT
-	if mode=="shot":
-		speed=Tuning.shot_speed(power.value,player.skill("shot"))
-		lift=loft.value
-	return direction()*speed+Vector3.UP*lift
-
-func preview_aim() -> void:
-	if mode in ["sprint","dribble"] or flying or finished or aim==null or player==null or gate==null:
-		return
-	var d:=direction()
-	# Actual plane at the active target, not the previous four-metre
-	# arrow which ended far short of the gate and hid lateral error.
-	var extent:=absf(gate.position.z/d.z)
-	aim_line.position=d*extent*0.5+Vector3(0,0.02,0)
-	aim_line.rotation.y=atan2(-d.x,-d.z)
-	aim_line.scale.z=extent/4.0
-	player.facing=d
-	player.rig.rotation.y=atan2(-d.x,-d.z)
-	player.position=-d*0.70
-	build_prediction()
-	refresh_training_guides()
-
-func build_prediction()->void:
-	preview_points.clear()
-	preview_crossing=Vector3.INF
-	if mode=="pass":
-		# No promise about rolling distance: ground-contact friction is
-		# authoritative in the actual rigid body. Show directional ray.
-		preview_crossing=direction()*absf(gate.position.z/direction().z)+Vector3.UP*Football.RADIUS
-		preview_points.append(BALL_HOME)
-		preview_points.append(preview_crossing)
-		return
-	# Same free-flight step as the real delivery engine, with estimated
-	# pitch bounce. This is display-only; the scored crossing always
-	# comes from the actual live RigidBody3D.
-	var p:=BALL_HOME
-	var v:=launch_velocity()
-	const DT:=1.0/60.0
-	preview_points.append(p)
-	for i in range(300):
-		var before:=p
-		var airborne:=p.y>Football.RADIUS+0.055 or absf(v.y)>0.80
-		v=Delivery.flight_step(v,0.0,DT,0.1,airborne)
-		p+=v*DT
-		if p.y<Football.RADIUS:
-			p.y=Football.RADIUS
-			v.y=absf(v.y)*Tuning.BALL_BOUNCE
-		if before.z>gate.position.z and p.z<=gate.position.z:
-			preview_crossing=before.lerp(p,(before.z-gate.position.z)/(before.z-p.z))
-			preview_points.append(preview_crossing)
-			break
-		if i%4==0: preview_points.append(p)
-		if absf(p.x)>10.0 or v.length()<0.15: break
-
-func refresh_training_guides()->void:
-	if not is_instance_valid(target_pointer) or not is_instance_valid(gate): return
-	var camera:=get_viewport().get_camera_3d()
-	if camera==null: return
-	var active:=not finished and ready_delay<=0.0
-	target_pointer.visible=active
-	if active:
-		var target:=gate.position
-		target.y+=0.68 if mode=="shot" else 1.02
-		var point:=camera.unproject_position(target)
-		target_pointer.text=("DEPAR" if attempts%2==0 else "DUR") if mode=="sprint" else "HEDEF %d"%(attempts+1)
-		target_pointer.position=point-Vector2(target_pointer.get_minimum_size().x*0.5,22)
-	var show_path:=active and not flying and mode in ["pass","shot"] and preview_points.size()>1
-	trajectory_guide.visible=show_path
-	trajectory_endpoint.visible=show_path and preview_crossing.is_finite() and mode=="shot"
-	if show_path:
-		var points:=PackedVector2Array()
-		for point in preview_points:
-			points.append(camera.unproject_position(point))
-		trajectory_guide.points=points
-		if trajectory_endpoint.visible:
-			var center:=camera.unproject_position(preview_crossing)
-			var ring:=PackedVector2Array()
-			for i in range(25):
-				var angle:=TAU*float(i)/24.0
-				ring.append(center+Vector2(cos(angle),sin(angle))*6.0)
-			trajectory_endpoint.points=ring
-
-func clear_guides()->void:
-	if is_instance_valid(trajectory_guide): trajectory_guide.hide()
-	if is_instance_valid(trajectory_endpoint): trajectory_endpoint.hide()
-	if is_instance_valid(target_pointer): target_pointer.hide()
-
-func clear_gate() -> void:
+func clear_layout()->void:
+	for node in setup_geometry.get_children():
+		setup_geometry.remove_child(node)
+		node.queue_free()
 	for node in gate.get_children():
 		gate.remove_child(node)
 		node.queue_free()
 
-func reset_attempt() -> void:
-	clear_gate()
-	age=0
-	flying=false
-	if mode=="sprint":
-		reset_course_gate()
-		return
-	if mode=="dribble":
-		reset_dribble_station()
-		return
-	ball.freeze=true
-	ball.position=BALL_HOME
-	ball.linear_velocity=Vector3.ZERO
-	ball.angular_velocity=Vector3.ZERO
-	ball.spin=0
-	previous=BALL_HOME
-	if mode=="shot":
-		var target:Vector2=SHOT_TARGETS[attempts]
-		gate.position=Vector3(target.x,target.y,SHOT_PLANE)
-		Facility.goal_target(gate,SHOT_HALF_WIDTH,SHOT_HALF_HEIGHT,Facility.AMBER)
-		target_label.text="Hedef %d / 6 • %s %s" % [attempts+1,"Sol" if target.x<0 else ("Sağ" if target.x>0 else "Orta"),"üst" if target.y>1.0 else "alt"]
-	else:
-		var target:Vector2=TARGETS[attempts]
-		gate.position=Vector3(target.x,0,target.y)
-		Facility.passing_gate(gate,HALF_GATE,0.80,Facility.AMBER)
-		target_label.text="Hedef %d / %d • %s • %.0f m" % [attempts+1,Career.WEEKLY_DRILL_ATTEMPTS,"Sol" if target.x<0 else ("Sağ" if target.x>0 else "Orta"),target.length()]
-	pass_button.disabled=false
-	aim.editable=true
-	power.editable=true
-	if loft!=null:
-		loft.editable=true
-	aim_line.show()
-	show_training_state("HAZIR",UI.MINT)
-	update_score()
-	preview_aim()
+func stripe(a:Vector3,b:Vector3,width:float,color:Color)->void:
+	var travel:=b-a
+	var mark:=Facility.box(setup_geometry,"CourseStripe",(a+b)*0.5+Vector3.UP*0.018,Vector3(width,0.008,travel.length()),color,true)
+	mark.rotation.y=atan2(travel.x,travel.z)
 
-func show_training_state(text:String,color:Color)->void:
-	if not is_instance_valid(state_label): return
+func reset_actor(actor:CharacterBody3D,position_value:Vector3,facing_value:Vector3)->void:
+	actor.position=position_value
+	actor.velocity=Vector3.ZERO
+	actor.facing=facing_value
+	actor.rig.rotation.y=atan2(-facing_value.x,-facing_value.z)
+	actor.clear_directional_turn()
+	actor.anim_bridge.clear()
+	actor.stamina=maxf(actor.stamina,0.60)
+	actor.dribble_weight=0.0
+
+func reset_attempt()->void:
+	clear_layout()
+	gate.show()
+	release_all_inputs()
+	age=0
+	course_age=0
+	ready_delay=0
+	flying=false
+	started=false
+	charging=false
+	charge=0.35
+	route_stage=0
+	turn_speed_low=INF
+	first_gate_speed=0
+	station_contact=false
+	passed_gates=0
+	skill_contacts=0
+	skill_move.clear()
+	settle=0
+	skill_cooldown=0
+	flight_crossing=Vector3.INF
+	pass_contact_error=INF
+	previous=BALL_HOME
+	reset_actor(player,Vector3(0,0,1.0 if mode=="sprint" else 0.7),Vector3.FORWARD)
+	previous_actor=player.position
+	if ball!=null:
+		ball.freeze=true
+		ball.position=BALL_HOME
+		ball.linear_velocity=Vector3.ZERO
+		ball.angular_velocity=Vector3.ZERO
+		ball.spin=0
+	match mode:
+		"pass":
+			pass_run_direction=1.0 if attempts%2==0 else -1.0
+			var depth:float=PASS_DEPTHS[attempts]
+			reset_actor(receiver,Vector3(-pass_run_direction*2.2,0,depth),Vector3.RIGHT*pass_run_direction)
+			gate.position=receiver.position
+			Facility.ring(gate,"ReceiverCircle",0.56,0.08,Facility.AMBER)
+			stripe(Vector3(-4.2,0,depth),Vector3(4.2,0,depth),0.065,Facility.MINT)
+			for x in [-4.2,4.2]:
+				Facility.pole(setup_geometry,"RunEnd",Vector3(x,0.35,depth),0.70,0.045,Facility.MINT,true)
+			aim_world=Vector3(0,0,depth)
+			started=true
+			pass_button.text="BASILI TUT • PAS"
+		"shot":
+			keeper_direction=1.0 if attempts%2==0 else -1.0
+			reset_actor(keeper,Vector3(-keeper_direction*1.6,0,KEEPER_PLANE),Vector3.BACK)
+			gate.position=Vector3(0,0,SHOT_PLANE)
+			for x in [-2.65,2.65]:
+				var finish_zone:=Node3D.new()
+				setup_geometry.add_child(finish_zone)
+				finish_zone.position=Vector3(x,0.52,SHOT_PLANE)
+				Facility.goal_target(finish_zone,0.64,0.40,Facility.MINT)
+			aim_world=Vector3(0,1.05,SHOT_PLANE)
+			started=true
+			pass_button.text="BASILI TUT • ŞUT"
+		"sprint":
+			gate.position=Vector3(0,0,CUT_GATE_Z)
+			Facility.passing_gate(gate,1.0,0.9,Facility.AMBER,true)
+			var finish:=exit_point()
+			var exit_node:=Node3D.new()
+			setup_geometry.add_child(exit_node)
+			exit_node.position=finish
+			Facility.passing_gate(exit_node,EXIT_HALF,0.9,Facility.MINT,true)
+			stripe(Vector3(-1.1,0,1),Vector3(-1.1,0,CUT_GATE_Z),0.06,Facility.AMBER)
+			stripe(Vector3(1.1,0,1),Vector3(1.1,0,CUT_GATE_Z),0.06,Facility.AMBER)
+			stripe(gate.position,finish,0.11,Facility.MINT)
+			pass_button.text="PARKURA BAŞLA"
+		"dribble":
+			var first:=slalom_point(0)
+			var second:=slalom_point(1)
+			gate.position=first
+			Facility.passing_gate(gate,SLALOM_HALF,0.76,Facility.AMBER)
+			var next_gate:=Node3D.new()
+			setup_geometry.add_child(next_gate)
+			next_gate.position=second
+			Facility.passing_gate(next_gate,SLALOM_HALF,0.76,Facility.MINT)
+			cones[0].position=Vector3(0,0,-1.5)
+			cones[1].position=Vector3(-first.x*0.50,0,-4.55)
+			cone=cones[0]
+			stripe(Vector3(0,0,0.6),first,0.055,Facility.AMBER)
+			stripe(first,second,0.055,Facility.MINT)
+			dribble_carrier=true
+			skill_button.disabled=true
+			pass_button.text="PARKURA BAŞLA"
+	pass_button.disabled=false
+	if is_instance_valid(sprint_button): sprint_button.disabled=false
+	show_state("HAZIR",UI.MINT)
+	if mode in ["pass","shot"]:
+		var d:=direction()
+		player.position=-d*0.70
+		player.facing=d
+		player.rig.rotation.y=atan2(-d.x,-d.z)
+	update_score()
+	update_labels()
+	refresh_guide()
+
+func exit_point()->Vector3:
+	return Vector3(-3.1 if attempts%2==0 else 3.1,0,EXIT_GATE_Z)
+
+func slalom_point(stage:int)->Vector3:
+	var side:=-1.0 if attempts%2==0 else 1.0
+	return Vector3(side*2.0,0,-3.2) if stage==0 else Vector3(-side*2.2,0,-6.8)
+
+func show_state(text:String,color:Color)->void:
 	state_label.text=text
 	state_label.add_theme_color_override("font_color",color)
 
-func update_score() -> void:
-	score.text="%d / 6 hedef • %d hak kaldı\n%s" % [hits,Career.WEEKLY_DRILL_ATTEMPTS-attempts,"Serbest çalışma • XP yok" if practice else "Mevcut isabet XP: +%d (tamamla)" % (hits*Career.WEEKLY_DRILL_XP_PER_HIT if Career.current.level<99 else 0)]
+func update_score()->void:
+	score.text="%d / 6 başarılı • %d hak\n%s" % [hits,6-attempts,"Serbest • XP yok" if practice else "Tamamla: +%d XP"%(hits*Career.WEEKLY_DRILL_XP_PER_HIT if Career.current.level<99 else 0)]
 
-func reset_course_gate() -> void:
-	var target:Vector2=COURSE[attempts]
-	gate.position=Vector3(target.x,0,target.y)
-	var tint:=Facility.AMBER if attempts%2==0 else Facility.MINT
-	Facility.ring(gate,"TrainingCourseRing",COURSE_RADIUS,0.10,tint)
-	Facility.ring(gate,"TrainingCourseCenter",0.20,0.035,tint)
-	training_facility.show_route(player.position,gate.position)
-	course_age=0.0
-	balance_hold=0.0
-	update_score()
-	update_course_label()
-	refresh_training_guides()
+func update_labels()->void:
+	match mode:
+		"pass": target_label.text="Koşan oyuncu • %d / 6"%(attempts+1)
+		"shot": target_label.text="Kaleci hareketli • %d / 6"%(attempts+1)
+		"sprint": target_label.text=("%d / 6 • HIZLAN  %.1f m/sn"%[attempts+1,flat(player.velocity).length()]) if route_stage==0 else ("%d / 6 • %s KES • %.1f sn"%[attempts+1,"SOLA" if exit_point().x<0 else "SAĞA",maxf(0,LEG_LIMIT-course_age)])
+		"dribble": target_label.text="%d / 6 • KAPI %d / 2 • %.0f sn"%[attempts+1,route_stage+1,maxf(0,LEG_LIMIT-course_age)]
+	if not started and mode in ["sprint","dribble"]: feedback.text="Başlat, ardından analogla ilerle."
+	elif mode=="dribble" and not finished: feedback.text="%s • çalım teması %d"%["Top kontrolünde" if dribble_carrier else "Topa yaklaş",skill_contacts]
 
-func update_course_label() -> void:
-	var task:="Deparla halkaya gir" if attempts%2==0 else "Halkada dur ve dengeni koru"
-	target_label.text="Hedef %d / 6 • %s • %.0f sn" % [attempts+1,task,maxf(0,COURSE_LEG_SECONDS-course_age)]
-	if is_instance_valid(start_hint) and started:
-		var speed:=flat(player.velocity).length()
-		start_hint.text=("Hız %.1f / %.1f m/sn" % [speed,SPRINT_MIN_SPEED*player.skill("speed")]) if attempts%2==0 else ("Denge %.1f / %.1f sn • hareketsiz kal" % [balance_hold,BALANCE_HOLD])
+func flat(v:Vector3)->Vector3: return Vector3(v.x,0,v.z)
 
-func start_course() -> void:
-	if finished:
-		if not timed_out and not saved:
-			persist_result()
-		return
-	started=true
-	action_started=true
-	show_training_state("AKTİF",UI.MINT)
-	pass_button.disabled=true
-	pass_button.text="Parkur başladı"
-	feedback.text="Sarı: depar • Yeşil: dur ve dengelen"
+func course_direction()->Vector3:
+	var v:=movement_vector
+	if Input.is_physical_key_pressed(KEY_LEFT) or Input.is_physical_key_pressed(KEY_A): v.x-=1
+	if Input.is_physical_key_pressed(KEY_RIGHT) or Input.is_physical_key_pressed(KEY_D): v.x+=1
+	if Input.is_physical_key_pressed(KEY_UP) or Input.is_physical_key_pressed(KEY_W): v.y-=1
+	if Input.is_physical_key_pressed(KEY_DOWN) or Input.is_physical_key_pressed(KEY_S): v.y+=1
+	return Vector3(v.x,0,v.y).limit_length(1.0)
 
-func toggle_sprint() -> void:
-	if finished:
-		return
+func toggle_sprint()->void:
+	if finished or ready_delay>0: return
 	sprinting=not sprinting
-	sprint_button.text="Depar: AÇIK" if sprinting else "Depar: KAPALI"
+	sprint_button.text="DEPAR: AÇIK" if sprinting else "DEPAR: KAPALI"
 
-func course_direction() -> Vector3:
-	var resultant:=Vector2.ZERO
-	# Touch ownership wins over mouse emulation of the same presses.
-	if touch_move_ids.is_empty():
-		for key in move_buttons: resultant+=key
-	else:
-		for d in touch_move_ids.values(): resultant+=d
-	if Input.is_physical_key_pressed(KEY_LEFT) or Input.is_physical_key_pressed(KEY_A):
-		resultant.x-=1
-	if Input.is_physical_key_pressed(KEY_RIGHT) or Input.is_physical_key_pressed(KEY_D):
-		resultant.x+=1
-	if Input.is_physical_key_pressed(KEY_UP) or Input.is_physical_key_pressed(KEY_W):
-		resultant.y-=1
-	if Input.is_physical_key_pressed(KEY_DOWN) or Input.is_physical_key_pressed(KEY_S):
-		resultant.y+=1
-	return Vector3(resultant.x,0,resultant.y).limit_length(1.0)
-
-func process_course(delta:float) -> void:
-	if not started:
-		return
-	course_age+=delta
-	var sprint_requested:=sprinting or Input.is_physical_key_pressed(KEY_SHIFT)
-	player.drive(course_direction(),sprint_requested,delta)
-	var speed:=Vector2(player.velocity.x,player.velocity.z).length()
-	var distance:=Vector2(player.position.x-gate.position.x,player.position.z-gate.position.z).length()
-	if player.position.y< -0.5 or absf(player.position.x)>10.0 or player.position.z< -18.3 or player.position.z>3.2:
-		finish_timeout("Parkur dışına çıktın. XP kazanılmadı.")
-		return
-	if attempts%2==0:
-		if distance<=COURSE_RADIUS and sprint_requested and speed>=SPRINT_MIN_SPEED*player.skill("speed"):
-			record_attempt(true)
-			return
-	else:
-		balance_hold=balance_hold+delta if distance<=COURSE_RADIUS and speed<=BALANCE_MAX_SPEED else 0.0
-		if balance_hold>=BALANCE_HOLD:
-			record_attempt(true)
-			return
-	if course_age>=COURSE_LEG_SECONDS:
-		var reason:="Halkaya %.1f m uzak kaldın." % distance if distance>COURSE_RADIUS else ("Depar hızına ulaş." if attempts%2==0 else "Halka içinde durup dengeni koru.")
-		record_attempt(false,reason)
-		return
-	update_course_label()
-
-func shoot() -> void:
+func start_course()->void:
 	if finished:
-		if not saved and not timed_out:
-			persist_result()
+		if not saved and not timed_out: persist_result()
 		return
-	if flying or ready_delay>0.0 or returning:
+	if started or ready_delay>0: return
+	started=true
+	show_state("AKTİF",UI.MINT)
+	pass_button.disabled=true
+	pass_button.text="DEVAM EDİYOR"
+	if mode=="dribble":
+		ball.freeze=false
+		ball.sleeping=false
+		skill_button.disabled=false
+	feedback.text="İlk kapıdan geç; sonra yön değiştir."
+
+func start_charge()->void:
+	if finished or ready_delay>0 or flying or charging: return
+	charging=true
+	charge_canceled=false
+	charge_age=0
+	charge=0.25
+	power_bar.value=charge
+	show_state("GÜÇ",UI.MINT)
+
+func release_charge()->void:
+	if not charging: return
+	charging=false
+	if charge_canceled:
+		charge_canceled=false
+		power_bar.value=0.0
+		show_state("HAZIR",UI.MINT)
+		feedback.text="Vuruş iptal edildi."
 		return
+	if finished or ready_delay>0 or flying: return
+	shoot()
+
+func direction()->Vector3:
+	return flat(aim_world-BALL_HOME).normalized()
+
+func launch_velocity()->Vector3:
 	var d:=direction()
+	var speed:=lerpf(6.0,20.0,charge)*clampf(player.skill("pass"),0.75,1.15)
+	var lift:=Tuning.PASS_GROUND_LOFT
+	if mode=="shot":
+		speed=Tuning.shot_speed(charge,player.skill("shot"))
+		var travel:=flat(aim_world-BALL_HOME).length()
+		var flight:=Delivery.air_seconds(travel,speed)
+		lift=clampf(Delivery.loft_for_height(aim_world.y-BALL_HOME.y,flight),0.5,8.7) if is_finite(flight) else 8.7
+	return d*speed+Vector3.UP*lift
+
+func set_aim_from_screen(point:Vector2)->void:
+	if flying or finished or ready_delay>0 or mode not in ["pass","shot"]: return
+	var origin:=camera.project_ray_origin(point)
+	var ray:=camera.project_ray_normal(point)
+	var plane:=Plane(Vector3.UP,0.0) if mode=="pass" else Plane(Vector3(0,0,1),SHOT_PLANE)
+	var result=plane.intersects_ray(origin,ray)
+	if result==null: return
+	var at:Vector3=result
+	if mode=="pass":
+		aim_world=Vector3(clampf(at.x,-7.0,7.0),0,clampf(at.z,-12.0,-2.2))
+	else:
+		aim_world=Vector3(clampf(at.x,-5.8,5.8),clampf(at.y,0.12,3.6),SHOT_PLANE)
+	var d:=direction()
+	player.position=-d*0.70
+	player.facing=d
+	player.rig.rotation.y=atan2(-d.x,-d.z)
+	refresh_guide()
+
+func refresh_guide()->void:
+	if not is_instance_valid(target_pointer) or not is_instance_valid(gate): return
+	var open:=not finished and ready_delay<=0
+	target_pointer.visible=open
+	var at:=gate.position
+	if mode=="pass" and is_instance_valid(receiver): at=receiver.position+Vector3.UP*1.9
+	elif mode=="shot" and is_instance_valid(keeper): at=keeper.position+Vector3.UP*1.95
+	else: at+=Vector3.UP*1.0
+	target_pointer.text={"pass":"KOŞU","shot":"KALECİ","sprint":"HIZLAN" if route_stage==0 else "ÇIKIŞ","dribble":"KAPI %d"%(route_stage+1)}[mode]
+	target_pointer.position=camera.unproject_position(at)-Vector2(target_pointer.get_minimum_size().x*0.5,23)
+	var preview:=open and not flying and mode in ["pass","shot"]
+	trajectory_guide.visible=preview
+	trajectory_endpoint.visible=preview
+	if not preview: return
+	var start:=camera.unproject_position(BALL_HOME)
+	var end:=camera.unproject_position(aim_world+Vector3.UP*0.10 if mode=="pass" else aim_world)
+	trajectory_guide.points=PackedVector2Array([start,end])
+	var points:=PackedVector2Array()
+	for i in range(33):
+		var angle:=TAU*float(i)/32
+		points.append(end+Vector2(cos(angle),sin(angle))*8)
+	trajectory_endpoint.points=points
+
+func shoot()->void:
+	if flying or finished or ready_delay>0 or mode not in ["pass","shot"]: return
 	var launch:=launch_velocity()
-	var speed:=flat(launch).length()
-	var lift:=launch.y
-	flight_crossing=Vector3.INF
+	if flat(launch).length()<0.1: return
 	ball.freeze=false
 	ball.sleeping=false
-	ball.strike(d,speed,lift)
-	player.begin_kick(power.value,0.70,"shot" if mode=="shot" else "pass")
+	ball.strike(direction(),flat(launch).length(),launch.y,0.0,mode=="pass")
+	player.begin_kick(charge,0.70,"shot" if mode=="shot" else "pass","",false,ball.position,launch)
 	flying=true
-	action_started=true
-	show_training_state("AKTİF",UI.MINT)
-	age=0.0
+	age=0
 	pass_button.disabled=true
-	aim.editable=false
-	power.editable=false
-	if loft!=null:
-		loft.editable=false
-	aim_line.hide()
-	refresh_training_guides()
-	feedback.text="Top hareket halinde…"
+	show_state("TOP OYUNDA",UI.MINT)
+	feedback.text="Top hareket halinde."
+	refresh_guide()
 
-func _physics_process(delta:float) -> void:
-	if player==null or returning:
-		return
-	if finished or get_tree().get_first_node_in_group("scene_loading_overlay")!=null:
-		return
-	elapsed=minf(Career.WEEKLY_DRILL_MAX_SECONDS,elapsed+delta)
-	if is_instance_valid(timer_bar): timer_bar.value=Career.WEEKLY_DRILL_MAX_SECONDS-elapsed
-	timer_label.text="%d sn • %s" % [ceili(Career.WEEKLY_DRILL_MAX_SECONDS-elapsed),"Serbest çalışma" if practice else "Haftalık XP"]
-	if elapsed>=Career.WEEKLY_DRILL_MAX_SECONDS:
-		finish_timeout("Süre doldu. Tamamlanmayan çalışma XP kazandırmaz.")
-		return
-	if mode=="sprint":
-		process_course(delta)
-		return
-	if mode=="dribble":
-		process_dribble(delta)
-		return
+func move_opponent(delta:float)->void:
+	if mode=="pass":
+		if absf(receiver.position.x)>=3.9 and signf(receiver.position.x)==pass_run_direction: pass_run_direction=-pass_run_direction
+		receiver.drive(Vector3.RIGHT*pass_run_direction*PASS_RUN_SPEED/(5.0*receiver.skill("speed")),false,delta)
+		gate.position=receiver.position
+	elif mode=="shot":
+		if absf(keeper.position.x)>=2.35 and signf(keeper.position.x)==keeper_direction: keeper_direction=-keeper_direction
+		keeper.drive(Vector3.RIGHT*keeper_direction*1.65/(5.0*keeper.skill("speed")),false,delta)
+		keeper.rig.rotation.y=PI
+		keeper.facing=Vector3.BACK
+	refresh_guide()
+
+func plane_cross(a:Vector3,b:Vector3,z:float)->Vector3:
+	if a.z>z and b.z<=z:
+		return a.lerp(b,(a.z-z)/(a.z-b.z))
+	return Vector3.INF
+
+func process_delivery(delta:float)->void:
+	move_opponent(delta)
 	player.animate(delta,0.0)
-	if ready_delay>0.0:
-		ready_delay=maxf(0,ready_delay-delta)
-		if ready_delay==0:
-			reset_attempt()
-		return
-	if not flying:
-		return
+	if charging:
+		charge_age=minf(SHOT_MAX_CHARGE_TIME,charge_age+delta)
+		charge=lerpf(0.25,1.0,charge_age/SHOT_MAX_CHARGE_TIME)
+		power_bar.value=charge if not charge_canceled else 0.0
+	if not flying: return
 	age+=delta
 	var now:Vector3=ball.position
-	if previous.z>gate.position.z and now.z<=gate.position.z:
-		var crossing:=previous.lerp(now,(previous.z-gate.position.z)/(previous.z-now.z))
-		flight_crossing=crossing
-		var valid:=absf(crossing.x-gate.position.x)<=HALF_GATE-Football.RADIUS and crossing.y<=0.5
-		if mode=="shot":
-			valid=absf(crossing.x-gate.position.x)<=SHOT_HALF_WIDTH-Football.RADIUS and absf(crossing.y-gate.position.y)<=SHOT_HALF_HEIGHT-Football.RADIUS
-		var offset:float=crossing.x-gate.position.x
-		var width:float=(SHOT_HALF_WIDTH if mode=="shot" else HALF_GATE)-Football.RADIUS
-		var reason:="HEDEF BAŞARILI!"
-		if not valid:
-			if absf(offset)>width:
-				reason="Hedefin %s %.1f m; yönü düzelt." % ["sağında" if offset>0 else "solunda",absf(offset)]
-			elif mode=="pass":
-				reason="Top fazla yükseldi; yerden pası hedefle."
-			else:
-				reason="Vuruş %s; yüksekliği düzelt." % ("yüksek" if crossing.y>gate.position.y else "alçak")
-		record_attempt(valid,reason)
-	elif age>=5.0 or absf(now.x)>10 or now.z< -18 or now.y< -1 or (age>0.35 and ball.linear_velocity.length()<0.15):
-		record_attempt(false,"Top hedef çizgisine ulaşmadı; yönü/gücü düzelt.")
+	if mode=="pass":
+		var receiver_at:=receiver.position
+		var foot:=Geometry3D.get_closest_point_to_segment(receiver_at+Vector3.UP*Football.RADIUS,previous,now)
+		var error:=flat(foot-receiver_at).length()
+		var relative:=flat(ball.linear_velocity-receiver.velocity).length()
+		if error<=PASS_REACH and foot.y<=0.45 and relative<=22.0*receiver.skill("dribble"):
+			pass_contact_error=error
+			total_received+=1
+			receiver.begin_receive(ball.linear_velocity,0.8)
+			ball.apply_central_impulse((flat(receiver.velocity)*0.6-flat(ball.linear_velocity))*ball.mass)
+			record_attempt(true,"İsabet! Koşan oyuncu topu kontrol etti.")
+			return
+		if now.z<receiver.position.z-1.5:
+			record_attempt(false,"Pas koşunun gerisinde veya uzağında kaldı.")
+			return
+	else:
+		var keeper_cross:=plane_cross(previous,now,KEEPER_PLANE)
+		if keeper_cross.is_finite() and absf(keeper_cross.x-keeper.position.x)<0.67 and keeper_cross.y<2.05:
+			total_saves+=1
+			keeper.begin_save(signf(keeper_cross.x-keeper.position.x),ball.linear_velocity.length(),keeper_cross.x,false,true,"parry_side",keeper_cross)
+			ball.deflect(Vector3(signf(keeper_cross.x-keeper.position.x)*2.0,0.85,3.0))
+			record_attempt(false,"Kaleci topu kapattı. Boş köşeyi seç.")
+			return
+		var cross_at:=plane_cross(previous,now,SHOT_PLANE)
+		if cross_at.is_finite():
+			flight_crossing=cross_at
+			var goal:=absf(cross_at.x)<=3.66-Football.RADIUS and cross_at.y>=Football.RADIUS-0.02 and cross_at.y<=2.44-Football.RADIUS
+			record_attempt(goal,"GOL! Kalecinin dışındaki boşluğu buldun." if goal else "Vuruş kale çerçevesinin dışında kaldı.")
+			return
+	if age>=5.0 or absf(now.x)>10 or now.z< -17.5 or now.y< -0.5 or (age>0.35 and ball.linear_velocity.length()<0.15):
+		record_attempt(false,"Top hedefe ulaşmadı. Yön ve gücü kontrol et.")
+		return
 	previous=now
 
-func record_attempt(success:bool,reason:String="") -> void:
+func process_course(delta:float)->void:
+	if not started: return
+	course_age+=delta
+	var run:=sprinting or Input.is_physical_key_pressed(KEY_SHIFT)
+	var before:=player.position
+	player.drive(course_direction(),run,delta)
+	var speed:=flat(player.velocity).length()
+	if route_stage==0:
+		var p:=plane_cross(before,player.position,CUT_GATE_Z)
+		if p.is_finite():
+			first_gate_speed=speed
+			if absf(p.x)>1.0 or not run or speed<SPRINT_MIN_SPEED*player.skill("speed"):
+				record_attempt(false,"İlk kapıdan yeterli deparla geçemedin.")
+				return
+			route_stage=1
+			gate.hide()
+			gate.position=exit_point()
+			feedback.text="Hızını kes, %s çıkış kapısına dön."%("sol" if gate.position.x<0 else "sağ")
+	else:
+		turn_speed_low=minf(turn_speed_low,speed)
+		var p:=plane_cross(before,player.position,EXIT_GATE_Z)
+		if p.is_finite():
+			var cut:bool=turn_speed_low<=5.1*player.skill("speed") and absf(p.x-exit_point().x)<=EXIT_HALF and flat(player.velocity).normalized().dot(flat(exit_point()-Vector3(0,0,CUT_GATE_Z)).normalized())>0.35
+			if cut: total_cuts+=1
+			record_attempt(cut,"Başarılı hızlanma + yön değişimi." if cut else "Dönüşü kaçırdın; deparı bırakıp çıkışa yönel.")
+			return
+	if course_age>=LEG_LIMIT or absf(player.position.x)>8.8 or player.position.z>3.0 or player.position.z< -10.0:
+		record_attempt(false,"Parkur süresi doldu veya şerit dışına çıktın.")
+		return
+	update_labels()
+	refresh_guide()
+
+func _physics_process(delta:float)->void:
+	if player==null or returning or finished or get_tree().get_first_node_in_group("scene_loading_overlay")!=null: return
+	elapsed=minf(Career.WEEKLY_DRILL_MAX_SECONDS,elapsed+delta)
+	timer_label.text="%d sn • %s"%[ceili(Career.WEEKLY_DRILL_MAX_SECONDS-elapsed),"Serbest" if practice else "Haftalık XP"]
+	timer_bar.value=Career.WEEKLY_DRILL_MAX_SECONDS-elapsed
+	if elapsed>=Career.WEEKLY_DRILL_MAX_SECONDS:
+		finish_timeout("Süre doldu. Tamamlanmayan çalışma XP vermez.")
+		return
+	if ready_delay>0:
+		player.animate(delta,0.0)
+		if receiver!=null: receiver.animate(delta,0.0)
+		if keeper!=null: keeper.animate(delta,0.0)
+		ready_delay=maxf(0,ready_delay-delta)
+		if ready_delay<=0: reset_attempt()
+		return
+	match mode:
+		"pass","shot": process_delivery(delta)
+		"sprint": process_course(delta)
+		"dribble": process_dribble(delta)
+
+func record_attempt(success:bool,reason:String)->void:
+	if finished or ready_delay>0: return
 	flying=false
-	clear_guides()
-	if attempts<attempt_segments.size():
-		attempt_segments[attempts].color=Color("#126444") if success else Color("#773f46")
-		attempt_badges[attempts].text=("%d ✓"%[attempts+1]) if success else ("%d ×"%[attempts+1])
+	started=false
+	charging=false
+	last_station_detail={"success":success,"reason":reason,"first_speed":first_gate_speed,"cut_speed":turn_speed_low,"gates":passed_gates,"skill_contacts":skill_contacts,"cone_contact":station_contact,"contact_error":pass_contact_error,"plane":flight_crossing}
+	attempt_segments[attempts].color=Color("#196642") if success else Color("#853a45")
+	attempt_badges[attempts].text="%d %s"%[attempts+1,"✓" if success else "×"]
 	attempts+=1
 	hits+=1 if success else 0
-	feedback.text=reason if not reason.is_empty() else ("HEDEF BAŞARILI!" if success else "Hedef tamamlanamadı.")
+	feedback.text=reason
 	update_score()
+	release_all_inputs()
+	pass_button.disabled=true
+	if skill_button!=null: skill_button.disabled=true
+	if sprint_button!=null: sprint_button.disabled=true
+	# Keep actual parry, goal or trap motion alive during the brief
+	# result window. Movement trials stop immediately; the next trial
+	# resets the ball only after the result window.
+	if ball!=null and (mode=="dribble" or attempts>=Career.WEEKLY_DRILL_ATTEMPTS): ball.freeze=true
 	if attempts>=Career.WEEKLY_DRILL_ATTEMPTS:
 		finished=true
-		sprinting=false
-		if is_instance_valid(sprint_button): sprint_button.disabled=true
-		if is_instance_valid(ball): ball.freeze=true
-		move_buttons.clear()
-		touch_move_ids.clear()
-		if mode=="dribble":
-			ball.freeze=true
-			skill_button.disabled=true
-			sprint_button.disabled=true
 		persist_result()
-	elif mode=="dribble":
-		ball.freeze=true
-		skill_move.clear()
-		move_buttons.clear()
-		touch_move_ids.clear()
-		skill_button.disabled=true
-		pass_button.disabled=true
-		ready_delay=0.75
-	elif mode=="sprint":
-		clear_gate()
-		reset_course_gate()
 	else:
-		ready_delay=0.75
-		show_training_state("BEKLE",UI.AMBER)
+		ready_delay=0.65
+		show_state("SONUÇ",UI.AMBER)
+	refresh_guide()
 
-func finish_timeout(reason:String) -> void:
+func release_all_inputs()->void:
+	for held in [movement_id,aim_id,charge_id]:
+		if held>=0: action_touch_ids[held]=true
+	movement_id=-1
+	aim_id=-1
+	charge_id=-1
+	mouse_movement=false
+	mouse_aim=false
+	movement_vector=Vector2.ZERO
+	sprinting=false
+	if analog!=null: analog.show_vector(Vector2.ZERO)
+	if sprint_button!=null: sprint_button.text="DEPAR: KAPALI"
+
+func finish_timeout(reason:String)->void:
 	timed_out=true
 	finished=true
-	show_training_state("SÜRE DOLDU",UI.AMBER)
-	clear_guides()
-	sprinting=false
+	charging=false
 	flying=false
-	move_buttons.clear()
-	touch_move_ids.clear()
-	if ball!=null:
-		ball.freeze=true
-	if aim_line!=null:
-		aim_line.hide()
-	if aim!=null:
-		aim.editable=false
-		power.editable=false
-	if loft!=null:
-		loft.editable=false
-	if sprint_button!=null:
-		sprint_button.disabled=true
-	if skill_button!=null:
-		skill_button.disabled=true
+	release_all_inputs()
+	if ball!=null: ball.freeze=true
+	if sprint_button!=null: sprint_button.disabled=true
+	if skill_button!=null: skill_button.disabled=true
 	pass_button.disabled=true
-	Career.cancel_weekly_drill(ticket)
+	show_state("SÜRE DOLDU",UI.AMBER)
 	feedback.text=reason
-	quit_button.text="Kariyere dön"
+	Career.cancel_weekly_drill(ticket)
+	refresh_guide()
 
-func persist_result() -> void:
-	if saved:
-		return
+func persist_result()->void:
+	if saved: return
 	saved=Career.complete_weekly_drill(ticket,hits,attempts)
 	if saved:
-		show_training_state("TAMAMLANDI",UI.MINT)
-		feedback.text="%d/6 hedef • Serbest çalışma • +0 XP" % hits if practice else "%d/6 hedef • Kazanılan XP: +%d" % [hits,Career.current.weekly_training_last.xp]
-		if mode=="dribble":
-			feedback.text+="\nGerçek çalım teması: %d / %d" % [total_skill_contacts,skill_attempts]
-		pass_button.text="Tamamlandı"
+		show_state("TAMAMLANDI",UI.MINT)
+		feedback.text="%d/6 başarılı • %s"%[hits,"+0 XP (serbest)" if practice else "+%d XP"%Career.current.weekly_training_last.xp]
+		pass_button.text="TAMAMLANDI"
 		pass_button.disabled=true
-		quit_button.text="Kariyere dön"
 	else:
 		feedback.text="Kayıt tamamlanamadı. Tekrar kaydet veya çık."
 		pass_button.text="Tekrar kaydet"
 		pass_button.disabled=false
+		if mode in ["pass","shot"]: pass_button.pressed.connect(persist_result,CONNECT_ONE_SHOT)
 
-func leave() -> void:
-	if returning:
-		return
+func leave()->void:
+	if returning: return
 	if SceneLoading.open(get_tree(),"res://career.tscn")==OK:
 		returning=true
-		if not saved:
-			Career.cancel_weekly_drill(ticket)
+		if not saved: Career.cancel_weekly_drill(ticket)
 
-func _exit_tree() -> void:
-	if not saved:
-		Career.cancel_weekly_drill(ticket)
+func _exit_tree()->void:
+	if not saved: Career.cancel_weekly_drill(ticket)
 
-func _notification(what:int) -> void:
+func _notification(what:int)->void:
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT:
+		release_all_inputs()
 		action_touch_ids.clear()
-		move_buttons.clear()
-		touch_move_ids.clear()
-		if mode in ["sprint","dribble"]:
-			sprinting=false
-			if is_instance_valid(sprint_button): sprint_button.text="Depar: KAPALI"
-	if what==NOTIFICATION_WM_GO_BACK_REQUEST:
-		leave()
+		charging=false
+	if what==NOTIFICATION_WM_GO_BACK_REQUEST and is_instance_valid(quit_button): leave()
 
-func flat(v:Vector3)->Vector3:
-	return Vector3(v.x,0.0,v.z)
-
-func setup_cone()->void:
-	cone=StaticBody3D.new()
-	cone.name="CourseCone"
-	cone.collision_layer=1
-	cone.collision_mask=0
-	add_child(cone)
+func make_cone()->StaticBody3D:
+	var body:=StaticBody3D.new()
+	body.name="CourseCone"
+	body.collision_layer=1
+	body.collision_mask=0
+	add_child(body)
 	var col:=CollisionShape3D.new()
 	var shape:=CylinderShape3D.new()
 	shape.radius=CONE_RADIUS
-	shape.height=0.70
+	shape.height=0.65
 	col.shape=shape
-	col.position.y=0.35
-	cone.add_child(col)
-	var mesh:=MeshInstance3D.new()
-	var visual:=CylinderMesh.new()
-	visual.top_radius=0.08
-	visual.bottom_radius=CONE_RADIUS
-	visual.height=0.70
-	visual.radial_segments=24
-	mesh.mesh=visual
-	var material:=StandardMaterial3D.new()
-	material.albedo_color=Color("#f77f32")
-	mesh.material_override=material
-	cone.add_child(mesh)
-	mesh.position.y=0.35
-	Facility.box(cone,"ConeRubberBase",Vector3(0,0.030,0),Vector3(0.50,0.06,0.50),Color("#303b3b"))
-	var stripe:=CylinderMesh.new()
-	stripe.top_radius=0.165
-	stripe.bottom_radius=0.210
-	stripe.height=0.11
-	stripe.radial_segments=24
-	Facility.mesh_node(cone,"ConeReflectiveBand",Vector3(0,0.43,0),stripe,Facility.WHITE)
-
-func build_dribble_pad(layer:CanvasLayer)->void:
-	var pad:=PanelContainer.new()
-	pad.name="DribbleMovement" if mode=="dribble" else "SprintMovement"
-	movement_pad=pad
-	layer.add_child(pad)
-	pad.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	pad.offset_left=16
-	pad.offset_right=250
-	pad.offset_top=-172
-	pad.offset_bottom=-14
-	if OS.get_name()=="Android":
-		var safe:=DisplayServer.get_display_safe_area()
-		var screen:=DisplayServer.screen_get_size()
-		if screen.x>0 and safe.size.x>0:
-			var inset:=maxf(16.0,float(safe.position.x)*get_viewport().get_visible_rect().size.x/float(screen.x)+12.0)
-			pad.offset_left+=inset-16
-			pad.offset_right+=inset-16
-	pad.theme=UI.theme_for()
-	pad.add_theme_stylebox_override("panel",UI.surface(8,Color("#1c2938ee")))
-	var grid:=GridContainer.new()
-	grid.columns=3
-	grid.add_theme_constant_override("h_separation",4)
-	grid.add_theme_constant_override("v_separation",4)
-	pad.add_child(grid)
-	var dirs:=[Vector2(-1,-1),Vector2(0,-1),Vector2(1,-1),Vector2(-1,0),Vector2.ZERO,Vector2(1,0),Vector2(-1,1),Vector2(0,1),Vector2(1,1)]
-	# Text glyphs are labels, not platform emoji. Every direction has a
-	# dedicated button event and the real movement/physics path is shared.
-	var captions:=["↖","↑","↗","←","•","→","↙","↓","↘"]
-	for i in range(dirs.size()):
-		var d:Vector2=dirs[i]
-		var b:=Button.new()
-		b.name="Move%d" % i
-		b.text=captions[i]
-		b.custom_minimum_size=Vector2(70,48)
-		b.add_theme_font_size_override("font_size",25)
-		b.disabled=d==Vector2.ZERO
-		grid.add_child(b)
-		dribble_pad_buttons[d]=b
-		if not b.disabled:
-			b.button_down.connect(func():move_buttons[d]=true)
-			b.button_up.connect(func():move_buttons.erase(d))
-
-func reset_dribble_station()->void:
-	# Only reset at a new scored/failed attempt, never while a ball is live.
-	ball.freeze=true
-	ball.position=BALL_HOME
-	ball.linear_velocity=Vector3.ZERO
-	ball.angular_velocity=Vector3.ZERO
-	ball.spin=0
-	previous=BALL_HOME
-	player.position=Vector3(0,0,0.7)
-	player.velocity=Vector3.ZERO
-	player.facing=Vector3.FORWARD
-	player.rig.rotation.y=0.0
-	player.anim_bridge.clear()
-	move_buttons.clear()
-	touch_move_ids.clear()
-	skill_move.clear()
-	skill_cooldown=0.0
-	settle=0.0
-	course_age=0.0
-	skill_contacts=0
-	station_contact=false
-	dribble_carrier=true
-	var target:Vector2=DRIBBLE_GATES[attempts]
-	gate.position=Vector3(target.x,0,target.y)
-	cone.position=Vector3(0,0,-1.35-0.08*attempts)
-	Facility.passing_gate(gate,DRIBBLE_GATE_HALF,0.72,Facility.AMBER)
-	pass_button.text="İstasyona başla"
-	pass_button.disabled=false
-	skill_button.disabled=true
-	started=false
-	update_score()
-	update_dribble_label()
-	training_facility.show_route(player.position,gate.position)
-	show_training_state("HAZIR",UI.MINT)
-	refresh_training_guides()
-
-func start_dribble()->void:
-	if finished:
-		if not timed_out and not saved: persist_result()
-		return
-	if ready_delay>0.0 or started: return
-	started=true
-	action_started=true
-	show_training_state("AKTİF",UI.MINT)
-	ball.freeze=false
-	ball.sleeping=false
-	pass_button.disabled=true
-	pass_button.text="İstasyon başladı"
-	feedback.text="Turuncu engele değmeden topu sarı kapıdan geçir."
-	skill_button.disabled=false
-
-func update_dribble_label()->void:
-	target_label.text="İstasyon %d / 6 • %s • %.0f sn" % [attempts+1,"Sol kapı" if gate.position.x<0 else "Sağ kapı",maxf(0,COURSE_LEG_SECONDS-course_age)]
-	if is_instance_valid(dribble_hint):
-		dribble_hint.text="%s • Gerçek çalım teması: %d" % ["Top kontrolde" if dribble_carrier else "Top boşta: yaklaş",skill_contacts]
+	col.position.y=0.325
+	body.add_child(col)
+	var mesh:=CylinderMesh.new()
+	mesh.top_radius=0.075
+	mesh.bottom_radius=CONE_RADIUS
+	mesh.height=0.65
+	mesh.radial_segments=16
+	Facility.mesh_node(body,"Cone",Vector3(0,0.325,0),mesh,Color("#f77f32"))
+	Facility.box(body,"ConeBase",Vector3(0,0.025,0),Vector3(0.45,0.05,0.45),Facility.DARK)
+	return body
 
 func request_skill()->void:
 	if not started or finished or ready_delay>0.0 or not skill_move.is_empty() or skill_cooldown>0.0:
@@ -969,25 +877,19 @@ func advance_dribble_skill(delta:float)->void:
 	else:
 		feedback.text="Gerçek top teması! Kapıya yönel."
 
+
 func process_dribble(delta:float)->void:
-	if ready_delay>0.0:
-		ready_delay=maxf(0.0,ready_delay-delta)
-		if ready_delay<=0.0: reset_attempt()
-		return
 	if not started: return
 	course_age+=delta
 	skill_cooldown=maxf(0.0,skill_cooldown-delta)
 	settle=maxf(0.0,settle-delta)
-	var direction:=course_direction()
-	player.dribble_weight=move_toward(player.dribble_weight,1.0 if dribble_carrier else 0.0,delta*10.0)
-	player.drive(direction,sprinting or Input.is_physical_key_pressed(KEY_SHIFT),delta)
+	player.dribble_weight=move_toward(player.dribble_weight,1.0 if dribble_carrier else 0.0,delta*10)
+	player.drive(course_direction(),sprinting or Input.is_physical_key_pressed(KEY_SHIFT),delta)
 	for i in range(player.get_slide_collision_count()):
-		if player.get_slide_collision(i).get_collider()==cone: station_contact=true
-	# Actual physical position/body contact, never proximity alone or a fake RNG.
+		if player.get_slide_collision(i).get_collider() in cones: station_contact=true
 	var gap:=flat(ball.position-player.position).length()
-	if dribble_carrier and (gap>2.0 or ball.position.y>0.55):
-		dribble_carrier=false
-	if not dribble_carrier and settle<=0.0 and gap<=1.10 and ball.position.y<0.48 and flat(ball.linear_velocity-player.velocity).length()<19.0*player.skill("dribble") and GroundPass.boot_contact(player.position,player.facing,player.velocity,ball.position,ball.linear_velocity,delta):
+	if dribble_carrier and (gap>2.0 or ball.position.y>0.55): dribble_carrier=false
+	if not dribble_carrier and settle<=0 and gap<=1.10 and ball.position.y<0.48 and flat(ball.linear_velocity-player.velocity).length()<19.0*player.skill("dribble") and GroundPass.boot_contact(player.position,player.facing,player.velocity,ball.position,ball.linear_velocity,delta):
 		dribble_carrier=true
 		player.begin_receive(flat(ball.linear_velocity),0.9)
 	advance_dribble_skill(delta)
@@ -1000,63 +902,108 @@ func process_dribble(delta:float)->void:
 		control*=1.0-smoothstep(0.0,SETTLE_SECONDS,settle)
 		if control>0.001:
 			ball.guide(player.position+player.dribble_offset(heading,pace),flat(player.velocity),delta*control)
-	skill_button.disabled=not dribble_carrier or skill_cooldown>0.0 or not skill_move.is_empty()
+	skill_button.disabled=not dribble_carrier or skill_cooldown>0 or not skill_move.is_empty()
 	var now:Vector3=ball.position
-	if previous.z>gate.position.z and now.z<=gate.position.z:
-		var cross_at:=previous.lerp(now,(previous.z-gate.position.z)/(previous.z-now.z))
-		var on_gate:=absf(cross_at.x-gate.position.x)<=DRIBBLE_GATE_HALF-Football.RADIUS and cross_at.y<=0.45
-		var valid:=on_gate and dribble_carrier and gap<=1.4 and skill_contacts>0 and not station_contact
-		var reason:="Başarılı • çalım ve kontrollü kapı geçişi"
-		if not valid:
-			if station_contact: reason="Engele temas ettin; daha geniş dön."
-			elif not on_gate: reason="Top kapının dışında; yönünü düzelt."
-			elif skill_contacts==0: reason="Kapıdan önce gerçek ÇALIM teması gerekli."
-			else: reason="Topa yakın kal; kontrolü kaybettin."
-		record_attempt(valid,reason)
-		return
-	if course_age>=COURSE_LEG_SECONDS or absf(now.x)>8.5 or now.z< -8.0 or now.z>3.0 or now.y< -0.5 or absf(player.position.x)>9.0 or player.position.y< -0.5:
-		record_attempt(false,"Hedef tamamlanamadı; topa yakın ilerle.")
+	var cross_at:=plane_cross(previous,now,slalom_point(route_stage).z)
+	if cross_at.is_finite():
+		var on_gate:=absf(cross_at.x-slalom_point(route_stage).x)<=SLALOM_HALF-Football.RADIUS and cross_at.y<=0.45
+		if not on_gate or not dribble_carrier or gap>1.4 or station_contact:
+			record_attempt(false,"Koniye değdin." if station_contact else "Dar kapıdan kontrollü geçemedin.")
+			return
+		passed_gates+=1
+		total_passed_gates+=1
+		if route_stage==0:
+			route_stage=1
+			gate.hide()
+			gate.position=slalom_point(1)
+			cone=cones[1]
+		else:
+			record_attempt(skill_contacts>0,"İki kapı + gerçek çalım teması!" if skill_contacts>0 else "İki kapı geçti, ancak çalım teması yapılmadı.")
+			return
+	if course_age>=LEG_LIMIT or absf(now.x)>8.5 or now.z< -9.0 or now.z>3 or now.y< -0.5:
+		record_attempt(false,"Slalom tamamlanamadı.")
 		return
 	previous=now
-	update_dribble_label()
+	update_labels()
+	refresh_guide()
 
-func move_at(point:Vector2)->Vector2:
-	for d in dribble_pad_buttons:
-		if dribble_pad_buttons[d].get_global_rect().has_point(point): return d
-	return Vector2.ZERO
+func inside_field(point:Vector2)->bool:
+	return not training_panel.get_global_rect().has_point(point) and (movement_pad==null or not movement_pad.get_global_rect().has_point(point))
+
+func set_movement(point:Vector2)->void:
+	movement_vector=analog.sample(point)
+	analog.show_vector(movement_vector)
 
 func _input(event:InputEvent)->void:
-	# Real multi-touch: keep the movement finger independent of the
-	# skill finger even on Android, where GUI mouse emulation is single-pointer.
-	if mode not in ["sprint","dribble"]: return
-	# Always consume release of an owned action finger, including after
-	# the station ended. It must not become a second GUI mouse click.
+	if not is_instance_valid(training_panel): return
 	if event is InputEventScreenTouch and (not event.pressed or event.canceled) and action_touch_ids.erase(event.index):
 		get_viewport().set_input_as_handled()
 		return
-	if event is InputEventScreenDrag and action_touch_ids.has(event.index):
-		get_viewport().set_input_as_handled()
-		return
-	if not started or finished or ready_delay>0.0: return
+	if returning or finished or ready_delay>0: return
 	if event is InputEventScreenTouch:
+		var id:int=event.index
 		if not event.pressed or event.canceled:
-			if touch_move_ids.erase(event.index):
-				move_buttons.clear()
-				get_viewport().set_input_as_handled()
+			if id==movement_id:
+				movement_id=-1
+				movement_vector=Vector2.ZERO
+				analog.show_vector(Vector2.ZERO)
+			elif id==aim_id: aim_id=-1
+			elif id==charge_id:
+				charge_id=-1
+				if event.canceled or not pass_button.get_global_rect().grow(35).has_point(event.position): charge_canceled=true
+				release_charge()
+			elif not action_touch_ids.erase(id): return
+			get_viewport().set_input_as_handled()
 			return
-		var d:=move_at(event.position)
-		if d!=Vector2.ZERO:
-			move_buttons.clear()
-			touch_move_ids[event.index]=d
+		if action_touch_ids.has(id):
 			get_viewport().set_input_as_handled()
-		elif is_instance_valid(sprint_button) and not sprint_button.disabled and sprint_button.get_global_rect().has_point(event.position):
-			action_touch_ids[event.index]=true
+			return
+		if mode in ["pass","shot"]:
+			if pass_button.get_global_rect().has_point(event.position) and not pass_button.disabled and charge_id<0:
+				charge_id=id
+				start_charge()
+			elif inside_field(event.position) and aim_id<0:
+				aim_id=id
+				set_aim_from_screen(event.position)
+			else: return
+		elif started and movement_pad.get_global_rect().has_point(event.position) and movement_id<0:
+			movement_id=id
+			set_movement(event.position)
+		elif started and sprint_button.get_global_rect().has_point(event.position):
+			action_touch_ids[id]=true
 			toggle_sprint()
-			get_viewport().set_input_as_handled()
-		elif is_instance_valid(skill_button) and not skill_button.disabled and skill_button.get_global_rect().has_point(event.position):
-			action_touch_ids[event.index]=true
+		elif started and skill_button!=null and not skill_button.disabled and skill_button.get_global_rect().has_point(event.position):
+			action_touch_ids[id]=true
 			request_skill()
-			get_viewport().set_input_as_handled()
-	elif event is InputEventScreenDrag and touch_move_ids.has(event.index):
-		touch_move_ids[event.index]=move_at(event.position)
+		else: return
+		get_viewport().set_input_as_handled()
+	elif event is InputEventScreenDrag:
+		if event.index==movement_id: set_movement(event.position)
+		elif event.index==aim_id: set_aim_from_screen(event.position)
+		elif event.index==charge_id:
+			if not pass_button.get_global_rect().grow(35).has_point(event.position):
+				charge_canceled=true
+				show_state("İPTAL",UI.AMBER)
+		elif not action_touch_ids.has(event.index): return
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			if mode in ["pass","shot"] and inside_field(event.position):
+				mouse_aim=true
+				set_aim_from_screen(event.position)
+			elif mode in ["sprint","dribble"] and started and movement_pad.get_global_rect().has_point(event.position):
+				mouse_movement=true
+				set_movement(event.position)
+			else: return
+		elif mouse_aim or mouse_movement:
+			mouse_aim=false
+			mouse_movement=false
+			movement_vector=Vector2.ZERO
+			if analog!=null: analog.show_vector(Vector2.ZERO)
+		else: return
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseMotion:
+		if mouse_aim: set_aim_from_screen(event.position)
+		elif mouse_movement: set_movement(event.position)
+		else: return
 		get_viewport().set_input_as_handled()

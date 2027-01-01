@@ -3,6 +3,7 @@ extends Node3D
 ## batch. Stable instance distribution (never uses match RNG), no collisions,
 ## animation/skeletons, light/shadow draw passes or per-frame CPU work.
 const ROWS:=5
+const CameraClearance=preload("res://scripts/stadium_camera_clearance.gd")
 const Venue=preload("res://scripts/stadium_venue.gd")
 const Turf=preload("res://turf.gdshader")
 const TurfNoise=preload("res://assets/turf_noise_210.png")
@@ -13,6 +14,9 @@ const PALETTE:Array[Color]=[
 	Color("#707c9e"),Color("#a9b2a6"),Color("#4f5d71")]
 var spectator_count:=0
 var architecture_count:=0
+var roof_bounds:Dictionary={}
+var occluder_bindings:Array[Dictionary]=[]
+var hidden_roof_sides:Array[String]=[]
 var home_spectators:=0
 var visiting_spectators:=0
 var fascia_color:=Color.TRANSPARENT
@@ -158,6 +162,65 @@ func populate(atmosphere:Node3D) -> void:
 	atmosphere.register_stand_material(architecture.material_override,Color.WHITE)
 	architecture_count=style_transforms.size()
 	fascia_color=style_colors[0]
+	var categories:Array[String]=[]
+	for t in style_transforms: categories.append(CameraClearance.category(t.origin,t.basis.get_scale().abs()))
+	register_occluder_batch(architecture,style_transforms,categories,style_colors)
+
+# Roof instances keep their original shared material/batch and geometry.
+# Only when the facing stand changes, move visible instances to the prefix
+# of each MultiMesh. visible_instance_count removes the hidden geometry
+# from rendering entirely without extra draws, shaders or degenerate meshes.
+func register_occluder_batch(batch:MultiMeshInstance3D,transforms:Array[Transform3D],categories:Array[String],colors:Array[Color]=[])->void:
+	var tagged:=false
+	for i in categories.size():
+		var category:=categories[i]
+		if category.is_empty(): continue
+		tagged=true
+		if not roof_bounds.has(category): roof_bounds[category]=[]
+		roof_bounds[category].append(transforms[i]*AABB(Vector3.ONE*-0.5,Vector3.ONE))
+	if tagged: occluder_bindings.append({"batch":batch,"transforms":transforms,"categories":categories,"colors":colors})
+
+func apply_roof_visibility()->void:
+	for binding in occluder_bindings:
+		var batch:MultiMeshInstance3D=binding.batch
+		var mm:=batch.multimesh
+		var transforms:Array=binding.transforms
+		var categories:Array=binding.categories
+		var colors:Array=binding.colors
+		var visible_count:=0
+		var hidden_indices:Array[int]=[]
+		for i in categories.size():
+			if hidden_roof_sides.has(categories[i]):
+				hidden_indices.append(i)
+			else:
+				mm.set_instance_transform(visible_count,transforms[i])
+				if not colors.is_empty(): mm.set_instance_color(visible_count,colors[i])
+				visible_count+=1
+		var next:=visible_count
+		for i in hidden_indices:
+			mm.set_instance_transform(next,transforms[i])
+			if not colors.is_empty(): mm.set_instance_color(next,colors[i])
+			next+=1
+		mm.visible_instance_count=visible_count
+
+func update_camera_occlusion(camera:Camera3D)->void:
+	var hidden:=CameraClearance.hidden_sides(camera.global_position,camera.global_basis.z,hidden_roof_sides)
+	if hidden==hidden_roof_sides: return
+	hidden_roof_sides=hidden
+	apply_roof_visibility()
+
+func _process(_dt:float)->void:
+	# Also follows the actual camera in replay, capture and menu views.
+	var camera:=get_viewport().get_camera_3d()
+	if is_instance_valid(camera): update_camera_occlusion(camera)
+
+func camera_roof_blocks(from:Vector3,to:Vector3,include_hidden:bool=false)->bool:
+	# Real source mesh-instance bounds, not an invented camera envelope.
+	for category in roof_bounds:
+		if not include_hidden and hidden_roof_sides.has(category): continue
+		for bounds in roof_bounds[category]:
+			if bounds.intersects_segment(from,to)!=null: return true
+	return false
 
 func hash_seat(side:int,row:int,block:int,seat:int,salt:int) -> int:
 	var n:int=(side+2)*17891+(row+1)*132607+(block+1)*9767+(seat+1)*28181+salt*3167

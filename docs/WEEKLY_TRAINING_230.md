@@ -1,0 +1,18 @@
+# EDO 2.3 — redesigned weekly field training
+
+This replaces the old weekly slider targets, stationary balance rings, directional button grid and single-cone stations; not a visual reskin. The five career-creation selection tests remain unchanged. The same career modes/IDs, save schema, 6 attempts, 60-second total cap, 9-second movement trials, +5 XP for each genuine success (up to 30/week), legacy result migration and independent reward-free practice are preserved.
+
+| Mode | New physical task |
+|---|---|
+| Koşuya pas | Actual teammate runs across marked lateral lane (varying 7–9m distances); touch a lead point, hold/release PAS to set power. A swept physical ball comes within 0.70m ground receive reach and control speed of the running actor; receiver's real animation reacts and ball velocity is cushioned. No static gate or auto-target. |
+| Kaleciyi geç | Actual moving goalkeeper in front of regulation-sized training goal; tap the desired goal point, hold/release ŞUT, calculated loft from selected point and current power. Only actual ball crossing within frame counts. Physical keeper-plane interception uses keeper position/reach, real deflection and save animation; wide shots are misses. No artificial success counter. |
+| Hızlan ve kes | Six independent left/right track repetitions: sprint through first gate at the existing minimum 5.6×speed skill, decelerate during change of direction and cross exit gate. No stopping or stationary ring. Success requires actual speed at entry, actual controlled deceleration and direction/location at exit. |
+| Koni slalomu | Two actual collidable cones and two offset gates per station. Use continuous analog, ball control and real timed skill-contact impulse; both swept ball gate crossings required, no cone contact, no loss of close possession. |
+
+Visual/control changes: four different camera setups; marked lead lane and teammate receive circle; keeper and physical goal; entry/exit lane stripes and two real slalom gate colors. Large continuous analog replaces nine separate direction buttons. Independent movement/aim/action fingers, hold charge and drag-away cancellation, safe area, input release on focus loss and between stations. The result window allows actual goal/parry/receive motion; no saved value changes until six real attempts finish.
+
+## Regression changes
+
+The old mechanic-specific tests were updated, not dropped. `weekly_drill.gd` keeps 34 legacy/cancellation/reward tests but interacts through moving receiver and new charge. `weekly_training_modes.gd` retains migration, practice, timeouts, real success/miss, and reward checks; now 46 checks of moving goalkeeper and directional cut. `practice_dribble_017.gd` retains actual collision, two-finger ownership, cancellation, XP/store checks, and validates two physical gates and actual ball/player travel. `training_facility_210.gd` retains all former visual/facility/save checks and updates only deliberate extra real receiver/keeper/second cone body counts; confirms both movement modes have safe separate analog. `weekly_training_220_live.gd` still uses real career scene clicks, touch/drag/charge, four successive league weeks, physical successes/misses, exact earned XP and duplicate protection. Obsolete slider tests replaced with actual field tap, held charge, simultaneous aim and power fingers, opponent motion, real defended shot, actual post-parry ball travel, cancellation, two-gate slalom and speed-cut checks. No career threshold or reward weakening.
+
+Software rendering is evidence of actual Vulkan scenes, not physical phone FPS or user play testing.

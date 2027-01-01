@@ -4,6 +4,7 @@ extends SceneTree
 const Career=preload("res://scripts/career.gd")
 const Profile=preload("res://scripts/profile.gd")
 const League=preload("res://scripts/league.gd")
+const WeeklyDriver=preload("res://tests/weekly_230_driver.gd")
 const PATH:="user://career_ui_220.json"
 const PROFILE_PATH:="user://career_ui_220_profile.json"
 var checks:=0
@@ -119,7 +120,7 @@ func run()->void:
 			await screenshot("02_haftalik_secim")
 		hub.queue_free()
 		await settle()
-	# Actual weekly scene, unchanged physical activity, visual numbered result badges.
+	# Actual redesigned weekly scene, real touch/charge, visual numbered result badges.
 	root.size=Vector2i(1280,576)
 	set_career(played)
 	var before:=FileAccess.get_sha256(PATH)
@@ -128,13 +129,9 @@ func run()->void:
 	root.add_child(training)
 	await settle()
 	check(training.state_label.text=="HAZIR" and training.attempt_badges.size()==6,"real ready state and six available numbered attempts")
-	training.aim.value=rad_to_deg(atan2(float(training.gate.position.x),-float(training.gate.position.z)))
-	training.power.value=0.85
-	await click(training.pass_button)
-	check(training.state_label.text=="AKTİF","actual pass input changes state")
-	for i in 240:
-		if training.attempts>0: break
-		await physics_frame
+	var driver=WeeklyDriver.new(self)
+	var attempt:Dictionary=await driver.delivery(training,true)
+	check(attempt.launched and attempt.launch_state=="TOP OYUNDA" and attempt.independent and attempt.charge>0.8 and attempt.aim_error<0.16,"actual field tap + independent charge release changes state")
 	check(training.attempts==1 and (training.attempt_badges[0].text.contains("✓") or training.attempt_badges[0].text.contains("×")),"actual physical result updates first attempt badge")
 	check(FileAccess.get_sha256(PATH)==before,"practice still no XP/save mutation")
 	await screenshot("03_haftalik_saha")

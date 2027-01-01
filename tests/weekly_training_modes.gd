@@ -2,6 +2,7 @@ extends SceneTree
 const Career=preload("res://scripts/career.gd")
 const Profile=preload("res://scripts/profile.gd")
 const League=preload("res://scripts/league.gd")
+const Driver=preload("res://tests/weekly_230_driver.gd")
 var failures:=0
 var checks:=0
 func check(ok:bool,message:String) -> void:
@@ -43,6 +44,7 @@ func wait_ready(drill:Node) -> void:
 			return
 		await physics_frame
 func run() -> void:
+	var driver=Driver.new(self)
 	Career.save_path="user://weekly_modes_career.json"
 	Profile.save_path="user://weekly_modes_profile.json"
 	Profile.current=Profile.defaults()
@@ -79,16 +81,10 @@ func run() -> void:
 		return
 	check(drill.mode=="shot" and drill.practice,"shot practice selected")
 	for i in range(6):
-		await wait_ready(drill)
-		var target:Vector3=drill.gate.position
-		drill.aim.value=rad_to_deg(atan2(target.x,-target.z)) if i!=1 else -35.0
-		drill.power.value=0.8
-		drill.loft.value=5.5 if target.y>1.0 else 3.5
-		drill.pass_button.pressed.emit()
-		check(await wait_attempt(drill,i+1),"shot attempt %d completed" % (i+1))
+		var result:Dictionary=await driver.delivery(drill,i!=1)
+		check(result.attempt and result.launched,"shot attempt %d completed"%(i+1))
 		if i==1:
-			check(drill.feedback.text.contains("düzelt"),"physical missed shot provides actionable correction")
-		print("shot ",i+1," hits=",drill.hits," target=",target," elapsed=",drill.elapsed)
+			check(not result.detail.success and not str(result.detail.reason).is_empty(),"physical missed shot provides actionable correction")
 	check(drill.hits==5 and drill.finished and drill.saved,"shot mode has real hit and miss")
 	check(drill.feedback.text.contains("5/6") and drill.feedback.text.contains("+0 XP"),"final practice feedback reflects real score and reward")
 	check(FileAccess.get_sha256(Career.save_path)==before and Career.current.xp==25,"practice never changes save or XP")
@@ -114,12 +110,8 @@ func run() -> void:
 		quit(1)
 		return
 	var new_week_before:=FileAccess.get_sha256(Career.save_path)
-	var timeout_target:Vector3=drill.gate.position
-	drill.aim.value=rad_to_deg(atan2(timeout_target.x,-timeout_target.z))
-	drill.power.value=0.8
-	drill.loft.value=3.5
-	drill.pass_button.pressed.emit()
-	check(await wait_attempt(drill,1) and drill.hits==1,"reward shot success before timeout")
+	var partial:Dictionary=await driver.delivery(drill,true)
+	check(partial.attempt and partial.detail.success and drill.hits==1,"reward shot success before timeout")
 	for i in range(3650):
 		if drill.finished:
 			break
@@ -134,38 +126,9 @@ func run() -> void:
 	check(drill.mode=="sprint" and not drill.practice,"reward sprint selected")
 	drill.pass_button.pressed.emit()
 	check(await wait_attempt(drill,1) and drill.hits==0,"idle first gate naturally fails")
-	var movement_dirs:=[Vector2(-1,-1),Vector2(0,-1),Vector2(1,-1),Vector2(-1,0),Vector2.ZERO,Vector2(1,0),Vector2(-1,1),Vector2(0,1),Vector2(1,1)]
-	var held:=-1
-	var prior_attempt:=-1
-	for i in range(2900):
-		if drill.finished:
-			break
-		var sprint:bool=drill.attempts%2==0
-		if sprint!=drill.sprinting:
-			drill.sprint_button.pressed.emit()
-		var offset:=Vector2(drill.gate.position.x-drill.player.position.x,drill.gate.position.z-drill.player.position.z)
-		var index:=-1
-		if sprint or offset.length()>0.80:
-			var best:=-2.0
-			for j in range(movement_dirs.size()):
-				if j==4:
-					continue
-				var value:float=movement_dirs[j].normalized().dot(offset.normalized())
-				if value>best:
-					best=value
-					index=j
-		if index!=held:
-			if held>=0:
-				drill.find_child("Move%d" % held,true,false).button_up.emit()
-			held=index
-			if held>=0:
-				drill.find_child("Move%d" % held,true,false).button_down.emit()
-		if drill.attempts!=prior_attempt:
-			prior_attempt=drill.attempts
-			print("course attempt ",prior_attempt," hits=",drill.hits," position=",drill.player.position)
-		await physics_frame
-	if held>=0:
-		drill.find_child("Move%d" % held,true,false).button_up.emit()
+	for i in range(1,6):
+		var result:Dictionary=await driver.movement(drill,true)
+		check(result.attempt and result.detail.success,"actual acceleration and directional cut "+str(i))
 	check(drill.finished and drill.saved and drill.hits==5,"sprint course earns real success and records miss")
 	check(Career.current.weekly_training_last.mode=="sprint" and Career.current.weekly_training_last.hits==drill.hits and Career.current.xp==25+drill.hits*5,"new-week reward exactly matches physical score")
 	check(Career.current.wallet==34000,"wallet preserved")

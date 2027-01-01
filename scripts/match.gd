@@ -28,6 +28,7 @@ const MatchDuration=preload("res://scripts/match_duration.gd")
 const ControlPreferences=preload("res://scripts/control_preferences.gd")
 const StadiumAtmosphere=preload("res://scripts/stadium_atmosphere.gd")
 const StadiumCameraClearance=preload("res://scripts/stadium_camera_clearance.gd")
+const FieldCameraComposition=preload("res://scripts/field_camera_composition.gd")
 var atmosphere_mode:String="day"
 var stadium_atmosphere:Node3D
 # Scene variants may use the original neutral bowl. The career match scene
@@ -5345,10 +5346,13 @@ func resume_play(dt:float) -> void:
 	else:
 		camera.fov=57
 		StadiumCameraClearance.place_restart(camera,taker.position-restart_dir*6.4+Vector3.UP*(4.6 if restart in ["Korner","Taç","Aut"] else 2.9),spot+restart_dir*6+Vector3.UP*0.65)
-	if can_restart_user_move() and not piece_engaged and controls.movement().length()>0.12 and not camera.is_position_in_frustum(user.position+Vector3.UP):
-		var center:=flat(user.position).lerp(flat(spot),0.32)
-		camera.fov=61.0
-		StadiumCameraClearance.place(camera,center+Vector3(0,19.0,20.0),center+Vector3.UP)
+	if can_restart_user_move() and not piece_engaged and controls.movement().length()>0.12:
+		# Keep the exact behind-taker angle for the repositioning player.
+		# Translate the view instead of suddenly switching to a steep tower.
+		if camera.is_position_behind(user.position+Vector3.UP):
+			camera.position+=flat(user.position-spot)
+		camera.position+=FieldCameraComposition.correction(camera,user,ball,controls)
+		StadiumCameraClearance.update_occlusion(camera)
 	frame_goal_reaction()
 	var manual:bool=taker==user and not controls.actions.is_empty()
 	if restart=="Santra":
@@ -6444,7 +6448,7 @@ func leave_match() -> void:
 			return
 		SceneLoading.open.call_deferred(get_tree(),"res://career.tscn")
 	else:
-		SceneLoading.open.call_deferred(get_tree(),"res://entry.tscn" if experimental_first_touch else "res://creator.tscn")
+		SceneLoading.open.call_deferred(get_tree(),"res://entry.tscn" if experimental_first_touch or not test_match_config.is_empty() else "res://creator.tscn")
 
 
 # Evaluate exactly the existing reckless-rear bands on a confirmed collider
@@ -6996,6 +7000,7 @@ func skip_replay()->void:
 	if replay_running(): match_replay.stop_playback()
 
 func _physics_process(delta:float)->void:
+	if match_exit_pending or pause_owns_tree: return
 	# Only this callback's wall-time is attributed to scripts. Godot's
 	# engine-wide process/physics monitors and presentation intervals are
 	# reported separately; this is not a GPU timestamp.
@@ -7302,6 +7307,8 @@ func _physics_work(delta:float)->void:
 	controls.possession = "Top sende" if carrier==user else ("Takımında" if is_instance_valid(carrier) and carrier.team==0 else ("Rakipte" if is_instance_valid(carrier) else "Boş top"))
 	camera_step(delta)
 var focus:=Vector3.ZERO
+var camera_base_eye:=Vector3.INF
+var camera_composition_offset:=Vector3.ZERO
 var previous_mode:=-1
 const CAMERA_RECOVERY_TIME:=0.24
 var camera_recovery_remaining:=0.0
@@ -7381,20 +7388,28 @@ func camera_step(dt:float) -> void:
 		camera_breath=0.0
 	impact=move_toward(impact,0,dt*6.0)
 	camera.v_offset=0.045*impact*sin(impact*PI*2.0)
-	var blend:=1.0 if previous_mode!=mode or camera_recovery_remaining>0.0 else 1.0-exp(-dt*controls.camera_response_rate)
+	var changed:=previous_mode!=mode
+	var blend:=1.0 if changed or camera_recovery_remaining>0.0 else 1.0-exp(-dt*controls.camera_response_rate)
 	previous_mode=mode
-	var safe_eye:=StadiumCameraClearance.position_inside(center+offset)
-	# Shoulder camera's forward look-ahead must not aim several metres
-	# beyond a corner. Keep the intended close angle but look into grass;
-	# the manual restart aim is independent and remains untouched.
-	if mode==2 and on_field:
-		aim.x=clampf(aim.x,-32.5,32.5)
-		aim.z=clampf(aim.z,-50.5,50.5)
-	var safe_aim:=StadiumCameraClearance.focus_inside(aim,safe_eye)
-	focus=focus.lerp(safe_aim,blend)
-	camera.position=StadiumCameraClearance.position_inside(camera.position.lerp(safe_eye,blend))
+	# Interpolate the baseline view as a rigid eye/focus pair. Never
+	# independently clamp eye or aim, which steepened the near-side view.
+	var wanted_eye:=center+offset
+	focus=focus.lerp(aim,blend)
+	camera_base_eye=wanted_eye if not camera_base_eye.is_finite() or changed else camera_base_eye.lerp(wanted_eye,blend)
+	camera.position=camera_base_eye
 	camera.fov=lerpf(camera.fov,lens,blend)
 	camera.look_at(focus)
+	# Apply a damped screen-plane translation only. The original lens and
+	# eye-to-aim vector stay identical, even when the athlete nears a HUD.
+	if changed or not on_field: camera_composition_offset=Vector3.ZERO
+	if on_field:
+		var view:=camera.global_basis
+		camera_composition_offset=(view.x*camera_composition_offset.dot(view.x)+view.y*camera_composition_offset.dot(view.y))*exp(-maxf(dt,0.0)*5.0)
+		camera.position+=camera_composition_offset
+		var extra:=FieldCameraComposition.correction(camera,user,ball,controls)
+		camera.position+=extra
+		camera_composition_offset+=extra
+	StadiumCameraClearance.update_occlusion(camera)
 	if camera_recovery_remaining>0.0:
 		var normal_view:=camera.global_transform
 		var normal_fov:=camera.fov
@@ -7408,10 +7423,14 @@ func camera_step(dt:float) -> void:
 		camera.global_transform=camera_recovery_from.interpolate_with(normal_view,progress)
 		StadiumCameraClearance.constrain_blended(camera)
 		camera.fov=lerpf(camera_recovery_fov,normal_fov,progress)
+		if on_field:
+			camera.position+=FieldCameraComposition.correction(camera,user,ball,controls)
+			StadiumCameraClearance.update_occlusion(camera)
 		var tracked:=user.position+Vector3.UP if on_field else ball.position
 		if not camera.is_position_in_frustum(tracked):
 			camera.global_transform=normal_view
 			camera.fov=normal_fov
+			StadiumCameraClearance.update_occlusion(camera)
 			camera_recovery_remaining=0.0
 
 # Presentation only: used by the selected match atmosphere and capture tools.
@@ -7438,9 +7457,14 @@ func batch_pitch() -> void:
 		mm.transform_format=MultiMesh.TRANSFORM_3D
 		mm.mesh=BoxMesh.new()
 		mm.instance_count=parts.size()
+		var source_transforms:Array[Transform3D]=[]
+		var categories:Array[String]=[]
 		for i in parts.size():
 			var part:MeshInstance3D=parts[i]
-			mm.set_instance_transform(i,part.transform.scaled_local(part.mesh.size))
+			var trans:=part.transform.scaled_local(part.mesh.size)
+			source_transforms.append(trans)
+			categories.append(StadiumCameraClearance.category(part.position,part.mesh.size))
+			mm.set_instance_transform(i,trans)
 			part.visible=false
 			part.queue_free()
 		batch.multimesh=mm
@@ -7458,6 +7482,7 @@ func batch_pitch() -> void:
 				stadium_atmosphere.register_stand_material(batch.material_override,color)
 		batch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(batch)
+		stadium_atmosphere.detail.register_occluder_batch(batch,source_transforms,categories)
 
 var speed_button:Button
 var base_ticks:int
@@ -7466,7 +7491,15 @@ var bench_effective_rate:=1
 var normal_skin_coalescing:=false
 var skin_budget_elapsed:=0.0
 var bench_governor:=preload("res://scripts/bench_load_governor.gd").new()
-var exit_dialog:ConfirmationDialog
+var exit_dialog:Node
+var match_exit_pending:=false
+var pause_owns_tree:=false
+var pause_previous_ticks:=60
+var pause_previous_time_scale:=1.0
+var pause_previous_rate:=1
+var pause_audio_states:Array[Dictionary]=[]
+var pause_bus_states:Array[Dictionary]=[]
+var pause_exit_target:=""
 var restart_dir:=Vector3.FORWARD
 
 func bench_speed(n:int)->void:
@@ -7507,6 +7540,7 @@ func update_normal_skin_budget(dt:float,fps:float)->void:
 		set_skin_upload_budget(next)
 
 func _process(dt:float)->void:
+	if match_exit_pending or pause_owns_tree: return
 	# Keep headless deterministic fixtures at their explicit requested pace;
 	# real rendering uses coalescing only on sustained missed frame slots.
 	if DisplayServer.get_name()!="headless" and bench_effective_rate==1:
@@ -7524,19 +7558,146 @@ func _process(dt:float)->void:
 			apply_bench_rate(next)
 
 func _exit_tree()->void:
+	if not pause_bus_states.is_empty() or not pause_audio_states.is_empty(): restore_pause_audio()
+	if pause_owns_tree:
+		get_tree().paused=false
+		Engine.time_scale=pause_previous_time_scale
+		Engine.physics_ticks_per_second=pause_previous_ticks
+		pause_owns_tree=false
 	if rate!=1:
 		Engine.time_scale=1
 		Engine.physics_ticks_per_second=base_ticks
 
+func pause_menu_open()->bool:
+	return is_instance_valid(exit_dialog) and exit_dialog.visible
+
+func pause_audio()->void:
+	pause_audio_states.clear()
+	pause_bus_states.clear()
+	# In addition to pausing any active stream, mute match-only buses:
+	# no cue may leak from an audio-server callback during the pause.
+	for bus in ["SFX","Crowd"]:
+		var index:=AudioServer.get_bus_index(bus)
+		if index>=0:
+			pause_bus_states.append({"index":index,"muted":AudioServer.is_bus_mute(index)})
+			AudioServer.set_bus_mute(index,true)
+	for child in sounds.get_children():
+		if child is AudioStreamPlayer or child is AudioStreamPlayer3D or child is AudioStreamPlayer2D:
+			pause_audio_states.append({"voice":child,"paused":child.stream_paused,"playing":child.playing})
+			child.stream_paused=true
+
+func restore_pause_audio()->void:
+	for state in pause_audio_states:
+		if is_instance_valid(state.voice): state.voice.stream_paused=state.paused
+	pause_audio_states.clear()
+	for state in pause_bus_states:
+		if int(state.index)<AudioServer.bus_count: AudioServer.set_bus_mute(int(state.index),bool(state.muted))
+	pause_bus_states.clear()
+
+func save_pause_checkpoint()->bool:
+	if not career_match or finished or Career.session.is_empty(): return true
+	# Keep the existing resume sidecar format. A live paused match must not
+	# be mistaken for a newly-loaded resume by any match logic.
+	var had_resume:bool=Career.session.has("resume")
+	var prior:Dictionary=Career.session.get("resume",{})
+	Career.session["resume"]=match_resume_snapshot()
+	var ok:=Career.save_resume()
+	if had_resume: Career.session["resume"]=prior
+	else: Career.session.erase("resume")
+	return ok
+
+func open_pause_menu()->void:
+	if match_exit_pending or pause_menu_open() or not is_instance_valid(controls): return
+	controls.clear_input()
+	var menu:=preload("res://scripts/match_pause_menu.gd").new()
+	menu.name="MatchPauseMenu"
+	menu.setup(self)
+	exit_dialog=menu
+	add_child(menu)
+	if not lan_mode:
+		pause_previous_ticks=Engine.physics_ticks_per_second
+		pause_previous_time_scale=Engine.time_scale
+		pause_previous_rate=bench_effective_rate
+		# Always present the UI at normal time, not at bench 2x/4x pace.
+		Engine.time_scale=1.0
+		if rate>1: Engine.physics_ticks_per_second=base_ticks
+		pause_audio()
+		pause_owns_tree=true
+		get_tree().paused=true
+		if not save_pause_checkpoint(): menu.show_error("Maç yedek kaydı yazılamadı. Devam edebilir veya ayrılmayı seçebilirsin.")
+
+func close_pause_menu()->void:
+	if not pause_menu_open(): return
+	var menu:=exit_dialog
+	exit_dialog=null
+	menu.hide()
+	menu.queue_free()
+	controls.clear_input()
+	if pause_owns_tree:
+		Engine.time_scale=pause_previous_time_scale
+		Engine.physics_ticks_per_second=pause_previous_ticks
+		if match_exit_pending:
+			Engine.time_scale=1.0
+			if rate>1: Engine.physics_ticks_per_second=base_ticks
+		elif rate>1 and not on_field:
+			bench_governor.reset(rate,Time.get_ticks_usec())
+			apply_bench_rate(pause_previous_rate)
+		if not match_exit_pending: restore_pause_audio()
+		pause_owns_tree=false
+		get_tree().paused=false
+
+func pause_exit_consequence()->String:
+	if lan_mode: return "Wi-Fi bağlantısı kapanır ve rakibin maçı sonlanır. Kariyer kaydın değişmez."
+	if not career_match: return "Bu test maçı sona erer. Kariyer kaydına XP, puan veya maç sonucu yazılmaz."
+	if match_kind in ["starter","bench","club_cup","national"]:
+		return "Maç hükmen 0-3 kaybedilir; aynı fikstürü yeniden oynayamazsın. Kişisel istatistik, XP veya prim kazanılmaz."+(" Varsa normal sözleşme maaşı korunur." if match_kind in ["starter","bench"] else "")
+	if match_kind=="trial":
+		return "Bu seçme hakkı tamamlanmamış sayılır. Kişisel istatistik, XP veya gelişim puanı kazanılmaz."
+	return "Bu rezerv karşılaşması sonlanır. Kişisel istatistik veya XP kazanılmaz; teknik direktör güvenin düşer."
+
+func confirm_pause_exit()->void:
+	if not pause_menu_open() or not exit_dialog.confirming or match_exit_pending: return
+	if get_tree().get_first_node_in_group("scene_loading_overlay")!=null:
+		exit_dialog.show_error("Geçiş sürüyor; tekrar dene.")
+		return
+	if career_match:
+		# Explicit user-confirmed forfeiture is separate from historical
+		# abandon() semantics used by discipline and legacy recovery.
+		if not Career.forfeit_active_match():
+			exit_dialog.show_error("Kariyer kaydedilemedi. Maçtan ayrılmadın.")
+			return
+		match_exit_pending=true
+		pause_exit_target="res://career.tscn"
+		close_pause_menu()
+		controls.clear_input()
+		controls.status="Ayrılma kaydedildi • DURAKLAT ile geçişi tekrar dene"
+		SceneLoading.open.call_deferred(get_tree(),pause_exit_target)
+		return
+	match_exit_pending=true
+	close_pause_menu()
+	leave_match()
+
 func _notification(what:int)->void:
 	if what==NOTIFICATION_WM_GO_BACK_REQUEST and is_inside_tree():
 		back_request()
+	elif what==NOTIFICATION_APPLICATION_PAUSED and is_inside_tree() and is_instance_valid(controls) and not finished and not lan_mode:
+		if replay_running(): skip_replay()
+		if not pause_menu_open(): open_pause_menu()
+		else: save_pause_checkpoint()
 
 func _unhandled_key_input(event:InputEvent)->void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_ESCAPE:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_ESCAPE and not pause_menu_open():
+		get_viewport().set_input_as_handled()
 		back_request()
 
 func back_request()->void:
+	if match_exit_pending:
+		if not pause_exit_target.is_empty() and get_tree().get_first_node_in_group("scene_loading_overlay")==null:
+			SceneLoading.open.call_deferred(get_tree(),pause_exit_target)
+		return
+	if pause_menu_open():
+		exit_dialog.back()
+		return
 	if is_instance_valid(controls) and controls.has_method("close_match_analysis") and controls.close_match_analysis(): return
 	if replay_running():
 		skip_replay()
@@ -7544,25 +7705,7 @@ func back_request()->void:
 	if finished:
 		leave_match()
 		return
-	if is_instance_valid(exit_dialog):
-		exit_dialog.hide()
-		return
-	controls.clear_input()
-	exit_dialog=ConfirmationDialog.new()
-	exit_dialog.process_mode=Node.PROCESS_MODE_ALWAYS
-	add_child(exit_dialog)
-	exit_dialog.title="Maç duraklatıldı"
-	exit_dialog.dialog_text="Maçtan ayrılmak istiyor musun?" + (" Kariyerin etkilenecek." if career_match else "")
-	exit_dialog.ok_button_text="Ayrıl"
-	exit_dialog.cancel_button_text="Devam et"
-	exit_dialog.visibility_changed.connect(func():
-		if not exit_dialog.visible:
-			get_tree().paused=false
-			exit_dialog.queue_free()
-	)
-	exit_dialog.confirmed.connect(leave_match)
-	get_tree().paused=true
-	exit_dialog.popup_centered()
+	open_pause_menu()
 
 func arrange_restart(kind:String,team:int)->void:
 	var z:= -1.0 if team==0 else 1.0

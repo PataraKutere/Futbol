@@ -2,6 +2,8 @@ extends SceneTree
 const Career=preload("res://scripts/career.gd")
 const Profile=preload("res://scripts/profile.gd")
 const League=preload("res://scripts/league.gd")
+const Driver=preload("res://tests/weekly_230_driver.gd")
+var driver:RefCounted
 var checks:=0
 var failures:=0
 var render_proof:=false
@@ -31,27 +33,6 @@ func click(c:Control)->void:
 	await process_frame
 	mouse(p,false)
 	await process_frame
-func set_slider(s:HSlider,value:float)->void:
-	var rect:=s.get_global_rect()
-	var icon:=s.get_theme_icon("grabber")
-	var half:=float(icon.get_width())*0.5 if icon!=null else 0.0
-	var x:=rect.position.x+half+clampf(inverse_lerp(s.min_value,s.max_value,value),0,1)*(rect.size.x-2*half)
-	mouse(Vector2(x,rect.get_center().y),true)
-	await process_frame
-	mouse(Vector2(x,rect.get_center().y),false)
-	await process_frame
-	check(absf(s.value-value)<=maxf(s.step*2.0,(s.max_value-s.min_value)*0.02),"actual pointer slider %s %.2f != %.2f" % [s.name,s.value,value])
-func touch(index:int,point:Vector2,pressed:bool)->void:
-	var ev:=InputEventScreenTouch.new()
-	ev.index=index
-	ev.position=point
-	ev.pressed=pressed
-	root.push_input(ev,true)
-func touch_drag(index:int,point:Vector2)->void:
-	var ev:=InputEventScreenDrag.new()
-	ev.index=index
-	ev.position=point
-	root.push_input(ev,true)
 func open_mode(id:String)->Node:
 	var menu=current_scene
 	var button:=menu.find_child(id,true,false) as Button
@@ -84,6 +65,7 @@ func capture(id:String)->void:
 	check(image!=null and not image.is_empty() and image.save_png(folder+id+".png")==OK,"actual Vulkan weekly "+id)
 func run()->void:
 	render_proof="--render-proof" in OS.get_cmdline_user_args()
+	driver=Driver.new(self)
 	root.size=Vector2i(1280,576)
 	Career.save_path="user://weekly_220_career.json"
 	Profile.save_path="user://weekly_220_profile.json"
@@ -140,6 +122,26 @@ func run()->void:
 		Career.persist(Career.current)
 		change_scene_to_file("res://career.tscn")
 		check(await wait_scene("res://career.tscn"),"next league week opens "+mode)
+	# Separately aim a real physical ball at the moving keeper. The
+	# current goal-scoring tests miss outside goal, so this verifies the
+	# actual defended segment and reward-free practice/cancel protection.
+	var no_reward_hash:=FileAccess.get_sha256(Career.save_path)
+	var guarded=await open_mode("WeeklyShotButtonPractice")
+	if guarded==null: quit(1); return
+	var p:Vector2=guarded.pass_button.get_global_rect().get_center()
+	driver.touch(23,p,true)
+	for i in range(20): await physics_frame
+	driver.drag(23,p-Vector2(350,0))
+	driver.touch(23,p-Vector2(350,0),false)
+	check(not guarded.charging and not guarded.flying and guarded.attempts==0 and guarded.ball.freeze,"drag-away cancels physical shot, no score or impulse")
+	var saved_shot:Dictionary=await driver.delivery(guarded,false,true)
+	check(saved_shot.attempt and saved_shot.launched and not saved_shot.detail.success and guarded.total_saves==1,"moving keeper physically deflects on defended plane")
+	check(not Vector3(saved_shot.detail.plane).is_finite(),"keeper intercepted before the goal line")
+	var parry_start:Vector3=guarded.ball.position
+	for i in range(8): await physics_frame
+	check(guarded.ball.position.z>parry_start.z+0.08,"actual ball travels back away from goal after keeper deflection")
+	await click(guarded.quit_button)
+	check(await wait_scene("res://career.tscn") and FileAccess.get_sha256(Career.save_path)==no_reward_hash,"guarded practice cancel preserves reward")
 	# Timeout remains a genuine inactivity outcome, separate from all
 	# rewarded drills, and never rewrites the save.
 	var drill=await open_mode("WeeklyDrillButton")
@@ -153,79 +155,35 @@ func run()->void:
 	check(drill.timed_out and drill.attempts==0 and Career.weekly_drill_ticket.is_empty() and FileAccess.get_sha256(Career.save_path)==before_timeout,"real 60s timeout, no marks or reward")
 	await click(drill.quit_button)
 	check(await wait_scene("res://career.tscn"),"timeout return")
-	print("WEEKLY_220_LIVE %d/%d shot_prediction_lateral_height_errors=%s" % [checks-failures,checks,str(shots)])
+	print("WEEKLY_230_LIVE %d/%d shot_plane_samples=%s" % [checks-failures,checks,str(shots)])
 	quit(failures)
 
 func play_delivery(drill:Node)->void:
 	for i in range(6):
-		await wait_ready(drill)
-		var target:Vector3=drill.gate.position
-		await set_slider(drill.aim,rad_to_deg(atan2(target.x,-target.z)) if i!=1 else -35.0)
-		await set_slider(drill.power,0.8 if drill.mode=="shot" else 0.95)
-		if drill.mode=="shot":
-			await set_slider(drill.loft,5.5 if target.y>1.0 else 3.5)
-		check(drill.preview_crossing.is_finite() and drill.trajectory_guide.visible and drill.target_pointer.visible,"live aim guide to actual plane")
-		var predicted:Vector3=drill.preview_crossing
-		if i==0: await capture(drill.mode+"_aim")
-		await click(drill.pass_button)
-		check(drill.flying or drill.attempts==i+1,"real pointer launches physical ball")
-		await wait_attempt(drill,i+1)
-		if drill.mode=="shot" and i!=1 and drill.flight_crossing.is_finite():
-			var err:=Vector2(predicted.x-drill.flight_crossing.x,predicted.y-drill.flight_crossing.y).length()
-			shots.append(err)
-			check(err<0.42,"estimated shot guide within 42 cm of real plane")
-		check(drill.hits==i+1-(1 if i>=1 else 0),"actual trajectory success/miss "+drill.mode+" "+str(i+1))
+		var result:Dictionary=await driver.delivery(drill,i!=1)
+		print("WEEKLY_DELIVERY ",drill.mode," ",i+1," ",result)
+		check(result.attempt and result.launched,"real charge release launches and resolves "+drill.mode)
+		check(result.aim_error<0.16,"real field tap maps to intended world direction")
+		check(result.charge>0.80 and result.independent,"actual hold charge and independent field-aim finger")
+		check(result.opponent_motion>0.65,"real receiver/keeper physically moved during charge")
+		check(result.detail.success==(i!=1),"actual moving opponent delivery success/miss "+drill.mode)
+		if i!=1 and drill.mode=="pass":
+			check(float(result.detail.contact_error)<=drill.PASS_REACH,"physical moving receiver contact")
+		if i!=1 and drill.mode=="shot":
+			check(Vector3(result.detail.plane).is_finite(),"actual goal plane crossing")
+			shots.append(Vector3(result.detail.plane).y)
+	if drill.mode=="pass": check(drill.total_received==5,"five actual moving receiver contacts")
 
 func play_movement(drill:Node,mode:String)->void:
-	var dirs:=[Vector2(-1,-1),Vector2(0,-1),Vector2(1,-1),Vector2(-1,0),Vector2.ZERO,Vector2(1,0),Vector2(-1,1),Vector2(0,1),Vector2(1,1)]
-	var held:=-1
-	var sprint_now:=false
-	if mode=="sprint":
-		await click(drill.pass_button)
-		await wait_attempt(drill,1)
-	for station in range(0 if mode=="dribble" else 1,6):
-		if mode=="dribble":
-			await wait_ready(drill)
-			await click(drill.pass_button)
-			check(drill.started,"actual station starts with new click")
-		var prior:int=drill.attempts
-		for tick in range(540):
-			if drill.attempts>prior or drill.finished: break
-			var target:Vector3=drill.gate.position
-			var offset:=Vector2(target.x-drill.player.position.x,target.z-drill.player.position.z)
-			var sprint:bool=mode=="sprint" and drill.attempts%2==0
-			if mode=="dribble":
-				var ball:Vector3=drill.ball.position
-				offset=Vector2(target.x-ball.x,target.z-0.4-ball.z)
-				if ball.z>-0.65 and absf(ball.x)<1.15: offset=Vector2(signf(target.x),-0.4)
-			var chosen:=-1
-			if mode=="dribble" or sprint or offset.length()>0.80:
-				var best:=-2.0
-				for j in range(dirs.size()):
-					if j==4: continue
-					var alignment:float=dirs[j].normalized().dot(offset.normalized())
-					if alignment>best: best=alignment; chosen=j
-			if chosen!=held:
-				if chosen>=0:
-					var p:Vector2=drill.find_child("Move%d"%chosen,true,false).get_global_rect().get_center()
-					if held>=0: touch_drag(17,p)
-					else: touch(17,p,true)
-				elif held>=0: touch(17,Vector2.ZERO,false)
-				held=chosen
-			if sprint!=sprint_now:
-				var p:Vector2=drill.sprint_button.get_global_rect().get_center()
-				touch(19,p,true)
-				touch(19,p,false)
-				check(drill.sprinting==sprint,"sprint toggles once during held movement")
-				sprint_now=sprint
-			if mode=="dribble" and station<5 and drill.skill_contacts==0 and not drill.skill_button.disabled and drill.skill_move.is_empty():
-				var p:Vector2=drill.skill_button.get_global_rect().get_center()
-				touch(19,p,true)
-				touch(19,p,false)
-				check(drill.touch_move_ids.has(17),"skill release preserves movement finger")
-			if tick==30 and station==1: await capture(mode+"_active")
-			await physics_frame
-		if held>=0:
-			touch(17,Vector2.ZERO,false)
-			held=-1
-		check(drill.attempts==prior+1,"physical circle/gate scored "+mode+" "+str(station+1))
+	for i in range(6):
+		var result:Dictionary=await driver.movement(drill,i!=1)
+		print("WEEKLY_MOVEMENT ",drill.mode," ",i+1," ",result)
+		check(result.attempt,"physical analog station "+mode)
+		check(result.detail.success==(i!=1),"actual movement success/miss "+mode)
+		if i!=1 and mode=="sprint":
+			check(float(result.detail.first_speed)>=drill.SPRINT_MIN_SPEED*drill.player.skill("speed") and float(result.detail.cut_speed)<=5.1*drill.player.skill("speed"),"actual acceleration and cut deceleration")
+		if i!=1 and mode=="dribble":
+			check(result.detail.gates==2 and result.detail.skill_contacts>0 and not result.detail.cone_contact,"actual two slalom gates, one genuine skill contact")
+			check(result.ball_travel>5.0 and result.player_travel>4.0,"real ball and athlete travel across both gates")
+	if mode=="sprint": check(drill.total_cuts==5,"five genuine directional changes")
+	if mode=="dribble": check(drill.total_passed_gates>=10 and drill.total_skill_contacts>=5,"actual multi-gate and skill totals")

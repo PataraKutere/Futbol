@@ -403,6 +403,9 @@ func _process(dt: float) -> void:
 		queue_redraw()
 
 func _input(event: InputEvent) -> void:
+	if is_instance_valid(game) and game.has_method("pause_menu_open") and game.pause_menu_open():
+		if event is InputEventScreenTouch and (not event.pressed or event.canceled): cancel_finger(event.index)
+		return
 	if is_instance_valid(game) and "lan_mode" in game and game.lan_mode and event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_TAB:
 		append_touch_action("DEĞİŞTİR",0)
 		get_viewport().set_input_as_handled()
@@ -580,6 +583,9 @@ func held_pass_action()->String:
 	return "SERT PAS" if pass_hold>=HARD_PASS_SECONDS else "PAS"
 
 func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
+	if is_instance_valid(game) and game.has_method("pause_menu_open") and game.pause_menu_open():
+		if not pressed: cancel_finger(id)
+		return
 	if is_instance_valid(match_analysis_overlay):
 		if not pressed:
 			down_touch_ids.erase(id)
@@ -703,7 +709,7 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 		return
 	if career_button().has_point(pos):
 		if game:
-			game.suspend_match()
+			game.back_request()
 		else:
 			get_tree().call_deferred("change_scene_to_file","res://creator.tscn")
 		return
@@ -1674,9 +1680,15 @@ func draw_runtime_status()->void:
 	hud_text(ControlPreferences.CAMERA_LABELS[clampi(mode,0,ControlPreferences.CAMERA_LABELS.size()-1)],c-Vector2(6*sc,0),hud_font_size(14,sc),Color.WHITE,true,camera_button().size.x-20*sc)
 	var arrow:=camera_button().end-Vector2(12,19)*sc
 	draw_colored_polygon(PackedVector2Array([arrow+Vector2(-4,-2)*sc,arrow+Vector2(4,-2)*sc,arrow+Vector2(0,4)*sc]),Color("#a3b6c6"))
-	hud_text("ANA MENÜ" if not is_instance_valid(game) or not game.career_match else "KARİYERİM",career_button().get_center()-Vector2(8*sc,0),hud_font_size(14,sc),Color.WHITE,true,career_button().size.x-22*sc)
+	var pause_caption:="DURAKLAT"
+	if is_instance_valid(game) and game.lan_mode: pause_caption="MENÜ"
+	elif is_instance_valid(game) and game.finished: pause_caption="KARİYERİM" if game.career_match else "ANA MENÜ"
+	hud_text(pause_caption,career_button().get_center()-Vector2(8*sc,0),hud_font_size(14,sc),Color.WHITE,true,career_button().size.x-22*sc)
 	var hamburger:=career_button().end-Vector2(14,19)*sc
-	for j in [-1,0,1]: draw_line(hamburger+Vector2(-5,j*4)*sc,hamburger+Vector2(5,j*4)*sc,Color("#a3b6c6"),1.2,true)
+	if pause_caption=="DURAKLAT":
+		for j in [-3,3]: draw_line(hamburger+Vector2(j,-5)*sc,hamburger+Vector2(j,5)*sc,Color("#a3b6c6"),2.0,true)
+	else:
+		for j in [-1,0,1]: draw_line(hamburger+Vector2(-5,j*4)*sc,hamburger+Vector2(5,j*4)*sc,Color("#a3b6c6"),1.2,true)
 	hud_text("PERFORMANS",telemetry_button().get_center()-Vector2(8*sc,0),hud_font_size(14,sc),MINT if telemetry_enabled else Color.WHITE,true,telemetry_button().size.x-22*sc)
 	var bolt:=telemetry_button().end-Vector2(14,19)*sc
 	draw_texture_rect(ICONS["DEPAR"],Rect2(bolt-Vector2(7,9)*sc,Vector2(14,18)*sc),false,MINT if telemetry_enabled else Color("#a5b9c8"))

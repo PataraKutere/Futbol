@@ -2,6 +2,7 @@ extends SceneTree
 const Career=preload("res://scripts/career.gd")
 const Profile=preload("res://scripts/profile.gd")
 const League=preload("res://scripts/league.gd")
+const Driver=preload("res://tests/weekly_230_driver.gd")
 var failures:=0
 var checks:=0
 func check(ok:bool,message:String) -> void:
@@ -63,18 +64,13 @@ func run() -> void:
 		quit(1)
 		return
 	var drill=current_scene
+	var driver=Driver.new(self)
 	check(not Career.weekly_drill_ticket.is_empty() and FileAccess.get_sha256(Career.save_path)==before,"opening earns nothing")
-	drill.aim.value=35.0
-	drill.power.value=0.15
-	drill.pass_button.pressed.emit()
-	check(await wait_attempt(drill,1),"weak off-target physical attempt completes")
+	var missed:Dictionary=await driver.delivery(drill,false)
+	check(missed.attempt and not missed.detail.success,"off-target physical pass completes as miss")
 	check(drill.hits==0 and drill.attempts==1,"miss counts as miss")
-	await wait_ready(drill)
-	var cancel_target:Vector3=drill.gate.position
-	drill.aim.value=rad_to_deg(atan2(cancel_target.x,-cancel_target.z))
-	drill.power.value=0.95
-	drill.pass_button.pressed.emit()
-	check(await wait_attempt(drill,2) and drill.hits==1,"physical successful pass before cancelling")
+	var partial:Dictionary=await driver.delivery(drill,true)
+	check(partial.attempt and partial.detail.success and drill.hits==1,"physical successful moving-receiver pass before cancelling")
 	check(FileAccess.get_sha256(Career.save_path)==before,"partial success earns nothing")
 	drill.quit_button.pressed.emit()
 	check(await wait_scene("res://career.tscn"),"cancel returns to actual career")
@@ -87,13 +83,9 @@ func run() -> void:
 		return
 	drill=current_scene
 	for i in range(6):
-		await wait_ready(drill)
-		var target:Vector3=drill.gate.position
-		drill.aim.value=rad_to_deg(atan2(target.x,-target.z)) if i!=1 else -35.0
-		drill.power.value=0.95
-		drill.pass_button.pressed.emit()
-		check(await wait_attempt(drill,i+1),"physical attempt %d finishes" % (i+1))
-		check(drill.hits==i+1-(1 if i>=1 else 0),"physical hit/miss %d" % (i+1))
+		var result:Dictionary=await driver.delivery(drill,i!=1)
+		check(result.attempt and result.launched,"physical attempt %d finishes"%(i+1))
+		check(drill.hits==i+1-(1 if i>=1 else 0),"physical moving receiver hit/miss %d"%(i+1))
 	check(drill.finished and drill.saved and drill.hits==5,"finite complete drill")
 	check(Career.current.xp==25 and Career.current.weekly_training_last.hits==5,"only earned XP awarded")
 	check(not Career.complete_weekly_drill(drill.ticket,6,6),"duplicate completion rejected")

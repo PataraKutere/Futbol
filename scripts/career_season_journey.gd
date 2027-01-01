@@ -23,9 +23,9 @@ static func clean_entry(raw:Variant)->Dictionary:
 	var seconds:=float(raw.seconds)
 	var grade:=float(raw.grade)
 	var position:=int(raw.position)
-	if week<1 or week>League.WEEKS or role not in Role.ROLES or kind not in ["starter","bench","rest","reserve_skip"]: return {}
+	if week<1 or week>League.WEEKS or role not in Role.ROLES or kind not in ["starter","bench","rest","reserve_skip","forfeit"]: return {}
 	if seconds<0 or seconds>2400.0 or grade<0 or grade>10 or position< -1 or position>100: return {}
-	if kind in ["rest","reserve_skip"] and seconds>0.0: return {}
+	if kind in ["rest","reserve_skip","forfeit"] and seconds>0.0: return {}
 	# A short cameo/unused bench has no meaningful comparative form sample.
 	var rated:=seconds>=25.0 and grade>=3.0
 	var measured:bool=rated and position>=0 and raw.get("measured",false)==true
@@ -101,7 +101,7 @@ static func evaluate(tracker:Dictionary,finished:bool=false)->Dictionary:
 	return {"status":status,"goals":goals,"fixtures":tracker.entries.size(),"appearances":appearances,"rated":rated_count,"role_rated":role_rated,"position_measured":measured,"tasks_passed":passed,"average":average,"trend":trend,"rested":rested,"unselected":unselected,"minutes":seconds/60.0,"achieved":achieved}
 
 static func record(state:Dictionary,prior_round:int,kind:String,e:Dictionary,role:String,grade:float,result:Dictionary)->void:
-	if kind not in ["starter","bench","rest","reserve_skip"] or str(state.get("stage",""))!="professional": return
+	if kind not in ["starter","bench","rest","reserve_skip","forfeit"] or str(state.get("stage",""))!="professional": return
 	var league:Dictionary=state.get("league",{})
 	var week:=int(league.get("round",0))
 	if week!=prior_round+1 or week<1 or week>League.WEEKS: return
@@ -112,7 +112,7 @@ static func record(state:Dictionary,prior_round:int,kind:String,e:Dictionary,rol
 	for entry in tracker.entries:
 		if int(entry.week)==week: return
 	# Recovery may not have a profile loaded; an established tracker keeps its role.
-	if role not in Role.ROLES and kind in ["rest","reserve_skip"]: role=str(tracker.role)
+	if role not in Role.ROLES and kind in ["rest","reserve_skip","forfeit"]: role=str(tracker.role)
 	var entry:=clean_entry({"week":week,"role":role,"kind":kind,"seconds":float(e.get("seconds",0.0)),"grade":grade,"position":int(result.get("position",-1)),"measured":bool(result.get("measured",false)),"passed":bool(result.get("passed",false))})
 	if entry.is_empty(): return
 	tracker.entries.append(entry)

@@ -200,7 +200,10 @@ static func load_resume() -> void:
 		return
 	var data=f.get_var(false)
 	f.close()
-	if data is Dictionary and data.has("resume") and data.get("club")==current.get("club") and int(data.get("serial",-1))==int(current.matches)+int(current.academy_matches)+1:
+	if data is Dictionary and data.get("resume",null) is Dictionary and data.get("club")==current.get("club") and int(data.get("serial",-1))==int(current.matches)+int(current.academy_matches)+1:
+		# New checkpoints pin the real calendar/competition slot. Old
+		# sidecars without this optional metadata remain compatible.
+		if data.has("fixture_lock") and data.fixture_lock!=fixture_lock(current,str(data.get("kind",""))): return
 		session=data
 		if session.get("kind","")=="club_cup":
 			var opponent:=League.opponent(str(session.get("opponent","")))
@@ -208,6 +211,20 @@ static func load_resume() -> void:
 				session.opponent_name=opponent.name
 				session.enemy_color=opponent.color
 				session.short=opponent.short
+
+static func fixture_lock(state:Dictionary,kind:String)->Dictionary:
+	var league:Dictionary=state.get("league",{})
+	var comp:Dictionary=state.get(kind,{}) if kind in ["club_cup","national"] else {}
+	return {"kind":kind,"club":str(state.get("club","")),"season":int(league.get("season",0)),"week":int(league.get("round",0)),"cup_round":int(comp.get("round",-1)),"cup_status":str(comp.get("status","")),"academy":int(state.get("academy_matches",0))}
+
+# Native career mutation methods must not rely only on the visible screen
+# or on an in-memory session that could have been lost on re-entry.
+static func active_fixture_locked()->bool:
+	if not session.is_empty(): return true
+	if not FileAccess.file_exists(save_path+".match"): return false
+	if current.is_empty(): ensure()
+	else: load_resume()
+	return not session.is_empty()
 
 static func clear_resume() -> void:
 	if FileAccess.file_exists(save_path+".match"):
@@ -269,7 +286,7 @@ static func weekly_drill_week_key(state:Dictionary) -> String:
 
 static func weekly_drill_access(state:Dictionary) -> bool:
 	var week:=weekly_drill_week_key(state)
-	return not week.is_empty() and not str(state.get("club","")).is_empty() and session.is_empty() and int(state.get("injury_weeks",0))==0 and state.get("story_pending",{}).is_empty()
+	return not week.is_empty() and not str(state.get("club","")).is_empty() and not active_fixture_locked() and int(state.get("injury_weeks",0))==0 and state.get("story_pending",{}).is_empty()
 
 static func weekly_drill_available(state:Dictionary) -> bool:
 	return weekly_drill_access(state) and state.get("weekly_training_last",{}).get("week_key","")!=weekly_drill_week_key(state)
@@ -308,7 +325,7 @@ static func complete_weekly_drill(ticket:Dictionary,hits:int,attempts:int) -> bo
 
 static func choose(id:String) -> bool:
 	ensure()
-	if current.stage!="academy" or not session.is_empty() or not academy(id):
+	if current.stage!="academy" or active_fixture_locked() or not academy(id):
 		return false
 	var next:=current.duplicate(true)
 	if next.club!=id:
@@ -334,7 +351,7 @@ static func selection(state:Dictionary) -> String:
 
 static func begin() -> bool:
 	ensure()
-	if not session.is_empty() or club(current.club).is_empty() or current.stage in ["offer","retired"] or not current.get("story_pending",{}).is_empty():
+	if active_fixture_locked() or club(current.club).is_empty() or current.stage in ["offer","retired"] or not current.get("story_pending",{}).is_empty():
 		return false
 	var kind:=selection(current)
 	if current.stage=="professional" and current.league.get("finished",false):
@@ -346,6 +363,7 @@ static func begin() -> bool:
 			session={}
 			return false
 		session.merge(fixture,true)
+	session["fixture_lock"]=fixture_lock(current,kind)
 	return true
 
 # A reserve appearance improves selection evidence but is not a league
@@ -353,7 +371,7 @@ static func begin() -> bool:
 # without pretending the reserve player appeared or earned performance XP.
 static func advance_reserve_week() -> bool:
 	ensure()
-	if current.stage!="professional" or selection(current)!="reserve" or not session.is_empty() or not weekly_drill_ticket.is_empty() or not current.get("story_pending",{}).is_empty():
+	if current.stage!="professional" or selection(current)!="reserve" or active_fixture_locked() or not weekly_drill_ticket.is_empty() or not current.get("story_pending",{}).is_empty():
 		return false
 	var fixture:=League.next_fixture(current.league,current.club)
 	if fixture.is_empty(): return false
@@ -415,7 +433,7 @@ static func national_callup(base:Dictionary,state:Dictionary)->Dictionary:
 
 static func decide_callup(base:Dictionary,accept:bool)->bool:
 	ensure()
-	if not session.is_empty() or national_callup(base,current).get("status","")!="invited": return false
+	if active_fixture_locked() or national_callup(base,current).get("status","")!="invited": return false
 	var fixture:=competition_fixture("national",base,current)
 	if fixture.is_empty(): return false
 	var next:=current.duplicate(true)
@@ -427,7 +445,7 @@ static func decide_callup(base:Dictionary,accept:bool)->bool:
 
 static func begin_competition(kind:String,base:Dictionary) -> bool:
 	ensure()
-	if not session.is_empty() or not current.get("story_pending",{}).is_empty():
+	if active_fixture_locked() or not current.get("story_pending",{}).is_empty():
 		return false
 	var fixture:=competition_fixture(kind,base,current)
 	if fixture.is_empty():
@@ -440,6 +458,7 @@ static func begin_competition(kind:String,base:Dictionary) -> bool:
 			return false
 	session={"kind":kind,"club":current.club,"serial":current.matches+current.academy_matches+1}
 	session.merge(fixture,true)
+	session["fixture_lock"]=fixture_lock(current,kind)
 	return true
 
 static func trophy(state:Dictionary,kind:String,title:String,subject:String) -> void:
@@ -541,7 +560,7 @@ static func training_cost(base:Dictionary,key:String,state:Dictionary={}) -> int
 
 static func train(base:Dictionary,key:String) -> bool:
 	ensure()
-	if not session.is_empty():
+	if active_fixture_locked():
 		return false
 	var cost:=training_cost(base,key,current)
 	if cost<=0 or int(current.get("skill_points",0))<cost:
@@ -761,20 +780,20 @@ static func story_choice(state:Dictionary,choice:String) -> Dictionary:
 
 static func choose_story(choice:String) -> bool:
 	ensure()
-	if not session.is_empty():
+	if active_fixture_locked():
 		return false
 	var next:=story_choice(current,choice)
 	return not next.is_empty() and persist(next)
 
 static func choose_interview(stamp:String,choice:String)->bool:
 	ensure()
-	if not session.is_empty() or current.stage=="retired": return false
+	if active_fixture_locked() or current.stage=="retired": return false
 	var next:=Interview.apply_choice(current,stamp,choice)
 	return not next.is_empty() and persist(next)
 
 static func prepare_briefing()->bool:
 	ensure()
-	if not session.is_empty() or current.stage=="retired": return false
+	if active_fixture_locked() or current.stage=="retired": return false
 	var next:=current.duplicate(true)
 	var id:=Interview.briefing_id(next,selection(next))
 	return not id.is_empty() and Interview.queue(next,id) and persist(next)
@@ -791,7 +810,7 @@ static func choose_half_briefing(choice:String,stats:Dictionary,score:Array)->bo
 
 static func set_interview_mode(mode:String)->bool:
 	ensure()
-	if not session.is_empty() or current.stage=="retired": return false
+	if active_fixture_locked() or current.stage=="retired": return false
 	var next:=Interview.set_mode(current,mode)
 	return not next.is_empty() and persist(next)
 
@@ -1104,7 +1123,7 @@ static func finish(e:Dictionary,role:String,score:Array) -> bool:
 
 static func sign_offer() -> bool:
 	ensure()
-	if current.stage!="offer":
+	if current.stage!="offer" or active_fixture_locked():
 		return false
 	var c:=club(current.club)
 	var next:=current.duplicate(true)
@@ -1174,7 +1193,7 @@ static func offers(base:Dictionary,state:Dictionary) -> Array:
 
 static func set_agent_priority(priority:String)->bool:
 	ensure()
-	if priority not in Management.PRIORITIES or not session.is_empty() or current.stage!="professional": return false
+	if priority not in Management.PRIORITIES or active_fixture_locked() or current.stage!="professional": return false
 	var next:=current.duplicate(true)
 	next.agent_priority=priority
 	return persist(next)
@@ -1184,7 +1203,7 @@ static func agent_advice(base:Dictionary,state:Dictionary)->Dictionary:
 
 static func negotiate(base:Dictionary,offer_id:String) -> bool:
 	ensure()
-	if not session.is_empty() or current.negotiations.has(offer_id):
+	if active_fixture_locked() or current.negotiations.has(offer_id):
 		return false
 	for offer in offers(base,current):
 		if offer.id==offer_id and offer.kind=="transfer":
@@ -1197,7 +1216,7 @@ static func negotiate(base:Dictionary,offer_id:String) -> bool:
 
 static func decline_transfer(base:Dictionary,offer_id:String) -> bool:
 	ensure()
-	if not session.is_empty():
+	if active_fixture_locked():
 		return false
 	for offer in offers(base,current):
 		if offer.id==offer_id and offer.kind=="transfer":
@@ -1209,7 +1228,7 @@ static func decline_transfer(base:Dictionary,offer_id:String) -> bool:
 
 static func accept_contract(base:Dictionary,offer_id:String) -> bool:
 	ensure()
-	if not session.is_empty():
+	if active_fixture_locked():
 		return false
 	var selected:Dictionary={}
 	for offer in offers(base,current):
@@ -1276,7 +1295,7 @@ static func accept_contract(base:Dictionary,offer_id:String) -> bool:
 # no deletion, career reset, bonus XP or match result is produced.
 static func retire(base:Dictionary) -> bool:
 	ensure()
-	if base.is_empty() or not session.is_empty() or not weekly_drill_ticket.is_empty() or not Lifecycle.can_retire(base,current):
+	if base.is_empty() or active_fixture_locked() or not weekly_drill_ticket.is_empty() or not Lifecycle.can_retire(base,current):
 		return false
 	var next:=current.duplicate(true)
 	next.start_age=Lifecycle.start_age(base,next)
@@ -1307,6 +1326,68 @@ static func new_season() -> bool:
 	# Only explicit renewal/stay accepts the first offer. Transfers require selection.
 	var available:=offers(Profile.current,current)
 	return accept_contract(Profile.current,available[0].id) if not available.is_empty() else false
+
+static func forfeit_active_match()->bool:
+	if not active_fixture_locked() or current.get("stage","")=="retired": return false
+	var kind:=str(session.get("kind",""))
+	if session.get("club","")!=current.get("club","") or int(session.get("serial",-1))!=int(current.matches)+int(current.academy_matches)+1: return false
+	if session.has("fixture_lock") and session.fixture_lock!=fixture_lock(current,kind): return false
+	var next:=current.duplicate(true)
+	var message:="Maçtan ayrıldın. Kişisel maç istatistiği, XP veya prim verilmedi."
+	match kind:
+		"starter","bench":
+			if next.stage!="professional": return false
+			var fixture:=League.next_fixture(next.league,next.club)
+			if fixture.is_empty() or (session.has("opponent") and session.opponent!=fixture.opponent): return false
+			var prior_round:=int(next.league.round)
+			next.league=League.advance(next.league,next.club,[0,3])
+			if int(next.league.round)!=prior_round+1: return false
+			var role:=str(Profile.current.get("role","ST"))
+			SeasonJourney.record(next,prior_round,"forfeit",{},role,0.0,{})
+			advance_depth(next,false,false,0.0)
+			season_personal_awards(next)
+			message="Lig maçı hükmen 0-3 kaybedildi. Fikstür ilerledi; kişisel maç istatistiği, XP veya prim verilmedi."
+			# Regular calendar wage, if due, is not a match or performance reward.
+			var salary:=int(next.contract.get("salary",0))
+			var wages:=salary if int(next.league.round)%4==0 else (roundi(salary*0.5) if next.league.round==League.WEEKS else 0)
+			next.wallet=clampi(int(next.wallet)+wages,0,2000000000)
+			next.earnings=clampi(int(next.earnings)+wages,0,2000000000)
+			if wages>0: message+=" • Sözleşme maaşı ₺%d"%wages
+			if next.league.finished:
+				var rows:=League.standings(next.league)
+				if not rows.is_empty() and rows[0].id==next.club: trophy(next,"league","Lig şampiyonu",next.club)
+		"club_cup","national":
+			if next.stage!="professional": return false
+			var comp:Dictionary=next.get(kind,{})
+			var identity:=str(comp.get("country",next.club)) if kind=="national" else str(next.club)
+			var fixture:=Competitions.cup_fixture(comp,int(next.league.round),kind,next.club,identity)
+			if fixture.is_empty() or (session.has("opponent") and session.opponent!=fixture.opponent): return false
+			next[kind]=Competitions.result(comp,[0,3],identity,fixture.opponent)
+			message="Kupa maçı hükmen 0-3 kaybedildi; turnuvadan elendin. Kişisel maç istatistiği, XP veya prim verilmedi."
+		"trial":
+			if next.stage!="academy": return false
+			next.academy_matches+=1
+			next.trial_count+=1
+			# Failed attempt, no invented played grade or engagement.
+			if int(next.trial_count)>=2:
+				next.trial_count=0
+				next.trial_sum=0.0
+				next.trial_engaged=0
+				message="Seçmeler tamamlanamadı. İki seçme hakkı sona erdi; yeniden seçmelere katılmalısın."
+			else: message="Seçme hakkından ayrıldın. Bu deneme başarısız sayıldı; kişisel puan veya XP yok."
+		"reserve":
+			if next.stage!="professional": return false
+			next.academy_matches+=1
+			message="Rezerv karşılaşmasından ayrıldın. Kişisel maç istatistiği veya XP verilmedi."
+		_: return false
+	if next.stage=="professional" and kind!="national":
+		next.trust=maxi(0,int(next.trust)-3)
+	next.message=message
+	story_log(next,message)
+	if not persist(next): return false
+	session={}
+	clear_resume()
+	return true
 
 static func abandon() -> bool:
 	if current.get("stage","")=="retired": return session.is_empty()
