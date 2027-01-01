@@ -3699,7 +3699,7 @@ func try_wall_return(p:CharacterBody3D,side:float)->bool:
 func try_requested_pass(p:CharacterBody3D)->bool:
 	# Honor an attainable user request ahead of discretionary outlets. A
 	# threatened, offside or unavailable user is never owed possession.
-	if request<=0.0 or cross_request or p==user or p.team!=user.team or not tactical_enabled(p.team) or not on_field or not tactical_roster().has(user) or not receive_eligible(user) or user.is_keeper or likely_offside(user,p.team) or held_time<0.24:
+	if request<=0.0 or cross_request or p==user or p.team!=user.team or not on_field or not tactical_roster().has(user) or not receive_eligible(user) or user.is_keeper or likely_offside(user,p.team) or held_time<0.24:
 		return false
 	var aim:=ground_pass_aim(p,user,Vector3.ZERO,through_request)
 	var distance:=flat(aim-ball.position).length()
@@ -3994,6 +3994,9 @@ func team_step(dt: float) -> void:
 	if cross_request and (request<=0.0 or not is_instance_valid(carrier) or carrier==user or carrier.team!=user.team):
 		request=0.0
 		cross_request=false
+	elif request>0.0 and is_instance_valid(carrier) and (carrier==user or carrier.team!=user.team):
+		request=0.0
+		through_request=false
 	if held_by!=carrier:
 		held_by=carrier
 		held_time=0
@@ -4174,6 +4177,8 @@ func team_step(dt: float) -> void:
 				var open_edge_shot:bool=not should_carry and shot_depth>edge_range and absf(p.position.x)<15 and held_time>0.68 and p.facing.dot(goal_direction)>0.60 and long_shot_rest>10.0 and ((danger and open_lane<3.5) or (goal_open and held_time>0.86) or held_time>2.2)
 				if try_requested_cross(p):
 					pass
+				elif not in_box and try_requested_pass(p):
+					pass
 				elif try_open_play_cutback(p,side):
 					pass
 				elif try_wide_delivery(p,side):
@@ -4182,7 +4187,7 @@ func team_step(dt: float) -> void:
 					schedule_ai_shot(p,shot_aim)
 				elif open_edge_shot and goal_open and shot_depth>Balance.LONG_SHOT_MIN_DEPTH and clearance(p.position,p.team)>1.0:
 					schedule_ai_shot(p,shot_aim,"long_shot")
-				elif try_requested_pass(p):
+				elif in_box and try_requested_pass(p):
 					pass
 				elif try_wall_return(p,side):
 					pass

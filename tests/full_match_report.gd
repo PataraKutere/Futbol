@@ -170,8 +170,29 @@ func run()->void:
 				else:
 					m.controls.actions.append("PAS")
 		else:
-			m.controls.axis=gap.normalized() if gap.length()>0.75 else Vector2.ZERO
-			m.controls.sprint=gap.length()>7.0 and m.user.stamina>0.38
+			# Play the test athlete through the real camera and controls.
+			# Chase a physical meeting point on an incoming pass rather
+			# than sprint after its stale position. In team possession,
+			# maintain a usable supporting angle and request when open.
+			var move_world:=Vector3(gap.x,0.0,gap.y)
+			if direction_test:
+				if m.carrier==null and m.intended_receiver==m.user and m.receive_window>0:
+					move_world=m.flat(m.intended_receive_target(m.user)-m.user.position)
+				elif is_instance_valid(m.carrier) and m.carrier.team==m.user.team:
+					var side:float=-1.0 if m.user.team==0 else 1.0
+					var flank:float=1.0 if m.user.position.x>=m.carrier.position.x else -1.0
+					var support:Vector3=m.flat(m.carrier.position)+Vector3(flank*7.0,0.0,side*4.0)
+					support.z=side*minf(support.z*side,maxf(m.ball.position.z*side,m.offside_line(m.user.team))-0.8)
+					support.x=clampf(support.x,-30.0,30.0)
+					move_world=support-m.flat(m.user.position)
+					if gap.length()>4.0 and gap.length()<16.0 and m.clearance(m.user.position,m.user.team)>2.2 and m.request<=0.0 and not m.likely_offside(m.user,m.user.team):
+						m.controls.actions.append("İSTE")
+				var heading:=move_world.normalized() if move_world.length()>0.75 else Vector3.ZERO
+				m.controls.axis=Vector2(heading.dot(m.controls.camera_pitch_axis(Vector2.RIGHT)),heading.dot(m.controls.camera_pitch_axis(Vector2.DOWN)))
+				m.controls.sprint=move_world.length()>7.0 and m.user.stamina>0.38
+			else:
+				m.controls.axis=gap.normalized() if gap.length()>0.75 else Vector2.ZERO
+				m.controls.sprint=gap.length()>7.0 and m.user.stamina>0.38
 			if m.carrier!=null and m.carrier.team!=0 and gap.length()<1.0 and m.cooldown<=0 and m.defense_active():
 				m.controls.actions.append("MÜDAHALE")
 	print("REPORT ",JSON.stringify({"complete":m.finished,"match_duration_seconds":m.match_duration_seconds,"clock":m.clock,"frames":frames,"score":m.score,"shots":m.match_shots,"passes":m.match_passes,"completed_passes":m.match_pass_completed,"keeper_saves":keeper_saves,"restart_awarded":events,"possession_frames":owners,"user_distance_m":user_distance,"user_possession_frames":user_possession_ticks,"user_active_frames":user_ticks,"user_stamina":m.user.stamina,"diagnostics":m.diagnostic_counts,"boundary_trace":m.boundary_trace_report(),"referee_report":m.referee_report(),"tactic_profiles":m.tactic_profiles.duplicate(),"loose_breakdown":loose,"receiver_frames":receiver_frames,"receiver_mean_distance":receiver_distance_sum/maxi(1,receiver_frames),"receiver_closing_frames":receiver_closing_frames,"offside_audit":offside_audit}))

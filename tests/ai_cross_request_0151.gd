@@ -136,6 +136,43 @@ func run()->void:
 	m.carrier=m.players[11]
 	m.team_step(DT)
 	check(not m.cross_request and m.request==0.0,"opponent regain clears stale aerial request")
+	# Balanced friendly matches used to defer valid ground requests until
+	# a later discretionary distribution. Use the same live request path
+	# as a career team without granting possession or bypassing risk.
+	arrange()
+	passer=m.players[3]
+	carrier_at(passer,Vector3(0,0.02,6),Vector3.FORWARD)
+	m.user.position=Vector3(0,0.02,-6)
+	m.user.facing=Vector3.BACK
+	m.tactic_profiles.assign(["BALANCED","BALANCED"])
+	await physics_frame
+	check(not m.career_match and not m.tactical_enabled(0),"ordinary balanced match fixture")
+	m.controls.actions.append("İSTE")
+	m._physics_process(DT)
+	check(m.pending_kick.get("receiver")==m.user and m.pending_kick.get("ground",false),"balanced AI honors safe real user ground request")
+	for i in range(5):
+		await physics_frame
+		m.advance_kick_windup()
+	check(m.carrier==null and m.intended_receiver==m.user and m.ground_pass_active and m.request<=0.0,"request released through ordinary timed boot contact")
+	var received:=false
+	for i in range(150):
+		await physics_frame
+		m.update_carrier(DT)
+		if m.carrier!=null:
+			received=m.carrier==m.user
+			break
+	check(received,"normal user request ends in measured physical foot reception")
+	arrange()
+	passer=m.players[3]
+	carrier_at(passer,Vector3(0,0.02,6),Vector3.FORWARD)
+	m.user.position=Vector3(0,0.02,-6)
+	m.players[12].position=Vector3(0.2,0.02,-6)
+	m.request=1.25
+	check(not m.try_requested_pass(passer) and m.pending_kick.is_empty(),"marked ground request rejected")
+	m.carrier=m.players[12]
+	m.cooldown=1.0
+	m.team_step(DT)
+	check(m.request==0.0,"opponent regain clears stale ground request")
 	m.queue_free()
 	await process_frame
 	print("AI_CROSS_REQUEST_0151 ",checks-failed,"/",checks)
