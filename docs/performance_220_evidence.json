@@ -1,0 +1,333 @@
+{
+  "base_tree": "1939df0156d4e9553a7a0c1d7ba158c2656effbe",
+  "physical_device_user_measurement": {
+    "device": "POCO X6 Pro",
+    "target_fps": 120,
+    "average_fps": 43.4,
+    "p95_frame_ms": 65.5,
+    "p99_frame_ms": 74.0,
+    "late_frames_pct": 99.3,
+    "adaptive_resolution_pct": 72,
+    "average_draw_calls": 157,
+    "max_draw_calls": 181,
+    "observed_4x_fps_range": [
+      14,
+      16
+    ]
+  },
+  "host_only": true,
+  "physical_phone_post_change_measured": false,
+  "real_wall_headless_baseline": {
+    "0": {
+      "animate_calls": 6969,
+      "animate_ms_tick": 2.49264356435644,
+      "fps": 109.383462286695,
+      "headless": true,
+      "match_elapsed": 5.04999999999998,
+      "p95_ms": 20.7,
+      "rate": 0,
+      "team_ms_tick": 5.98713861386139,
+      "tick_count": 303,
+      "tick_ms_mean": 7.31583828382838,
+      "wall_s": 5.064751
+    },
+    "1": {
+      "animate_calls": 6900,
+      "animate_ms_tick": 1.99711666666667,
+      "fps": 118.969424857812,
+      "headless": true,
+      "match_elapsed": 4.99999999999998,
+      "p95_ms": 15.924,
+      "rate": 1,
+      "team_ms_tick": 4.78004666666667,
+      "tick_count": 300,
+      "tick_ms_mean": 5.58434666666667,
+      "wall_s": 5.001285
+    },
+    "2": {
+      "animate_calls": 13754,
+      "animate_ms_tick": 2.26673745819398,
+      "fps": 75.7655115391474,
+      "headless": true,
+      "match_elapsed": 9.96666666666684,
+      "p95_ms": 43.726,
+      "rate": 2,
+      "team_ms_tick": 5.58438795986622,
+      "tick_count": 598,
+      "tick_ms_mean": 6.24086454849498,
+      "wall_s": 5.002276
+    },
+    "4": {
+      "animate_calls": 18630,
+      "animate_ms_tick": 1.94582345679012,
+      "fps": 20.0940084394835,
+      "headless": true,
+      "match_elapsed": 13.5000000000004,
+      "p95_ms": 107.969,
+      "rate": 4,
+      "team_ms_tick": 4.83301111111111,
+      "tick_count": 810,
+      "tick_ms_mean": 5.34266049382716,
+      "wall_s": 5.07614
+    }
+  },
+  "real_wall_headless_candidate": {
+    "0": {
+      "animate_calls": 6900,
+      "animate_ms_tick": 1.78522666666667,
+      "effective": 1,
+      "effective_rates": {
+        "1": {
+          "fps": 116.563561990185,
+          "frames": 582,
+          "wall_s": 4.992984
+        }
+      },
+      "fps": 116.740415691831,
+      "governor_switches": 0,
+      "headless": true,
+      "match_elapsed": 4.99999999999998,
+      "p95_ms": 15.229,
+      "requested": 0,
+      "simulated_seconds": {
+        "1": 4.99999999999999
+      },
+      "skin_avoided": 0,
+      "skin_uploads": 6604,
+      "team_ms_tick": 4.32975333333333,
+      "tick_count": 300,
+      "tick_ms_mean": 5.27198,
+      "wall_s": 5.002552
+    },
+    "1": {
+      "animate_calls": 6923,
+      "animate_ms_tick": 1.76448504983389,
+      "effective": 1,
+      "effective_rates": {
+        "1": {
+          "fps": 119.602367205311,
+          "frames": 597,
+          "wall_s": 4.99154
+        }
+      },
+      "fps": 119.460016792209,
+      "governor_switches": 0,
+      "headless": true,
+      "match_elapsed": 5.01666666666665,
+      "p95_ms": 15.763,
+      "requested": 1,
+      "simulated_seconds": {
+        "1": 5.01666666666665
+      },
+      "skin_avoided": 0,
+      "skin_uploads": 6628,
+      "team_ms_tick": 4.32039202657807,
+      "tick_count": 301,
+      "tick_ms_mean": 5.02285714285714,
+      "wall_s": 5.01423
+    },
+    "2": {
+      "animate_calls": 13984,
+      "animate_ms_tick": 1.61434868421053,
+      "effective": 2,
+      "effective_rates": {
+        "2": {
+          "fps": 111.039851058011,
+          "frames": 553,
+          "wall_s": 4.980194
+        }
+      },
+      "fps": 110.985926984458,
+      "governor_switches": 0,
+      "headless": true,
+      "match_elapsed": 10.1333333333335,
+      "p95_ms": 12.768,
+      "requested": 2,
+      "simulated_seconds": {
+        "2": 10.1333333333334
+      },
+      "skin_avoided": 1006,
+      "skin_uploads": 12382,
+      "team_ms_tick": 4.12101809210526,
+      "tick_count": 608,
+      "tick_ms_mean": 4.65665789473684,
+      "wall_s": 5.000634
+    },
+    "4": {
+      "animate_calls": 23046,
+      "animate_ms_tick": 1.50125948103792,
+      "effective": 3,
+      "effective_rates": {
+        "3": {
+          "fps": 32.1832616549988,
+          "frames": 19,
+          "wall_s": 0.590369
+        },
+        "4": {
+          "fps": 27.5211494299797,
+          "frames": 120,
+          "wall_s": 4.360283
+        }
+      },
+      "fps": 28.1112247522324,
+      "governor_switches": 1,
+      "headless": true,
+      "match_elapsed": 16.7000000000002,
+      "p95_ms": 48.766,
+      "requested": 4,
+      "simulated_seconds": {
+        "3": 1.9,
+        "4": 14.8000000000003
+      },
+      "skin_avoided": 14842,
+      "skin_uploads": 7211,
+      "team_ms_tick": 3.90527245508982,
+      "tick_count": 1002,
+      "tick_ms_mean": 4.36449101796407,
+      "wall_s": 5.01579
+    }
+  },
+  "note": "Real local Godot 4.8 CPU/process wall-time, shared-host workload varies. No GPU or POCO performance claim. Baseline had temporary script timing wrappers; candidate uses the actual optional device probe. Requested 0 denotes started/on-field 1x. Candidate timing samples preceded the deterministic low-render normal-mode upload toggle, which is off in headless. Script CPU times include all called methods, excluding external actual solver/GPU execution. Team includes animation; never sum overlapping components.",
+  "exact_paired_query": {
+    "calls_per_round": 1400,
+    "host_only": true,
+    "new_median_us": 45329,
+    "new_native_roster_read_upper_bound": 22,
+    "new_us": [
+      36324,
+      37233,
+      45329,
+      52207,
+      72144
+    ],
+    "old_median_us": 159067,
+    "old_native_roster_read_upper_bound": 308,
+    "old_us": [
+      105879,
+      108384,
+      159067,
+      159300,
+      164122
+    ]
+  },
+  "exact_weighted_pose_upload": {
+    "avoided": 135,
+    "coalesced_uploads": 46,
+    "original_uploads": 181,
+    "physics_ticks_each": 180
+  },
+  "exact_paired_bench_1800_ticks": {
+    "hashes_equal": true,
+    "base": {
+      "checks": [
+        "de48033ea057aabbc890d401d210c6cb3535657a961cfcec6d3729ec79b6afdd",
+        "eca614e6fe2a7b99b5326d9454e2bcef3d83cae93371ac10a45ffa990ac62ead",
+        "9f62577a740fd18348901875de95ebdc9c93271dba20b90ec5932e9f6f584e78",
+        "e3c166285503799c1697eb482e77a8838335cbd6814fab07fb49651746437e97",
+        "b3a0753332713e6de25b122dc2f1ae7088dc11219b35c7610becc666c635bbd3",
+        "1297e905bc7d079b2927bfb8f198a2a3cab5869988319aa03815ec9d05383da6",
+        "7c61fe69622f0f83a01839cbca4e519d4d24abec0e566f35854b992a25498900",
+        "2fc492afa5d50c03c614385a516513700c2e3f8c98e6913c180e87cd26abc8e1",
+        "b56887a3a6fd98abb385332f4640a3a0901b095d517cff257c47cd0b141d1b1a",
+        "3d212693bec29cdc95a2907bc7797e00dba02c6150245084a033acbb7069e3c4",
+        "ad67ad476c26fd4e2e30af0a49ea43391462b19e278224afc7eb0c087ef5fa8b",
+        "b92edaa2e306de17e75fcd6762e50ca15f85f7ac85be303c55e94c8a18963217",
+        "9e0e56de878ef5eb368049c0f9ffb12570877dfd76329e377c5156dfc1086adc",
+        "91135cb4eb00d7f114949e9ffff683cd0eaab8ba0cb89fe0c154d75b136d1a32",
+        "3b08e3286e91a057e6f3b6671ea4bde3e6136a5233f743452466f08aa5fb6531",
+        "000665b28923cf3c50d53dc8421eb7040bdfc777b0e4abec3e311fa95ca8787b",
+        "e54a3889fac4a2c64de611f7d7da0f824baf7f4d47e3e5bd7c362cbb23259dfb",
+        "f8d6f30bcc88e58131c08dbb1e9cacf15bee511cef0528389e01c57ab5d0f6fb",
+        "a14d49d6838bde6f8c8696b7d892887bf6b79756c6cdb1cac3c58ba3b8865b33",
+        "5792f2147ae4989179c52ffc696b57694391795154d03f1ee3e03e30e4bc199f",
+        "c28d1b04118d73a8798bd638fb986342c866105cbdf29fc70e0d125ce006311a",
+        "7f42ad9136f34574512414728acac7294e3156c50347b991ddc44f977a5d080e",
+        "56c39cab032e66a6aefe910ad9cc8a52c2c6e7a84442afe51ea3900688dfcb03",
+        "18e6988eed1c4fc63c63d397b21a9b0bc6d072a39100c31d8a2f00c760be4a91",
+        "feac5b989b8be8bc68c36964db2175af788e34a7bcaccd0c799704779b8a5f3c",
+        "4103395f4c95dba6617473b5310827f6afe9f8dfbd2bca3a7b0a7f22c0152be0",
+        "feefada2a295bfde322b44ebc92e03cc51e9b3664a2af5950c80bbd3b3403558",
+        "b33365dd9744a81cbdd5ad0cca9853f4afbc4b04afa4e1a40512121cb88774f7",
+        "4eedc8de72337f635cf284c05402732c7d7535665986e3621eea93ed2313fbf8",
+        "f1c465e00c2bdcfdea54801784304dc672fd8e423621cdf6a36ce874df136e35"
+      ],
+      "clock": 29.9999999999996,
+      "hash": "1b00391aef8e32907f287a0612d6cb52242711efacb271b50b1ead75a37359ca",
+      "passes": [
+        3,
+        5
+      ],
+      "score": [
+        0,
+        0
+      ],
+      "shots": [
+        1,
+        2
+      ],
+      "ticks": 1800
+    },
+    "candidate": {
+      "checks": [
+        "de48033ea057aabbc890d401d210c6cb3535657a961cfcec6d3729ec79b6afdd",
+        "eca614e6fe2a7b99b5326d9454e2bcef3d83cae93371ac10a45ffa990ac62ead",
+        "9f62577a740fd18348901875de95ebdc9c93271dba20b90ec5932e9f6f584e78",
+        "e3c166285503799c1697eb482e77a8838335cbd6814fab07fb49651746437e97",
+        "b3a0753332713e6de25b122dc2f1ae7088dc11219b35c7610becc666c635bbd3",
+        "1297e905bc7d079b2927bfb8f198a2a3cab5869988319aa03815ec9d05383da6",
+        "7c61fe69622f0f83a01839cbca4e519d4d24abec0e566f35854b992a25498900",
+        "2fc492afa5d50c03c614385a516513700c2e3f8c98e6913c180e87cd26abc8e1",
+        "b56887a3a6fd98abb385332f4640a3a0901b095d517cff257c47cd0b141d1b1a",
+        "3d212693bec29cdc95a2907bc7797e00dba02c6150245084a033acbb7069e3c4",
+        "ad67ad476c26fd4e2e30af0a49ea43391462b19e278224afc7eb0c087ef5fa8b",
+        "b92edaa2e306de17e75fcd6762e50ca15f85f7ac85be303c55e94c8a18963217",
+        "9e0e56de878ef5eb368049c0f9ffb12570877dfd76329e377c5156dfc1086adc",
+        "91135cb4eb00d7f114949e9ffff683cd0eaab8ba0cb89fe0c154d75b136d1a32",
+        "3b08e3286e91a057e6f3b6671ea4bde3e6136a5233f743452466f08aa5fb6531",
+        "000665b28923cf3c50d53dc8421eb7040bdfc777b0e4abec3e311fa95ca8787b",
+        "e54a3889fac4a2c64de611f7d7da0f824baf7f4d47e3e5bd7c362cbb23259dfb",
+        "f8d6f30bcc88e58131c08dbb1e9cacf15bee511cef0528389e01c57ab5d0f6fb",
+        "a14d49d6838bde6f8c8696b7d892887bf6b79756c6cdb1cac3c58ba3b8865b33",
+        "5792f2147ae4989179c52ffc696b57694391795154d03f1ee3e03e30e4bc199f",
+        "c28d1b04118d73a8798bd638fb986342c866105cbdf29fc70e0d125ce006311a",
+        "7f42ad9136f34574512414728acac7294e3156c50347b991ddc44f977a5d080e",
+        "56c39cab032e66a6aefe910ad9cc8a52c2c6e7a84442afe51ea3900688dfcb03",
+        "18e6988eed1c4fc63c63d397b21a9b0bc6d072a39100c31d8a2f00c760be4a91",
+        "feac5b989b8be8bc68c36964db2175af788e34a7bcaccd0c799704779b8a5f3c",
+        "4103395f4c95dba6617473b5310827f6afe9f8dfbd2bca3a7b0a7f22c0152be0",
+        "feefada2a295bfde322b44ebc92e03cc51e9b3664a2af5950c80bbd3b3403558",
+        "b33365dd9744a81cbdd5ad0cca9853f4afbc4b04afa4e1a40512121cb88774f7",
+        "4eedc8de72337f635cf284c05402732c7d7535665986e3621eea93ed2313fbf8",
+        "f1c465e00c2bdcfdea54801784304dc672fd8e423621cdf6a36ce874df136e35"
+      ],
+      "clock": 29.9999999999996,
+      "hash": "1b00391aef8e32907f287a0612d6cb52242711efacb271b50b1ead75a37359ca",
+      "passes": [
+        3,
+        5
+      ],
+      "score": [
+        0,
+        0
+      ],
+      "shots": [
+        1,
+        2
+      ],
+      "ticks": 1800
+    }
+  },
+  "regression": {
+    "performance_220": "25/25",
+    "smoke": "0 failures",
+    "device_match_probe": "26/26",
+    "device_adaptive_0200_real_wall": "31/31",
+    "mobile_frame_work_020": "19/19",
+    "mobile_presentation_budget_200": "7/7",
+    "match_replay_0142": "28/28",
+    "footstep_audio": "34/34",
+    "render_fps_preference": "21/21",
+    "camera_stadium_clearance_0201": "115/115",
+    "tactical_evolution_0190": "21/21"
+  }
+}

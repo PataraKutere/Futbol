@@ -4,6 +4,7 @@ extends RefCounted
 var phase:=0.0
 var cadence:=0.0 # complete left/right gait cycles per second
 var stance:=0.60
+var directional_stride_scale:=1.0
 var half_stride:=0.0 # model-local metres of sagittal/lateral travel
 var activity:=0.0
 var run_blend:=0.0
@@ -51,7 +52,11 @@ func update(dt:float,speed:float,local_direction:Vector2,turn_signal:float,body_
 	# Preserve distance matching through cadence, not artificial foot speed.
 	var lateral_weight:=smoothstep(0.25,0.95,absf(travel.y))
 	var reverse_weight:=smoothstep(0.15,0.90,-travel.x)
-	step_length*=lerpf(1.0,0.74,maxf(lateral_weight,reverse_weight))
+	# Keep the exact distance/stance relationship, but do not replace the
+	# stride length instantaneously when momentum crosses the side axis.
+	var desired_scale:=lerpf(1.0,0.74,maxf(lateral_weight,reverse_weight))
+	directional_stride_scale=lerpf(directional_stride_scale,desired_scale,response(dt,0.13))
+	step_length*=directional_stride_scale
 	cadence=pace/(2.0*step_length) if pace>0.05 else 0.0
 	# Preserve speed matching by shortening stance, not by truncating feet
 	# at full extension. Small avatars scale their reach naturally.
@@ -114,7 +119,7 @@ func foot(index:int)->Vector2:
 	if f<stance:
 		return Vector2(1.0-2.0*f/maxf(stance,0.001),0.0)
 	var swing:float=(f-stance)/maxf(1.0-stance,0.001)
-	return Vector2(lerpf(-1.0,1.0,smoothstep(0,1,swing)),sin(swing*PI))
+	return Vector2(lerpf(-1.0,1.0,smoothstep(0,1,swing)),pow(sin(swing*PI),1.15))
 
 # A planted ankle keeps its existing world anchor. Only the airborne
 # recovery boot rolls: toe-down at push-off, toe-up before landing. Both

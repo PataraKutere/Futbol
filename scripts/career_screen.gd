@@ -1,4 +1,8 @@
 extends Control
+const UI=preload("res://scripts/edo_career_ui.gd")
+static var initial_section:String=""
+var market_layout:BoxContainer
+var weekly_layout:BoxContainer
 const SceneLoading=preload("res://scripts/scene_loading.gd")
 const MatchAnalysisView=preload("res://scripts/match_analysis_view.gd")
 const FormChart=preload("res://scripts/career_form_chart.gd")
@@ -15,10 +19,10 @@ const Profile=preload("res://scripts/profile.gd")
 const Player=preload("res://scripts/player.gd")
 const UI_FONT=preload("res://assets/hud/fonts/Inter-MenuRegular.ttf")
 const UI_BOLD=preload("res://assets/hud/fonts/Inter-MenuBold.ttf")
-const TEXT=Color("#eaf1fc")
-const MUTED=Color("#9bafc8")
-const MINT=Color("#63f1ad")
-const GREEN=Color("#1ca78d")
+const TEXT=UI.TEXT
+const MUTED=UI.MUTED
+const MINT=UI.MINT
+const GREEN=UI.ACTIVE
 const AMBER=Color("#f5c780")
 const ROSE=Color("#f4a9a7")
 const BLUE=Color("#90c9fa")
@@ -64,11 +68,11 @@ func _ready() -> void:
 		SceneLoading.open.call_deferred(get_tree(),"res://creator.tscn")
 		return
 	Career.ensure()
-	theme=preload("res://assets/hud/menu_theme.tres").duplicate()
+	theme=UI.theme_for()
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	var bg:=ColorRect.new()
 	bg.name="CareerStadiumFallback"
-	bg.color=Color("#07121f")
+	bg.color=UI.BASE
 	bg.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
 	bg.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -82,7 +86,7 @@ func _ready() -> void:
 		add_child(picture)
 		picture.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	var dim:=ColorRect.new()
-	dim.color=Color(0.027,0.065,0.12,0.66)
+	dim.color=Color(0.055,0.09,0.165,0.70)
 	dim.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	add_child(dim)
 	dim.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -129,11 +133,16 @@ func _ready() -> void:
 		sync_navigation_to_scroll())
 	resized.connect(apply_responsive)
 	render()
+	var first_section:=str(get_tree().get_meta("edo_home_section",initial_section))
+	if get_tree().has_meta("edo_home_section"): get_tree().remove_meta("edo_home_section")
+	initial_section=""
+	if first_section=="journal": first_section="journey"
+	if not first_section.is_empty(): jump_to.call_deferred(first_section)
 
-func glass(padding:float=14.0,background:Color=Color(0.055,0.105,0.18,0.88))->StyleBoxFlat:
+func glass(padding:float=14.0,background:Color=Color(0.11,0.16,0.22,0.94))->StyleBoxFlat:
 	var style:=StyleBoxFlat.new()
 	style.bg_color=background
-	style.border_color=Color(0.43,0.58,0.77,0.42)
+	style.border_color=UI.STROKE
 	style.set_border_width_all(1)
 	style.set_corner_radius_all(13)
 	style.shadow_color=Color(0,0.02,0.06,0.3)
@@ -190,7 +199,7 @@ func panel(parent:Control,weight:float=1.0,padding:float=14.0,subtle:bool=false)
 	var box:=PanelContainer.new()
 	box.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	box.size_flags_stretch_ratio=weight
-	box.add_theme_stylebox_override("panel",glass(padding,Color(0.035,0.075,0.135,0.67) if subtle else Color(0.055,0.105,0.18,0.9)))
+	box.add_theme_stylebox_override("panel",glass(padding,Color(0.08,0.14,0.20,0.89) if subtle else Color(0.11,0.16,0.22,0.96)))
 	parent.add_child(box)
 	var col:=VBoxContainer.new()
 	col.add_theme_constant_override("separation",7)
@@ -378,6 +387,8 @@ func apply_responsive()->void:
 			surface.set_content_margin(SIDE_BOTTOM,8.0 if compact else 12.0)
 			var stack:VBoxContainer=card.get_child(0)
 			stack.add_theme_constant_override("separation",4 if compact else 5)
+	if is_instance_valid(market_layout): market_layout.vertical=usable_width<1080.0
+	if is_instance_valid(weekly_layout): weekly_layout.vertical=usable_width<890.0
 	if is_instance_valid(menu_stack):
 		menu_stack.add_theme_constant_override("separation",12+roundi(clampf((size.y-576.0)*0.065,0.0,12.0)))
 	if is_instance_valid(scroll): sync_navigation_to_scroll.call_deferred()
@@ -845,16 +856,58 @@ func render() -> void:
 		var market:=panel(content)
 		section_links["market"]=market.get_parent()
 		label(market,"TRANSFER VE SÖZLEŞME DÖNEMİ",24)
-		label(market,"Sezon ortalaman %.1f • güven %d • GEN %d" % [Career.season_average(d),d.trust,Profile.rating(p)],18,Color("#adc5cd"))
+		market_layout=BoxContainer.new()
+		market_layout.name="CareerTransferLayout"
+		market_layout.add_theme_constant_override("separation",10)
+		market.add_child(market_layout)
+		market_layout.vertical=size.x-base_safe_left-base_safe_right<1080
+		var profile_rail:=panel(market_layout,0.77,10,true)
+		section(profile_rail,"01  /  FUTBOLCU PROFİLİ")
+		var identity:=HBoxContainer.new()
+		profile_rail.add_child(identity)
+		avatar(identity,58)
+		var player_words:=VBoxContainer.new()
+		player_words.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		identity.add_child(player_words)
+		label(player_words,p.first+" "+p.last,19,TEXT)
+		label(player_words,ROLE_NAMES.get(p.role,p.role),14,MUTED)
+		label(profile_rail,"%d GEN"%Profile.rating(p),34,MINT).name="CareerTransferOverall"
+		pair_labels(profile_rail,"TD güveni","%d/100"%d.trust)
+		meter(profile_rail,d.trust,100)
+		pair_labels(profile_rail,"XP","%d / %d"%[d.xp,Career.xp_goal(d.level)])
+		meter(profile_rail,d.xp,Career.xp_goal(d.level),UI.BLUE)
+		divider(profile_rail)
+		section(profile_rail,"MEVCUT SÖZLEŞME")
+		label(profile_rail,"₺%d / ay"%int(d.contract.get("salary",0)),22,TEXT).name="CareerCurrentSalary"
+		label(profile_rail,"%d sezon • %s"%[int(d.contract.get("seasons",1)),c.name],14,MUTED)
+		var form_rail:=panel(market_layout,0.9,10,true)
+		section(form_rail,"02  /  SEZON FORMU")
+		var tracker:=Career.SeasonJourney.tracker_for(d,str(p.role))
+		var summary:=Career.SeasonJourney.evaluate(tracker,true) if not tracker.is_empty() else {}
+		var grade_available:=not summary.is_empty() and int(summary.rated)>0
+		label(form_rail,"%.1f / 10"%Career.season_average(d) if grade_available else "—",34,MINT).name="CareerTransferFormAverage"
+		if not tracker.is_empty() and not tracker.entries.is_empty():
+			var chart:=FormChart.new()
+			chart.name="CareerTransferFormChart"
+			form_rail.add_child(chart)
+			chart.setup(tracker,float(summary.goals.grade))
+			label(form_rail,"Son 3 / önceki 3 maç: "+("%+.1f"%float(summary.trend) if summary.trend!=null else "6 ölçümlü maç bekleniyor"),13,MUTED)
+		else: label(form_rail,"Henüz ölçümlü maç kaydı yok.",15,MUTED)
 		var scout:=Career.RoleForm.scouting(d)
 		if scout.samples>0:
-			label(market,"Mevki gözlemi: %d maç • %d/100 performans • %d görev" % [scout.samples,scout.points,scout.tasks],17,Color("#72eac3"))
-		render_agent_priority(market,d)
+			pair_labels(form_rail,"Mevki performansı","%d / 100"%scout.points)
+			meter(form_rail,scout.points,100,UI.BLUE)
+			label(form_rail,"%d ölçümlü maç • %d görev"%[scout.samples,scout.tasks],14,MUTED)
+		var offers_rail:=panel(market_layout,1.65,10,true)
+		section(offers_rail,"03  /  TRANSFER & SÖZLEŞME")
+		render_agent_priority(offers_rail,d)
 		var advice:=Career.agent_advice(Profile.current,d)
 		if not advice.is_empty():
-			label(market,"Menajer önerisi: %s • %s"%[Career.club(advice.club).name,advice.reason],16,MINT).name="CareerAgentAdvice"
+			var manager_card:=panel(offers_rail,1,8,true)
+			section(manager_card,"MENAJERİN ÖNERİSİ")
+			label(manager_card,"Menajer önerisi: %s • %s"%[Career.club(advice.club).name,advice.reason],16,MINT).name="CareerAgentAdvice"
 		for offer in Career.offers(Profile.current,d):
-			var offer_panel:=panel(market)
+			var offer_panel:=panel(offers_rail,1,8)
 			var club_data:=Career.club(offer.club)
 			var heading:String={"stay":"Mevcut sözleşmeye devam","renew":"Sözleşmeni yenile","transfer":"Transfer teklifi","loan":"Kiralık transfer","return":"Bonservis kulübüne dönüş"}.get(offer.kind,"Teklif")
 			var offer_key:=str(offer.id).replace(":","_")
@@ -891,16 +944,20 @@ func render() -> void:
 			var delta:int=int(offer.salary)-int(d.contract.get("salary",0))
 			label(offer_panel,"Mevcut maaşa göre %+d ₺/ay"%delta,17,MINT if delta>=0 else ROSE).name="OfferSalaryDelta_"+offer_key
 			label(offer_panel,"Yeni kulüpte güven yeniden hesaplanır" if offer.kind in ["transfer","loan","return"] else "Kulüp ve güven korunur",15,MUTED)
-			var actions_row:=HBoxContainer.new()
+			var actions_row:=VBoxContainer.new()
+			actions_row.add_theme_constant_override("separation",5)
 			offer_panel.add_child(actions_row)
 			var review:=button(actions_row,"Teklifi incele",review_market.bind(offer.id),true)
+			review.custom_minimum_size.y=48
 			review.name="ContractReview_"+str(offer.id).replace(":","_")
 			review.disabled=not Career.session.is_empty()
 			if offer.kind=="transfer":
 				var counter_btn:=button(actions_row,"%10 daha iste",review_counter.bind(offer.id))
+				counter_btn.custom_minimum_size.y=48
 				counter_btn.name="ContractCounter_"+offer_key
 				counter_btn.disabled=offer.get("negotiated",false) or not Career.session.is_empty()
 				var decline:=button(actions_row,"Reddet",review_rejection.bind(offer.id))
+				decline.custom_minimum_size.y=48
 				decline.disabled=not Career.session.is_empty()
 				if offer.get("negotiated",false):
 					var negotiation:=panel(offer_panel,1,8,true)
@@ -1048,45 +1105,65 @@ func render() -> void:
 			label(journey,str(entry.text),16)
 	var drill_panel:=panel(content)
 	section_links["training"]=drill_panel.get_parent()
-	label(drill_panel,"HAFTALIK SAHA ANTRENMANLARI",24)
-	label(drill_panel,"Pas, şut, depar/denge veya fiziksel çalım parkurunu seç. En çok 60 saniye, altı hedef. Haftanın ilk tamamlanan çalışmasında isabet başına 5 XP (toplam en çok 30 XP); sonraki tekrarlar ödülsüz." ,17,Color("#adc5cd"))
+	label(drill_panel,"HAFTALIK ANTRENMAN",24)
 	var drill_last:Dictionary=d.get("weekly_training_last",{})
 	var can_reward:=Career.weekly_drill_available(d)
 	var can_practice:=Career.weekly_drill_access(d)
 	var drill_names:Dictionary={"pass":"Pas hedefi","shot":"Şut bölgesi","sprint":"Depar ve denge","dribble":"Çalım ve top kontrolü"}
+	var drill_help:Dictionary={"pass":"Yerden pası hedef çizgisinden geçir.","shot":"Vuruş yönü, gücü ve yüksekliğiyle hedefi bul.","sprint":"Sarı halkaya deparla; yeşil halkada dur ve dengelen.","dribble":"Topu sür, çalım yap ve hedef kapısından geçir."}
 	var this_week:bool=not drill_last.is_empty() and drill_last.get("week_key","")==Career.weekly_drill_week_key(d)
-	var reward_status:="Bu haftanın ödüllü çalışması hazır: en çok 30 XP." if can_reward else ("Bu haftanın ödülü alındı • tekrarlar +0 XP." if this_week else "Şu anda ödüllü çalışma kapalı.")
-	if d.stage=="retired": reward_status="Kariyer tamamlandı. Antrenman sonuçları arşivde korunuyor."
-	if int(d.level)>=99 and can_reward:
-		reward_status="Azami seviye: çalışma tamamlanabilir, XP kazanılmaz."
-	var status_label:=label(drill_panel,reward_status,18,Color("#72eac3") if can_reward else Color("#adc5cd"))
-	status_label.name="WeeklyRewardStatus"
-	if not drill_last.is_empty():
-		var last_text:="Bu hafta" if this_week else "Son ödüllü çalışma (geçmiş hafta)"
-		var last_label:=label(drill_panel,"%s: %s • %d / %d hedef • +%d XP" % [last_text,drill_names.get(drill_last.get("mode","pass"),"Pas hedefi"),drill_last.hits,drill_last.attempts,drill_last.xp],18,Color("#72eac3"))
-		last_label.name="WeeklyLastResult"
-		var result_bar:=ProgressBar.new()
-		result_bar.name="WeeklyResultProgress"
-		result_bar.max_value=Career.WEEKLY_DRILL_ATTEMPTS
-		result_bar.value=drill_last.hits
-		result_bar.show_percentage=false
-		result_bar.custom_minimum_size.y=8
-		drill_panel.add_child(result_bar)
+	weekly_layout=BoxContainer.new()
+	weekly_layout.name="CareerWeeklyLayout"
+	weekly_layout.add_theme_constant_override("separation",10)
+	weekly_layout.vertical=size.x-base_safe_left-base_safe_right<890
+	drill_panel.add_child(weekly_layout)
+	var modes:=panel(weekly_layout,1.65,10,true)
+	section(modes,"01  /  ÇALIŞMA SEÇİMİ")
+	var grid_modes:=GridContainer.new()
+	grid_modes.columns=2
+	grid_modes.add_theme_constant_override("h_separation",8)
+	grid_modes.add_theme_constant_override("v_separation",8)
+	modes.add_child(grid_modes)
 	var ids:Dictionary={"pass":"WeeklyDrillButton","shot":"WeeklyShotButton","sprint":"WeeklySprintButton","dribble":"WeeklyDribbleButton"}
 	for mode in Career.WEEKLY_DRILL_MODES:
-		var caption: String=drill_names[mode]+(" • XP kazan" if can_reward else " • Serbest çalışma")
-		var drill_button:=button(drill_panel,caption,launch_weekly_drill.bind(mode,not can_reward),can_reward)
+		var tile:=panel(grid_modes,1,9,true)
+		tile.get_parent().name="WeeklyMode_"+mode
+		label(tile,str(drill_names[mode]).to_upper(),18,TEXT)
+		label(tile,str(drill_help[mode]),14,MUTED)
+		var caption:String=drill_names[mode]+(" • XP kazan" if can_reward else " • Serbest çalışma")
+		var drill_button:=button(tile,caption,launch_weekly_drill.bind(mode,not can_reward),can_reward)
+		drill_button.custom_minimum_size.y=48
 		drill_button.name=ids[mode] if can_reward else ids[mode]+"Practice"
 		drill_button.disabled=not can_practice
-	# A player may practise without consuming an available weekly reward.
-	if can_reward:
-		label(drill_panel,"SERBEST ÇALIŞMA • XP yok, haftalık hakkın korunur",19,Color("#adc5cd"))
-		for mode in Career.WEEKLY_DRILL_MODES:
-			var free_button:=button(drill_panel,drill_names[mode]+" • Serbest çalışma",launch_weekly_drill.bind(mode,true))
+		if can_reward:
+			var free_button:=button(tile,drill_names[mode]+" • Serbest çalışma",launch_weekly_drill.bind(mode,true))
+			free_button.custom_minimum_size.y=48
 			free_button.name=ids[mode]+"Practice"
 			free_button.disabled=not can_practice
+	var reward:=panel(weekly_layout,0.86,12,true)
+	section(reward,"02  /  HAFTA HEDEFİ")
+	var reward_status:="Bu haftanın ödüllü çalışması hazır: en çok 30 XP." if can_reward else ("Bu haftanın ödülü alındı • tekrarlar +0 XP." if this_week else "Şu anda ödüllü çalışma kapalı.")
+	if d.stage=="retired": reward_status="Kariyer tamamlandı. Antrenman sonuçları arşivde korunuyor."
+	if int(d.level)>=99 and can_reward: reward_status="Azami seviye: çalışma tamamlanabilir, XP kazanılmaz."
+	label(reward,reward_status,16,MINT if can_reward else MUTED).name="WeeklyRewardStatus"
+	label(reward,"+%d XP"% (Career.WEEKLY_DRILL_ATTEMPTS*Career.WEEKLY_DRILL_XP_PER_HIT if can_reward and int(d.level)<99 else 0),35,MINT).name="WeeklyMaximumReward"
+	label(reward,"Azami yeni haftalık ödül",13,MUTED)
+	var rules:=GridContainer.new()
+	rules.columns=2
+	rules.add_theme_constant_override("h_separation",5)
+	reward.add_child(rules)
+	metric(rules,"%d sn"%Career.WEEKLY_DRILL_MAX_SECONDS,"Süre sınırı")
+	metric(rules,str(Career.WEEKLY_DRILL_ATTEMPTS),"Hedef")
+	label(reward,"Her isabet +5 XP. Süre dolarsa tamamlanmayan çalışma XP vermez.",14,MUTED)
+	divider(reward)
+	section(reward,"SERBEST ÇALIŞMA")
+	label(reward,"Ödülsüz tekrar • haftalık hakkını korur.",15,TEXT)
+	if not drill_last.is_empty():
+		var last_text:="Bu hafta" if this_week else "Son ödüllü çalışma (geçmiş hafta)"
+		label(reward,"%s: %s • %d / %d hedef • +%d XP"%[last_text,drill_names.get(drill_last.get("mode","pass"),"Pas hedefi"),drill_last.hits,drill_last.attempts,drill_last.xp],15,MINT).name="WeeklyLastResult"
+		meter(reward,drill_last.hits,Career.WEEKLY_DRILL_ATTEMPTS,UI.ACTIVE).name="WeeklyResultProgress"
 	if not can_practice and d.stage!="retired":
-		label(drill_panel,"Kulüp seçimi, sakatlık, bekleyen kariyer kararı veya aktif maç antrenmanı engelleyebilir.",17,Color("#adc5cd"))
+		label(reward,"Kulüp seçimi, sakatlık, bekleyen kariyer kararı veya aktif maç antrenmanı engelleyebilir.",14,UI.AMBER)
 	var training_panel:=panel(content)
 	label(training_panel,"FUTBOLCU GELİŞİMİ   •   %d puan" % d.skill_points,24)
 	label(training_panel,"Maç performansından kazandığın puanları özelliklerine dağıt. Üç anlamlı maçtaki istikrarlı performans da özellik gelişimi sağlar.",17,Color("#adc5cd"))

@@ -45,11 +45,11 @@ jobs:
     # Pin stable LTS: ubuntu-latest 26.04 / llvmpipe LLVM22 hangs at
     # normal Vulkan shutdown after all radar pixel assertions.
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       GODOT_VERSION: 4.8
       # User-authorized one-shot release trigger; all ordinary pushes remain test-only.
-      BUILD_PRIVATE_APK: ${{ (github.event_name == 'workflow_dispatch' && inputs.build_apk == true) || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Authorize private EDO 2.1.0 ARM64 APK') }}
+      BUILD_PRIVATE_APK: ${{ (github.event_name == 'workflow_dispatch' && inputs.build_apk == true) || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Authorize private EDO 2.2.0 ARM64 APK') }}
       TEST_KEYSTORE_B64: ${{ secrets.FUTBOL_TEST_KEYSTORE_B64 }}
     steps:
       - uses: actions/checkout@v4
@@ -133,6 +133,14 @@ jobs:
           run_suite godot --headless --script res://tests/creator_templates_0151.gd
           run_suite godot --headless --fixed-fps 60 --script res://tests/creator_onboarding_0210.gd
           run_suite godot --headless --fixed-fps 60 --script res://tests/training_facility_210.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/weekly_training_220_live.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/arrival_gait_220.gd
+          run_suite godot --headless --fixed-fps 120 --script res://tests/arrival_gait_220.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/home_hud_220.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/career_ui_220.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/graphics_220_quality.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/performance_220.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/bench_speed_layout_220.gd
           run_suite godot --headless --script res://tests/animation_bridge.gd
           python3 -c 'import hashlib,json; d=json.load(open("assets/cmu_motion_source.json")); assert hashlib.sha256(open("scripts/cmu_motion_data.gd","rb").read()).hexdigest()==d["generated_sha256"]'
           run_suite godot --headless --fixed-fps 60 --script res://tests/cmu_motion_0143.gd
@@ -341,6 +349,7 @@ jobs:
           run_suite godot --headless --fixed-fps 60 --script res://tests/boundary_trace.gd
           run_suite godot --headless --fixed-fps 60 --script res://tests/match_duration.gd
           run_suite godot --headless --fixed-fps 60 --script res://tests/period_attack_0151.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/period_attack_220.gd
           run_suite godot --headless --fixed-fps 60 --script res://tests/mobile_readiness.gd
           run_suite godot --headless --fixed-fps 60 --script res://tests/career_microcards.gd
           run_suite godot --headless --fixed-fps 60 --script res://tests/club_identity_0147.gd
@@ -381,20 +390,20 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq xvfb mesa-vulkan-drivers
           export XDG_DATA_HOME="$RUNNER_TEMP/futbol-visual-data"
-          mkdir -p "$XDG_DATA_HOME" build/visual-2.1.0
+          mkdir -p "$XDG_DATA_HOME" build/visual-2.2.0
           export VK_ICD_FILENAMES="$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' | head -n 1)"
           # Bound software rasterizer worker contention; Android build unchanged.
           export LP_NUM_THREADS=2
           test -s "$VK_ICD_FILENAMES"
           timeout 150 xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1920x1080 --script res://tests/visual_capture_017.gd 2>&1 | tee /tmp/futbol-vulkan-017.log
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error' /tmp/futbol-vulkan-017.log
-          cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_017/"*.png build/visual-2.1.0/
-          test "$(find build/visual-2.1.0 -name '*.png' | wc -l)" -eq 6
+          cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_017/"*.png build/visual-2.2.0/
+          test "$(find build/visual-2.2.0 -name '*.png' | wc -l)" -eq 6
           timeout 180 xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1920x1080 --script res://tests/visual_capture_atmospheres.gd 2>&1 | tee /tmp/futbol-vulkan-atmosphere.log
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error|ATMOSPHERE_CAPTURE (missing|failed)' /tmp/futbol-vulkan-atmosphere.log
-          cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_atmosphere/"*.png build/visual-2.1.0/
-          for mode in day sunset night; do test -s build/visual-2.1.0/$mode.png; done
-          test "$(find build/visual-2.1.0 -name '*.png' | wc -l)" -eq 9
+          cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_atmosphere/"*.png build/visual-2.2.0/
+          for mode in day sunset night; do test -s build/visual-2.2.0/$mode.png; done
+          test "$(find build/visual-2.2.0 -name '*.png' | wc -l)" -eq 9
           timeout 120 xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1280x720 --script res://tests/stadium_venue_018.gd -- --render-proof 2>&1 | tee /tmp/edo-stadium-018.log
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error' /tmp/edo-stadium-018.log
           grep -F 'STADIUM_VENUE_018 108/108' /tmp/edo-stadium-018.log
@@ -406,17 +415,17 @@ jobs:
           grep -F 'CAREER_DASHBOARD_0200 38/38' /tmp/edo-career-dashboard.log
           timeout 180 xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1920x1080 --script res://tests/visual_capture_027_hud.gd 2>&1 | tee /tmp/futbol-vulkan-hud.log
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error|VULKAN_HUD (missing|actual fixture pass rejected|screenshot save failed)' /tmp/futbol-vulkan-hud.log
-          timeout 100 xvfb-run -a -s "-screen 0 1280x720x24" godot --audio-driver Dummy --fixed-fps 60 --rendering-method mobile --rendering-driver vulkan --resolution 1280x720 --script res://tests/render_work_0190.gd -- --render-proof 2>&1 | tee /tmp/edo-render-work-0190.log
+          timeout 180 xvfb-run -a -s "-screen 0 1280x720x24" godot --audio-driver Dummy --fixed-fps 60 --rendering-method mobile --rendering-driver vulkan --resolution 1280x720 --script res://tests/render_work_0190.gd -- --render-proof 2>&1 | tee /tmp/edo-render-work-0190.log
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error' /tmp/edo-render-work-0190.log
           grep -F 'RENDER_WORK_0190 16/16' /tmp/edo-render-work-0190.log
           grep -F 'RENDER_WORK_VULKAN_CLEANUP completed' /tmp/edo-render-work-0190.log
           grep -F 'RADAR_STREAM_VULKAN' /tmp/edo-render-work-0190.log
-          cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_027_hud/"*.png build/visual-2.1.0/
-          test "$(find build/visual-2.1.0 -name '*.png' | wc -l)" -eq 16
+          cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_027_hud/"*.png build/visual-2.2.0/
+          test "$(find build/visual-2.2.0 -name '*.png' | wc -l)" -eq 16
           timeout 120 xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1920x1080 --script res://tests/visual_capture_037_athlete.gd 2>&1 | tee /tmp/futbol-vulkan-athlete.log
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error|VULKAN_ATHLETE (actual 1080p missing|write failed|renderer unavailable)' /tmp/futbol-vulkan-athlete.log
-          cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_037_athlete/"*.png build/visual-2.1.0/
-          test "$(find build/visual-2.1.0 -name '*.png' | wc -l)" -eq 20
+          cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_037_athlete/"*.png build/visual-2.2.0/
+          test "$(find build/visual-2.2.0 -name '*.png' | wc -l)" -eq 20
           timeout 100 xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1280x720 --script res://tests/match_replay_0142.gd -- --render-proof 2>&1 | tee /tmp/futbol-vulkan-replay.log
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error|FAIL MATCH_REPLAY' /tmp/futbol-vulkan-replay.log
           grep 'REPLAY_VULKAN' /tmp/futbol-vulkan-replay.log
@@ -448,9 +457,9 @@ jobs:
           for menu in entry career; do
             timeout 120 xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1920x1080 --script "res://tests/visual_capture_0146_${menu}.gd" 2>&1 | tee "/tmp/futbol-vulkan-menu-${menu}.log"
             ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error' "/tmp/futbol-vulkan-menu-${menu}.log"
-            cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_0146_${menu}/"*.png build/visual-2.1.0/
+            cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_0146_${menu}/"*.png build/visual-2.2.0/
           done
-          test "$(find build/visual-2.1.0 -name '*.png' | wc -l)" -eq 22
+          test "$(find build/visual-2.2.0 -name '*.png' | wc -l)" -eq 22
           timeout 150 xvfb-run -a -s "-screen 0 1600x720x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1600x720 --script res://tests/visual_capture_live_020.gd 2>&1 | tee /tmp/edo-live-visual.log
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error|LIVE_VISUAL_020 (invalid|write failed|presentation altered)' /tmp/edo-live-visual.log
           for view in live_day_20x9 live_night_20x9 live_sunset_20x9 live_broadcast_20x9 live_close_20x9; do
@@ -503,17 +512,25 @@ jobs:
           test "$(grep -c 'GRAPHICS_210_RENDER {' /tmp/edo-210-graphics-render.log)" -eq 4
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error' /tmp/edo-210-graphics-render.log
           test "$(find "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/graphics_210" -name '*.png' | wc -l)" -eq 4
+          timeout 240 xvfb-run -a -s "-screen 0 1600x900x24" godot --audio-driver Dummy --fixed-fps 60 --rendering-method mobile --rendering-driver vulkan --resolution 1600x720 --script res://tests/home_hud_220.gd 2>&1 | tee /tmp/edo-220-home-hud.log
+          grep -F 'HOME_HUD_220 33/33' /tmp/edo-220-home-hud.log
+          ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error' /tmp/edo-220-home-hud.log
+          test "$(find "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_home_hud_220" -name '*.png' | wc -l)" -eq 7
+          timeout 240 xvfb-run -a -s "-screen 0 1280x720x24" godot --audio-driver Dummy --fixed-fps 60 --rendering-method mobile --rendering-driver vulkan --resolution 1280x576 --script res://tests/career_ui_220.gd -- --render-proof 2>&1 | tee /tmp/edo-220-career-ui.log
+          grep -F 'CAREER_UI_220 86/86' /tmp/edo-220-career-ui.log
+          ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error' /tmp/edo-220-career-ui.log
+          test "$(find "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_career_ui_220" -name '*.png' | wc -l)" -eq 4
       - name: Encrypt menu visual proof for private QA
         run: |
           set -euo pipefail
           export XDG_DATA_HOME="$RUNNER_TEMP/futbol-visual-data"
-          tar -czf "$RUNNER_TEMP/edo-menu-proof.tar.gz" -C build/visual-2.1.0 01_career_selection_fixture.png 02_career_dashboard_fixture.png 03_broadcast_day.png 05_broadcast_night_incoming.png 06_broadcast_defense.png 07_broadcast_held_shot.png 04_set_piece.png -C "$RUNNER_TEMP" 01_templates_close.png 02_templates_threequarter.png 03_templates_back_kit.png settings_1280x576.png settings_1280x720.png live_day_20x9.png live_night_20x9.png live_sunset_20x9.png live_broadcast_20x9.png live_close_20x9.png 01_juggling_instruction.png 02_juggling_active.png 03_agility_ready.png 04_agility_active.png interview_20x9.png 01_front_three_quarter.png 02_back_three_quarter.png 03_boots_and_cuff.png 04_weighted_strike.png 05_net_rest.png 06_net_impact.png 07_ball_material.png 08_foot_recovery.png 09_foot_landing.png 10_head_neutral.png 11_head_ball_tracking.png 12_step_over.png 13_sole_roll.png 14_curved_finish.png 15_standing_tackle.png 16_slide_recovery.png 17_header_leap.png 18_body_build_variation.png -C "$XDG_DATA_HOME/godot/app_userdata/FUTBOL" visual_200 camera_clearance_0201 visual_career_210 visual_training_facility_210 graphics_210
+          tar -czf "$RUNNER_TEMP/edo-menu-proof.tar.gz" -C build/visual-2.2.0 01_career_selection_fixture.png 02_career_dashboard_fixture.png 03_broadcast_day.png 05_broadcast_night_incoming.png 06_broadcast_defense.png 07_broadcast_held_shot.png 04_set_piece.png -C "$RUNNER_TEMP" 01_templates_close.png 02_templates_threequarter.png 03_templates_back_kit.png settings_1280x576.png settings_1280x720.png live_day_20x9.png live_night_20x9.png live_sunset_20x9.png live_broadcast_20x9.png live_close_20x9.png 01_juggling_instruction.png 02_juggling_active.png 03_agility_ready.png 04_agility_active.png interview_20x9.png 01_front_three_quarter.png 02_back_three_quarter.png 03_boots_and_cuff.png 04_weighted_strike.png 05_net_rest.png 06_net_impact.png 07_ball_material.png 08_foot_recovery.png 09_foot_landing.png 10_head_neutral.png 11_head_ball_tracking.png 12_step_over.png 13_sole_roll.png 14_curved_finish.png 15_standing_tackle.png 16_slide_recovery.png 17_header_leap.png 18_body_build_variation.png -C "$XDG_DATA_HOME/godot/app_userdata/FUTBOL" visual_200 camera_clearance_0201 visual_career_210 visual_training_facility_210 graphics_210 visual_home_hud_220 visual_career_ui_220
           openssl cms -encrypt -binary -aes-256-gcm -outform DER -in "$RUNNER_TEMP/edo-menu-proof.tar.gz" -out build/edo-menu-proof.cms tools/edo_private_recipient.pem tools/edo_delivery_recipient.pem
           test -s build/edo-menu-proof.cms
           rm -f "$RUNNER_TEMP/edo-menu-proof.tar.gz"
       - uses: actions/upload-artifact@v4
         with:
-          name: EDO-2.1.0-PRIVATE-MENU-QA-ENCRYPTED
+          name: EDO-2.2.0-PRIVATE-MENU-QA-ENCRYPTED
           path: build/edo-menu-proof.cms
           if-no-files-found: error
           retention-days: 3
@@ -521,33 +538,33 @@ jobs:
         if: env.BUILD_PRIVATE_APK == 'true'
         run: |
           set -euo pipefail
-          godot --headless --export-debug Android build/EDO-2.1.0.apk
-          test -s build/EDO-2.1.0.apk
+          godot --headless --export-debug Android build/EDO-2.2.0.apk
+          test -s build/EDO-2.2.0.apk
           signer="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
           curl -fsSL --retry 3 https://github.com/PataraKutere/Futbol/releases/download/v0.6.0/FUTBOL-0.6.0.apk -o /tmp/previous.apk
-          for apk in /tmp/previous.apk build/EDO-2.1.0.apk; do
+          for apk in /tmp/previous.apk build/EDO-2.2.0.apk; do
             "$signer" verify --print-certs "$apk" | grep 'certificate SHA-256 digest:' > "$apk.fingerprint"
             test -s "$apk.fingerprint"
           done
-          diff /tmp/previous.apk.fingerprint build/EDO-2.1.0.apk.fingerprint
+          diff /tmp/previous.apk.fingerprint build/EDO-2.2.0.apk.fingerprint
           echo "Signing certificate matches 0.6.0"
-          "$signer" verify --verbose build/EDO-2.1.0.apk
-          unzip -l build/EDO-2.1.0.apk | grep 'lib/arm64-v8a/libgodot_android.so'
-          unzip -p build/EDO-2.1.0.apk assets/assets/edo_private/crests.json > "$RUNNER_TEMP/edo-apk-embedded-crests.json"
+          "$signer" verify --verbose build/EDO-2.2.0.apk
+          unzip -l build/EDO-2.2.0.apk | grep 'lib/arm64-v8a/libgodot_android.so'
+          unzip -p build/EDO-2.2.0.apk assets/assets/edo_private/crests.json > "$RUNNER_TEMP/edo-apk-embedded-crests.json"
           cmp assets/edo_private/crests.json "$RUNNER_TEMP/edo-apk-embedded-crests.json"
           echo "EDO_EMBEDDED_APK_CREsts: exact verified private pack embedded"
-          python3 tools/check_apk_resources.py build/EDO-2.1.0.apk
+          python3 tools/check_apk_resources.py build/EDO-2.2.0.apk
           rm -f "$RUNNER_TEMP/edo-apk-embedded-crests.json"
 
           aapt2="$(find "$ANDROID_HOME/build-tools" -type f -name aapt2 | sort -V | tail -n 1)"
-          "$aapt2" dump badging build/EDO-2.1.0.apk | tee /tmp/edo-apk-badging.log
+          "$aapt2" dump badging build/EDO-2.2.0.apk | tee /tmp/edo-apk-badging.log
           grep -F "package: name='com.patarakutere.futbol'" /tmp/edo-apk-badging.log
-          grep -F "versionCode='83'" /tmp/edo-apk-badging.log
-          grep -F "versionName='2.1.0'" /tmp/edo-apk-badging.log
-          "$aapt2" dump permissions build/EDO-2.1.0.apk | grep -F 'android.permission.INTERNET'
-          unzip -p build/EDO-2.1.0.apk assets/data/story_events.json | cmp - data/story_events.json
-          unzip -l build/EDO-2.1.0.apk | grep 'assets/lan_lobby.tscn.remap'
-          unzip -l build/EDO-2.1.0.apk | grep 'assets/lan_match.tscn.remap'
+          grep -F "versionCode='84'" /tmp/edo-apk-badging.log
+          grep -F "versionName='2.2.0'" /tmp/edo-apk-badging.log
+          "$aapt2" dump permissions build/EDO-2.2.0.apk | grep -F 'android.permission.INTERNET'
+          unzip -p build/EDO-2.2.0.apk assets/data/story_events.json | cmp - data/story_events.json
+          unzip -l build/EDO-2.2.0.apk | grep 'assets/lan_lobby.tscn.remap'
+          unzip -l build/EDO-2.2.0.apk | grep 'assets/lan_match.tscn.remap'
 
           grep -F "application-label:'EDO'" /tmp/edo-apk-badging.log
           grep -F "application-icon-" /tmp/edo-apk-badging.log
@@ -558,31 +575,31 @@ jobs:
         if: env.BUILD_PRIVATE_APK == 'true'
         run: |
           set -euo pipefail
-          sha256sum build/EDO-2.1.0.apk > build/EDO-2.1.0.apk.sha256
-          openssl cms -encrypt -binary -aes-256-gcm -outform DER -in build/EDO-2.1.0.apk -out build/EDO-2.1.0.apk.cms tools/edo_private_recipient.pem tools/edo_delivery_recipient.pem
-          test -s build/EDO-2.1.0.apk.cms
+          sha256sum build/EDO-2.2.0.apk > build/EDO-2.2.0.apk.sha256
+          openssl cms -encrypt -binary -aes-256-gcm -outform DER -in build/EDO-2.2.0.apk -out build/EDO-2.2.0.apk.cms tools/edo_private_recipient.pem tools/edo_delivery_recipient.pem
+          test -s build/EDO-2.2.0.apk.cms
       - uses: actions/upload-artifact@v4
         if: env.BUILD_PRIVATE_APK == 'true'
         with:
-          name: EDO-2.1.0-PRIVATE-ARM64-ENCRYPTED
+          name: EDO-2.2.0-PRIVATE-ARM64-ENCRYPTED
           path: |
-            build/EDO-2.1.0.apk.cms
-            build/EDO-2.1.0.apk.sha256
+            build/EDO-2.2.0.apk.cms
+            build/EDO-2.2.0.apk.sha256
           if-no-files-found: error
           retention-days: 3
       - name: Finish private-only APK export
         if: env.BUILD_PRIVATE_APK == 'true'
         run: |
           set -euo pipefail
-          test -s build/EDO-2.1.0.apk.cms
+          test -s build/EDO-2.2.0.apk.cms
           echo "EDO private export ready: verified original signed APK for owner-only delivery."
-          rm -f build/EDO-2.1.0.apk
-          rm -rf build/visual-2.1.0 assets/edo_private
+          rm -f build/EDO-2.2.0.apk
+          rm -rf build/visual-2.2.0 assets/edo_private
       - name: Finish test-only verification
         if: env.BUILD_PRIVATE_APK != 'true'
         run: |
           set -euo pipefail
-          test ! -e build/EDO-2.1.0.apk
-          test ! -e build/EDO-2.1.0.apk.cms
+          test ! -e build/EDO-2.2.0.apk
+          test ! -e build/EDO-2.2.0.apk.cms
           echo "EDO APK export intentionally disabled by owner; tests executed only."
-          rm -rf build/visual-2.1.0 assets/edo_private
+          rm -rf build/visual-2.2.0 assets/edo_private

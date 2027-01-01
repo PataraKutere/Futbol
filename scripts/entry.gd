@@ -14,10 +14,10 @@ const BroadcastTheme=preload("res://assets/hud/menu_theme.tres")
 const Bold=preload("res://assets/hud/fonts/Inter-MenuBold.ttf")
 const MENU_LOGO=preload("res://assets/hud/menu_logo.svg")
 const BACKDROP_PATH:="res://assets/hud/menu_stadium.webp"
-const TEXT:=Color("#e7f3ff")
-const MUTED:=Color("#a3c0d4")
-const CYAN:=Color("#55d3f6")
-const MINT:=Color("#6df1ca")
+const TEXT:=Color("#f8fafc")
+const MUTED:=Color("#a9b5c6")
+const CYAN:=Color("#00e676")
+const MINT:=Color("#15b981")
 const ROLE_NAMES:={"ST":"Santrafor","LW":"Sol kanat","RW":"Sağ kanat","CM":"Orta saha","DM":"Ön libero","LB":"Sol bek","CB":"Stoper","RB":"Sağ bek","GK":"Kaleci"}
 
 class SlotGlass extends PanelContainer:
@@ -53,6 +53,13 @@ var compact_height:=64.0
 var narrow:=false
 # The main scene is solely a career selector. Preferences belong to one
 # persistent modal tree; showing it never reparents or duplicates widgets.
+var home_body:BoxContainer
+var home_nav:GridContainer
+var home_heading:Label
+var home_slot:=0
+var selected_home_slot:=0
+var home_career_buttons:Array[Button]=[]
+var home_cards:Array[Button]=[]
 var menu_margin:MarginContainer
 var menu_settings:PanelContainer
 var settings_button:Button
@@ -123,7 +130,7 @@ func tune_button(button:BaseButton,primary:=false)->void:
 	button.add_theme_color_override("font_hover_color",Color("#102b34") if primary else Color.WHITE)
 	button.add_theme_color_override("font_pressed_color",Color("#102b34") if primary else MINT)
 	button.add_theme_color_override("font_focus_color",Color("#102b34") if primary else CYAN)
-	var normal:=box(Color("#56d8b5") if primary else Color("#142b3eeb"),Color("#a0f7dd") if primary else Color("#527e98"),8,11,6)
+	var normal:=box(Color("#15b981") if primary else Color("#1c2938ed"),Color("#53e8b5") if primary else Color("#506274"),8,11,6)
 	button.add_theme_stylebox_override("normal",normal)
 	button.add_theme_stylebox_override("hover",box(Color("#8df6d2") if primary else Color("#1b3c53"),CYAN,8,11,6))
 	button.add_theme_stylebox_override("pressed",box(Color("#44c8a4") if primary else Color("#10394b"),MINT,8,11,6))
@@ -187,7 +194,7 @@ func _ready()->void:
 	list.name="CareerSelectionLayout"
 	center.add_child(list)
 	list.add_theme_constant_override("separation",6)
-	header=glass(list,Color("#091a2bdc"),Color("#315f78"),12,12,5)
+	header=glass(list,Color("#0f172aee"),Color("#506274"),12,12,5)
 	header.name="CareerSelectionHeader"
 	var head:=HBoxContainer.new()
 	head.add_theme_constant_override("separation",10)
@@ -236,7 +243,8 @@ func _ready()->void:
 	var intro:=VBoxContainer.new()
 	intro.add_theme_constant_override("separation",3)
 	choose_wrap.add_child(intro)
-	var choose:=text_label(intro,"KARİYER SEÇ",27,TEXT,true)
+	var choose:=text_label(intro,"KARİYERİM",27,TEXT,true)
+	home_heading=choose
 	choose.name="CareerSelectionTitle"
 	choose.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	choose.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
@@ -244,14 +252,21 @@ func _ready()->void:
 	hint.name="CareerSelectionHint"
 	hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	fit_label(hint)
+	home_body=BoxContainer.new()
+	home_body.name="HomeDashboard"
+	home_body.add_theme_constant_override("separation",14)
+	list.add_child(home_body)
 	slot_wrap=MarginContainer.new()
-	list.add_child(slot_wrap)
+	slot_wrap.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	home_body.add_child(slot_wrap)
 	slot_column=VBoxContainer.new()
 	slot_column.name="CareerSlotCards"
 	slot_column.add_theme_constant_override("separation",7)
 	slot_wrap.add_child(slot_column)
 	for i in range(1,4):
 		build_slot(i)
+	build_home_navigation()
+	refresh_home_selection()
 	list.add_child(status)
 	status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	status.add_theme_color_override("font_color",Color("#ffd1b6"))
@@ -266,11 +281,15 @@ func _ready()->void:
 			margin.add_theme_constant_override("margin_"+side,roundi(padding[["left","top","right","bottom"].find(side)]))
 		var usable:=maxf(300.0,bg.size.x-padding.x-padding.z-14.0)
 		list.custom_minimum_size.x=minf(1120.0,usable)
-		var card_margin:=roundi(clampf((usable-1020.0)*0.16,0.0,48.0))
+		var card_margin:=0
 		slot_wrap.add_theme_constant_override("margin_left",card_margin)
 		slot_wrap.add_theme_constant_override("margin_right",card_margin)
-		narrow=usable<760.0
-		compact_height=clampf(0.195*bg.size.y-10.0,76.0,132.0)
+		home_body.vertical=usable<880.0
+		home_nav.columns=3 if home_body.vertical else 2
+		home_nav.custom_minimum_size.x=0 if home_body.vertical else clampf(usable*0.36,310.0,460.0)
+		narrow=usable<880.0
+		for card in home_cards: card.custom_minimum_size.y=76 if bg.size.y<650.0 else 94
+		compact_height=clampf(0.17*bg.size.y-6.0,72.0,120.0)
 		var roomy:=bg.size.y>=650
 		var roomy_space:=clampf((bg.size.y-650.0)/106.0,0.0,1.0)
 		center.size_flags_vertical=Control.SIZE_EXPAND_FILL
@@ -278,7 +297,7 @@ func _ready()->void:
 		choose_wrap.add_theme_constant_override("margin_bottom",roundi(14.0*roomy_space))
 		slot_wrap.add_theme_constant_override("margin_bottom",roundi(12.0*roomy_space))
 		list.add_theme_constant_override("separation",12 if roomy else 9)
-		slot_column.add_theme_constant_override("separation",12 if roomy else 8)
+		slot_column.add_theme_constant_override("separation",10 if roomy else 7)
 		header.custom_minimum_size.y=83 if roomy else 58
 		logo.custom_minimum_size=Vector2.ONE*(62 if roomy else 45)
 		choose.add_theme_font_size_override("font_size",32 if roomy else 26)
@@ -292,6 +311,108 @@ func _ready()->void:
 	set_process(OS.get_name()=="Android")
 
 # Dedicated settings modal. There are no hidden duplicates on the main menu.
+# Home shortcuts invoke the existing real screen routes. A selected occupied
+# slot is required for career-only links; no dummy XP/ratings or services.
+func refresh_home_selection()->void:
+	home_slot=0
+	if selected_home_slot>0 and not Profile.load_saved(slot_path(profile_slot_base,selected_home_slot)).is_empty():
+		home_slot=selected_home_slot
+	for i in range(1,4):
+		if home_slot>0: break
+		if not Profile.load_saved(slot_path(profile_slot_base,i)).is_empty():
+			home_slot=i
+			break
+	for button in home_career_buttons:
+		button.disabled=home_slot==0
+		button.tooltip_text="Önce bir kariyer oluştur." if home_slot==0 else "%02d. kayıt için aç"%home_slot
+		button.modulate=Color(1,1,1,0.48) if home_slot==0 else Color.WHITE
+	for i in slot_cards:
+		var panel:PanelContainer=slot_cards[i]
+		var occupied:=not Profile.load_saved(slot_path(profile_slot_base,i)).is_empty()
+		if i==home_slot:
+			panel.add_theme_stylebox_override("panel",box(Color("#183b33ed"),Color("#15b981"),12,10,5))
+		else:
+			panel.add_theme_stylebox_override("panel",box(Color("#1c2938ed") if occupied else Color("#0f172ae0"),Color("#506274"),12,10,5))
+
+func select_home_slot(i:int)->void:
+	if settings_open or is_instance_valid(dialog): return
+	if Profile.load_saved(slot_path(profile_slot_base,i)).is_empty(): return
+	selected_home_slot=i
+	refresh_home_selection()
+
+func home_career_link(section:String)->void:
+	if home_slot!=0: open_slot(home_slot,section)
+
+func home_settings_link(target:String,expand:=false)->void:
+	open_settings()
+	if not settings_open: return
+	var button:=settings_overlay.find_child(target,true,false) as Button
+	if button==null: return
+	if expand:
+		var panel_name:="TestMatchForm" if target=="CustomTestMatch" else "ControlGuideText"
+		var panel:=settings_overlay.find_child(panel_name,true,false) as Control
+		if panel!=null and not panel.visible: button.pressed.emit()
+	settings_scroll.ensure_control_visible.call_deferred(button)
+	button.grab_focus()
+
+func add_home_card(title:String,subtitle:String,node_name:String,callback:Callable,career_only:=false)->void:
+	var button:=Button.new()
+	button.name=node_name
+	button.text=""
+	button.alignment=HORIZONTAL_ALIGNMENT_LEFT
+	button.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	button.custom_minimum_size=Vector2(145,76)
+	button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	button.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	button.tooltip_text=title+" • "+subtitle
+	tune_button(button)
+	button.add_theme_font_size_override("font_size",15)
+	button.pressed.connect(callback)
+	home_nav.add_child(button)
+	var content:=HBoxContainer.new()
+	content.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	content.add_theme_constant_override("separation",8)
+	button.add_child(content)
+	content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	content.offset_left=10; content.offset_right=-10
+	var icon:=TextureRect.new()
+	icon.texture=load("res://assets/hud/"+str({"HomeTraining":"home_training","HomeJournal":"home_journal","HomeLan":"home_lan","HomeTest":"home_test","HomeControls":"home_controls","HomeSettings":"home_settings"}[node_name])+".svg")
+	icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.custom_minimum_size=Vector2(32,32)
+	icon.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	content.add_child(icon)
+	var words:=VBoxContainer.new()
+	words.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	words.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	words.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	content.add_child(words)
+	var heading:=text_label(words,title,14,TEXT,true)
+	heading.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	heading.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	var sub:=text_label(words,subtitle,11,MUTED)
+	sub.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	sub.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	home_cards.append(button)
+	if career_only: home_career_buttons.append(button)
+
+func build_home_navigation()->void:
+	home_nav=GridContainer.new()
+	home_nav.name="HomeNavigation"
+	home_nav.columns=2
+	home_nav.add_theme_constant_override("h_separation",9)
+	home_nav.add_theme_constant_override("v_separation",9)
+	home_body.add_child(home_nav)
+	add_home_card("HAFTALIK ANTRENMAN","Gelişim ve saha çalışması","HomeTraining",home_career_link.bind("training"),true)
+	add_home_card("KARİYER GÜNLÜĞÜ","Sezon ve maç geçmişi","HomeJournal",home_career_link.bind("journey"),true)
+	add_home_card("WI-FI 1v1","Yerel ağda karşılaş","HomeLan",func():
+		DeviceProbe.benchmark_active=false
+		SceneLoading.open(get_tree(),"res://lan_lobby.tscn"))
+	add_home_card("ÖZEL TEST MAÇI","Kayıtsız maç kur","HomeTest",home_settings_link.bind("CustomTestMatch",true))
+	add_home_card("KONTROLLER","Dokunmatik rehber","HomeControls",home_settings_link.bind("ControlGuide",true))
+	add_home_card("AYARLAR","Grafik ve oyun tercihi","HomeSettings",open_settings)
+
 func build_settings_overlay(bg:Control)->void:
 	settings_overlay=ColorRect.new()
 	settings_overlay.name="SettingsOverlay"
@@ -705,25 +826,31 @@ func build_slot(i:int)->void:
 	var state:Dictionary=Career.load_saved(slot_path(career_slot_base,i)) if occupied else {}
 	var panel:=SlotGlass.new()
 	panel.occupied=occupied
-	panel.add_theme_stylebox_override("panel",box(Color("#10283cde") if occupied else Color("#102136d6"),Color("#509bc1") if occupied else Color("#3c617a"),12,10,5))
+	panel.add_theme_stylebox_override("panel",box(Color("#1c2938ed") if occupied else Color("#0f172ae0"),Color("#506274"),12,10,5))
 	slot_column.add_child(panel)
 	panel.name="CareerSlot%d"%i
 	panel.custom_minimum_size.y=compact_height
 	slot_cards[i]=panel
 	var row:=BoxContainer.new()
 	row.vertical=narrow
-	row.add_theme_constant_override("separation",12)
+	row.add_theme_constant_override("separation",6)
 	slot_rows[i]=row
 	panel.add_child(row)
 	var identity:=HBoxContainer.new()
 	identity.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	identity.add_theme_constant_override("separation",12)
+	identity.size_flags_stretch_ratio=1.6
+	identity.add_theme_constant_override("separation",6)
 	row.add_child(identity)
-	var badge:=glass(identity,Color("#12344a"),Color("#489ec0"),9,10,4)
-	badge.custom_minimum_size.x=54
-	var digits:=text_label(badge,"%02d"%i,26,CYAN,true)
-	digits.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	digits.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	var badge:=Button.new()
+	badge.name="HomeSelectSlot%d"%i
+	badge.text="%02d"%i
+	badge.custom_minimum_size=Vector2(48,48)
+	badge.tooltip_text="Kariyer kısayolları için bu kaydı seç" if occupied else "Boş kayıt"
+	badge.disabled=not occupied
+	tune_button(badge)
+	badge.add_theme_font_size_override("font_size",22)
+	identity.add_child(badge)
+	badge.pressed.connect(select_home_slot.bind(i))
 	var description:=VBoxContainer.new()
 	description.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	description.size_flags_vertical=Control.SIZE_SHRINK_CENTER
@@ -737,14 +864,15 @@ func build_slot(i:int)->void:
 	if occupied:
 		var gen:=Profile.rating(Career.effective_profile(data,state))
 		role_text="%s  •  %d GEN  •  Seviye %d"%[ROLE_NAMES.get(data.role,data.role),gen,int(state.level)]
-	var role:=text_label(description,role_text,13,MUTED,true)
+	var role:=text_label(description,role_text,12,MUTED,true)
 	role.name="SlotRole%d"%i
 	role.tooltip_text=role.text
 	fit_label(role)
 	var meta:=VBoxContainer.new()
 	meta.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	meta.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-	meta.custom_minimum_size.x=160
+	meta.custom_minimum_size.x=100
+	meta.size_flags_stretch_ratio=0.8
 	meta.add_theme_constant_override("separation",1)
 	row.add_child(meta)
 	var club:Dictionary=Career.club(str(state.get("club",""))) if occupied else {}
@@ -797,7 +925,7 @@ func build_slot(i:int)->void:
 	var play:=Button.new()
 	play.name="CareerSlotPlay%d"%i
 	play.text=("KARİYER ARŞİVİ  ›" if state.get("stage","")=="retired" else "DEVAM ET  ›") if occupied else "YENİ KARİYER  +"
-	play.custom_minimum_size=Vector2(164,46)
+	play.custom_minimum_size=Vector2(136,48)
 	play.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	tune_button(play,true)
 	actions.add_child(play)
@@ -807,7 +935,7 @@ func build_slot(i:int)->void:
 		reset.name="CareerSlotReset%d"%i
 		reset.text="Sıfırla"
 		reset.tooltip_text="Bu kariyerin futbolcusunu ve ilerlemesini sil"
-		reset.custom_minimum_size=Vector2(82,44)
+		reset.custom_minimum_size=Vector2(62,48)
 		tune_button(reset)
 		reset.add_theme_font_size_override("font_size",13)
 		reset.add_theme_color_override("font_color",Color("#ddb4b5"))
@@ -826,6 +954,7 @@ func refresh_slot(i:int)->void:
 	slot_rows.erase(i)
 	build_slot(i)
 	slot_column.move_child(slot_cards[i],i-1)
+	refresh_home_selection()
 
 func open_first_touch_lab()->void:
 	if not settings_open: return
@@ -840,7 +969,7 @@ func open_first_touch_lab()->void:
 		FirstTouchLab.clear()
 		set_status("Test maçı açılamadı.")
 
-func open_slot(i:int)->void:
+func open_slot(i:int,section:String="")->void:
 	if settings_open or is_instance_valid(dialog): return
 	if get_tree().get_first_node_in_group("scene_loading_overlay")!=null: return
 	FirstTouchLab.clear()
@@ -851,6 +980,8 @@ func open_slot(i:int)->void:
 	Career.current={}
 	Career.session={}
 	Career.weekly_drill_ticket={}
+	if not section.is_empty() and not Profile.current.is_empty(): get_tree().set_meta("edo_home_section",section)
+	else: get_tree().remove_meta("edo_home_section")
 	SceneLoading.open(get_tree(),"res://creator.tscn" if Profile.current.is_empty() else "res://career.tscn")
 
 func confirm(i:int,player_name:String)->void:

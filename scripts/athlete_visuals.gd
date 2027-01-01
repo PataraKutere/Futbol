@@ -348,7 +348,7 @@ void fragment(){
 	float pores=0.0;
 	if(pore_detail>0.0){ pores=sin((local.x+local.z*0.43)*716.0)*sin((local.y-local.x*0.31)*633.0); }
 	ALBEDO*=1.0+pores*0.018*pore_detail;
-	ROUGHNESS=0.71+0.065*joint_shade+0.025*pore_detail*pores;
+	ROUGHNESS=0.74+0.065*joint_shade+0.025*pore_detail*pores;
 	SPECULAR=0.34;
 	// No fine procedural speckle. The broad anatomical color masks work
 	// on existing weighted geometry and fade at broadcast distances.
@@ -370,14 +370,14 @@ void fragment(){
 		ALBEDO*=1.0-0.10*temple-0.065*jaw_plane+0.070*cheek_plane+0.040*bridge;
 		ROUGHNESS=clamp(ROUGHNESS-0.075*bridge-0.030*cheek_plane,0.60,0.86);
 		float socket=oval(vec2(x-landmarks.x,local.y-1.669),vec2(landmarks.y+0.004,0.009),0.7)*front;
-		ALBEDO*=1.0-socket*0.09*detail;
+		ALBEDO*=1.0-socket*0.15*detail;
 		float eye=oval(vec2(x-landmarks.x,local.y-1.666),vec2(landmarks.y,0.0038),0.40)*front*detail;
 		float lid=oval(vec2(x-landmarks.x,local.y-1.6627),vec2(landmarks.y*0.92,0.0021),0.60)*front*detail;
 		ALBEDO*=1.0-0.075*lid;
 		float iris=oval(vec2(x-landmarks.x,local.y-1.666),vec2(0.0049,0.0050),0.45);
 		float pupil=oval(vec2(x-landmarks.x,local.y-1.666),vec2(0.0024,0.0028),0.42);
 		vec3 iris_color=mix(vec3(0.10,0.067,0.045),vec3(0.021,0.018,0.016),pupil);
-		ALBEDO=mix(ALBEDO,mix(vec3(0.57,0.54,0.49),iris_color,iris),eye*0.91);
+		ALBEDO=mix(ALBEDO,mix(vec3(0.48,0.45,0.42),iris_color,iris),eye*0.91);
 		float arch=landmarks.z*(1.0-smoothstep(0.004,0.019,abs(x-landmarks.x)));
 		float brow=oval(vec2(x-landmarks.x-0.002,local.y-1.679-arch),vec2(landmarks.y+0.003,0.0032),0.55)*front*detail;
 		ALBEDO=mix(ALBEDO,brow_tint.rgb,brow*0.70);
@@ -458,11 +458,16 @@ void fragment(){
 	// No extra surface or additional high-frequency texture fetch.
 	float fold=0.0;
 	if(kind==0){
-		fold=(0.5+0.5*cos(local.x*36.0+local.y*12.0+local.z*19.0))*smoothstep(0.68,0.81,local.y)*(1.0-smoothstep(0.87,0.97,local.y));
+		// Opposite drape on each thigh, relaxed folds at the hem rather
+		// than uniform striping across the two legs.
+		fold=(0.5+0.5*cos(abs(local.x)*48.0+local.y*18.0-local.z*13.0))*smoothstep(0.68,0.79,local.y)*(1.0-smoothstep(0.86,0.97,local.y));
+	}else{
+		// Broad knitted calf panels; actual existing rest space.
+		fold=panel*smoothstep(0.13,0.22,local.y)*(1.0-smoothstep(0.30,0.346,local.y));
 	}
-	ALBEDO=tint.rgb*(0.96+0.04*panel)*(1.0-seam*0.065+0.035*weave-0.055*fold);
+	ALBEDO=tint.rgb*(0.96+0.04*panel)*(1.0-seam*0.11+0.038*weave-0.078*fold);
 	ALBEDO=mix(ALBEDO,clamp(tint.rgb*1.18+vec3(0.025),vec3(0.0),vec3(1.0)),hem*0.68);
-	ROUGHNESS=clamp(0.88+0.035*weave-0.06*hem,0.72,0.96);
+	ROUGHNESS=clamp(0.88+0.04*weave-0.08*hem-0.035*fold,0.72,0.96);
 	SPECULAR=0.25;
 }"""
 	var material:=ShaderMaterial.new()
@@ -492,9 +497,12 @@ void fragment(){
 	float lace=smoothstep(0.71,0.86,lace_pattern)*lace_area*(1.0-smoothstep(0.002,0.008,fwidth(local.z)));
 	float seam=1.0-smoothstep(0.001,0.004+aa,abs(side-0.037));
 	ALBEDO=mix(tint.rgb*(0.94+0.12*top)*(1.0-0.13*heel),vec3(0.024,0.029,0.033),sole*0.96);
-	ALBEDO*=1.0-0.10*seam;
+	// Distinct heel counter and toe-vamp panels give the real boot
+	// silhouette material depth without new surfaces or texture reads.
+	ALBEDO*=1.0-0.15*seam-0.13*heel;
+	ALBEDO=mix(ALBEDO,ALBEDO*vec3(1.10,1.075,1.045),top*(1.0-heel)*0.58);
 	ALBEDO=mix(ALBEDO,mix(tint.rgb,vec3(0.74),0.50),lace*0.72);
-	ROUGHNESS=mix(mix(0.42,0.58,heel),0.89,sole);
+	ROUGHNESS=mix(mix(0.37,0.63,heel),0.89,sole);
 	ROUGHNESS=mix(ROUGHNESS,0.77,lace);
 	SPECULAR=mix(0.36,0.19,sole);
 }"""

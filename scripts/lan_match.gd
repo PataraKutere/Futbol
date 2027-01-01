@@ -171,6 +171,19 @@ func _physics_process(dt:float)->void:
 		super._physics_process(dt)
 	send_tick+=1
 	if send_tick%3==0: link.send({"type":"snapshot","epoch":link.epoch,"data":snapshot_state()})
+func period_input_attack(team:int)->bool:
+	if super.period_input_attack(team): return true
+	if team not in [0,1] or not is_instance_valid(carrier) or carrier!=selected[team] or flat(carrier.position-ball.position).length()>1.10: return false
+	var side:float=-1.0 if team==0 else 1.0
+	if ball.position.z*side<12.0: return false
+	for data in pending_inputs[team]:
+		if data.action not in ["ŞUT","ORTA","ARA PAS","LOB"]: continue
+		var aim:Vector3=flat(data.aim)
+		if aim.length()<0.12: aim=carrier.facing
+		if data.action=="ŞUT" and aim.normalized().dot(flat(Vector3(0,0,side*52.5)-ball.position).normalized())>0.64: return true
+		if data.action!="ŞUT" and (aim.normalized().z*side>0.30 or dangerous_attack_position(team,ball.position)): return true
+	return false
+
 func lan_drive_both(dt:float)->void:
 	skill_move_cooldown=maxf(0.0,skill_move_cooldown-dt)
 	for side in [0,1]:
@@ -271,8 +284,7 @@ func lan_action(p:CharacterBody3D,data:Dictionary,side:int)->bool:
 func lan_restart_axis(p:CharacterBody3D)->Vector3:
 	return current_input[p.team].get("axis",Vector3.ZERO)
 func lan_restart(dt:float)->void:
-	if clock>=period_limit():
-		finish_current_period(); return
+	if period_restart_step(dt): return
 	advance_goal_reaction(dt)
 	if not is_instance_valid(taker):
 		return
@@ -289,13 +301,13 @@ func lan_restart(dt:float)->void:
 			restart_command=data
 	for commands in pending_inputs: commands.clear()
 	if wait_time>0: camera_step(dt); return
-	if not taker.is_keeper and restart_command.is_empty(): camera_step(dt); return
+	if not taker.is_keeper and restart_command.is_empty() and not (period_penalty_team>=0 and period_penalty_wait<=0.0): camera_step(dt); return
 	var plan:=restart_plan(false)
-	if not taker.is_keeper:
+	if not taker.is_keeper and not restart_command.is_empty():
 		var a:String=restart_command.action
 		var heading:Vector3=restart_command.aim
 		if heading.length()<0.12: heading=flat(Vector3(0,0,-52.5 if side==0 else 52.5)-spot).normalized()
-		var shot:=a=="ŞUT" and restart not in ["Taç","Aut"]
+		var shot:=restart=="Penaltı" or (a=="ŞUT" and restart not in ["Taç","Aut"])
 		var aerial:=a in ["ORTA","ORTA İSTE","LOB"] or restart in ["Taç","Korner"]
 		var strength:=lerpf(12.0,27.0,float(restart_command.power)) if shot else lerpf(9.0,20.0,float(restart_command.power))
 		var lift:=lerpf(0.15,5.7,float(restart_command.power)) if shot else (7.0 if aerial else 0.12)
@@ -319,7 +331,7 @@ func snapshot_state()->Dictionary:
 	var rows:Array=[]
 	for p in players:
 		rows.append([p.position,p.velocity,p.facing,p.stamina,p.rig.rotation.y,p.slide_time,p.header_time,p.kick_time,p.jump_height,p.discipline_dismissed,p.is_keeper,p.tackle_time])
-	return {"seq":snapshot_seq,"ack":remote_ack,"sent_us":Time.get_ticks_usec(),"clock":clock,"score":score.duplicate(),"half":half,"finished":finished,"restart":restart,"spot":spot,"taker":players.find(taker),"carrier":players.find(carrier),"receiver":players.find(intended_receiver),"selected":[players.find(selected[0]),players.find(selected[1])],"ball":ball.position,"ball_velocity":ball.linear_velocity,"referee":referee.position,"players":rows,"cards_y":discipline_yellow_totals.duplicate(),"cards_r":discipline_red_totals.duplicate()}
+	return {"seq":snapshot_seq,"ack":remote_ack,"sent_us":Time.get_ticks_usec(),"clock":clock,"period_clock":{"first_half_added":first_half_added_seconds,"side":period_attack_side},"score":score.duplicate(),"half":half,"finished":finished,"restart":restart,"spot":spot,"taker":players.find(taker),"carrier":players.find(carrier),"receiver":players.find(intended_receiver),"selected":[players.find(selected[0]),players.find(selected[1])],"ball":ball.position,"ball_velocity":ball.linear_velocity,"referee":referee.position,"players":rows,"cards_y":discipline_yellow_totals.duplicate(),"cards_r":discipline_red_totals.duplicate()}
 func valid_net_vector(v:Variant,limit:float=150.0)->bool:
 	return v is Vector3 and v.is_finite() and v.length()<=limit
 func accept_snapshot(data:Dictionary)->bool:
@@ -353,6 +365,16 @@ func accept_snapshot(data:Dictionary)->bool:
 	clock=clampf(float(data.get("clock",0)),0,600)
 	score=[clampi(int(data.score[0]),0,999),clampi(int(data.score[1]),0,999)]
 	half=bool(data.get("half",false)); finished=bool(data.get("finished",false))
+	var timing:Variant=data.get("period_clock",{})
+	first_half_added_seconds=0.0
+	period_attack_side=-1
+	if timing is Dictionary:
+		var added:Variant=timing.get("first_half_added",0.0)
+		var attacking:Variant=timing.get("side",-1)
+		if (added is float or added is int) and is_finite(float(added)):
+			first_half_added_seconds=clampf(float(added),0.0,period_attack_cap()+period_penalty_flight_cap()+0.05)
+		if attacking is int and attacking in [0,1] and not finished and clock+0.001>=period_limit():
+			period_attack_side=attacking
 	restart=str(data.get("restart","")); spot=data.get("spot",Vector3.ZERO)
 	var rows:Array=data.players
 	for i in range(22):

@@ -130,6 +130,8 @@ func dismiss_player(p:CharacterBody3D)->void:
 		appoint_replacement_keeper(p.team)
 	if active_team_count(p.team)<Discipline.MINIMUM_PLAYERS:
 		match_abandoned_by_discipline=true
+		if rate!=1 and not on_field: bench_speed(1)
+		if is_instance_valid(speed_button): speed_button.hide()
 		finished=true
 		controls.status="Maç tatil edildi • Takım 7 oyuncunun altında"
 		ball.freeze=true
@@ -912,6 +914,7 @@ func apply_test_weather()->void:
 		add_child(rain)
 
 func reset_ball(at: Vector3) -> void:
+	period_last_release.clear()
 	pending_advantage.clear()
 	if is_instance_valid(carrier) and carrier.is_keeper: carrier.keeper_hands=false
 	# A reset ends the preceding play. Save restoration reloads its own snapshot
@@ -1501,6 +1504,9 @@ func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, cur
 		var heading:Vector3=active_pass_intent.get("heading",flat(target-ball.position).normalized())
 		pass_intent_record(p,target,intended_receiver,heading,str(active_pass_intent.get("reason","fallback_nearest")),clampf(strength,Tuning.KICK_MIN_SPEED,Tuning.KICK_MAX_SPEED),str(active_pass_intent.get("action","PAS")),observed_target)
 	analysis_release(p,kind,observed_target)
+	# PhysicsServer publishes the actual impulse velocity on the next tick.
+	# Preserve only the committed release for the whistle's same-tick check.
+	period_last_release={"team":p.team,"kind":kind,"clock":clock,"frame":Engine.get_physics_frames(),"velocity":released_velocity,"target":observed_target}
 	if kind=="shot":
 		if p!=user and volley: diag_inc("ai_volleys",p.team)
 		elif p!=user and (timed_release_style=="YÜKSEK" or ai_style=="YÜKSEK"): diag_inc("ai_air_shots",p.team)
@@ -3317,13 +3323,16 @@ func estimated_pass_time(distance:float,launch_speed:float) -> float:
 	return 2.0*d/(v+sqrt(remaining))
 
 func lane_intercept_time(q:CharacterBody3D,point:Vector3) -> float:
-	var offset:=flat(point-q.position)
+	return lane_intercept_snapshot(q.position,q.velocity,q.skill("speed"),q.skill("physical"),point)
+
+func lane_intercept_snapshot(at:Vector3,velocity:Vector3,speed_skill:float,physical_skill:float,point:Vector3)->float:
+	var offset:=flat(point-at)
 	var distance:=maxf(0.0,offset.length()-0.78)
 	if distance<=0.0:
 		return 0.0
-	var max_speed:=maxf(3.8,6.2*q.skill("speed"))
-	var acceleration:=maxf(6.0,12.0*q.skill("physical"))
-	var approach_speed:=clampf(flat(q.velocity).dot(offset.normalized()),-max_speed,max_speed)
+	var max_speed:=maxf(3.8,6.2*speed_skill)
+	var acceleration:=maxf(6.0,12.0*physical_skill)
+	var approach_speed:=clampf(flat(velocity).dot(offset.normalized()),-max_speed,max_speed)
 	var reaction:=0.20 if approach_speed>1.0 else 0.30
 	# Conservative reaction + acceleration estimate using actual velocity direction.
 	distance=maxf(0.0,distance-approach_speed*reaction)
@@ -3348,7 +3357,8 @@ func passing_risk(p:CharacterBody3D,aim:Vector3,through:bool=false,shot_lane:boo
 	for q in active_roster:
 		if q.team==p.team:
 			continue
-		var relative:=flat(q.position-start)
+		var at:=q.position
+		var relative:=flat(at-start)
 		var along:=relative.dot(direction)
 		# A defender behind the release point cannot intercept unless already
 		# moving into the passing path ahead of the ball.
@@ -3359,17 +3369,21 @@ func passing_risk(p:CharacterBody3D,aim:Vector3,through:bool=false,shot_lane:boo
 			continue
 		# Sample the closest point and two downfield points; a moving defender
 		# can cut across a lane even if their current feet are outside it.
+		var velocity:=q.velocity
+		var speed_skill:float=q.skill("speed")
+		var physical_skill:float=q.skill("physical")
 		for shift in [0.0,1.8,3.6]:
 			var travel:=clampf(along+float(shift),0.65,length)
 			var intercept:=start+direction*travel
 			var ball_time:=estimated_pass_time(travel,speed) if shot_lane else GroundPass.time_for(travel,speed)
-			var defender_time:=lane_intercept_time(q,intercept)
+			var defender_time:=lane_intercept_snapshot(at,velocity,speed_skill,physical_skill,intercept)
 			var time_margin:=ball_time-defender_time
 			var candidate_risk:=smoothstep(-0.24,0.28,time_margin)
 			# Only physical near-line defenders create a hard block; farther
 			# reachable players rank the lane down without freezing all passing AI.
-			var proximity:=lerpf(0.55,1.0,1.0-smoothstep(1.0,4.5,flat(q.position-intercept).length()))
+			var proximity:=lerpf(0.55,1.0,1.0-smoothstep(1.0,4.5,flat(at-intercept).length()))
 			risk=maxf(risk,candidate_risk*proximity)
+			if risk>=1.0: return 1.0
 		if lateral<0.88 and along<length+0.25:
 			risk=maxf(risk,0.97)
 	var endpoint_space:=clearance(end,p.team)
@@ -3439,13 +3453,23 @@ func likely_offside(p:CharacterBody3D,team:int) -> bool:
 	return progress>line+Balance.OFFSIDE_DECISION_TOLERANCE and progress>ball.position.z*side+Balance.OFFSIDE_DECISION_TOLERANCE
 
 func offside_line(team:int) -> float:
+	# Two greatest live opponent depths, in roster order. This is the
+	# exact second-greatest value of the old array sort (including ties),
+	# without constructing/sorting an Array on every receiver/AI query.
 	var side:float=-1.0 if team==0 else 1.0
-	var depths:Array[float]=[]
+	var first:float=-INF
+	var second:float=-INF
+	var count:=0
 	for q in active_roster:
-		if q.team!=team:
-			depths.append(q.position.z*side)
-	depths.sort()
-	return depths[-2] if depths.size()>=2 else 50.0
+		if q.team==team: continue
+		var depth:=q.position.z*side
+		count+=1
+		if depth>=first:
+			second=first
+			first=depth
+		elif depth>second:
+			second=depth
+	return second if count>=2 else 50.0
 
 func dribble_lane(p:CharacterBody3D,side:float) -> Vector3:
 	# Select a reachable local lane through open grass. A fixed distant goal
@@ -3463,32 +3487,59 @@ func dribble_lane(p:CharacterBody3D,side:float) -> Vector3:
 			var outside:=Vector3(flank*32.1,0,side*minf(49.0,depth+5.5))
 			if clearance(outside,p.team)>3.0 and clearance(p.position.lerp(outside,0.5),p.team)>2.2:
 				goal=outside
+	var origin:=flat(p.position)
+	var travel_heading:=flat(p.velocity).normalized()
 	var forward:=flat(goal-p.position).normalized()
 	var best:=goal
 	var best_score:float=-INF
+	# Each candidate reads the same frozen local geometry: no bodies move
+	# inside dribble_lane(). Gather the eligible offsets exactly once, in
+	# unchanged roster order. Every candidate still uses the same pressure
+	# penalty and live endpoint clearance, with no reduced AI cadence.
+	var neighbours:Array[Vector3]=[]
+	var rival_flags:Array[bool]=[]
+	var opponent_positions:Array[Vector3]=[]
+	for q in active_roster:
+		if q==p: continue
+		var opponent:bool=q.team!=p.team
+		var at:=q.position
+		if opponent: opponent_positions.append(at)
+		var relative:=flat(at-p.position)
+		if relative.length_squared()>38.0: continue
+		neighbours.append(relative)
+		rival_flags.append(opponent)
 	for turn in [0.0,-0.48,0.48,-0.92,0.92,-1.35,1.35]:
 		var direction:=forward.rotated(Vector3.UP,float(turn))
-		var endpoint:=flat(p.position)+direction*4.4
+		var endpoint:=origin+direction*4.4
 		endpoint.x=clampf(endpoint.x,-32.5,32.5)
 		endpoint.z=clampf(endpoint.z,-50.5,50.5)
-		var value:=direction.dot(forward)*2.65+direction.dot(flat(p.velocity).normalized())*0.65
-		for q in active_roster:
-			if q==p:
-				continue
-			var relative:=flat(q.position-p.position)
-			if relative.length_squared()>38.0:
-				continue
+		var value:=direction.dot(forward)*2.65+direction.dot(travel_heading)*0.65
+		for i in neighbours.size():
+			var relative:=neighbours[i]
 			var along:=relative.dot(direction)
-			if along<0.0 or along>4.5:
-				continue
+			if along<0.0 or along>4.5: continue
 			var clearance:float=(relative-direction*along).length()
-			var ideal:float=1.65 if q.team!=p.team else 1.05
-			value-=maxf(0.0,ideal-clearance)*(2.6 if q.team!=p.team else 1.3)*(1.0-along/6.0)
-		value+=minf(3.0,clearance(endpoint,p.team))*0.40
+			var rival:=rival_flags[i]
+			var ideal:float=1.65 if rival else 1.05
+			value-=maxf(0.0,ideal-clearance)*(2.6 if rival else 1.3)*(1.0-along/6.0)
+		value+=minf(3.0,snapshot_clearance(endpoint,opponent_positions))*0.40
 		if value>best_score:
 			best_score=value
 			best=endpoint
 	return best
+
+func snapshot_clearance(point:Vector3,opponents:Array[Vector3])->float:
+	var best_squared:=400.0
+	var nearest:=Vector3.ZERO
+	var found:=false
+	for at in opponents:
+		var offset:=flat(at-point)
+		var squared:=offset.length_squared()
+		if squared<best_squared:
+			best_squared=squared
+			nearest=offset
+			found=true
+	return minf(20.0,nearest.length()) if found else 20.0
 
 # Proximity alone cannot tell a sprinting attacker whether he is trapped.
 # A defender 1m behind at the same speed should not make an otherwise free
@@ -4532,7 +4583,16 @@ func refresh_event_depth_run()->void:
 	event_depth_until=clock+clampf(run_time+0.10,0.35,1.25)
 	diag_inc("event_depth_run_starts",carrier.team)
 
-func team_step(dt: float) -> void:
+var measure_team_work:=false
+var team_work_us:=0
+func team_step(dt:float)->void:
+	if not measure_team_work:
+		_team_work(dt)
+		return
+	var start:=Time.get_ticks_usec()
+	_team_work(dt)
+	team_work_us+=Time.get_ticks_usec()-start
+func _team_work(dt:float)->void:
 	if is_instance_valid(set_piece_runs): set_piece_runs.update_flight(ball,carrier,dt)
 	ai_tick+=1
 	if formation_evolution_enabled or career_match or tactic_profiles[0]!="BALANCED" or tactic_profiles[1]!="BALANCED": refresh_tactical_fitness()
@@ -5884,10 +5944,18 @@ var match_kind:=""
 func bench_start() -> void:
 	on_field=false
 	speed_button=Button.new()
-	speed_button.position=Vector2(48,102)
-	speed_button.custom_minimum_size=Vector2(216,60)
-	speed_button.add_theme_font_size_override("font_size",21)
+	speed_button.name="BenchSpeed"
+	speed_button.focus_mode=Control.FOCUS_NONE
+	var broadcast_theme:=preload("res://assets/hud/broadcast_theme.tres")
+	speed_button.theme=broadcast_theme
+	speed_button.add_theme_stylebox_override("normal",broadcast_theme.get_stylebox("panel","BroadcastDay"))
+	speed_button.add_theme_stylebox_override("hover",broadcast_theme.get_stylebox("panel","BroadcastSelected"))
+	speed_button.add_theme_stylebox_override("pressed",broadcast_theme.get_stylebox("panel","BroadcastSelected"))
+	speed_button.add_theme_color_override("font_color",Color("#e3f7ee"))
+	speed_button.add_theme_color_override("font_hover_color",Color("#65e6ad"))
+	speed_button.add_theme_color_override("font_pressed_color",Color("#65e6ad"))
 	controls.add_child(speed_button)
+	controls.layout_bench_speed_button()
 	base_ticks=Engine.physics_ticks_per_second
 	bench_speed(1)
 	speed_button.pressed.connect(func():bench_speed(1 if rate==4 else rate*2))
@@ -5940,6 +6008,7 @@ func enter_from_bench() -> void:
 	user.collision_mask=3
 	user.velocity=Vector3.ZERO
 	on_field=true
+	set_skin_upload_budget(normal_skin_coalescing)
 	controls.clear_input()
 	controls.mode=controls.default_camera_mode
 	previous_mode=-1
@@ -6120,7 +6189,9 @@ func match_resume_snapshot() -> Dictionary:
 	if restart=="Korner" and corner_retry and is_instance_valid(corner_short_receiver):
 		snapshot["corner_short_receiver"]=players.find(corner_short_receiver)
 	if first_half_added_seconds>0.0 or period_attack_side>=0:
-		snapshot["period_clock"]={"first_half_added":first_half_added_seconds,"side":period_attack_side,"deadline":period_attack_deadline,"last_touch":last_touch}
+		snapshot["period_clock"]={"first_half_added":first_half_added_seconds,"side":period_attack_side,"deadline":period_attack_deadline,"last_touch":last_touch,"safe_since":period_safe_since,"penalty_team":period_penalty_team,"penalty_wait":period_penalty_wait,"penalty_flight_deadline":period_penalty_flight_deadline}
+		if not pending_advantage.is_empty(): snapshot["period_clock"]["advantage"]=pending_advantage.duplicate(true)
+		if not period_last_release.is_empty(): snapshot["period_clock"]["release"]=period_last_release.duplicate(true)
 		if period_attack_side>=0 and not active_shot.is_empty():
 			snapshot["period_clock"]["shot"]=active_shot.duplicate(true)
 			snapshot["period_clock"]["shot_actor"]=players.find(shot_actor)
@@ -6512,6 +6583,11 @@ const PERIOD_ATTACK_MAX_REFERENCE:=6.0
 var first_half_added_seconds:=0.0
 var period_attack_side:=-1
 var period_attack_deadline:=0.0
+var period_safe_since:=-1.0
+var period_penalty_team:=-1
+var period_penalty_wait:=0.0
+var period_penalty_flight_deadline:=0.0
+var period_last_release:Dictionary={}
 
 func period_limit()->float:
 	return float(match_duration_seconds)+first_half_added_seconds if half else float(match_duration_seconds)*0.5
@@ -6530,44 +6606,123 @@ func match_clock_text()->String:
 	var displayed:=clampi(roundi(regulation_clock()*5400.0/float(match_duration_seconds)),0,5400)
 	return "%02d:%02d"%[displayed/60,displayed%60]
 
+func period_penalty_flight_cap()->float:
+	return 2.5*MatchDuration.scale(match_duration_seconds)
+
+func period_reset_attack()->void:
+	period_attack_side=-1
+	period_attack_deadline=0.0
+	period_safe_since=-1.0
+	period_penalty_team=-1
+	period_penalty_wait=0.0
+	period_penalty_flight_deadline=0.0
+
 func dangerous_attack_position(team:int,position:Vector3)->bool:
 	var depth:float=position.z*(-1.0 if team==0 else 1.0)
 	return (depth>=25.0 and absf(position.x)<20.0) or (depth>=34.0 and absf(position.x)<=HALF_X+Football.RADIUS)
+
+func period_release_velocity(team:int,kind:String)->Vector3:
+	if int(period_last_release.get("team",-1))==team and str(period_last_release.get("kind",""))==kind and int(period_last_release.get("frame",-1))==Engine.get_physics_frames() and clock-float(period_last_release.get("clock",-100.0))<=0.025:
+		return period_last_release.velocity
+	return ball.linear_velocity
 
 func threatening_shot_in_flight(team:int)->bool:
 	if active_shot.is_empty() or int(active_shot.get("team",-1))!=team: return false
 	var side:float=-1.0 if team==0 else 1.0
 	var goal_dir:=flat(Vector3(0,0,side*52.5)-ball.position).normalized()
-	var velocity:=flat(ball.linear_velocity)
-	# The ball may have crossed the centre of the goal line but not the
-	# whole-ball boundary. Keep that live shot until the true crossing.
-	return velocity.z*side>2.0 and (ball.position.z*side>=51.6 or velocity.normalized().dot(goal_dir)>0.82)
+	var actual_velocity:=period_release_velocity(team,"shot")
+	var velocity:=flat(actual_velocity)
+	# Keep an actual shot travelling toward the goal, including a curling
+	# ball or whole-ball crossing. A stalled or backward rebound is not a shot.
+	if velocity.z*side<=2.0: return false
+	if ball.position.z*side>=51.6: return absf(ball.position.x)<8.0
+	if velocity.normalized().dot(goal_dir)>0.80: return true
+	if ball.position.y>0.25 or absf(ball.spin)>2.0:
+		var point:=forecast_crossing(ball.position,actual_velocity,side*52.5)
+		return point.is_finite() and absf(point.x)<5.0
+	return false
+
+func period_progressive(team:int,position:Vector3,velocity:Vector3)->bool:
+	var side:float=-1.0 if team==0 else 1.0
+	var depth:=position.z*side
+	if depth<12.0 or absf(position.x)>29.0: return false
+	var planar:=flat(velocity)
+	var goalward:=flat(Vector3(0,0,side*52.5)-position).normalized()
+	return planar.z*side>2.2 and planar.normalized().dot(goalward)>0.52 and (depth>=18.0 or planar.length()>4.2)
+
+func period_dangerous_delivery(team:int,target:Vector3,origin:Vector3=Vector3.INF)->bool:
+	if not target.is_finite() or not dangerous_attack_position(team,target): return false
+	var source:=ball.position if not origin.is_finite() else origin
+	var side:float=-1.0 if team==0 else 1.0
+	# A cutback to the penalty spot is still dangerous; a safe back-pass
+	# out of the attacking third is not a renewable attack.
+	return source.z*side>=12.0 and ((target.z-source.z)*side>1.0 or (target.z*side>=35.0 and absf(target.x)<16.0))
+
+func period_pending_attack(team:int)->bool:
+	if pending_kick.is_empty(): return false
+	var actor:CharacterBody3D=pending_kick.get("actor")
+	if not is_instance_valid(actor) or actor.team!=team or not kick_windup_valid(actor,pending_kick.kind,bool(pending_kick.get("loose",false))): return false
+	var target:Vector3=pending_kick.target
+	var side:float=-1.0 if team==0 else 1.0
+	if pending_kick.kind=="shot":
+		return ball.position.z*side>8.0 and flat(target-ball.position).normalized().dot(flat(Vector3(0,0,side*52.5)-ball.position).normalized())>0.70
+	return period_dangerous_delivery(team,target)
+
+func period_input_attack(team:int)->bool:
+	# The whistle runs before normal dispatch; recognise the real released
+	# input or currently held charge, without executing or synthesising it.
+	if not is_instance_valid(carrier) or carrier.team!=team or carrier!=user or not on_field or flat(carrier.position-ball.position).length()>1.10: return false
+	var side:float=-1.0 if team==0 else 1.0
+	if ball.position.z*side<12.0: return false
+	for i in controls.actions.size():
+		var action:String=controls.actions[i]
+		if action not in ["ŞUT","ORTA","ARA PAS","LOB"]: continue
+		var direction:Vector3=flat(controls.kick_heading(i))
+		if direction.length()<0.12: direction=carrier.facing
+		if action=="ŞUT":
+			if direction.normalized().dot(flat(Vector3(0,0,side*52.5)-ball.position).normalized())>0.64: return true
+		elif direction.normalized().z*side>0.30 or dangerous_attack_position(team,ball.position):
+			return true
+	return (controls.shot_finger!=-1 or controls.cross_id!=-1) and dangerous_attack_position(team,ball.position)
+
+func period_delivery_threat(team:int)->bool:
+	if not pass_awaited or last_pass_side!=team: return false
+	var v:=period_release_velocity(team,"pass")
+	if flat(v).length()<=0.65 and ball.position.y<=0.48: return false
+	var side:float=-1.0 if team==0 else 1.0
+	var target:=Vector3.INF
+	if (ground_pass_active or aerial_route_active) and route_receive_target.is_finite() and route_receive_remaining>0.0: target=route_receive_target
+	elif int(period_last_release.get("team",-1))==team and str(period_last_release.get("kind",""))=="pass":
+		target=period_last_release.target
+	elif is_instance_valid(intended_receiver) and intended_receiver.team==team: target=intended_receiver.position
+	if period_dangerous_delivery(team,target) and flat(target-ball.position).normalized().dot(flat(v).normalized())>0.10: return true
+	if target.is_finite() and target.z*side<25.0 and v.z*side< -0.75: return false
+	if dangerous_attack_position(team,ball.position):
+		return v.z*side>0.45 or (absf(ball.position.x)>9.0 and v.x*ball.position.x< -2.0)
+	return period_progressive(team,ball.position,v) and target.is_finite() and target.z*side>25.0
+
+func period_loose_threat(team:int,continuing:bool)->bool:
+	if not dangerous_attack_position(team,ball.position): return false
+	var moving:=flat(ball.linear_velocity).length()>0.65 or ball.position.y>0.48
+	var recent_shot:=int(shot_summary.get("team",-1))==team and clock-float(shot_summary.get("clock",-100.0))<2.0 and str(shot_summary.get("result","")) in ["save","post","blocked"]
+	if not continuing and not recent_shot: return false
+	if not continuing and not moving: return false
+	for p in active_roster:
+		if p.team==team and not p.is_keeper and receive_eligible(p) and flat(p.position-ball.position).length()<(2.8 if moving else 1.0):
+			return true
+	return false
 
 func live_attack_threat(team:int,continuing:bool=false)->bool:
 	if team not in [0,1] or restart!="" or ball.freeze or finished: return false
-	var side:float=-1.0 if team==0 else 1.0
 	if is_instance_valid(carrier):
-		# A controlled defensive touch (including secured keeper handling)
-		# ends this team's attack; no new counterattack gets another allowance.
-		if carrier.team!=team or carrier.is_keeper: return false
-		if flat(carrier.position-ball.position).length()>1.80: return false
-		return dangerous_attack_position(team,ball.position) or dangerous_attack_position(team,carrier.position)
-	if threatening_shot_in_flight(team): return true
-	if not pending_kick.is_empty() and pending_kick.get("kind")=="shot":
-		var actor:CharacterBody3D=pending_kick.get("actor")
-		if is_instance_valid(actor) and actor.team==team and dangerous_attack_position(team,actor.position): return true
-	var moving:bool=flat(ball.linear_velocity).length()>0.65 or ball.position.y>0.48
-	if pass_awaited and last_pass_side==team and moving:
-		if dangerous_attack_position(team,ball.position): return true
-		if is_instance_valid(intended_receiver) and intended_receiver.team==team and dangerous_attack_position(team,intended_receiver.position) and ball.position.z*side>18.0 and ball.linear_velocity.z*side>1.5: return true
-	# A loose rebound in the box can still be finished, but only when an
-	# actual attacker is close enough to contest it. Never arm this on a
-	# generic faraway clearance or a stationary loose ball at regulation.
-	if continuing and dangerous_attack_position(team,ball.position):
-		for p in active_roster:
-			if p.team==team and not p.is_keeper and receive_eligible(p) and flat(p.position-ball.position).length()<2.8:
-				return moving or flat(p.position-ball.position).length()<1.0
-	return false
+		if carrier.team!=team or carrier.is_keeper or flat(carrier.position-ball.position).length()>1.80: return false
+		if period_pending_attack(team) or period_input_attack(team): return true
+		return dangerous_attack_position(team,ball.position) or dangerous_attack_position(team,carrier.position) or period_progressive(team,carrier.position,carrier.velocity)
+	if threatening_shot_in_flight(team) or period_pending_attack(team): return true
+	# An acknowledged pass that is safely recycling backwards is not a
+	# loose rebound merely because its original kicker is still close.
+	if pass_awaited and last_pass_side==team: return period_delivery_threat(team)
+	return period_loose_threat(team,continuing)
 
 func attacking_side_at_whistle()->int:
 	if is_instance_valid(carrier):
@@ -6579,7 +6734,63 @@ func attacking_side_at_whistle()->int:
 	if not pending_kick.is_empty():
 		var actor:CharacterBody3D=pending_kick.get("actor")
 		if is_instance_valid(actor) and live_attack_threat(actor.team): return actor.team
+	var rebound_team:=int(shot_summary.get("team",-1))
+	if rebound_team in [0,1] and period_loose_threat(rebound_team,false): return rebound_team
 	return -1
+
+func period_safe_phase(team:int)->bool:
+	if not is_instance_valid(carrier) or carrier.team!=team: return false
+	if period_pending_attack(team) or period_input_attack(team): return false
+	var side:float=-1.0 if team==0 else 1.0
+	var depth:=carrier.position.z*side
+	# Inside the box a controlled player can shoot on the next touch.
+	# Outside, stationary possession or sustained retreat is a safe phase.
+	if flat(carrier.velocity).z*side< -1.8: return true
+	if depth>=36.0 and absf(carrier.position.x)<20.0: return false
+	return flat(carrier.velocity).length()<0.85 or (flat(carrier.velocity).z*side<0.35 and absf(carrier.position.x)>22.0)
+
+func period_recall_advantage()->void:
+	if pending_advantage.is_empty(): return
+	var team:int=pending_advantage.team
+	var origin:Vector3=pending_advantage.spot
+	pending_advantage.clear()
+	referee_event({"event":"advantage_recalled","team":team,"clock":clock})
+	stop_play("Serbest vuruş",team,origin)
+
+# Ordinary restart clocks do not run. A penalty awarded before the whistle
+# must be completed, with only one kick and no second attacking phase.
+func period_restart_step(dt:float)->bool:
+	if clock<period_limit(): return false
+	if restart!="Penaltı":
+		finish_current_period()
+		return true
+	if period_penalty_team<0:
+		if not is_instance_valid(taker):
+			finish_current_period()
+			return true
+		period_penalty_team=taker.team
+		period_attack_side=taker.team
+		period_penalty_wait=6.0*MatchDuration.scale(match_duration_seconds)
+		period_penalty_flight_deadline=0.0
+	period_penalty_wait=maxf(0.0,period_penalty_wait-dt)
+	if period_penalty_wait<=0.0: wait_time=minf(wait_time,-4.1)
+	return false
+
+func period_penalty_flight_step(dt:float)->bool:
+	if period_penalty_team<0: return false
+	if period_penalty_flight_deadline<=0.0: period_penalty_flight_deadline=clock+period_penalty_flight_cap()
+	var side:float=-1.0 if period_penalty_team==0 else 1.0
+	var keeper:=team_keeper(1-period_penalty_team)
+	# Only real goalkeeping and the already struck ball continue. No
+	# rebound attacker, repeat kick or new free-play possession.
+	if is_instance_valid(keeper): keeper_step(keeper,-side,dt)
+	boundary()
+	if restart!="" or is_instance_valid(carrier) or clock>=period_penalty_flight_deadline or (flat(ball.linear_velocity).z*side<=0.45 and ball.position.y<0.55):
+		finish_current_period()
+		return true
+	controls.hud="%s   %d - %d"%[match_clock_text(),score[0],score[1]]
+	camera_step(dt)
+	return true
 
 func finish_current_period()->void:
 	var regulation_end:=period_limit()
@@ -6588,8 +6799,7 @@ func finish_current_period()->void:
 		# additional time. Real extra active seconds remain accounted for.
 		var overshoot:=maxf(0.0,clock-regulation_end)
 		first_half_added_seconds=overshoot if period_attack_side>=0 or overshoot>0.05 else 0.0
-		period_attack_side=-1
-		period_attack_deadline=0.0
+		period_reset_attack()
 		half=true
 		for athlete in active_roster: athlete.halftime_recovery()
 		stop_play("Santra",1,Vector3.ZERO)
@@ -6597,8 +6807,7 @@ func finish_current_period()->void:
 		controls.status="İkinci yarı"
 		show_half_briefing()
 	else:
-		period_attack_side=-1
-		period_attack_deadline=0.0
+		period_reset_attack()
 		controls.hud="90:00   %d - %d"%score
 		finish_at_fulltime()
 
@@ -6656,36 +6865,66 @@ func show_half_briefing()->void:
 
 func period_clock_step(allow_new_attack:bool)->bool:
 	if clock<period_limit(): return false
-	if restart!="":
+	if restart!="": return period_restart_step(0.0)
+	# Resolve actual pending advantage before a whistle can erase it. A
+	# recalled ordinary free kick is classified, not taken after expiry.
+	if not pending_advantage.is_empty() and advantage_step():
 		finish_current_period()
 		return true
 	if period_attack_side>=0:
-		if clock>=period_attack_deadline or not live_attack_threat(period_attack_side,true):
+		if clock>=period_attack_deadline:
+			period_recall_advantage()
 			finish_current_period()
 			return true
+		if not live_attack_threat(period_attack_side,true):
+			if not pending_advantage.is_empty() and int(pending_advantage.team)==period_attack_side: return false
+			finish_current_period()
+			return true
+		if period_safe_phase(period_attack_side) and pending_advantage.is_empty():
+			if period_safe_since<0.0: period_safe_since=clock
+			if clock-period_safe_since>=0.75*MatchDuration.scale(match_duration_seconds):
+				finish_current_period()
+				return true
+		else: period_safe_since=-1.0
 		return false
 	if allow_new_attack:
 		var team:=attacking_side_at_whistle()
+		if team<0 and not pending_advantage.is_empty(): team=int(pending_advantage.team)
 		if team>=0:
 			period_attack_side=team
 			period_attack_deadline=period_limit()+period_attack_cap()
-			# A restored legacy clock may already exceed the bounded cap.
+			period_safe_since=-1.0
 			if clock<period_attack_deadline: return false
+	period_recall_advantage()
 	finish_current_period()
 	return true
 
 func restore_period_clock(raw:Variant)->void:
 	first_half_added_seconds=0.0
-	period_attack_side=-1
-	period_attack_deadline=0.0
+	period_reset_attack()
 	if not raw is Dictionary: return
 	if half:
-		first_half_added_seconds=clampf(float(raw.get("first_half_added",0.0)),0.0,period_attack_cap()+0.05)
+		first_half_added_seconds=clampf(float(raw.get("first_half_added",0.0)),0.0,period_attack_cap()+period_penalty_flight_cap()+0.05)
 	var team:=int(raw.get("side",-1))
 	if team not in [0,1] or clock+0.001<period_limit(): return
 	period_attack_side=team
 	period_attack_deadline=clampf(float(raw.get("deadline",period_limit())),period_limit(),period_limit()+period_attack_cap())
 	last_touch=clampi(int(raw.get("last_touch",team)),0,1)
+	period_safe_since=clampf(float(raw.get("safe_since",-1.0)),-1.0,clock)
+	var penalty_team:=int(raw.get("penalty_team",-1))
+	if penalty_team==team:
+		period_penalty_team=penalty_team
+		period_penalty_wait=clampf(float(raw.get("penalty_wait",0.0)),0.0,6.0*MatchDuration.scale(match_duration_seconds))
+		period_penalty_flight_deadline=clampf(float(raw.get("penalty_flight_deadline",0.0)),0.0,clock+period_penalty_flight_cap())
+	var advantage:Variant=raw.get("advantage",{})
+	if advantage is Dictionary and int(advantage.get("team",-1))==team and advantage.get("spot") is Vector3 and Vector3(advantage.spot).is_finite():
+		pending_advantage={"team":team,"spot":advantage.spot,"deadline":clampf(float(advantage.get("deadline",clock)),clock,clock+1.25)}
+	var release:Variant=raw.get("release",{})
+	if release is Dictionary and int(release.get("team",-1))==team and str(release.get("kind","")) in ["pass","shot"] and release.get("target") is Vector3 and Vector3(release.target).is_finite() and release.get("velocity") is Vector3 and Vector3(release.velocity).is_finite():
+		period_last_release=release.duplicate(true)
+		# A resumed ball already has its saved real velocity, not an
+		# outstanding PhysicsServer impulse from the previous process.
+		period_last_release["frame"]=-1
 	var saved_shot:Variant=raw.get("shot",{})
 	if saved_shot is Dictionary and int(saved_shot.get("team",-1))==team and saved_shot.has("serial") and saved_shot.has("clock") and saved_shot.has("quality") and saved_shot.has("speed_kmh") and saved_shot.has("distance_m") and saved_shot.has("style") and saved_shot.has("spin"):
 		active_shot=saved_shot.duplicate(true)
@@ -6701,6 +6940,8 @@ func finish_at_fulltime()->void:
 	clear_goal_reaction(true)
 	if finished:
 		return
+	if rate!=1 and not on_field: bench_speed(1)
+	if is_instance_valid(speed_button): speed_button.hide()
 	finished=true
 	ball.freeze=true
 	if controls.telemetry_enabled: controls.device_match_finished()
@@ -6754,7 +6995,34 @@ func start_replay()->bool:
 func skip_replay()->void:
 	if replay_running(): match_replay.stop_playback()
 
-func _physics_process(delta: float) -> void:
+func _physics_process(delta:float)->void:
+	# Only this callback's wall-time is attributed to scripts. Godot's
+	# engine-wide process/physics monitors and presentation intervals are
+	# reported separately; this is not a GPU timestamp.
+	var probe:RefCounted=controls.device_probe if is_instance_valid(controls) and controls.telemetry_enabled and not controls.device_focus_lost and not controls.device_paused and not finished and not replay_running() else null
+	var bench_active:=rate>1 and not on_field and not finished and not replay_running()
+	if probe==null and not bench_active:
+		_physics_work(delta)
+		return
+	var prior:=Player.measure_animation_work
+	measure_team_work=probe!=null
+	Player.measure_animation_work=measure_team_work
+	team_work_us=0
+	Player.animation_work_us=0
+	Player.animation_work_calls=0
+	var actual_rate:=bench_effective_rate
+	var start:=Time.get_ticks_usec()
+	_physics_work(delta)
+	var elapsed:=Time.get_ticks_usec()-start
+	var pose_elapsed:=Player.animation_work_us
+	var pose_calls:=Player.animation_work_calls
+	Player.measure_animation_work=prior
+	measure_team_work=false
+	if bench_active and rate>1 and not on_field:
+		bench_governor.record_tick(delta,elapsed)
+	if probe!=null and not probe.completed:
+		probe.script_tick(actual_rate,delta,elapsed,team_work_us,pose_elapsed,pose_calls)
+func _physics_work(delta:float)->void:
 	if is_instance_valid(half_briefing) and (finished or clock>half_briefing_deadline()): hide_half_briefing()
 	if replay_running():
 		if (restart=="" and not finished) or not controls.actions.is_empty():
@@ -6778,8 +7046,7 @@ func _physics_process(delta: float) -> void:
 			reset_match_discipline()
 			clock = 0
 			first_half_added_seconds=0.0
-			period_attack_side=-1
-			period_attack_deadline=0.0
+			period_reset_attack()
 			shot_summary.clear()
 			active_shot.clear()
 			wear_update_at=0.0
@@ -6789,9 +7056,7 @@ func _physics_process(delta: float) -> void:
 		controls.clear_actions()
 		return
 	if restart!="":
-		if clock>=period_limit():
-			finish_current_period()
-			return
+		if period_restart_step(delta): return
 		sounds.set_stoppage(true)
 		sounds.stop_footsteps()
 		for resting in active_roster:
@@ -6813,6 +7078,9 @@ func _physics_process(delta: float) -> void:
 	if absf(ball.position.x)>HALF_X+Football.RADIUS or absf(ball.position.z)>HALF_Z+Football.RADIUS:
 		record_career_active_tick(delta)
 		boundary()
+		# Keep the authoritative crossing classification visible for the
+		# ordinary first-half boundary tick. The restart gate whistles
+		# before another ball can be kicked on the next physics tick.
 		if clock>=period_limit() and (half or period_attack_side>=0):
 			finish_current_period()
 		return
@@ -6832,6 +7100,7 @@ func _physics_process(delta: float) -> void:
 		# Career seconds retain their historical 240-equivalent meaning,
 		# preserving XP, rating, injury and minute display formulas.
 		record_career_active_tick(delta)
+	if period_penalty_flight_step(delta): return
 	if period_clock_step(true): return
 	# Only visual gaze follows the real ball; physical player facing and
 	# competitive AI decisions are still controlled by drive/team_step.
@@ -7193,15 +7462,66 @@ func batch_pitch() -> void:
 var speed_button:Button
 var base_ticks:int
 var rate:=1
+var bench_effective_rate:=1
+var normal_skin_coalescing:=false
+var skin_budget_elapsed:=0.0
+var bench_governor:=preload("res://scripts/bench_load_governor.gd").new()
 var exit_dialog:ConfirmationDialog
 var restart_dir:=Vector3.FORWARD
 
 func bench_speed(n:int)->void:
-	if on_field or not is_instance_valid(speed_button): return
-	rate=n
-	Engine.physics_ticks_per_second=base_ticks*n
-	Engine.time_scale=float(n)
-	speed_button.text="Yedek   •   %d×   ▸▸"%n
+	if finished or on_field or not is_instance_valid(speed_button): return
+	rate=clampi(n,1,4)
+	bench_governor.reset(rate,Time.get_ticks_usec())
+	apply_bench_rate(rate)
+
+func apply_bench_rate(effective:int)->void:
+	bench_effective_rate=clampi(effective,1,rate)
+	# Fixed simulation dt is still base 1/60. Only the wall-time pace
+	# changes while spectating. The requested 4× remains visible.
+	Engine.physics_ticks_per_second=base_ticks*bench_effective_rate
+	Engine.time_scale=float(bench_effective_rate)
+	set_skin_upload_budget(bench_effective_rate>1 or normal_skin_coalescing)
+	if is_instance_valid(speed_button):
+		speed_button.text="Yedek • %d×"%rate if bench_effective_rate==rate else "Yedek • %d× → %d×"%[rate,bench_effective_rate]
+		speed_button.tooltip_text="Hedef %d× / etkin %d×. Fizik adımı aynı; cihaz yükünde hız geçici uyarlanır."%[rate,bench_effective_rate]
+
+func set_skin_upload_budget(enabled:bool)->void:
+	for p in players:
+		if is_instance_valid(p): p.set_skin_coalescing(enabled)
+	if is_instance_valid(referee): referee.set_skin_coalescing(enabled)
+
+func update_normal_skin_budget(dt:float,fps:float)->void:
+	# At real 40 fps, about 20 of the 60 native pose uploads each second
+	# cannot be presented at all. Combine ONLY those redundant uploads,
+	# even on-field, at persistent low render rate. Never skip pose math.
+	if bench_effective_rate>1 or finished: return
+	skin_budget_elapsed+=clampf(dt,0.0,0.10)
+	if skin_budget_elapsed<1.0: return
+	skin_budget_elapsed=0.0
+	var next:=normal_skin_coalescing
+	if fps>0 and fps<50.0: next=true
+	elif fps>=65.0: next=false
+	if next!=normal_skin_coalescing:
+		normal_skin_coalescing=next
+		set_skin_upload_budget(next)
+
+func _process(dt:float)->void:
+	# Keep headless deterministic fixtures at their explicit requested pace;
+	# real rendering uses coalescing only on sustained missed frame slots.
+	if DisplayServer.get_name()!="headless" and bench_effective_rate==1:
+		update_normal_skin_budget(dt,Engine.get_frames_per_second())
+	# Pose animation clocks, foot/IK control and physics still advance every
+	# tick. Only repeated native Skeleton3D uploads between actual frames
+	# are combined; replay capture and action contacts flush immediately.
+	if bench_effective_rate>1 or normal_skin_coalescing:
+		for p in players:
+			if is_instance_valid(p): p.flush_skin_pose()
+		if is_instance_valid(referee): referee.flush_skin_pose()
+	if rate>1 and not on_field and not finished and not replay_running():
+		var next:=bench_governor.frame(Time.get_ticks_usec(),Engine.physics_ticks_per_second)
+		if next!=bench_effective_rate:
+			apply_bench_rate(next)
 
 func _exit_tree()->void:
 	if rate!=1:

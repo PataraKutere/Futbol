@@ -244,7 +244,7 @@ func footsteps(world_position:Vector3,grounded:bool,dt:float,gait_phase:float=-1
 	return false
 
 func stop_footsteps(reset_position:bool=true) -> void:
-	if is_instance_valid(step_voice):
+	if is_instance_valid(step_voice) and step_voice.playing:
 		step_voice.stop()
 	step_active=false
 	step_distance=0.0

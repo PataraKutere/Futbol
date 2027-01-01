@@ -115,6 +115,8 @@ func capture(clock:float,players:Array,official:Node3D,ball:Node3D,force:bool=fa
 	var offset:=0
 	for i in ring_sources.size():
 		var rig:=ring_rigs[i]
+		var source:=ring_sources[i]
+		if source.has_method("flush_skin_pose"): source.flush_skin_pose()
 		transforms[i]=rig.global_transform
 		visibility[i]=1 if rig.is_visible_in_tree() else 0
 		var skeleton:=ring_skeletons[i]

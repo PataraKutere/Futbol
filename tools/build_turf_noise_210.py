@@ -7,6 +7,7 @@ from pathlib import Path
 rng=random.Random(210)
 N,S=32,256
 lattice=[[rng.random() for _ in range(N)] for _ in range(N)]
+moisture=[[rng.random() for _ in range(8)] for _ in range(8)]
 raw=bytearray()
 for y in range(S):
     raw.append(0)
@@ -19,7 +20,13 @@ for y in range(S):
         val=lower+(upper-lower)*gu
         dx=((b-a)*(1-gu)+(d-c)*gu)*df
         dy=((c-a)*(1-fu)+(d-b)*fu)*dg
-        raw.extend((round(val*255),round(max(0,min(1,.5+dx/3))*255),round(max(0,min(1,.5+dy/3))*255),255))
+        # Periodic, independently seeded wider irrigation/wear mottles.
+        mu=(x+.5)*8/S;mv=(y+.5)*8/S
+        mi=int(mu);mj=int(mv);mf=mu-mi;mg=mv-mj
+        mf=mf*mf*(3-2*mf);mg=mg*mg*(3-2*mg)
+        ml=moisture[mj%8][mi%8]*(1-mf)+moisture[mj%8][(mi+1)%8]*mf
+        mh=moisture[(mj+1)%8][mi%8]*(1-mf)+moisture[(mj+1)%8][(mi+1)%8]*mf
+        raw.extend((round(val*255),round(max(0,min(1,.5+dx/3))*255),round(max(0,min(1,.5+dy/3))*255),round((ml*(1-mg)+mh*mg)*255)))
 def chunk(kind,data):
     return struct.pack(">I",len(data))+kind+data+struct.pack(">I",zlib.crc32(kind+data)&0xffffffff)
 png=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack(">IIBBBBB",S,S,8,6,0,0,0))+chunk(b'IDAT',zlib.compress(raw,9))+chunk(b'IEND',b'')

@@ -64,9 +64,9 @@ func populate(atmosphere:Node3D) -> void:
 	spectator_count=side_transforms.size()+end_transforms.size()
 	var style_transforms:Array[Transform3D]=[]
 	var style_colors:Array[Color]=[]
-	var rails:=Color("#8493a0")
+	var rails:=Color("#77818a")
 	var fascia:=Venue.fascia(venue)
-	var stair:=Color("#a4adb1")
+	var stair:=Color("#777e7d")
 	var rear:=Venue.rear(venue)
 	# Roof depth, underside lattice, front parapet and discrete concrete treads.
 	# All geometry is the same architecture MultiMesh with instance colors.
@@ -114,8 +114,8 @@ func populate(atmosphere:Node3D) -> void:
 	# deep layered roof edges behind the occupied lower bowl. Every part
 	# reuses this existing batch; no collision, shadow pass, or new draw call.
 	var upper_dark:=Color("#263441")
-	var glass_blue:=Color("#48697d")
-	var pillar:=Color("#687985")
+	var glass_blue:=Color("#344f60")
+	var pillar:=Color("#64727b")
 	for side in [-1,1]:
 		add_box(style_transforms,style_colors,Vector3(side*50.2,6.92,0),Vector3(3.8,0.22,111.5),upper_dark)
 		add_box(style_transforms,style_colors,Vector3(side*51.5,8.26,0),Vector3(0.20,2.35,112.0),rear)
@@ -135,12 +135,14 @@ func populate(atmosphere:Node3D) -> void:
 			var reflection:=0.07+float(posmod(x/16+end*2,5))*0.035
 			add_box(style_transforms,style_colors,Vector3(x,8.12,end*65.4),Vector3(14.8,1.68,0.22),glass_blue.lerp(Color("#91a8b2"),reflection))
 			add_box(style_transforms,style_colors,Vector3(x-7.65,8.12,end*65.22),Vector3(0.32,2.42,0.26),pillar)
-	# One central mullion per press box preserves the window rhythm at
-	# broadcast distance. The existing pillars and roof define the other
-	# edges. Avoid subpixel trim geometry and retain the mobile budget.
+	# Reallocate the eighteen subpixel press-box mullions to real
+	# pitch-facing section fascia. The lowering edge of the grandstand
+	# reads as a structural frame and venue-specific colored panels.
+	# Same count/triangles; existing pillars preserve window rhythm.
 	for side in [-1,1]:
 		for z in range(-48,49,12):
-			add_box(style_transforms,style_colors,Vector3(side*48.61,8.12,z),Vector3(0.08,1.72,0.14),upper_dark)
+			var panel_color:=fascia.lerp(upper_dark,0.26 if posmod(z+48,24)==0 else 0.55)
+			add_box(style_transforms,style_colors,Vector3(side*38.94,6.46,z),Vector3(0.19,0.37,10.95),panel_color)
 	# Concourses have a believable access doorway between stand sections.
 	# Four recessed portals reuse the same colored-box draw batch.
 	var portal_dark:=Color("#17222a")
@@ -170,7 +172,7 @@ func append_person(transforms:Array[Transform3D],colors:Array[Color],position:Ve
 	transforms.append(Transform3D(basis,position))
 	var original:=PALETTE[(h/10000)%PALETTE.size()]
 	# Varied fabric intensity keeps rows from reading as a repeated wall.
-	original=original.lerp(Color("#b4b7b8"),float((h/2900)%4)*0.055)
+	original=original.lerp(Color("#8d9295"),float((h/2900)%4)*0.045)
 	if visiting: visiting_spectators+=1
 	else: home_spectators+=1
 	if venue.active and (h/100)%100<76:
@@ -199,6 +201,9 @@ func create_batch(batch_name:String,mesh:Mesh,transforms:Array[Transform3D],colo
 	batch.multimesh=mm
 	var material:=StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo=true
+	# Palette and vertex colors were authored as display RGB. Convert
+	# before lighting to avoid chalk-white spectator faces and railings.
+	material.vertex_color_is_srgb=true
 	material.roughness=0.94
 	material.metallic=0.0
 	if vertex_colors:

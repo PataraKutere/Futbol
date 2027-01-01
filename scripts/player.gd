@@ -81,6 +81,7 @@ var dribble_weight:=0.0
 var visual_dribble_target:=Vector3.INF
 var visual_dribble_tap_leg:=-1
 var visual_dribble_tap_weight:=0.0
+var visual_dribble_load:=0.0
 var skill_impact_clock:=0.0
 var pelvis_bob:=0.0
 var anim_bridge:=AnimBridge.new()
@@ -114,6 +115,9 @@ var plant_forward:Array[Vector3]=[Vector3.FORWARD,Vector3.FORWARD]
 var plant_previous:=Vector3.INF
 var prepare_time:=0.0
 var prepare_world:=Vector3.INF
+var prepare_visual_world:=Vector3.INF
+var prepare_leg:=-1
+var prepare_visual_weight:=0.0
 var prepare_kind:=0 # 1=kick, 2=foot, 3=chest, 4=thigh; visual only
 var prepare_pressure:=0.0
 var prepare_style:="instep_cushion"
@@ -582,10 +586,24 @@ func apply_cmu_motion(visual_pace:float,delta:float,action_base:bool=false)->voi
 	mocap_weight=weight
 	mocap_gait_frames+=1
 
+var coalesce_skin_uploads:=false
+var skin_pose_pending:=false
+var skin_uploads:=0
+var skin_coalesced:=0
+
+func set_skin_coalescing(enabled:bool)->void:
+	if not enabled: flush_skin_pose()
+	coalesce_skin_uploads=enabled
+
+func flush_skin_pose()->void:
+	if skin_pose_pending: sync_skin()
+
 func sync_skin() -> void:
+	skin_pose_pending=false
 	# The imported glTF bones are aligned to the same local axes as the joint control nodes.
 	if not is_instance_valid(athlete_skeleton):
 		return
+	skin_uploads+=1
 	# Upper-body counterrotation on the existing weighted torso. Thighs
 	# compensate its rotation so the stance leg is not dragged by shoulders.
 	# Hip offset still follows the pelvis naturally; there is no second skin.
@@ -820,6 +838,7 @@ func clear_tackle() -> void:
 	visual_dribble_target=Vector3.INF
 	visual_dribble_tap_leg=-1
 	visual_dribble_tap_weight=0.0
+	visual_dribble_load=0.0
 	wall_time=0
 	block_time=0
 	rig.position.z=0
@@ -973,6 +992,7 @@ func begin_save(lateral:float,speed:float=0.0,corner:float=0.0,secured:bool=fals
 # The active glove meets the surface rather than a generic diving direction.
 # Outside anatomical reach the glove reaches its limit; no ball/body move.
 func fit_save_gloves(contact:Vector3)->void:
+	flush_skin_pose()
 	if not is_instance_valid(athlete_skeleton): return
 	athlete_skeleton.force_update_all_bone_transforms()
 	var torso:=athlete_skeleton.get_bone_global_pose(torso_bone)
@@ -1166,6 +1186,7 @@ func fit_body_receive(style:String,contact_world:Vector3,index:int)->void:
 		receive_body_impact=ReceivePose.bounded_arc(receive_body_rest,desired,Vector3(0.0,-0.40,-0.52),Vector3(1.68,0.40,0.52))
 
 func receive_surface_world()->Vector3:
+	flush_skin_pose()
 	if receive_body_bone<0 or not receive_body_target.is_finite(): return Vector3.INF
 	athlete_skeleton.force_update_all_bone_transforms()
 	return athlete_skeleton.to_global(athlete_skeleton.get_bone_global_pose(receive_body_bone)*receive_body_rest)
@@ -1471,6 +1492,7 @@ func pose_one_touch(t:float,w:float)->void:
 # Three-dimensional, bounded two-bone IK. The weighted skeleton uses the
 # same thigh/shin lengths and torso counterrotation as the control nodes.
 func ankle_world(index:int)->Vector3:
+	flush_skin_pose()
 	var bone:=joint_bones[index*6+2]
 	return athlete_skeleton.to_global(athlete_skeleton.get_bone_global_pose(bone).origin)
 
@@ -1508,7 +1530,7 @@ func update_foot_anchors(pace:float)->void:
 	# Synthetic pose previews and stopped/teleported bodies retain base gait.
 	var moved:=0.0 if not plant_previous.is_finite() else Vector2(position.x-plant_previous.x,position.z-plant_previous.z).length()
 	plant_previous=position
-	if is_keeper or pace<0.35 or moved<0.002 or moved>0.35 or anim_bridge.active!=AnimBridge.Action.LOCOMOTION or slide_phase()!=SlidePhase.NONE or header_time>0.0 or wall_time>0 or prepare_time>0:
+	if is_keeper or pace<0.35 or moved<0.002 or moved>0.35 or anim_bridge.active!=AnimBridge.Action.LOCOMOTION or slide_phase()!=SlidePhase.NONE or header_time>0.0 or wall_time>0 or (prepare_time>0 and prepare_kind==1):
 		planted[0]=false
 		planted[1]=false
 		plant_releasing[0]=false
@@ -1519,7 +1541,10 @@ func update_foot_anchors(pace:float)->void:
 		# Preserve the foot assigned to the original physical dribble contact
 		# clock; the other support foot remains eligible for stance locking.
 		var tap:=dribble_weight*pow(maxf(0.0,cos((phase+float(j)*0.5)*TAU)),4.0)
-		if not stance or tap>0.35:
+		# Receiving preparation reserves only the striking boot; the
+		# opposing foot still transfers real world support during the run.
+		var preparing_foot:=prepare_kind in [2,4] and prepare_leg==j and (prepare_time>0.0 or receive_prepare_blend>0.08)
+		if not stance or tap>0.35 or preparing_foot:
 			planted[j]=false
 			plant_releasing[j]=false
 			plant_release_weight[j]=0.0
@@ -1567,6 +1592,9 @@ func update_foot_anchors(pace:float)->void:
 func clear_preparation()->void:
 	prepare_time=0.0
 	prepare_world=Vector3.INF
+	prepare_visual_world=Vector3.INF
+	prepare_leg=-1
+	prepare_visual_weight=0.0
 	prepare_kind=0
 	prepare_weight=0.0
 	receive_prepare_blend=0.0
@@ -1575,6 +1603,7 @@ func clear_preparation()->void:
 
 func prepare_kick_pose(contact_world:Vector3,weight:float=0.65)->void:
 	if contact_world.is_finite() and anim_bridge.active==AnimBridge.Action.LOCOMOTION and slide_time<=0:
+		if prepare_kind!=1: clear_preparation()
 		prepare_world=contact_world
 		prepare_kind=1
 		prepare_time=0.12
@@ -1582,11 +1611,25 @@ func prepare_kick_pose(contact_world:Vector3,weight:float=0.65)->void:
 
 func prepare_receive_pose(contact_world:Vector3,weight:float=0.45,incoming:Vector3=Vector3.ZERO,pressure_gap:float=INF)->void:
 	if contact_world.is_finite() and anim_bridge.active==AnimBridge.Action.LOCOMOTION and slide_time<=0 and header_time<=0 and not is_keeper:
-		if prepare_time<=0.0 or prepare_kind==1: receive_prepare_blend=0.0
+		var fresh:=prepare_kind not in [2,3,4] or (prepare_time<=0.0 and receive_prepare_blend<=0.01)
+		if fresh:
+			receive_prepare_blend=0.0
+			prepare_leg=-1
 		var plan:=ReceivePose.anticipate(position,contact_world,incoming,velocity)
 		prepare_world=plan.point
 		prepare_style=plan.style
 		prepare_kind=3 if prepare_style=="chest_trap" else (4 if prepare_style=="thigh_control" else 2)
+		prepare_visual_world=ReceivePose.preview_ground_point(position,contact_world,incoming,velocity) if prepare_kind==2 else prepare_world
+		var local:=rig.to_local(prepare_visual_world)
+		if prepare_kind==2:
+			prepare_style=ReceivePose.ground_style(incoming,velocity,facing,prepare_visual_world-position,pressure_gap)
+		# Hold the chosen foot through small target movements around the
+		# centreline; switching becomes appropriate only for a real new side.
+		if prepare_leg<0:
+			if absf(local.x)>0.12: prepare_leg=0 if local.x<0.0 else 1
+			elif velocity.length()>1.0: prepare_leg=0 if locomotion.foot(0).y>locomotion.foot(1).y else 1
+			else: prepare_leg=kick_leg
+		elif absf(local.x)>0.23: prepare_leg=0 if local.x<0.0 else 1
 		prepare_time=0.12
 		prepare_pressure=ReceivePose.pressure_weight(pressure_gap)
 		prepare_weight=clampf(weight,0,1)
@@ -1744,7 +1787,13 @@ func update_visual_attention(delta:float,ordinary_pose:bool,pace:float)->void:
 			desired.y=-lerpf(0.16,0.06,smoothstep(2.0,6.0,pace))
 	visual_attention=visual_attention.lerp(desired,Locomotion.response(delta,0.24))
 
-func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> void:
+# Optional scoped CPU measurement from the current match callback. No
+# wall-clock reads in ordinary gameplay when the device probe is disabled.
+static var measure_animation_work:=false
+static var animation_work_us:=0
+static var animation_work_calls:=0
+func animate(delta:float,pace:float,actual_motion:Vector3=Vector3.INF)->void:
+	var measured_start:=Time.get_ticks_usec() if measure_animation_work else 0
 	cancel_celebration()
 	anim_bridge.update(delta,pace,dribble_weight)
 	gait=move_toward(gait,clampf(pace/3.0,0,1),delta*5.0)
@@ -1757,7 +1806,8 @@ func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> vo
 	var actual_heading:=planar.normalized() if planar.length()>0.08 else facing
 	var local_heading:=Vector2(actual_heading.dot(facing),actual_heading.dot(facing.cross(Vector3.UP)))
 	locomotion.update(delta,visual_pace,local_heading,clampf(-turn_lean/0.18,-1,1),rig.scale.z,actual_heading)
-	var ordinary_pose:=not is_keeper and anim_bridge.active==AnimBridge.Action.LOCOMOTION and slide_phase()==SlidePhase.NONE and header_time<=0.0 and prepare_time<=0.0 and charge_pose<=0.02 and shield_weight<=0.01
+	var pose_response:=Locomotion.response(delta)
+	var ordinary_pose:=not is_keeper and anim_bridge.active==AnimBridge.Action.LOCOMOTION and slide_phase()==SlidePhase.NONE and header_time<=0.0 and prepare_time<=0.0 and receive_prepare_blend<=0.01 and charge_pose<=0.02 and shield_weight<=0.01
 	update_visual_attention(delta,ordinary_pose,visual_pace)
 	# Render stance communicates physical acceleration, never creates speed.
 	var departure:=locomotion.departure_load if ordinary_pose else 0.0
@@ -1768,6 +1818,14 @@ func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> vo
 	var run_blend:=locomotion.run_blend
 	var motion:=locomotion.activity
 	var control_posture:=smoothstep(0.45,0.85,dribble_weight)*motion if ordinary_pose and visual_dribble_target.is_finite() else 0.0
+	var ball_load:=0.0
+	if control_posture>0.01:
+		var local_ball:=rig.to_local(visual_dribble_target)
+		if local_ball.length()<1.15:
+			ball_load=clampf(local_ball.x/0.40,-1.0,1.0)*control_posture
+	# Put the balance over the supporting side while the other boot works
+	# the actual ball. Damped load avoids a torso snap between foot taps.
+	visual_dribble_load=lerpf(visual_dribble_load,ball_load,Locomotion.response(delta,0.16))
 	# Keep the last arm momentum for a fraction of a stride after braking.
 	# Feet, movement and physical contact cadence keep their existing clock.
 	visual_arm_activity=lerpf(visual_arm_activity,motion,Locomotion.response(delta,0.12))
@@ -1781,11 +1839,11 @@ func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> vo
 	var reach_down:=sqrt(maxf(0.01,pow(THIGH+SHIN-0.014,2)-pow(locomotion.half_stride,2)))
 	var drop:=maxf(HIP_Y-0.055-reach_down,lerpf(0.022,0.065,run_blend)*motion)+0.010*motion
 	var bob_target:=(-drop+0.010*absf(sin(locomotion.phase*TAU))*motion-0.042*brake-0.042*pivot-0.022*planted_turn-0.012*departure)*rig.scale.y
-	pelvis_bob=lerpf(pelvis_bob,bob_target,Locomotion.response(delta))
+	pelvis_bob=lerpf(pelvis_bob,bob_target,pose_response)
 	rig.position.y=pelvis_bob
 	if not is_keeper:
-		rig.rotation.z=lerpf(rig.rotation.z,0.0,Locomotion.response(delta))
-	rig.rotation.x=lerpf(rig.rotation.x,0.0,Locomotion.response(delta))
+		rig.rotation.z=lerpf(rig.rotation.z,0.0,pose_response)
+	rig.rotation.x=lerpf(rig.rotation.x,0.0,pose_response)
 	var upper_target:=Vector3(-lerpf(0.025,0.17,run_blend)*motion+0.18*brake,0.15*gait_turn-0.10*sin(locomotion.phase*TAU)*motion,-0.20*gait_turn+0.025*sin(locomotion.phase*TAU)*motion)
 	upper_target.x+=-0.045*locomotion.load_transfer.x
 	upper_target.z+=-0.06*locomotion.load_transfer.y
@@ -1798,8 +1856,9 @@ func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> vo
 		upper_target.x+=0.12*locomotion.backpedal
 		upper_target.z-=0.08*locomotion.side_shuffle
 		upper_target.x-=0.072*control_posture
+		upper_target.z+=0.14*visual_dribble_load
 	if is_keeper: upper_target=Vector3.ZERO
-	upper_balance=upper_balance.lerp(upper_target,Locomotion.response(delta))
+	upper_balance=upper_balance.lerp(upper_target,pose_response)
 	kick_time=anim_bridge.remaining if anim_bridge.active in [AnimBridge.Action.PASS,AnimBridge.Action.SHOOT] else 0.0
 	for j in range(2):
 		var foot:=locomotion.foot(j)
@@ -1849,7 +1908,7 @@ func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> vo
 				spread+=0.28*jockey
 				arms[j].rotation.x=lerpf(arms[j].rotation.x,0.26-0.16*float(2*j-1)*locomotion.side_shuffle,jockey)
 				elbows[j].rotation.x=lerpf(elbows[j].rotation.x,0.86,jockey)
-			arms[j].rotation.z=lerpf(arms[j].rotation.z,(2*j-1)*spread,Locomotion.response(delta))
+			arms[j].rotation.z=lerpf(arms[j].rotation.z,(2*j-1)*spread,pose_response)
 	var stage:=slide_phase()
 	var aerial_action:=header_time>0.0 and not is_keeper and anim_bridge.active==AnimBridge.Action.HEADER
 	var defensive_action:=not is_keeper and (stage!=SlidePhase.NONE or (tackle_time>0.0 and anim_bridge.active==AnimBridge.Action.TACKLE))
@@ -2090,22 +2149,25 @@ func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> vo
 			arms[1].rotation.x=lerpf(arms[1].rotation.x,1.52 if signal_run else 0.76,w)
 			arms[1].rotation.z=lerpf(arms[1].rotation.z,0.44 if signal_run else 1.12,w)
 			elbows[1].rotation.x=lerpf(elbows[1].rotation.x,0.08 if signal_run else 0.65,w)
-	update_foot_anchors(visual_pace)
-	if prepare_time>0 and anim_bridge.active==AnimBridge.Action.LOCOMOTION:
+	# Preparation is a render layer over measured gait. Preserve the non-
+	# striking support boot after the receiving shoulders have been posed.
+	prepare_visual_weight=0.0
+	if anim_bridge.active!=AnimBridge.Action.LOCOMOTION and (prepare_time>0.0 or receive_prepare_blend>0.001):
+		clear_preparation()
+	if (prepare_time>0 or receive_prepare_blend>0.001) and anim_bridge.active==AnimBridge.Action.LOCOMOTION:
 		prepare_time=maxf(0.0,prepare_time-delta)
-		var local:=rig.to_local(prepare_world)
-		if local.length()<1.8:
-			# Approach the readiness pose over multiple physical ticks,
-			# rather than snapping from a running stride to a raised leg.
-			var w:=prepare_weight
-			if prepare_kind!=1:
-				var desired:=prepare_weight*smoothstep(0.0,0.09,prepare_time)
-				receive_prepare_blend=move_toward(receive_prepare_blend,desired,delta*5.0)
-				w=receive_prepare_blend
-			var leg:=kick_leg if prepare_kind==1 else (0 if local.x<0 else 1)
+		var preview:=prepare_world if prepare_kind==1 else prepare_visual_world
+		var local:=rig.to_local(preview) if preview.is_finite() else Vector3.INF
+		var w:=prepare_weight
+		if prepare_kind!=1:
+			var desired:=prepare_weight*smoothstep(0.0,0.09,prepare_time) if local.length()<1.8 else 0.0
+			receive_prepare_blend=move_toward(receive_prepare_blend,desired,delta*(5.0 if desired>receive_prepare_blend else 8.0))
+			w=receive_prepare_blend
+		if local.length()<1.8 and w>0.001:
+			prepare_visual_weight=w
+			var leg:=kick_leg if prepare_kind==1 else maxi(0,prepare_leg)
 			if prepare_kind==3:
-				# Chest preparation opens shoulders before the physical arrival.
-				upper_balance.x=lerpf(upper_balance.x,-0.22,w)
+				upper_balance.x=lerpf(upper_balance.x,-0.22-0.10*prepare_pressure,w)
 				for j in 2:
 					arms[j].rotation.z=lerpf(arms[j].rotation.z,(2*j-1)*(0.72+0.18*prepare_pressure),w)
 					elbows[j].rotation.x=lerpf(elbows[j].rotation.x,0.58,w)
@@ -2113,16 +2175,37 @@ func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> vo
 				legs[leg].rotation.x=lerpf(legs[leg].rotation.x,0.85,w)
 				knees[leg].rotation.x=lerpf(knees[leg].rotation.x,-0.95,w)
 				arms[1-leg].rotation.z=lerpf(arms[1-leg].rotation.z,(1-2*leg)*0.74,w)
-			else:
-				legs[leg].rotation.x=lerpf(legs[leg].rotation.x,-0.38 if prepare_kind==1 else 0.26,w)
+			elif prepare_kind==1:
+				legs[leg].rotation.x=lerpf(legs[leg].rotation.x,-0.38,w)
 				knees[leg].rotation.x=lerpf(knees[leg].rotation.x,-0.58,w)
 				upper_balance.z=lerpf(upper_balance.z,(2*leg-1)*0.16,w)
 				arms[1-leg].rotation.z=lerpf(arms[1-leg].rotation.z,(1-2*leg)*(0.55+0.12*prepare_pressure),w)
+			else:
+				# Aim the airborne receiving boot at the projected relative
+				# entry point; exact impact IK still executes only at contact.
+				var old_hip:=Quaternion.from_euler(legs[leg].rotation)
+				var old_knee:=Quaternion.from_euler(knees[leg].rotation)
+				var old_ankle:=Quaternion.from_euler(ankles[leg].rotation)
+				var forward:=clampf(-local.z-0.10,-0.24,0.43)
+				var lateral:=clampf(local.x-legs[leg].position.x,-0.25,0.25)
+				pose_leg(leg,forward,0.07+0.04*prepare_pressure,lateral)
+				var yaw:=clampf(atan2(-local.x,-local.z),-0.62,0.62)
+				if prepare_style=="inside_cushion": yaw+=float(1-2*leg)*0.20
+				elif prepare_style=="outside_cushion": yaw+=float(2*leg-1)*0.20
+				ankles[leg].rotation.y=clampf(yaw,-0.68,0.68)
+				legs[leg].rotation=old_hip.slerp(Quaternion.from_euler(legs[leg].rotation),w).get_euler()
+				knees[leg].rotation=old_knee.slerp(Quaternion.from_euler(knees[leg].rotation),w).get_euler()
+				ankles[leg].rotation=old_ankle.slerp(Quaternion.from_euler(ankles[leg].rotation),w).get_euler()
+				upper_balance.z=lerpf(upper_balance.z,(1-2*leg)*0.19,w)
+				upper_balance.y=lerpf(upper_balance.y,clampf(-local.x*0.45,-0.20,0.20),w)
+				arms[1-leg].rotation.z=lerpf(arms[1-leg].rotation.z,(1-2*leg)*(0.55+0.18*prepare_pressure),w)
+		if prepare_time<=0.0 and receive_prepare_blend<=0.001: clear_preparation()
+	update_foot_anchors(visual_pace)
 	var curved_follow:=kick_time>0 and anim_bridge.windup_ticks<=0 and not anim_bridge.cross and anim_bridge.active in [AnimBridge.Action.PASS,AnimBridge.Action.SHOOT] and technique in ["PLASE","DIŞ"]
 	if anim_bridge.active!=AnimBridge.Action.FEINT and not curved_follow and not action_gait: apply_cmu_motion(visual_pace,delta)
 	if control_posture>0.01:
 		for j in 2:
-			arms[j].rotation.z=lerpf(arms[j].rotation.z,(2*j-1)*0.30,control_posture*0.55)
+			arms[j].rotation.z=lerpf(arms[j].rotation.z,(2*j-1)*(0.30+0.14*maxf(0.0,visual_dribble_load*float(1-2*j))),control_posture*0.55)
 			elbows[j].rotation.x=lerpf(elbows[j].rotation.x,0.94,control_posture*0.38)
 	blend_dribble_boot(visual_pace)
 	if anim_bridge.active==AnimBridge.Action.FEINT: skill_impact_clock+=delta
@@ -2130,7 +2213,14 @@ func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> vo
 	blend_contact_followthrough()
 	blend_contact_support()
 	blend_secondary_pose(delta)
-	sync_skin()
+	if coalesce_skin_uploads and anim_bridge.active==AnimBridge.Action.LOCOMOTION:
+		if skin_pose_pending: skin_coalesced+=1
+		skin_pose_pending=true
+	else:
+		sync_skin()
+	if measure_animation_work:
+		animation_work_us+=Time.get_ticks_usec()-measured_start
+		animation_work_calls+=1
 
 func set_match_keeper(value:bool)->void:
 	if is_keeper==value: return
@@ -2233,10 +2323,12 @@ func drive(direction: Vector3, sprint: bool, delta: float) -> void:
 	var recovery_delta:=maxf(0.0,delta-slide_time)
 	slide_time=maxf(0,slide_time-delta)
 	var d := direction.limit_length(1.0)
-	var speed := 5.0*skill("speed")
+	var speed_skill:=skill("speed")
+	var physical_skill:=skill("physical")
+	var speed := 5.0*speed_skill
 	if slide_time>0:
 		d=slide_direction
-		speed=lerpf(0.3,7.8,slide_time/0.46)*skill("physical")
+		speed=lerpf(0.3,7.8,slide_time/0.46)*physical_skill
 		sprint=false
 	elif slide_recovery>0:
 		slide_recovery=maxf(0,slide_recovery-recovery_delta)
@@ -2253,7 +2345,7 @@ func drive(direction: Vector3, sprint: bool, delta: float) -> void:
 	var target := d*speed
 	var horizontal := Vector3(velocity.x,0,velocity.z)
 	target=directional_target(target,horizontal,delta)
-	var accel := (14.0 if d.length()>0.12 else 20.0)*skill("physical")*sqrt(skill("speed"))
+	var accel := (14.0 if d.length()>0.12 else 20.0)*physical_skill*sqrt(speed_skill)
 	if horizontal.length()>1.0 and d.dot(horizontal.normalized()) < 0.15:
 		accel = 19.0
 	if sprint_active:

@@ -86,7 +86,7 @@ func apply_mode(requested:String) -> bool:
 		"sunset":
 			# Warm real low-angle sunlight and half-lit lamp banks.
 			set_sky(Color("#455e91"),Color("#efa66c"),Color("#424659"),Color("#ed9f6b"),19.0)
-			set_environment(Color("#d4d6e5"),0.58,1.05,Color("#c9a7a1"),0.0038)
+			set_environment(Color("#c8d1e5"),0.52,1.03,Color("#c9a7a1"),0.0038)
 			set_key(Vector3(-25,-43,0),Color("#ffe0ad"),1.00,1.28,true)
 			set_fill(Color("#d8e8ff"),0.20)
 			set_lamps(Color("#f5e5c1"),0.48)
@@ -94,7 +94,7 @@ func apply_mode(requested:String) -> bool:
 		"night":
 			# No false sun disk; asymmetric broad cool floodlight banks.
 			set_sky(Color("#081324"),Color("#1d3550"),Color("#081323"),Color("#182d42"),0.0)
-			set_environment(Color("#bdcce8"),0.49,1.02,Color("#293e54"),0.0032)
+			set_environment(Color("#b2c4e2"),0.46,1.01,Color("#293e54"),0.0032)
 			set_key(Vector3(-54,-36,0),Color("#e0ecff"),1.06,1.10,false)
 			set_fill(Color("#c7ddff"),0.34)
 			set_lamps(Color("#eaf3ff"),1.65)
@@ -103,8 +103,8 @@ func apply_mode(requested:String) -> bool:
 			# of leaving front views entirely in shadow. The same single
 			# shadowed key light and small sky preserve the mobile budget.
 			set_sky(Color("#4376ae"),Color("#a6c6df"),Color("#748b90"),Color("#b3c9d4"),15.0)
-			set_environment(Color("#e8effb"),0.55,1.02,Color("#a0b9c6"),0.0015)
-			set_key(Vector3(-52,145,0),Color("#fff5e5"),1.12,1.0,true)
+			set_environment(Color("#e4eafd"),0.48,1.00,Color("#a0b9c6"),0.0015)
+			set_key(Vector3(-52,145,0),Color("#fff1dc"),1.09,1.06,true)
 			set_fill(Color.WHITE,0.0)
 			set_lamps(Color("#e6e8cd"),0.0)
 	refresh_stand_materials()

@@ -69,6 +69,19 @@ var draw_samples:=0
 var draw_sum:=0
 var draw_max:=0
 var next_draw_us:=0
+# Actual fixed callback work. AI/team includes player animation; never add
+# the overlapping animation subtotal to team time. Engine monitors include
+# the other scene callbacks and solver. No GPU timings are inferred.
+var script_ticks:=Histogram.new()
+var team_work_total_us:=0
+var animation_work_total_us:=0
+var animation_calls:=0
+var requested_frame_ranges:Dictionary={}
+var effective_frame_ranges:Dictionary={}
+var simulation_seconds:Dictionary={}
+var engine_process_ms:=0.0
+var engine_physics_ms:=0.0
+var engine_monitor_samples:=0
 
 func _init(clock:float=0.0,duration:int=240,cap:int=60)->void:
 	start_clock=maxf(clock,0.0)
@@ -77,12 +90,42 @@ func _init(clock:float=0.0,duration:int=240,cap:int=60)->void:
 	target_fps=cap if cap in [60,90,120] else 60
 	wall_started_us=Time.get_ticks_usec()
 
-func frame_us(us:int)->void:
+func frame_us(us:int,requested_rate:int=1,effective_rate:int=1)->void:
 	if completed or us<=0: return
 	frames.add_us(us)
+	# Rate is the actual label in the preceding sample interval. Each
+	# bucket aggregates real wall time rather than averaged instantaneous FPS.
+	add_frame_range(requested_frame_ranges,requested_rate,us)
+	add_frame_range(effective_frame_ranges,effective_rate,us)
 	var budget:=1000000.0/target_fps
 	if us>budget*1.20: missed_budget_frames+=1
 	estimated_missed_slots+=maxi(0,roundi(us/budget)-1)
+
+func add_frame_range(ranges:Dictionary,rate:int,us:int)->void:
+	if not ranges.has(rate): ranges[rate]=[0,0]
+	ranges[rate][0]+=1
+	ranges[rate][1]+=us
+
+func script_tick(rate:int,delta:float,wall_us:int,team_us:int,pose_us:int,poses:int)->void:
+	if completed: return
+	script_ticks.add_us(wall_us,true)
+	team_work_total_us+=maxi(0,team_us)
+	animation_work_total_us+=maxi(0,pose_us)
+	animation_calls+=maxi(0,poses)
+	simulation_seconds[rate]=float(simulation_seconds.get(rate,0.0))+delta
+
+func engine_monitor(process_seconds:float,physics_seconds:float)->void:
+	if completed or not is_finite(process_seconds) or not is_finite(physics_seconds) or process_seconds<0.0 or physics_seconds<0.0: return
+	engine_monitor_samples+=1
+	engine_process_ms+=process_seconds*1000.0
+	engine_physics_ms+=physics_seconds*1000.0
+
+static func range_summary(ranges:Dictionary)->Dictionary:
+	var result:Dictionary={}
+	for rate in ranges:
+		var data:Array=ranges[rate]
+		result[rate]={"frames":int(data[0]),"wall_s":float(data[1])/1000000.0,"fps":float(data[0])*1000000.0/maxi(1,int(data[1]))}
+	return result
 
 func note_gap()->void:
 	if completed: return
@@ -137,7 +180,12 @@ func finalize(clock:float,score:Array)->Dictionary:
 		"estimated_missed_slots":estimated_missed_slots,"quality_switches":quality_switches,"final_scale":final_scale,"touch":touch_reads.summary(),
 		"dropped_touch_actions":dropped_touch_actions,"draw_samples":draw_samples,
 		"draw_mean":float(draw_sum)/float(draw_samples) if draw_samples>0 else -1.0,
-		"draw_max":draw_max if draw_samples>0 else -1}
+		"draw_max":draw_max if draw_samples>0 else -1,
+		"script_ticks":script_ticks.summary(),"team_ms_tick":float(team_work_total_us)/maxi(1,script_ticks.samples)/1000.0,
+		"animation_ms_tick":float(animation_work_total_us)/maxi(1,script_ticks.samples)/1000.0,"animation_calls":animation_calls,
+		"requested_rates":range_summary(requested_frame_ranges),"effective_rates":range_summary(effective_frame_ranges),
+		"simulated_seconds":simulation_seconds.duplicate(),"engine_monitor_samples":engine_monitor_samples,
+		"engine_process_ms":engine_process_ms/maxi(1,engine_monitor_samples),"engine_physics_ms":engine_physics_ms/maxi(1,engine_monitor_samples)}
 	completed_matches.append(result.duplicate(true))
 	if benchmark_active and frames.samples>0 and result.coverage_pct>=99.0 and start_clock<0.1:
 		benchmark_results[target_fps]=result.duplicate(true)

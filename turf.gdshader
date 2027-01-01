@@ -72,7 +72,11 @@ void fragment(){
 	vec2 gx=dFdx(field);
 	vec2 gy=dFdy(field);
 	float footprint=max(length(gx),length(gy));
-	float macro=soft_noise(field*0.23,gx*0.23,gy*0.23)-0.5;
+	// A single existing macro tap now supplies both moisture variation
+	// and a second independently authored low-frequency wear channel.
+	vec4 macro_tap=textureGrad(turf_noise,field*0.23/32.0,gx*0.23/32.0,gy*0.23/32.0);
+	float macro=macro_tap.r-0.5;
+	float moisture=macro_tap.a-0.5;
 	float fade=1.0-smoothstep(0.035,0.18,footprint);
 	float blades=0.0;
 	vec2 blade_slope=vec2(0.0);
@@ -101,11 +105,14 @@ void fragment(){
 	float edge=smoothstep(24.0,34.0,abs(field.x));
 	// Earthier, less fluorescent palette with real mowing bands. World
 	// coordinates make both material batches and their shared ends seamless.
-	vec3 base=grass.rgb*vec3(0.74,0.70,0.60);
+	// Compress the rigid mesh stripe into a natural mower contrast and
+	// bias it to olive green instead of fluorescent blue-green.
+	vec3 base=mix(vec3(0.038,0.118,0.037),grass.rgb,0.83)*vec3(0.80,0.69,0.45);
+	base*=vec3(1.0+0.18*moisture,1.0+0.08*moisture,1.0-0.14*moisture);
 	// Warm/dark blades produce actual chroma variation, instead
 	// of monochrome brightness noise on a uniformly painted field.
 	base*=vec3(1.0+0.22*macro+0.15*blades,1.0+0.15*macro+0.17*blades,1.0+0.10*macro+0.20*blades);
-	base*=1.0-0.05*edge+0.14*cut;
+	base*=1.0-0.075*edge+0.22*cut;
 	// Long mower passes and subtle blade lay visible in the broadcast
 	// view. Fade at the pixel footprint; do not add meshes or texture reads.
 	// Real mowing lanes read as broad, softened direction changes, not
@@ -114,12 +121,12 @@ void fragment(){
 	float mower_fade=1.0-smoothstep(0.9,2.4,footprint);
 	// Cross-cut lanes and worn turning areas at the two penalty spots.
 	float lane=smoothstep(-0.28,0.28,sin(field.x*0.462));
-	base*=1.0+(0.096*mower+0.024*(lane-0.5))*mower_fade;
+	base*=1.0+(0.076*mower+0.035*(lane-0.5))*mower_fade;
 	vec2 scuff=vec2(field.x,abs(field.y)-41.5);
 	float patch=(1.0-smoothstep(0.24,1.65,length(scuff)+macro*0.46));
-	base=mix(base,vec3(0.21,0.15,0.064),patch*(0.19+0.12*blades));
+	base=mix(base,vec3(0.21,0.15,0.064),patch*(0.22+0.18*blades+0.11*macro));
 	base=mix(base,base*vec3(1.20,1.08,0.77),wear*0.20);
-	base=mix(base,base*vec3(1.42,1.14,0.83),max(goal_wear,centre_wear)*0.29);
+	base=mix(base,base*vec3(1.42,1.14,0.83),max(goal_wear,centre_wear)*(0.31+0.22*macro+0.12*moisture));
 	// Subtle physical blade-normal variation makes a low camera view
 	// read as short grass rather than flat painted plastic. The existing
 	// derivative footprint fades it completely at broadcast distance.
@@ -131,7 +138,7 @@ void fragment(){
 		// Existing mesh, no extra geometry, no collision or gameplay changes.
 		float outside=max(abs(field.x)-34.0,abs(field.y)-52.5);
 		float path=smoothstep(1.65,2.15,outside);
-		base=mix(base,vec3(0.049,0.071,0.066)*(1.0+0.15*macro),path);
+		base=mix(base,vec3(0.045,0.061,0.063)*(1.0+0.21*macro),path);
 		relief*=1.0-path;
 		vec2 bench=vec2(abs(field.x),abs(field.y+0.0));
 		float technical=box_edge(bench,vec2(34.94,10.0),vec2(0.66,3.5));

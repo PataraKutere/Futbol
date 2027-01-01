@@ -1,0 +1,2432 @@
+{
+  "schema": 1,
+  "base_commit": "a05eac3fb5ed30db12f7fdcfdb46aee0c0fb308b",
+  "duration_seconds": 360,
+  "seeds": [
+    1415,
+    1425,
+    1435,
+    1445,
+    1455
+  ],
+  "policy": "Actual Godot fixed-step scripted athlete --direction-test; not physical phone or human play. All 20 full simulations (5 baseline + 3 x 5 candidates) completed with original directional gates. Additional receiver-only seed1425 and depth observation-only seed1455 also complete. No counter manipulation or tests relaxed.",
+  "decision": "Keep existing baseline gameplay. All three candidates demonstrated factual contact/approach behavior with passing gates, but natural boundary/discipline counts regressed and remain well below goals. No candidate gameplay integrated.",
+  "baseline": {
+    "matches": 5,
+    "shots": 72,
+    "goals": 16,
+    "keeper_saves": 64,
+    "keeper_proxy": 80.0,
+    "pass_completed": 790,
+    "passes": 901,
+    "pass_accuracy": 87.6803551609323,
+    "user_pass_accuracy": 86.25954198473282,
+    "ai_pass_accuracy": 88.26291079812206,
+    "loose_percent": 46.27249357326478,
+    "restarts": {
+      "Aut": 2,
+      "Korner": 7,
+      "Penaltı": 2,
+      "Santra": 21,
+      "Serbest vuruş": 13,
+      "Taç": 12
+    },
+    "referee": {
+      "restart": 57,
+      "restart_Santra": 21,
+      "restart_Taç": 12,
+      "restart_Korner": 7,
+      "foul": 16,
+      "cause_rear_standing": 7,
+      "restart_Penaltı": 2,
+      "restart_Serbest vuruş": 13,
+      "restart_kick": 15,
+      "restart_Aut": 2,
+      "cause_reckless_rear": 8,
+      "advantage_started": 1,
+      "yellow_cards": 5,
+      "red_cards": 1,
+      "card": 5,
+      "cause_late_slide": 1
+    },
+    "offside_audit": {
+      "pass_intended_flagged": 0,
+      "pass_other_flagged": 0,
+      "shot_flags": 2,
+      "unclassified": 0
+    },
+    "trace": {
+      "controlled_back_in": 117,
+      "controlled_before_wide": 316,
+      "crossing": 16,
+      "goal": 3,
+      "intercepted": 89,
+      "shot": 16,
+      "stopped_or_slowed": 0,
+      "unresolved": 19
+    },
+    "diagnostics": {
+      "actual_shoulder_loose": 0,
+      "receiver_intended": 723,
+      "receiver_other": 67,
+      "receiver_intercepted": 87,
+      "receiver_timeout": 8,
+      "user_pass_completed": 226,
+      "user_pass_attempts": 262,
+      "ai_pass_completed": 564,
+      "ai_pass_attempts": 639,
+      "ai_challenge_clean": 49,
+      "ai_challenge_foul": 4,
+      "emergency_clearances": 0,
+      "boundary_blocks": 12,
+      "boundary_clearances": 5
+    },
+    "per_match": {
+      "1415": {
+        "score": [
+          0,
+          5
+        ],
+        "shots": [
+          2,
+          14
+        ],
+        "passes": [
+          133,
+          35
+        ],
+        "completed_passes": [
+          113,
+          27
+        ],
+        "keeper_saves": [
+          10,
+          2
+        ],
+        "restart_awarded": {
+          "Aut": [
+            1,
+            0
+          ],
+          "Korner": [
+            0,
+            2
+          ],
+          "Penaltı": [
+            0,
+            2
+          ],
+          "Santra": [
+            5,
+            1
+          ],
+          "Serbest vuruş": [
+            0,
+            3
+          ],
+          "Taç": [
+            1,
+            3
+          ]
+        },
+        "possession_frames": [
+          5914,
+          5905,
+          9782
+        ],
+        "offside_audit": {
+          "observations": [],
+          "pass_intended_flagged": 0,
+          "pass_other_flagged": 0,
+          "shot_flags": 0,
+          "unclassified": 0
+        },
+        "depth": {
+          "depth_approach_starts": [
+            0,
+            0
+          ],
+          "depth_approach_frames": [
+            0,
+            0
+          ],
+          "depth_approach_near_frames": [
+            0,
+            0
+          ],
+          "event_depth_run_starts": [
+            0,
+            1
+          ],
+          "event_depth_run_frames": [
+            0,
+            60
+          ],
+          "event_depth_run_near_frames": [
+            0,
+            0
+          ],
+          "event_depth_run_beyond_frames": [
+            0,
+            0
+          ]
+        },
+        "foul_rows": 6,
+        "yellow_cards": [
+          0,
+          0
+        ],
+        "red_cards": [
+          0,
+          0
+        ]
+      },
+      "1425": {
+        "score": [
+          2,
+          2
+        ],
+        "shots": [
+          4,
+          10
+        ],
+        "passes": [
+          161,
+          26
+        ],
+        "completed_passes": [
+          139,
+          20
+        ],
+        "keeper_saves": [
+          10,
+          2
+        ],
+        "restart_awarded": {
+          "Aut": [
+            0,
+            1
+          ],
+          "Korner": [
+            2,
+            0
+          ],
+          "Santra": [
+            2,
+            3
+          ],
+          "Serbest vuruş": [
+            4,
+            0
+          ],
+          "Taç": [
+            4,
+            0
+          ]
+        },
+        "possession_frames": [
+          6944,
+          4619,
+          10078
+        ],
+        "offside_audit": {
+          "observations": [],
+          "pass_intended_flagged": 0,
+          "pass_other_flagged": 0,
+          "shot_flags": 0,
+          "unclassified": 0
+        },
+        "depth": {
+          "depth_approach_starts": [
+            0,
+            0
+          ],
+          "depth_approach_frames": [
+            0,
+            0
+          ],
+          "depth_approach_near_frames": [
+            0,
+            0
+          ],
+          "event_depth_run_starts": [
+            1,
+            0
+          ],
+          "event_depth_run_frames": [
+            20,
+            0
+          ],
+          "event_depth_run_near_frames": [
+            0,
+            0
+          ],
+          "event_depth_run_beyond_frames": [
+            0,
+            0
+          ]
+        },
+        "foul_rows": 4,
+        "yellow_cards": [
+          0,
+          3
+        ],
+        "red_cards": [
+          0,
+          1
+        ]
+      },
+      "1435": {
+        "score": [
+          0,
+          3
+        ],
+        "shots": [
+          2,
+          15
+        ],
+        "passes": [
+          155,
+          31
+        ],
+        "completed_passes": [
+          141,
+          26
+        ],
+        "keeper_saves": [
+          16,
+          4
+        ],
+        "restart_awarded": {
+          "Korner": [
+            0,
+            1
+          ],
+          "Santra": [
+            3,
+            1
+          ],
+          "Taç": [
+            0,
+            2
+          ]
+        },
+        "possession_frames": [
+          6648,
+          4839,
+          10114
+        ],
+        "offside_audit": {
+          "observations": [
+            {
+              "clock": 221.166666666735,
+              "flagged_slots": [
+                12
+              ],
+              "receiver_slot": -1,
+              "type": "shot_flags"
+            }
+          ],
+          "pass_intended_flagged": 0,
+          "pass_other_flagged": 0,
+          "shot_flags": 1,
+          "unclassified": 0
+        },
+        "depth": {
+          "depth_approach_starts": [
+            0,
+            0
+          ],
+          "depth_approach_frames": [
+            0,
+            0
+          ],
+          "depth_approach_near_frames": [
+            0,
+            0
+          ],
+          "event_depth_run_starts": [
+            0,
+            0
+          ],
+          "event_depth_run_frames": [
+            0,
+            0
+          ],
+          "event_depth_run_near_frames": [
+            0,
+            0
+          ],
+          "event_depth_run_beyond_frames": [
+            0,
+            0
+          ]
+        },
+        "foul_rows": 0,
+        "yellow_cards": [
+          0,
+          0
+        ],
+        "red_cards": [
+          0,
+          0
+        ]
+      },
+      "1445": {
+        "score": [
+          0,
+          2
+        ],
+        "shots": [
+          3,
+          11
+        ],
+        "passes": [
+          157,
+          25
+        ],
+        "completed_passes": [
+          144,
+          22
+        ],
+        "keeper_saves": [
+          10,
+          3
+        ],
+        "restart_awarded": {
+          "Santra": [
+            2,
+            1
+          ],
+          "Serbest vuruş": [
+            3,
+            1
+          ],
+          "Taç": [
+            1,
+            0
+          ]
+        },
+        "possession_frames": [
+          6894,
+          4601,
+          10203
+        ],
+        "offside_audit": {
+          "observations": [],
+          "pass_intended_flagged": 0,
+          "pass_other_flagged": 0,
+          "shot_flags": 0,
+          "unclassified": 0
+        },
+        "depth": {
+          "depth_approach_starts": [
+            0,
+            0
+          ],
+          "depth_approach_frames": [
+            0,
+            0
+          ],
+          "depth_approach_near_frames": [
+            0,
+            0
+          ],
+          "event_depth_run_starts": [
+            0,
+            0
+          ],
+          "event_depth_run_frames": [
+            0,
+            0
+          ],
+          "event_depth_run_near_frames": [
+            0,
+            0
+          ],
+          "event_depth_run_beyond_frames": [
+            0,
+            0
+          ]
+        },
+        "foul_rows": 4,
+        "yellow_cards": [
+          0,
+          1
+        ],
+        "red_cards": [
+          0,
+          0
+        ]
+      },
+      "1455": {
+        "score": [
+          0,
+          2
+        ],
+        "shots": [
+          2,
+          9
+        ],
+        "passes": [
+          151,
+          27
+        ],
+        "completed_passes": [
+          135,
+          23
+        ],
+        "keeper_saves": [
+          5,
+          2
+        ],
+        "restart_awarded": {
+          "Korner": [
+            2,
+            0
+          ],
+          "Santra": [
+            2,
+            1
+          ],
+          "Serbest vuruş": [
+            1,
+            1
+          ],
+          "Taç": [
+            0,
+            1
+          ]
+        },
+        "possession_frames": [
+          6746,
+          4992,
+          9863
+        ],
+        "offside_audit": {
+          "observations": [
+            {
+              "clock": 348.266666666679,
+              "flagged_slots": [
+                16
+              ],
+              "receiver_slot": -1,
+              "type": "shot_flags"
+            }
+          ],
+          "pass_intended_flagged": 0,
+          "pass_other_flagged": 0,
+          "shot_flags": 1,
+          "unclassified": 0
+        },
+        "depth": {
+          "depth_approach_starts": [
+            0,
+            0
+          ],
+          "depth_approach_frames": [
+            0,
+            0
+          ],
+          "depth_approach_near_frames": [
+            0,
+            0
+          ],
+          "event_depth_run_starts": [
+            1,
+            1
+          ],
+          "event_depth_run_frames": [
+            25,
+            42
+          ],
+          "event_depth_run_near_frames": [
+            0,
+            0
+          ],
+          "event_depth_run_beyond_frames": [
+            0,
+            0
+          ]
+        },
+        "foul_rows": 2,
+        "yellow_cards": [
+          0,
+          1
+        ],
+        "red_cards": [
+          0,
+          0
+        ]
+      }
+    },
+    "depth_totals": {
+      "depth_approach_starts": 0,
+      "depth_approach_frames": 0,
+      "depth_approach_near_frames": 0,
+      "event_depth_run_starts": 4,
+      "event_depth_run_frames": 147,
+      "event_depth_run_near_frames": 0,
+      "event_depth_run_beyond_frames": 0
+    },
+    "raw_log_sha256": {
+      "edo220-base-1455.log": "2898eb03ce0005e468e01eecfd87d77c74bf1c82331e80fe999df3e8b8128c07",
+      "edo220-base-1445.log": "31e2d83384fa5d195875ea755384da3556a24db98a1ecc6867aaa8024a4ea7db",
+      "edo220-base-1435.log": "ade5e847c853afbd94f66576e3fe8656e029d5572f04a2229ab93a79f5ff3d11",
+      "edo220-base-1425.log": "c22585f98d76e18abf422f4d9d4d94b2480a81f099569ce55dd5c9b9fed94270",
+      "edo220-base-1415.log": "726d211d1dce77c461e1605f8b41ac2b490c8d7610511f8b9e6bcd43d8c7937a"
+    }
+  },
+  "candidates": {
+    "combined": {
+      "matches": 5,
+      "shots": 63,
+      "goals": 11,
+      "keeper_saves": 50,
+      "keeper_proxy": 81.9672131147541,
+      "pass_completed": 791,
+      "passes": 910,
+      "pass_accuracy": 86.92307692307692,
+      "user_pass_accuracy": 87.6984126984127,
+      "ai_pass_accuracy": 86.62613981762918,
+      "loose_percent": 44.60772519479558,
+      "restarts": {
+        "Korner": 2,
+        "Penaltı": 1,
+        "Santra": 16,
+        "Serbest vuruş": 16,
+        "Taç": 7,
+        "Aut": 1
+      },
+      "referee": {
+        "restart": 43,
+        "restart_Santra": 16,
+        "restart_Taç": 7,
+        "restart_Korner": 2,
+        "foul": 17,
+        "cause_rear_standing": 7,
+        "restart_Penaltı": 1,
+        "cause_reckless_rear": 7,
+        "card": 6,
+        "restart_Serbest vuruş": 16,
+        "restart_kick": 16,
+        "yellow_cards": 6,
+        "red_cards": 0,
+        "cause_late_slide": 3,
+        "restart_Aut": 1
+      },
+      "offside_audit": {
+        "pass_intended_flagged": 0,
+        "pass_other_flagged": 0,
+        "shot_flags": 0,
+        "unclassified": 0
+      },
+      "trace": {
+        "controlled_back_in": 113,
+        "controlled_before_wide": 351,
+        "crossing": 10,
+        "goal": 2,
+        "intercepted": 101,
+        "shot": 12,
+        "stopped_or_slowed": 0,
+        "unresolved": 16
+      },
+      "diagnostics": {
+        "actual_shoulder_loose": 9,
+        "receiver_intended": 718,
+        "receiver_other": 73,
+        "receiver_intercepted": 100,
+        "receiver_timeout": 10,
+        "user_pass_completed": 221,
+        "user_pass_attempts": 252,
+        "ai_pass_completed": 570,
+        "ai_pass_attempts": 658,
+        "ai_challenge_clean": 39,
+        "ai_challenge_foul": 5,
+        "emergency_clearances": 0,
+        "boundary_blocks": 9,
+        "boundary_clearances": 5
+      },
+      "commit": "5a58550",
+      "accepted": false,
+      "per_match": {
+        "1415": {
+          "score": [
+            1,
+            4
+          ],
+          "shots": [
+            3,
+            11
+          ],
+          "passes": [
+            145,
+            34
+          ],
+          "completed_passes": [
+            129,
+            26
+          ],
+          "keeper_saves": [
+            8,
+            2
+          ],
+          "restart_awarded": {
+            "Korner": [
+              0,
+              1
+            ],
+            "Penaltı": [
+              0,
+              1
+            ],
+            "Santra": [
+              4,
+              2
+            ],
+            "Serbest vuruş": [
+              1,
+              0
+            ],
+            "Taç": [
+              2,
+              2
+            ]
+          },
+          "possession_frames": [
+            6309,
+            5571,
+            9721
+          ],
+          "offside_audit": {
+            "observations": [],
+            "pass_intended_flagged": 0,
+            "pass_other_flagged": 0,
+            "shot_flags": 0,
+            "unclassified": 0
+          },
+          "depth": {
+            "depth_approach_starts": [
+              0,
+              0
+            ],
+            "depth_approach_frames": [
+              0,
+              0
+            ],
+            "depth_approach_near_frames": [
+              0,
+              0
+            ],
+            "event_depth_run_starts": [
+              0,
+              0
+            ],
+            "event_depth_run_frames": [
+              0,
+              0
+            ],
+            "event_depth_run_near_frames": [
+              0,
+              0
+            ],
+            "event_depth_run_beyond_frames": [
+              0,
+              0
+            ]
+          },
+          "foul_rows": 2,
+          "yellow_cards": [
+            0,
+            1
+          ],
+          "red_cards": [
+            0,
+            0
+          ]
+        },
+        "1425": {
+          "score": [
+            1,
+            1
+          ],
+          "shots": [
+            2,
+            10
+          ],
+          "passes": [
+            169,
+            27
+          ],
+          "completed_passes": [
+            149,
+            22
+          ],
+          "keeper_saves": [
+            7,
+            1
+          ],
+          "restart_awarded": {
+            "Aut": [
+              1,
+              0
+            ],
+            "Santra": [
+              1,
+              2
+            ],
+            "Serbest vuruş": [
+              3,
+              2
+            ]
+          },
+          "possession_frames": [
+            7315,
+            4405,
+            9881
+          ],
+          "offside_audit": {
+            "observations": [],
+            "pass_intended_flagged": 0,
+            "pass_other_flagged": 0,
+            "shot_flags": 0,
+            "unclassified": 0
+          },
+          "depth": {
+            "depth_approach_starts": [
+              0,
+              0
+            ],
+            "depth_approach_frames": [
+              0,
+              0
+            ],
+            "depth_approach_near_frames": [
+              0,
+              0
+            ],
+            "event_depth_run_starts": [
+              0,
+              0
+            ],
+            "event_depth_run_frames": [
+              0,
+              0
+            ],
+            "event_depth_run_near_frames": [
+              0,
+              0
+            ],
+            "event_depth_run_beyond_frames": [
+              0,
+              0
+            ]
+          },
+          "foul_rows": 5,
+          "yellow_cards": [
+            0,
+            2
+          ],
+          "red_cards": [
+            0,
+            0
+          ]
+        },
+        "1435": {
+          "score": [
+            0,
+            2
+          ],
+          "shots": [
+            0,
+            14
+          ],
+          "passes": [
+            162,
+            26
+          ],
+          "completed_passes": [
+            136,
+            21
+          ],
+          "keeper_saves": [
+            13,
+            0
+          ],
+          "restart_awarded": {
+            "Santra": [
+              2,
+              1
+            ],
+            "Serbest vuruş": [
+              2,
+              2
+            ],
+            "Taç": [
+              1,
+              0
+            ]
+          },
+          "possession_frames": [
+            7102,
+            4895,
+            9604
+          ],
+          "offside_audit": {
+            "observations": [],
+            "pass_intended_flagged": 0,
+            "pass_other_flagged": 0,
+            "shot_flags": 0,
+            "unclassified": 0
+          },
+          "depth": {
+            "depth_approach_starts": [
+              0,
+              0
+            ],
+            "depth_approach_frames": [
+              0,
+              0
+            ],
+            "depth_approach_near_frames": [
+              0,
+              0
+            ],
+            "event_depth_run_starts": [
+              1,
+              0
+            ],
+            "event_depth_run_frames": [
+              16,
+              0
+            ],
+            "event_depth_run_near_frames": [
+              0,
+              0
+            ],
+            "event_depth_run_beyond_frames": [
+              0,
+              0
+            ]
+          },
+          "foul_rows": 4,
+          "yellow_cards": [
+            1,
+            1
+          ],
+          "red_cards": [
+            0,
+            0
+          ]
+        },
+        "1445": {
+          "score": [
+            0,
+            0
+          ],
+          "shots": [
+            3,
+            9
+          ],
+          "passes": [
+            149,
+            26
+          ],
+          "completed_passes": [
+            136,
+            22
+          ],
+          "keeper_saves": [
+            9,
+            2
+          ],
+          "restart_awarded": {
+            "Korner": [
+              1,
+              0
+            ],
+            "Santra": [
+              0,
+              1
+            ],
+            "Serbest vuruş": [
+              1,
+              3
+            ],
+            "Taç": [
+              0,
+              1
+            ]
+          },
+          "possession_frames": [
+            7754,
+            4304,
+            9600
+          ],
+          "offside_audit": {
+            "observations": [],
+            "pass_intended_flagged": 0,
+            "pass_other_flagged": 0,
+            "shot_flags": 0,
+            "unclassified": 0
+          },
+          "depth": {
+            "depth_approach_starts": [
+              0,
+              0
+            ],
+            "depth_approach_frames": [
+              0,
+              0
+            ],
+            "depth_approach_near_frames": [
+              0,
+              0
+            ],
+            "event_depth_run_starts": [
+              0,
+              0
+            ],
+            "event_depth_run_frames": [
+              0,
+              0
+            ],
+            "event_depth_run_near_frames": [
+              0,
+              0
+            ],
+            "event_depth_run_beyond_frames": [
+              0,
+              0
+            ]
+          },
+          "foul_rows": 4,
+          "yellow_cards": [
+            0,
+            0
+          ],
+          "red_cards": [
+            0,
+            0
+          ]
+        },
+        "1455": {
+          "score": [
+            0,
+            2
+          ],
+          "shots": [
+            2,
+            9
+          ],
+          "passes": [
+            149,
+            23
+          ],
+          "completed_passes": [
+            132,
+            18
+          ],
+          "keeper_saves": [
+            6,
+            2
+          ],
+          "restart_awarded": {
+            "Santra": [
+              2,
+              1
+            ],
+            "Serbest vuruş": [
+              1,
+              1
+            ],
+            "Taç": [
+              0,
+              1
+            ]
+          },
+          "possession_frames": [
+            7629,
+            4574,
+            9398
+          ],
+          "offside_audit": {
+            "observations": [],
+            "pass_intended_flagged": 0,
+            "pass_other_flagged": 0,
+            "shot_flags": 0,
+            "unclassified": 0
+          },
+          "depth": {
+            "depth_approach_starts": [
+              0,
+              0
+            ],
+            "depth_approach_frames": [
+              0,
+              0
+            ],
+            "depth_approach_near_frames": [
+              0,
+              0
+            ],
+            "event_depth_run_starts": [
+              0,
+              2
+            ],
+            "event_depth_run_frames": [
+              0,
+              35
+            ],
+            "event_depth_run_near_frames": [
+              0,
+              0
+            ],
+            "event_depth_run_beyond_frames": [
+              0,
+              0
+            ]
+          },
+          "foul_rows": 2,
+          "yellow_cards": [
+            0,
+            1
+          ],
+          "red_cards": [
+            0,
+            0
+          ]
+        }
+      },
+      "depth_totals": {
+        "depth_approach_starts": 0,
+        "depth_approach_frames": 0,
+        "depth_approach_near_frames": 0,
+        "event_depth_run_starts": 3,
+        "event_depth_run_frames": 51,
+        "event_depth_run_near_frames": 0,
+        "event_depth_run_beyond_frames": 0
+      },
+      "match_flow_gate": [
+        "101 0",
+        "202 0",
+        "303 0",
+        "505 0",
+        "808 0"
+      ],
+      "focused_gates": [
+        "ground_intercept_fair_0149 0",
+        "player_contact_feel_018 0",
+        "first_touch_020 0",
+        "live_ground_pass 0",
+        "receive_space_01242 0",
+        "auto_receive_live_201 0",
+        "dribble_touch_201 0",
+        "dribble_skill_0153 0",
+        "goal_side_defense_0149 0",
+        "competitive_duel_210 0",
+        "actual_rear_impact_0152 0",
+        "rule_realism_018 0"
+      ],
+      "raw_log_sha256": {
+        "edo220-candidate-1455.log": "f20d874e7b417221dd3d48e75d8bc17f6f0ea0863119e809ab257384d8589c3f",
+        "edo220-candidate-1445.log": "e16504df777669bd8881ae782f94841f2f2aef6779460548ea39c812893243bc",
+        "edo220-candidate-1435.log": "856aabd4661e66e56de04aae01e981ef0ded7516ee06bfe2aea1b6456ba118bf",
+        "edo220-candidate-1425.log": "4b85b0f8f533fba5d43eec3f6377180ba8d7c3ef3a45bfebd0f427567947c263",
+        "edo220-candidate-1415.log": "51f7243043ed9c61a9227048c78edb60dc3ef2c39a06faaeea26cc87c51086f2"
+      }
+    },
+    "shoulder_only": {
+      "matches": 5,
+      "shots": 71,
+      "goals": 14,
+      "keeper_saves": 58,
+      "keeper_proxy": 80.55555555555556,
+      "pass_completed": 797,
+      "passes": 904,
+      "pass_accuracy": 88.16371681415929,
+      "user_pass_accuracy": 85.8736059479554,
+      "ai_pass_accuracy": 89.13385826771653,
+      "loose_percent": 45.62851886434865,
+      "restarts": {
+        "Aut": 2,
+        "Korner": 3,
+        "Penaltı": 1,
+        "Santra": 19,
+        "Serbest vuruş": 16,
+        "Taç": 8
+      },
+      "referee": {
+        "restart": 49,
+        "restart_Santra": 19,
+        "restart_Taç": 8,
+        "restart_Korner": 3,
+        "foul": 17,
+        "cause_rear_standing": 7,
+        "restart_Penaltı": 1,
+        "restart_Serbest vuruş": 16,
+        "restart_kick": 17,
+        "cause_late_slide": 2,
+        "card": 9,
+        "restart_Aut": 2,
+        "cause_reckless_rear": 8,
+        "yellow_cards": 9,
+        "red_cards": 2
+      },
+      "offside_audit": {
+        "pass_intended_flagged": 0,
+        "pass_other_flagged": 0,
+        "shot_flags": 0,
+        "unclassified": 0
+      },
+      "trace": {
+        "controlled_back_in": 116,
+        "controlled_before_wide": 336,
+        "crossing": 11,
+        "goal": 3,
+        "intercepted": 88,
+        "shot": 15,
+        "stopped_or_slowed": 0,
+        "unresolved": 16
+      },
+      "diagnostics": {
+        "actual_shoulder_loose": 6,
+        "receiver_intended": 726,
+        "receiver_other": 71,
+        "receiver_intercepted": 88,
+        "receiver_timeout": 7,
+        "user_pass_completed": 231,
+        "user_pass_attempts": 269,
+        "ai_pass_completed": 566,
+        "ai_pass_attempts": 635,
+        "ai_challenge_clean": 37,
+        "ai_challenge_foul": 6,
+        "emergency_clearances": 0,
+        "boundary_blocks": 8,
+        "boundary_clearances": 4
+      },
+      "commit": "457d76bc5c5c2cb9b8717c998763eddfaf7d51a5",
+      "accepted": false,
+      "per_match": {
+        "1415": {
+          "score": [
+            0,
+            3
+          ],
+          "shots": [
+            1,
+            9
+          ],
+          "passes": [
+            150,
+            30
+          ],
+          "completed_passes": [
+            131,
+            24
+          ],
+          "keeper_saves": [
+            6,
+            1
+          ],
+          "restart_awarded": {
+            "Aut": [
+              1,
+              0
+            ],
+            "Korner": [
+              0,
+              1
+            ],
+            "Penaltı": [
+              0,
+              1
+            ],
+            "Santra": [
+              3,
+              1
+            ],
+            "Serbest vuruş": [
+              2,
+              2
+            ],
+            "Taç": [
+              0,
+              2
+            ]
+          },
+          "possession_frames": [
+            6761,
+            5031,
+            9874
+          ],
+          "offside_audit": {
+            "observations": [],
+            "pass_intended_flagged": 0,
+            "pass_other_flagged": 0,
+            "shot_flags": 0,
+            "unclassified": 0
+          },
+          "depth": {
+            "depth_approach_starts": [
+              0,
+              0
+            ],
+            "depth_approach_frames": [
+              0,
+              0
+            ],
+            "depth_approach_near_frames": [
+              0,
+              0
+            ],
+            "event_depth_run_starts": [
+              0,
+              1
+            ],
+            "event_depth_run_frames": [
+              0,
+              60
+            ],
+            "event_depth_run_near_frames": [
+              0,
+              0
+            ],
+            "event_depth_run_beyond_frames": [
+              0,
+              0
+            ]
+          },
+          "foul_rows": 5,
+          "yellow_cards": [
+            0,
+            2
+          ],
+          "red_cards": [
+            0,
+            0
+          ]
+        },
+        "1425": {
+          "score": [
+            2,
+            1
+          ],
+          "shots": [
+            3,
+            9
+          ],
+          "passes": [
+            175,
+            26
+          ],
+          "completed_passes": [
+            153,
+            20
+          ],
+          "keeper_saves": [
+            11,
+            1
+          ],
+          "restart_awarded": {
+            "Aut": [
+              0,
+              1
+            ],
+            "Korner": [
+              2,
+              0
+            ],
+            "Santra": [
+              1,
+              3
+            ],
+            "Serbest vuruş": [
+              3,
+              0
+            ],
+            "Taç": [
+              4,
+              0
+            ]
+          },
+          "possession_frames": [
+            7116,
+            4054,
+            10431
+          ],
+          "offside_audit": {
+            "observations": [],
+            "pass_intended_flagged": 0,
+            "pass_other_flagged": 0,
+            "shot_flags": 0,
+            "unclassified": 0
+          },
+          "depth": {
+            "depth_approach_starts": [
+              0,
+              0
+            ],
+            "depth_approach_frames": [
+              0,
+              0
+            ],
+            "depth_approach_near_frames": [
+              0,
+              0
+            ],
+            "event_depth_run_starts": [
+              1,
+              0
+            ],
+            "event_depth_run_frames": [
+              20,
+              0
+            ],
+            "event_depth_run_near_frames": [
+              0,
+              0
+            ],
+            "event_depth_run_beyond_frames": [
+              0,
+              0
+            ]
+          },
+          "foul_rows": 3,
+          "yellow_cards": [
+            0,
+            2
+          ],
+          "red_cards": [
+            0,
+            1
+          ]
+        },
+        "1435": {
+          "score": [
+            1,
+            1
+          ],
+          "shots": [
+            3,
+            11
+          ],
+          "passes": [
+            150,
+            27
+          ],
+          "completed_passes": [
+            133,
+            20
+          ],
+          "keeper_saves": [
+            12,
+            1
+          ],
+          "restart_awarded": {
+            "Santra": [
+              1,
+              2
+            ],
+            "Serbest vuruş": [
+              1,
+              1
+            ],
+            "Taç": [
+              1,
+              0
+            ]
+          },
+          "possession_frames": [
+            7530,
+            4699,
+            9372
+          ],
+          "offside_audit": {
+            "observations": [],
+            "pass_intended_flagged": 0,
+            "pass_other_flagged": 0,
+            "shot_flags": 0,
+            "unclassified": 0
+          },
+          "depth": {
+            "depth_approach_starts": [
+              0,
+              0
+            ],
+            "depth_approach_frames": [
+              0,
+              0
+            ],
+            "depth_approach_near_frames": [
+              0,
+              0
+            ],
+            "event_depth_run_starts": [
+              1,
+              0
+            ],
+            "event_depth_run_frames": [
+              16,
+              0
+            ],
+            "event_depth_run_near_frames": [
+              0,
+              0
+            ],
+            "event_depth_run_beyond_frames": [
+              0,
+              0
+            ]
+          },
+          "foul_rows": 2,
+          "yellow_cards": [
+            0,
+            1
+          ],
+          "red_cards": [
+            0,
+            0
+          ]
+        },
+        "1445": {
+          "score": [
+            1,
+            2
+          ],
+          "shots": [
+            6,
+            11
+          ],
+          "passes": [
+            154,
+            24
+          ],
+          "completed_passes": [
+            144,
+            23
+          ],
+          "keeper_saves": [
+            10,
+            5
+          ],
+          "restart_awarded": {
+            "Santra": [
+              2,
+              2
+            ],
+            "Serbest vuruş": [
+              4,
+              1
+            ],
+            "Taç": [
+              1,
+              0
+            ]
+          },
+          "possession_frames": [
+            7124,
+            4540,
+            10034
+          ],
+          "offside_audit": {
+            "observations": [],
+            "pass_intended_flagged": 0,
+            "pass_other_flagged": 0,
+            "shot_flags": 0,
+            "unclassified": 0
+          },
+          "depth": {
+            "depth_approach_starts": [
+              0,
+              0
+            ],
+            "depth_approach_frames": [
+              0,
+              0
+            ],
+            "depth_approach_near_frames": [
+              0,
+              0
+            ],
+            "event_depth_run_starts": [
+              0,
+              0
+            ],
+            "event_depth_run_frames": [
+              0,
+              0
+            ],
+            "event_depth_run_near_frames": [
+              0,
+              0
+            ],
+            "event_depth_run_beyond_frames": [
+              0,
+              0
+            ]
+          },
+          "foul_rows": 5,
+          "yellow_cards": [
+            0,
+            2
+          ],
+          "red_cards": [
+            0,
+            0
+          ]
+        },
+        "1455": {
+          "score": [
+            1,
+            2
+          ],
+          "shots": [
+            4,
+            14
+          ],
+          "passes": [
+            137,
+            31
+          ],
+          "completed_passes": [
+            121,
+            28
+          ],
+          "keeper_saves": [
+            9,
+            2
+          ],
+          "restart_awarded": {
+            "Santra": [
+              2,
+              2
+            ],
+            "Serbest vuruş": [
+              2,
+              0
+            ]
+          },
+          "possession_frames": [
+            6562,
+            5395,
+            9644
+          ],
+          "offside_audit": {
+            "observations": [],
+            "pass_intended_flagged": 0,
+            "pass_other_flagged": 0,
+            "shot_flags": 0,
+            "unclassified": 0
+          },
+          "depth": {
+            "depth_approach_starts": [
+              0,
+              0
+            ],
+            "depth_approach_frames": [
+              0,
+              0
+            ],
+            "depth_approach_near_frames": [
+              0,
+              0
+            ],
+            "event_depth_run_starts": [
+              1,
+              0
+            ],
+            "event_depth_run_frames": [
+              25,
+              0
+            ],
+            "event_depth_run_near_frames": [
+              0,
+              0
+            ],
+            "event_depth_run_beyond_frames": [
+              0,
+              0
+            ]
+          },
+          "foul_rows": 2,
+          "yellow_cards": [
+            0,
+            2
+          ],
+          "red_cards": [
+            0,
+            1
+          ]
+        }
+      },
+      "depth_totals": {
+        "depth_approach_starts": 0,
+        "depth_approach_frames": 0,
+        "depth_approach_near_frames": 0,
+        "event_depth_run_starts": 4,
+        "event_depth_run_frames": 121,
+        "event_depth_run_near_frames": 0,
+        "event_depth_run_beyond_frames": 0
+      },
+      "match_flow_gate": [
+        "101 0",
+        "202 0",
+        "303 0",
+        "505 0",
+        "808 0"
+      ],
+      "focused_gates": [
+        "player_contact_feel_018 0",
+        "ground_intercept_fair_0149 0",
+        "first_touch_020 0",
+        "live_ground_pass 0",
+        "auto_receive_live_201 0",
+        "dribble_touch_201 0",
+        "goal_side_defense_0149 0",
+        "competitive_duel_210 0",
+        "actual_rear_impact_0152 0",
+        "rule_realism_018 0"
+      ],
+      "raw_log_sha256": {
+        "edo220-shoulder-only-1455.log": "a753dd5d31d6e774683a0ece2ec5428157faa7bd9777b280588d8d61f4d67e9b",
+        "edo220-shoulder-only-1445.log": "77d6b25f18e8dcbe9225a81d2f728d0fd805a18e3b41e2d9fc1a9e73042d20c7",
+        "edo220-shoulder-only-1435.log": "d7cca1b3e94a82546585d1db2a43bbff965386d6351beb43c1b442c9ab6c3173",
+        "edo220-shoulder-only-1415.log": "ee5cf3c4b1cb388bd6786e463fd4cd6564091a2157703b77a35e32beb28d6345",
+        "edo220-shoulder-only-1425.log": "0c18a74b0953beae2f511498b192a00dafb4965030398eb9534beb4ebdc05d6c"
+      }
+    },
+    "depth_only": {
+      "matches": 5,
+      "shots": 74,
+      "goals": 16,
+      "keeper_saves": 61,
+      "keeper_proxy": 79.22077922077922,
+      "pass_completed": 770,
+      "passes": 871,
+      "pass_accuracy": 88.40413318025259,
+      "user_pass_accuracy": 87.84313725490196,
+      "ai_pass_accuracy": 88.63636363636364,
+      "loose_percent": 45.322901717513076,
+      "restarts": {
+        "Aut": 2,
+        "Santra": 21,
+        "Serbest vuruş": 12,
+        "Taç": 8
+      },
+      "referee": {
+        "restart": 43,
+        "restart_Santra": 21,
+        "restart_Taç": 8,
+        "foul": 12,
+        "cause_reckless_rear": 6,
+        "card": 6,
+        "restart_Serbest vuruş": 12,
+        "restart_kick": 12,
+        "restart_Aut": 2,
+        "yellow_cards": 6,
+        "red_cards": 1,
+        "cause_rear_standing": 5,
+        "cause_late_slide": 1
+      },
+      "offside_audit": {
+        "pass_intended_flagged": 0,
+        "pass_other_flagged": 1,
+        "shot_flags": 0,
+        "unclassified": 0
+      },
+      "trace": {
+        "controlled_back_in": 119,
+        "controlled_before_wide": 318,
+        "crossing": 9,
+        "goal": 5,
+        "intercepted": 86,
+        "shot": 14,
+        "stopped_or_slowed": 0,
+        "unresolved": 17
+      },
+      "diagnostics": {
+        "actual_shoulder_loose": 0,
+        "receiver_intended": 707,
+        "receiver_other": 63,
+        "receiver_intercepted": 83,
+        "receiver_timeout": 6,
+        "user_pass_completed": 224,
+        "user_pass_attempts": 255,
+        "ai_pass_completed": 546,
+        "ai_pass_attempts": 616,
+        "ai_challenge_clean": 36,
+        "ai_challenge_foul": 5,
+        "emergency_clearances": 0,
+        "boundary_blocks": 6,
+        "boundary_clearances": 4
+      },
+      "commit": "c7c539b",
+      "accepted": false,
+      "per_match": {
+        "1415": {
+          "score": [
+            0,
+            4
+          ],
+          "shots": [
+            4,
+            11
+          ],
+          "passes": [
+            139,
+            31
+          ],
+          "completed_passes": [
+            125,
+            26
+          ],
+          "keeper_saves": [
+            6,
+            4
+          ],
+          "restart_awarded": {
+            "Aut": [
+              1,
+              0
+            ],
+            "Santra": [
+              4,
+              1
+            ],
+            "Serbest vuruş": [
+              1,
+              0
+            ],
+            "Taç": [
+              0,
+              2
+            ]
+          },
+          "possession_frames": [
+            6647,
+            5449,
+            9505
+          ],
+          "offside_audit": {
+            "observations": [],
+            "pass_intended_flagged": 0,
+            "pass_other_flagged": 0,
+            "shot_flags": 0,
+            "unclassified": 0
+          },
+          "depth": {
+            "depth_approach_starts": [
+              0,
+              2
+            ],
+            "depth_approach_frames": [
+              0,
+              96
+            ],
+            "depth_approach_near_frames": [
+              0,
+              0
+            ],
+            "event_depth_run_starts": [
+              0,
+              0
+            ],
+            "event_depth_run_frames": [
+              0,
+              96
+            ],
+            "event_depth_run_near_frames": [
+              0,
+              0
+            ],
+            "event_depth_run_beyond_frames": [
+              0,
+              0
+            ]
+          },
+          "foul_rows": 1,
+          "yellow_cards": [
+            0,
+            1
+          ],
+          "red_cards": [
+            0,
+            0
+          ]
+        },
+        "1425": {
+          "score": [
+            2,
+            1
+          ],
+          "shots": [
+            3,
+            12
+          ],
+          "passes": [
+            162,
+            25
+          ],
+          "completed_passes": [
+            136,
+            19
+          ],
+          "keeper_saves": [
+            12,
+            1
+          ],
+          "restart_awarded": {
+            "Santra": [
+              1,
+              3
+            ],
+            "Serbest vuruş": [
+              3,
+              0
+            ],
+            "Taç": [
+              4,
+              0
+            ]
+          },
+          "possession_frames": [
+            6756,
+            4872,
+            9973
+          ],
+          "offside_audit": {
+            "observations": [],
+            "pass_intended_flagged": 0,
+            "pass_other_flagged": 0,
+            "shot_flags": 0,
+            "unclassified": 0
+          },
+          "depth": {
+            "depth_approach_starts": [
+              1,
+              0
+            ],
+            "depth_approach_frames": [
+              60,
+              0
+            ],
+            "depth_approach_near_frames": [
+              0,
+              0
+            ],
+            "event_depth_run_starts": [
+              0,
+              0
+            ],
+            "event_depth_run_frames": [
+              60,
+              0
+            ],
+            "event_depth_run_near_frames": [
+              0,
+              0
+            ],
+            "event_depth_run_beyond_frames": [
+              0,
+              0
+            ]
+          },
+          "foul_rows": 3,
+          "yellow_cards": [
+            0,
+            2
+          ],
+          "red_cards": [
+            0,
+            1
+          ]
+        },
+        "1435": {
+          "score": [
+            1,
+            1
+          ],
+          "shots": [
+            2,
+            10
+          ],
+          "passes": [
+            130,
+            32
+          ],
+          "completed_passes": [
+            114,
+            25
+          ],
+          "keeper_saves": [
+            9,
+            2
+          ],
+          "restart_awarded": {
+            "Santra": [
+              1,
+              2
+            ],
+            "Serbest vuruş": [
+              1,
+              0
+            ],
+            "Taç": [
+              1,
+              1
+            ]
+          },
+          "possession_frames": [
+            6947,
+            4977,
+            9677
+          ],
+          "offside_audit": {
+            "observations": [],
+            "pass_intended_flagged": 0,
+            "pass_other_flagged": 0,
+            "shot_flags": 0,
+            "unclassified": 0
+          },
+          "depth": {
+            "depth_approach_starts": [
+              0,
+              3
+            ],
+            "depth_approach_frames": [
+              0,
+              41
+            ],
+            "depth_approach_near_frames": [
+              0,
+              0
+            ],
+            "event_depth_run_starts": [
+              0,
+              0
+            ],
+            "event_depth_run_frames": [
+              0,
+              41
+            ],
+            "event_depth_run_near_frames": [
+              0,
+              0
+            ],
+            "event_depth_run_beyond_frames": [
+              0,
+              0
+            ]
+          },
+          "foul_rows": 1,
+          "yellow_cards": [
+            0,
+            1
+          ],
+          "red_cards": [
+            0,
+            0
+          ]
+        },
+        "1445": {
+          "score": [
+            0,
+            3
+          ],
+          "shots": [
+            1,
+            17
+          ],
+          "passes": [
+            141,
+            32
+          ],
+          "completed_passes": [
+            128,
+            31
+          ],
+          "keeper_saves": [
+            14,
+            4
+          ],
+          "restart_awarded": {
+            "Aut": [
+              1,
+              0
+            ],
+            "Santra": [
+              3,
+              1
+            ],
+            "Serbest vuruş": [
+              4,
+              1
+            ]
+          },
+          "possession_frames": [
+            6498,
+            5132,
+            9971
+          ],
+          "offside_audit": {
+            "observations": [],
+            "pass_intended_flagged": 0,
+            "pass_other_flagged": 0,
+            "shot_flags": 0,
+            "unclassified": 0
+          },
+          "depth": {
+            "depth_approach_starts": [
+              1,
+              0
+            ],
+            "depth_approach_frames": [
+              18,
+              0
+            ],
+            "depth_approach_near_frames": [
+              0,
+              0
+            ],
+            "event_depth_run_starts": [
+              0,
+              0
+            ],
+            "event_depth_run_frames": [
+              10,
+              0
+            ],
+            "event_depth_run_near_frames": [
+              0,
+              0
+            ],
+            "event_depth_run_beyond_frames": [
+              0,
+              0
+            ]
+          },
+          "foul_rows": 5,
+          "yellow_cards": [
+            0,
+            1
+          ],
+          "red_cards": [
+            0,
+            0
+          ]
+        },
+        "1455": {
+          "score": [
+            1,
+            3
+          ],
+          "shots": [
+            4,
+            10
+          ],
+          "passes": [
+            148,
+            31
+          ],
+          "completed_passes": [
+            137,
+            29
+          ],
+          "keeper_saves": [
+            6,
+            3
+          ],
+          "restart_awarded": {
+            "Santra": [
+              3,
+              2
+            ],
+            "Serbest vuruş": [
+              2,
+              0
+            ]
+          },
+          "possession_frames": [
+            7025,
+            4751,
+            9825
+          ],
+          "offside_audit": {
+            "observations": [
+              {
+                "clock": 80.5166666666634,
+                "flagged_slots": [
+                  2
+                ],
+                "receiver_slot": 0,
+                "type": "pass_other_flagged"
+              }
+            ],
+            "pass_intended_flagged": 0,
+            "pass_other_flagged": 1,
+            "shot_flags": 0,
+            "unclassified": 0
+          },
+          "depth": {
+            "depth_approach_starts": [
+              2,
+              2
+            ],
+            "depth_approach_frames": [
+              234,
+              112
+            ],
+            "depth_approach_near_frames": [
+              10,
+              0
+            ],
+            "event_depth_run_starts": [
+              1,
+              0
+            ],
+            "event_depth_run_frames": [
+              95,
+              86
+            ],
+            "event_depth_run_near_frames": [
+              7,
+              0
+            ],
+            "event_depth_run_beyond_frames": [
+              0,
+              0
+            ]
+          },
+          "foul_rows": 2,
+          "yellow_cards": [
+            0,
+            1
+          ],
+          "red_cards": [
+            0,
+            0
+          ]
+        }
+      },
+      "depth_totals": {
+        "depth_approach_starts": 11,
+        "depth_approach_frames": 561,
+        "depth_approach_near_frames": 10,
+        "event_depth_run_starts": 1,
+        "event_depth_run_frames": 388,
+        "event_depth_run_near_frames": 7,
+        "event_depth_run_beyond_frames": 0
+      },
+      "match_flow_gate": [
+        "101 0",
+        "202 0",
+        "303 0",
+        "505 0",
+        "808 0"
+      ],
+      "focused_gates": [
+        "rule_realism_018 0",
+        "boundary_priority 0",
+        "goal_side_defense_0149 0",
+        "competitive_duel_210 0",
+        "pass_direction_0141 0",
+        "live_ground_pass 0"
+      ],
+      "raw_log_sha256": {
+        "edo220-depth-candidate-1445.log": "d6ff77b0943ae756f491c871fa9e4385e16165c90f5c596e7b70e57f6ca34802",
+        "edo220-depth-candidate-1435.log": "c9689f7f9d18c9bd2162d96e7980ed079ee98d897bc93a2d76d964d804c10e57",
+        "edo220-depth-candidate-1425.log": "8814a0e9da155d11deb9f5b5eca06b56b9ef13bee38c4e0bb26ca12de23f3a63",
+        "edo220-depth-candidate-1415.log": "0135c4203559c31eadf873a5ebfba6c9195273e56ada66d1920b0c89c6f08f2c",
+        "edo220-depth-candidate-1455.log": "c1bd27e187766c157570c809e9fec8963e509158342951b56daf95335866721f"
+      }
+    }
+  },
+  "depth_audit": {
+    "seed": 1455,
+    "baseline_commit": "a05eac3fb5ed30db12f7fdcfdb46aee0c0fb308b",
+    "report_equal_after_removing_extra_keys": true,
+    "counts_by_team": {
+      "depth_audit_angle": [
+        0,
+        0
+      ],
+      "depth_audit_arrival": [
+        2,
+        0
+      ],
+      "depth_audit_attack_help_conflict": [
+        0,
+        0
+      ],
+      "depth_audit_carrier_depth": [
+        407,
+        213
+      ],
+      "depth_audit_carrier_facing": [
+        1,
+        3
+      ],
+      "depth_audit_carrier_pressure": [
+        5,
+        26
+      ],
+      "depth_audit_hold_long": [
+        68,
+        153
+      ],
+      "depth_audit_hold_short": [
+        362,
+        100
+      ],
+      "depth_audit_line": [
+        0,
+        0
+      ],
+      "depth_audit_pending": [
+        50,
+        9
+      ],
+      "depth_audit_player_forward": [
+        0,
+        6
+      ],
+      "depth_audit_player_gap": [
+        332,
+        468
+      ],
+      "depth_audit_player_role": [
+        1924,
+        2986
+      ],
+      "depth_audit_player_travel": [
+        7,
+        0
+      ],
+      "depth_audit_player_velocity": [
+        0,
+        0
+      ],
+      "depth_audit_space": [
+        0,
+        4
+      ],
+      "depth_audit_tick": [
+        5539,
+        4098
+      ],
+      "depth_audit_used": [
+        0,
+        0
+      ]
+    },
+    "existing_depth_counts": {
+      "event_depth_run_beyond_frames": [
+        0,
+        0
+      ],
+      "event_depth_run_candidates": [
+        3,
+        5
+      ],
+      "event_depth_run_frames": [
+        25,
+        42
+      ],
+      "event_depth_run_near_frames": [
+        0,
+        0
+      ],
+      "event_depth_run_starts": [
+        1,
+        1
+      ]
+    },
+    "note": "Counters are observations per sampled frame or per athlete in scan, not unique possession or incidents. All rule/decision logic unchanged. No missing whistle established: pass target not flagged, both flags across five matches occurred on shots without involvement. Role exclusions include teammates that are keeper/manual/carrier, low stamina or unavailable, and defensive/midfield role. Do not convert these diagnostic counters to event totals."
+  },
+  "receiver_only_spot_isolation": {
+    "seed": 1425,
+    "not_full_acceptance": true,
+    "actual": {
+      "score": [
+        1,
+        2
+      ],
+      "shots": [
+        1,
+        12
+      ],
+      "passes": [
+        188,
+        29
+      ],
+      "completed_passes": [
+        164,
+        22
+      ],
+      "keeper_saves": [
+        9,
+        0
+      ],
+      "restart_awarded": {
+        "Aut": [
+          1,
+          0
+        ],
+        "Korner": [
+          0,
+          1
+        ],
+        "Penaltı": [
+          0,
+          1
+        ],
+        "Santra": [
+          2,
+          2
+        ],
+        "Serbest vuruş": [
+          3,
+          2
+        ]
+      },
+      "possession_frames": [
+        6854,
+        4388,
+        10359
+      ],
+      "offside_audit": {
+        "observations": [],
+        "pass_intended_flagged": 0,
+        "pass_other_flagged": 0,
+        "shot_flags": 0,
+        "unclassified": 0
+      }
+    },
+    "foul_rows": 7,
+    "raw_log_sha256": "6a019a78ee82b3cb8b36bdc8eabde73c9dc144d0dce4ab9135805a170e174f95"
+  },
+  "focused_assertions": {
+    "combined": [
+      "actual ground interception/teammate 30/30",
+      "user/AI shoulder and contact feeling 84/84",
+      "first touch 93/93",
+      "live ground pass 176/176",
+      "skill move 87/87"
+    ],
+    "shoulder_only": [
+      "old ground contact unchanged",
+      "expanded actual shoulder 84/84"
+    ],
+    "depth_only": [
+      "old and new physical depth approach, same-team pass flight 31/31",
+      "actual rule and pass gates unchanged"
+    ]
+  },
+  "scope_limits": [
+    "Six-minute full match represents 90 in-game minutes; actual event rates not human-like because scripted policy requests/passes unusually frequently.",
+    "Offside 0 remains: baseline two shot-only flagged players never involved; depth candidate one pass-other-player flag never involved. No actual missed whistle established.",
+    "Wide attempts are not necessarily attempts to leave pitch; many are legitimate interior outlets. Five baseline: 316 controlled before outer zone, 117 returned interior, 89 intercepted, only 16 actual crossing episodes.",
+    "No physical POCO X6 Pro testing."
+  ]
+}

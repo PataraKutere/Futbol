@@ -1,4 +1,11 @@
 extends Control
+const UI=preload("res://scripts/edo_career_ui.gd")
+var results_panel:PanelContainer
+var result_rows_box:VBoxContainer
+var result_stats_box:VBoxContainer
+var trial_steps:HBoxContainer
+var step_labels:Array[Label]=[]
+var result_profile:Label
 const SceneLoading=preload("res://scripts/scene_loading.gd")
 const Profile=preload("res://scripts/profile.gd")
 const Templates=preload("res://scripts/player_templates.gd")
@@ -100,22 +107,7 @@ var rotate_buttons:HBoxContainer
 var touch_id:=-1
 
 func theme_setup() -> void:
-	var t:=Theme.new()
-	t.default_font_size=18
-	t.set_color("font_color","Label",Color("#e8f4f0"))
-	t.set_color("font_color","Button",Color("#e8f4f0"))
-	for kind in ["Button","OptionButton","LineEdit","SpinBox"]:
-		t.set_color("font_color",kind,Color("#e8f4f0"))
-		for state in ["normal","hover","pressed","focus"]:
-			var s:=StyleBoxFlat.new()
-			s.bg_color=Color("#162d39") if state=="normal" else Color("#254750")
-			s.set_corner_radius_all(8)
-			s.content_margin_left=12
-			s.content_margin_right=12
-			s.content_margin_top=7
-			s.content_margin_bottom=7
-			t.set_stylebox(state,kind,s)
-	theme=t
+	theme=UI.theme_for()
 
 func _ready() -> void:
 	profile_path=Profile.save_path
@@ -127,9 +119,17 @@ func _ready() -> void:
 		data["weak_foot"]=3
 	theme_setup()
 	var bg:=ColorRect.new()
-	bg.color=Color("#0b1923")
+	bg.color=UI.BASE
 	add_child(bg)
 	bg.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	var picture:=TextureRect.new()
+	picture.texture=load("res://assets/hud/menu_stadium.webp")
+	picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	picture.modulate=Color(0.25,0.31,0.39,0.55)
+	picture.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	add_child(picture)
+	picture.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	var margin:=MarginContainer.new()
 	safe_margin=margin
 	add_child(margin)
@@ -141,8 +141,14 @@ func _ready() -> void:
 	margin.add_child(root)
 	var top:=HBoxContainer.new()
 	root.add_child(top)
+	var shield:=TextureRect.new()
+	shield.texture=load("res://assets/branding/edo_main_192.png")
+	shield.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	shield.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	shield.custom_minimum_size=Vector2(48,48)
+	top.add_child(shield)
 	var title:=Label.new()
-	title.text=str(ProjectSettings.get_setting("application/config/brand_name","FUTBOL"))+"  /  Futbolcunu oluştur"
+	title.text="FUTBOLCU OLUŞTURMA"
 	title.add_theme_font_size_override("font_size",28)
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	top.add_child(title)
@@ -154,23 +160,29 @@ func _ready() -> void:
 	back_button=Button.new()
 	back_button.name="CreatorBack"
 	back_button.text="GERİ"
-	back_button.custom_minimum_size=Vector2(86,44)
+	back_button.custom_minimum_size=Vector2(86,48)
 	back_button.pressed.connect(request_back)
 	top.add_child(back_button)
 	var body:=HBoxContainer.new()
 	body_row=body
 	body.size_flags_vertical=Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation",24)
+	body.add_theme_constant_override("separation",10)
 	root.add_child(body)
+	var preview_card:=PanelContainer.new()
+	preview_card.name="CreatorProfileCard"
+	preview_card.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	preview_card.size_flags_stretch_ratio=0.72
+	preview_card.add_theme_stylebox_override("panel",UI.surface(8))
+	body.add_child(preview_card)
 	var left:=VBoxContainer.new()
 	preview_box=left
 	left.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	left.size_flags_stretch_ratio=0.72
-	body.add_child(left)
+	preview_card.add_child(left)
+	training_label(left,"01  /  FUTBOLCU",14,UI.MINT)
 	var pv:=SubViewportContainer.new()
 	pv.name="CreatorLivePreview"
 	pv.stretch=true
-	pv.custom_minimum_size=Vector2(300,230)
+	pv.custom_minimum_size=Vector2(230,220)
 	pv.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	pv.mouse_filter=Control.MOUSE_FILTER_STOP
 	pv.gui_input.connect(rotate_preview)
@@ -232,6 +244,10 @@ func _ready() -> void:
 	stats.add_theme_font_size_override("font_size",20)
 	stats.modulate=Color("#72eac3")
 	left.add_child(stats)
+	result_profile=training_label(left,"",15,UI.TEXT)
+	result_profile.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	result_profile.name="CreatorFinalIdentity"
+	result_profile.hide()
 	var scroll:=ScrollContainer.new()
 	draft_scroll=scroll
 	scroll.name="CreatorDraftScroll"
@@ -270,6 +286,7 @@ func _ready() -> void:
 	choice_idx("skin","Ten rengi",["Buğday","Orta koyu","Açık","Koyu"])
 	choice_idx("hair_color","Saç rengi",["Siyah","Kahverengi","Kumral","Sarı"])
 	choice_idx("beard","Sakal",["Otomatik","Sakalsız","Kirli sakal","Kısa tam sakal"])
+	build_results_panel(body)
 	build_test_panel(body)
 	var bottom:=HBoxContainer.new()
 	bottom.name="CreatorActionRow"
@@ -303,14 +320,14 @@ func _ready() -> void:
 	start.custom_minimum_size=Vector2(230,52)
 	start.add_theme_font_size_override("font_size",19)
 	start_style=StyleBoxFlat.new()
-	start_style.bg_color=Color("#187954")
+	start_style.bg_color=Color("#128660")
 	start_style.border_color=Color("#78e7b2")
 	start_style.set_corner_radius_all(9)
 	start_style.set_border_width_all(1)
 	start_style.content_margin_left=14
 	start_style.content_margin_right=14
 	active_style=start_style.duplicate()
-	active_style.bg_color=Color("#35cf83")
+	active_style.bg_color=Color("#15b981")
 	start.add_theme_stylebox_override("normal",start_style)
 	start.add_theme_stylebox_override("hover",start_style)
 	start.pressed.connect(start_match)
@@ -349,17 +366,18 @@ func build_test_panel(parent:Control)->void:
 	test_panel.name="CreatorTrialGuide"
 	test_panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	test_panel.size_flags_stretch_ratio=0.78
-	var glass:=StyleBoxFlat.new()
-	glass.bg_color=Color("#142838")
-	glass.border_color=Color("#52768b")
-	glass.set_corner_radius_all(14)
-	glass.set_border_width_all(1)
-	for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]: glass.set_content_margin(side,16)
-	test_panel.add_theme_stylebox_override("panel",glass)
+	test_panel.add_theme_stylebox_override("panel",UI.surface(12,UI.CARD,UI.STROKE,12))
 	parent.add_child(test_panel)
 	var col:=VBoxContainer.new()
 	col.add_theme_constant_override("separation",8)
 	test_panel.add_child(col)
+	trial_steps=HBoxContainer.new()
+	trial_steps.add_theme_constant_override("separation",4)
+	col.add_child(trial_steps)
+	for i in 5:
+		var step:=UI.badge(trial_steps,str(i+1),UI.MUTED)
+		step.get_parent().size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		step_labels.append(step)
 	test_title=training_label(col,"SEÇMELER",24,Color("#80efcc"))
 	test_title.name="CreatorTrialTitle"
 	test_help=training_label(col,"",16,Color("#dbe7ed"))
@@ -371,7 +389,85 @@ func build_test_panel(parent:Control)->void:
 	col.add_child(timing_gauge)
 	test_result=training_label(col,"",15,Color("#a9c7d1"))
 	test_result.name="CreatorTrialLastResult"
+	result_stats_box=VBoxContainer.new()
+	result_stats_box.name="CreatorFinalStats"
+	result_stats_box.add_theme_constant_override("separation",5)
+	col.add_child(result_stats_box)
+	result_stats_box.hide()
 	test_panel.hide()
+
+func build_results_panel(parent:Control)->void:
+	results_panel=PanelContainer.new()
+	results_panel.name="CreatorResultsTable"
+	results_panel.add_theme_stylebox_override("panel",UI.surface(10,UI.CARD,UI.ACTIVE))
+	results_panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	results_panel.size_flags_stretch_ratio=1.10
+	parent.add_child(results_panel)
+	result_rows_box=VBoxContainer.new()
+	result_rows_box.add_theme_constant_override("separation",5)
+	results_panel.add_child(result_rows_box)
+	results_panel.hide()
+
+func update_test_steps()->void:
+	for i in step_labels.size():
+		step_labels[i].text=("%d ✓"%[i+1]) if result_rows.has(i) else ("%d •"%[i+1]) if i==drill else str(i+1)
+		step_labels[i].add_theme_color_override("font_color",UI.MINT if result_rows.has(i) else (UI.BLUE if i==drill else UI.MUTED))
+
+func show_result_review()->void:
+	results_panel.show()
+	result_stats_box.show()
+	trial_steps.hide()
+	result_profile.show()
+	var role_names:Dictionary={"ST":"Santrafor","LW":"Sol kanat","RW":"Sağ kanat","CM":"Orta saha","DM":"Ön libero","LB":"Sol bek","CB":"Stoper","RB":"Sağ bek","GK":"Kaleci"}
+	result_profile.text="%s %s\n%s • #%d\n%d yaş • %d cm • %d kg • %s"%[data.first,data.last,role_names.get(data.role,data.role),data.number,data.age,data.height,data.weight,data.country]
+	for child in result_rows_box.get_children():
+		result_rows_box.remove_child(child)
+		child.queue_free()
+	for child in result_stats_box.get_children():
+		result_stats_box.remove_child(child)
+		child.queue_free()
+	training_label(result_rows_box,"02  /  FİZİKSEL TESTLER",14,UI.MINT)
+	for i in 5:
+		var row:Dictionary=result_rows.get(i,{})
+		var tile:=PanelContainer.new()
+		tile.name="CreatorResultRow%d"%i
+		tile.add_theme_stylebox_override("panel",UI.surface(7,Color("#172c3c")))
+		result_rows_box.add_child(tile)
+		var stack:=VBoxContainer.new()
+		stack.add_theme_constant_override("separation",2)
+		tile.add_child(stack)
+		var top:=HBoxContainer.new()
+		stack.add_child(top)
+		var name_text:=training_label(top,STAGE_NAMES[i],14,UI.TEXT)
+		name_text.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		var value_text:="—" if not row.has("score") else ("%d adım"%int(row.score) if i==3 else "%d / %d"%[int(row.score),int(row.get("total",1))])
+		var value:=training_label(top,value_text,16,UI.MINT)
+		value.autowrap_mode=TextServer.AUTOWRAP_OFF
+		value.name="CreatorResultValue%d"%i
+		if row.get("skipped",false): training_label(stack,"Kalan denemelere orta puan",12,UI.AMBER)
+		elif row.has("total"): UI.stat_bar(stack,float(row.score)*100.0/maxf(1.0,float(row.total)))
+		else: training_label(stack,"8 saniyelik ölçüm",12,UI.MUTED)
+	training_label(result_stats_box,"03  /  BAŞLANGIÇ ÖZELLİKLERİ",14,UI.MINT)
+	var names:Dictionary={"dribble":"Top sürme","pass":"Pas","shot":"Şut","speed":"Hız","stamina":"Dayanıklılık","physical":"Fizik","defense":"Savunma"}
+	for key in names:
+		var row:=HBoxContainer.new()
+		result_stats_box.add_child(row)
+		var caption:=training_label(row,names[key],13,UI.MUTED)
+		caption.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		caption.autowrap_mode=TextServer.AUTOWRAP_OFF
+		var value:=training_label(row,str(data[key]),15,UI.TEXT)
+		value.autowrap_mode=TextServer.AUTOWRAP_OFF
+		value.name="CreatorFinalStat_"+str(key)
+		UI.stat_bar(result_stats_box,float(data[key]),UI.BLUE if key in ["speed","pass","defense"] else UI.ACTIVE).name="CreatorFinalBar_"+str(key)
+	# Present the actual player model instead of leaving the last exercise camera.
+	preview_box.get_parent().size_flags_stretch_ratio=0.80
+	var cam:=preview.get_camera_3d()
+	avatar.position=Vector3.ZERO
+	avatar.rotation.y=PI
+	cam.position=Vector3(0,1.14,3.2)
+	cam.fov=43.0
+	cam.look_at(Vector3(0,0.98,0.0))
+	test_result.hide()
 
 func set_timing(text:String,ready:bool,value:float=0.0,low:float=0.0,high:float=1.0)->void:
 	test_status.text=text
@@ -400,7 +496,7 @@ func build_draft_options() -> void:
 		var card:=Button.new()
 		card.name="CreatorTemplate_"+id
 		card.text=pair[1]
-		card.custom_minimum_size.y=43
+		card.custom_minimum_size.y=48
 		card.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		card.pressed.connect(func(): apply_template(id))
 		cards.add_child(card)
@@ -681,7 +777,7 @@ func show_training()->void:
 	rotate_buttons.hide()
 	draft_scroll.hide()
 	test_panel.show()
-	preview_box.size_flags_stretch_ratio=1.22
+	preview_box.get_parent().size_flags_stretch_ratio=1.22
 	retry_button.show()
 	skip_button.show()
 	create_trial_ball()
@@ -781,11 +877,16 @@ func enter_ready(stage_index:int,with_guard:bool=true)->void:
 	start.add_theme_stylebox_override("normal",start_style)
 	start.add_theme_stylebox_override("hover",start_style)
 	if with_guard: guard_transition()
+	update_test_steps()
 	if drill>=5:
 		if is_instance_valid(training_facility): training_facility.mode("creator_review")
 		test_title.text="SEÇMELER TAMAMLANDI"
-		test_help.text="Aşağıdaki başlangıç özelliklerin seçme sonuçlarından hesaplandı. Kaydettiğinde kariyerin başlar."
+		test_help.text="Başlangıç özelliklerin gerçek seçme sonuçlarından hesaplandı."
+		test_help.hide()
+		test_title.add_theme_font_size_override("font_size",20)
+		test_status.add_theme_font_size_override("font_size",34)
 		test_status.text="%d GEN"%Profile.rating(data)
+		test_status.modulate=UI.MINT
 		timing_gauge.hide()
 		stats.text="%d GEN • Hazırsın"%Profile.rating(data)
 		test_result.text="Top sürme %d  •  Pas %d  •  Şut %d\nHız %d  •  Dayanıklılık %d\nFizik %d  •  Savunma %d"%[data.dribble,data.pass,data.shot,data.speed,data.stamina,data.physical,data.defense]
@@ -798,7 +899,16 @@ func enter_ready(stage_index:int,with_guard:bool=true)->void:
 		ball.hide()
 		gate.hide()
 		cursor.hide()
+		show_result_review()
 		return
+	results_panel.hide()
+	result_stats_box.hide()
+	result_profile.hide()
+	trial_steps.show()
+	test_result.show()
+	test_help.show()
+	test_title.add_theme_font_size_override("font_size",24)
+	test_status.add_theme_font_size_override("font_size",23)
 	timing_gauge.show()
 	skip_button.show()
 	retry_button.text="YENİDEN"
@@ -1116,9 +1226,14 @@ func reset_to_draft()->void:
 	preview_light.light_color=Color.WHITE
 	preview_light.light_energy=1.45
 	test_panel.hide()
+	results_panel.hide()
+	result_stats_box.hide()
+	result_profile.hide()
+	trial_steps.show()
+	test_result.show()
 	draft_scroll.show()
 	rotate_buttons.show()
-	preview_box.size_flags_stretch_ratio=0.72
+	preview_box.get_parent().size_flags_stretch_ratio=0.72
 	retry_button.hide()
 	skip_button.hide()
 	start.disabled=false

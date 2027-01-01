@@ -61,3 +61,19 @@ static func arrival_readiness(origin:Vector3,ball_world:Vector3,incoming:Vector3
 	var t:=-offset.dot(relative)/relative.length_squared()
 	if t>0.28 or (offset+relative*t).length()>0.73: return 0.0
 	return lerpf(0.24,0.65,1.0-smoothstep(0.04,0.28,t))
+
+
+# Relative entry into the normal visible boot pocket. This is preview-only:
+# no claim radius, actual ball path, or physical receiver target changes.
+static func preview_ground_point(origin:Vector3,ball_world:Vector3,incoming:Vector3,player_velocity:Vector3)->Vector3:
+	var offset:=flat(ball_world-origin)
+	var relative:=flat(incoming-player_velocity)
+	var a:=relative.length_squared()
+	var dot:=offset.dot(relative)
+	var c:=offset.length_squared()-0.53*0.53
+	if a<0.25 or dot>=0.0 or c<=0.0: return ball_world
+	var discriminant:=dot*dot-a*c
+	var t:float=clampf((-dot-sqrt(discriminant))/a,0.0,0.28) if discriminant>=0.0 else clampf(-dot/a,0.0,0.28)
+	var point:=origin+offset+relative*t
+	point.y=ball_world.y
+	return point

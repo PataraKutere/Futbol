@@ -1,10 +1,15 @@
 extends Node3D
 ## Physical, bounded weekly drills. No full-match tuning is modified.
+const UI=preload("res://scripts/edo_career_ui.gd")
+var state_label:Label
+var attempt_badges:Array[Label]=[]
+var action_started:=false
 const Career=preload("res://scripts/career.gd")
 const Profile=preload("res://scripts/profile.gd")
 const Football=preload("res://scripts/football.gd")
 const Player=preload("res://scripts/player.gd")
 const Tuning=preload("res://scripts/match_tuning.gd")
+const Delivery=preload("res://scripts/delivery_engine.gd")
 const DribbleSkill=preload("res://scripts/dribble_skill.gd")
 const GroundPass=preload("res://scripts/ground_pass_profile.gd")
 const AnimBridge=preload("res://scripts/player_anim_bridge.gd")
@@ -80,6 +85,15 @@ var skill_attempts:=0
 var dribble_hint:Label
 var touch_move_ids:Dictionary={}
 var dribble_pad_buttons:Dictionary={}
+var trajectory_guide:Line2D
+var trajectory_endpoint:Line2D
+var target_pointer:Label
+var start_hint:Label
+var flight_crossing:=Vector3.INF
+var preview_crossing:=Vector3.INF
+var preview_points:PackedVector3Array=[]
+var action_touch_ids:Dictionary={}
+
 
 
 func _ready() -> void:
@@ -121,9 +135,15 @@ func _ready() -> void:
 	var cam:=Camera3D.new()
 	add_child(cam)
 	cam.name="TrainingCamera"
-	cam.position=Vector3(3.0,13.4,12.0)
-	cam.look_at(Vector3(3.0,0.40,-7.5))
-	cam.fov=49
+	cam.position=Vector3(2.4,10.4,9.2)
+	cam.look_at(Vector3(2.4,0.4,-7.4))
+	cam.fov=53
+	if mode=="sprint":
+		# The entire six-leg course, but with both movement and target
+		# clear of the two separate touch control regions.
+		cam.position=Vector3(2.6,13.5,11.4)
+		cam.look_at(Vector3(2.6,0.4,-8.2))
+		cam.fov=51
 	cam.current=true
 	if mode=="dribble":
 		# Keep this short station comfortably visible between the movement pad
@@ -170,9 +190,28 @@ func box(parent:Node3D,at:Vector3,dimensions:Vector3,tint:Color) -> MeshInstance
 func build_ui() -> void:
 	var layer:=CanvasLayer.new()
 	add_child(layer)
+	trajectory_guide=Line2D.new()
+	trajectory_guide.name="EstimatedBallPath"
+	trajectory_guide.width=2.25
+	trajectory_guide.default_color=Color("#ebf4d3c9")
+	layer.add_child(trajectory_guide)
+	trajectory_endpoint=Line2D.new()
+	trajectory_endpoint.name="EstimatedBallCrossing"
+	trajectory_endpoint.width=2.25
+	trajectory_endpoint.default_color=Color("#ebf4d3")
+	layer.add_child(trajectory_endpoint)
+	target_pointer=Label.new()
+	target_pointer.name="ActualTargetPointer"
+	target_pointer.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	target_pointer.add_theme_color_override("font_color",Facility.AMBER)
+	target_pointer.add_theme_color_override("font_outline_color",Color("#14251d"))
+	target_pointer.add_theme_constant_override("outline_size",5)
+	target_pointer.add_theme_font_size_override("font_size",16)
+	layer.add_child(target_pointer)
 	var panel:=PanelContainer.new()
 	training_panel=panel
 	panel.name="TrainingHUD"
+	panel.theme=UI.theme_for()
 	layer.add_child(panel)
 	panel.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
 	panel.offset_left=-330
@@ -186,25 +225,28 @@ func build_ui() -> void:
 			var inset:=maxf(16.0,float(screen.x-safe.end.x)*get_viewport().get_visible_rect().size.x/float(screen.x)+12.0)
 			panel.offset_left-=inset-16
 			panel.offset_right=-inset
-	var style:=StyleBoxFlat.new()
-	style.bg_color=Color("#122b3bef")
-	style.border_color=Color("#577b87")
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(14)
-	style.set_content_margin_all(12)
-	panel.add_theme_stylebox_override("panel",style)
+	panel.add_theme_stylebox_override("panel",UI.surface(9,Color("#1c2938f5"),UI.STROKE))
 	var scroll:=ScrollContainer.new()
 	scroll.name="TrainingHUDScroll"
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
-	panel.add_child(scroll)
+	var shell:=VBoxContainer.new()
+	shell.add_theme_constant_override("separation",5)
+	panel.add_child(shell)
+	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	shell.add_child(scroll)
 	var v:=VBoxContainer.new()
 	v.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	v.size_flags_vertical=Control.SIZE_EXPAND_FILL
-	v.add_theme_constant_override("separation",4)
+	v.add_theme_constant_override("separation",2)
 	scroll.add_child(v)
-	var brand:=title(v,"EDO  /  ANTRENMAN TESİSİ",13)
-	brand.modulate=Facility.MINT
-	title(v,{"pass":"PAS HEDEFİ","shot":"ŞUT BÖLGESİ","sprint":"DEPAR / DENGE","dribble":"ÇALIM PARKURU"}.get(mode,"ANTRENMAN"),23)
+	var header:=HBoxContainer.new()
+	v.add_child(header)
+	var brand:=title(header,"EDO / ANTRENMAN",12)
+	brand.modulate=UI.MINT
+	brand.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	state_label=UI.badge(header,"HAZIR",UI.MINT)
+	state_label.name="TrainingState"
+	title(v,{"pass":"PAS HEDEFİ","shot":"ŞUT BÖLGESİ","sprint":"DEPAR / DENGE","dribble":"ÇALIM PARKURU"}.get(mode,"ANTRENMAN"),21)
 	timer_label=title(v,"60 sn • "+("Serbest çalışma" if practice else "Haftalık XP"),17)
 	timer_bar=ProgressBar.new()
 	timer_bar.name="TrainingTimerBar"
@@ -216,7 +258,7 @@ func build_ui() -> void:
 	for state in ["background","fill"]:
 		var bar_style:=StyleBoxFlat.new()
 		bar_style.set_corner_radius_all(3)
-		bar_style.bg_color=Facility.MINT if state=="fill" else Color("#294452")
+		bar_style.bg_color=UI.ACTIVE if state=="fill" else Color("#304354")
 		timer_bar.add_theme_stylebox_override(state,bar_style)
 	v.add_child(timer_bar)
 	var progress_row:=HBoxContainer.new()
@@ -225,45 +267,36 @@ func build_ui() -> void:
 	v.add_child(progress_row)
 	for i in range(Career.WEEKLY_DRILL_ATTEMPTS):
 		var segment:=ColorRect.new()
-		segment.color=Color("#3c5864")
-		segment.custom_minimum_size.y=5
+		segment.color=Color("#304354")
+		segment.custom_minimum_size.y=21
 		segment.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		segment.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		progress_row.add_child(segment)
 		attempt_segments.append(segment)
+		var number:=Label.new()
+		number.text=str(i+1)
+		number.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		number.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		number.add_theme_font_size_override("font_size",12)
+		number.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		segment.add_child(number)
+		number.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		attempt_badges.append(number)
 	score=title(v,"",17)
 	target_label=title(v,"",15)
 	feedback=title(v,"Hedefi tamamla." if mode=="sprint" else ("Topu sür, çalım yap ve sarı kapıdan geçir." if mode=="dribble" else "Yönü ve gücü ayarla; topu hedef bölgesinden geçir."),16)
 	if mode=="sprint":
-		var controls:=GridContainer.new()
-		controls.columns=3
-		controls.add_theme_constant_override("h_separation",5)
-		controls.add_theme_constant_override("v_separation",5)
-		v.add_child(controls)
-		var dirs:=[Vector2(-1,-1),Vector2(0,-1),Vector2(1,-1),Vector2(-1,0),Vector2.ZERO,Vector2(1,0),Vector2(-1,1),Vector2(0,1),Vector2(1,1)]
-		var arrows:=["↖","↑","↗","←","·","→","↙","↓","↘"]
-		for i in range(dirs.size()):
-			var d:Vector2=dirs[i]
-			var b:=Button.new()
-			b.name="Move%d" % i
-			b.text=arrows[i]
-			b.custom_minimum_size=Vector2(72,38)
-			b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-			b.add_theme_font_size_override("font_size",22)
-			b.disabled=d==Vector2.ZERO
-			controls.add_child(b)
-			if not b.disabled:
-				b.button_down.connect(func():move_buttons[d]=true)
-				b.button_up.connect(func():move_buttons.erase(d))
-		sprint_button=button(v,"Depar: KAPALI","SprintToggle",toggle_sprint)
-		pass_button=button(v,"Parkura başla","PassButton",start_course)
-	elif mode=="dribble":
-		dribble_hint=title(v,"Sol/sağ yönü + ÇALIM • top ayağa yakın",15)
 		build_dribble_pad(layer)
-		skill_button=button(v,"ÇALIM","SkillButton",request_skill)
+		start_hint=title(v,"Sol tuşlarla ilerle. Sarı halka: depar. Yeşil: dur ve bekle.",14)
+		sprint_button=button(shell,"Depar: KAPALI","SprintToggle",toggle_sprint)
+		pass_button=button(shell,"Parkura başla","PassButton",start_course)
+	elif mode=="dribble":
+		dribble_hint=title(v,"Sol yön tuşu + ÇALIM • top ayağa yakın",14)
+		build_dribble_pad(layer)
+		skill_button=button(shell,"ÇALIM","SkillButton",request_skill)
 		skill_button.disabled=true
-		sprint_button=button(v,"Depar: KAPALI","SprintToggle",toggle_sprint)
-		pass_button=button(v,"Parkura başla","PassButton",start_dribble)
+		sprint_button=button(shell,"Depar: KAPALI","SprintToggle",toggle_sprint)
+		pass_button=button(shell,"Parkura başla","PassButton",start_dribble)
 	else:
 		var aim_value:=title(v,"Yön: 0° (− sol / + sağ)",15)
 		aim=slider(v,"Aim",-35,35,0,0.25)
@@ -275,13 +308,15 @@ func build_ui() -> void:
 			var loft_value:=title(v,"Yükseklik: %25 (yerden / havadan)",15)
 			loft=slider(v,"Loft",0.45,8.7,2.5,0.05)
 			loft.value_changed.connect(func(value:float):loft_value.text="Yükseklik: %d%% (yerden / havadan)" % roundi(inverse_lerp(0.45,8.7,value)*100))
-		pass_button=button(v,"ŞUT" if mode=="shot" else "PAS","PassButton",shoot)
+		start_hint=title(v,"Sarı hedef • açık renkli çizgi tahmini gidiş. Vuruş ayrı düğmeyle.",14)
+		pass_button=button(shell,"ŞUT" if mode=="shot" else "PAS","PassButton",shoot)
 	var spacer:=Control.new()
 	spacer.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	v.add_child(spacer)
-	quit_button=button(v,"Vazgeç / Çık","QuitButton",leave)
+	quit_button=button(shell,"Vazgeç / Çık","QuitButton",leave)
 	layout_training_hud()
 	get_viewport().size_changed.connect(layout_training_hud)
+	get_viewport().size_changed.connect(func():refresh_training_guides.call_deferred())
 
 func layout_training_hud()->void:
 	if not is_instance_valid(training_panel): return
@@ -304,7 +339,7 @@ func layout_training_hud()->void:
 	if is_instance_valid(movement_pad):
 		movement_pad.offset_left=inset.x
 		movement_pad.offset_right=inset.x+234.0
-		movement_pad.offset_top=-inset.w-158.0
+		movement_pad.offset_top=-inset.w-168.0
 		movement_pad.offset_bottom=-inset.w
 
 func title(parent:Control,content:String,font:int) -> Label:
@@ -322,7 +357,7 @@ func slider(parent:Control,id:String,minimum:float,maximum:float,value:float,ste
 	s.max_value=maximum
 	s.step=step
 	s.value=value
-	s.custom_minimum_size.y=32
+	s.custom_minimum_size.y=30
 	s.value_changed.connect(func(_v):preview_aim())
 	parent.add_child(s)
 	return s
@@ -331,18 +366,8 @@ func button(parent:Control,content:String,id:String,callback:Callable) -> Button
 	var b:=Button.new()
 	b.name=id
 	b.text=content
-	var action_style:=StyleBoxFlat.new()
-	action_style.bg_color=Color("#1a795f") if id=="PassButton" or id=="SkillButton" else Color("#254554")
-	action_style.border_color=Color("#79cdb1") if id=="PassButton" or id=="SkillButton" else Color("#547180")
-	action_style.set_corner_radius_all(8)
-	action_style.set_border_width_all(1)
-	for state in ["normal","hover","pressed"]:
-		var style:=action_style.duplicate() as StyleBoxFlat
-		if state=="hover": style.bg_color=style.bg_color.lightened(0.12)
-		if state=="pressed": style.bg_color=style.bg_color.darkened(0.12)
-		b.add_theme_stylebox_override(state,style)
-	b.add_theme_font_size_override("font_size",20)
-	b.custom_minimum_size.y=44
+	UI.decorate_button(b,id in ["PassButton","SkillButton"],44)
+	b.add_theme_font_size_override("font_size",17)
 	b.pressed.connect(callback)
 	parent.add_child(b)
 	return b
@@ -351,16 +376,94 @@ func direction() -> Vector3:
 	var theta:=deg_to_rad(aim.value)
 	return Vector3(sin(theta),0,-cos(theta))
 
+func launch_velocity() -> Vector3:
+	var speed:float=lerpf(3.0,19.0,power.value)*clampf(player.skill("pass"),0.75,1.15)
+	var lift:=Tuning.PASS_GROUND_LOFT
+	if mode=="shot":
+		speed=Tuning.shot_speed(power.value,player.skill("shot"))
+		lift=loft.value
+	return direction()*speed+Vector3.UP*lift
+
 func preview_aim() -> void:
-	if mode=="sprint" or flying or finished or aim==null or player==null:
+	if mode in ["sprint","dribble"] or flying or finished or aim==null or player==null or gate==null:
 		return
 	var d:=direction()
-	aim_line.position=d*2.0+Vector3(0,0.02,0)
+	# Actual plane at the active target, not the previous four-metre
+	# arrow which ended far short of the gate and hid lateral error.
+	var extent:=absf(gate.position.z/d.z)
+	aim_line.position=d*extent*0.5+Vector3(0,0.02,0)
 	aim_line.rotation.y=atan2(-d.x,-d.z)
+	aim_line.scale.z=extent/4.0
 	player.facing=d
 	player.rig.rotation.y=atan2(-d.x,-d.z)
-	# Stand behind the ball at normal foot-contact distance.
 	player.position=-d*0.70
+	build_prediction()
+	refresh_training_guides()
+
+func build_prediction()->void:
+	preview_points.clear()
+	preview_crossing=Vector3.INF
+	if mode=="pass":
+		# No promise about rolling distance: ground-contact friction is
+		# authoritative in the actual rigid body. Show directional ray.
+		preview_crossing=direction()*absf(gate.position.z/direction().z)+Vector3.UP*Football.RADIUS
+		preview_points.append(BALL_HOME)
+		preview_points.append(preview_crossing)
+		return
+	# Same free-flight step as the real delivery engine, with estimated
+	# pitch bounce. This is display-only; the scored crossing always
+	# comes from the actual live RigidBody3D.
+	var p:=BALL_HOME
+	var v:=launch_velocity()
+	const DT:=1.0/60.0
+	preview_points.append(p)
+	for i in range(300):
+		var before:=p
+		var airborne:=p.y>Football.RADIUS+0.055 or absf(v.y)>0.80
+		v=Delivery.flight_step(v,0.0,DT,0.1,airborne)
+		p+=v*DT
+		if p.y<Football.RADIUS:
+			p.y=Football.RADIUS
+			v.y=absf(v.y)*Tuning.BALL_BOUNCE
+		if before.z>gate.position.z and p.z<=gate.position.z:
+			preview_crossing=before.lerp(p,(before.z-gate.position.z)/(before.z-p.z))
+			preview_points.append(preview_crossing)
+			break
+		if i%4==0: preview_points.append(p)
+		if absf(p.x)>10.0 or v.length()<0.15: break
+
+func refresh_training_guides()->void:
+	if not is_instance_valid(target_pointer) or not is_instance_valid(gate): return
+	var camera:=get_viewport().get_camera_3d()
+	if camera==null: return
+	var active:=not finished and ready_delay<=0.0
+	target_pointer.visible=active
+	if active:
+		var target:=gate.position
+		target.y+=0.68 if mode=="shot" else 1.02
+		var point:=camera.unproject_position(target)
+		target_pointer.text=("DEPAR" if attempts%2==0 else "DUR") if mode=="sprint" else "HEDEF %d"%(attempts+1)
+		target_pointer.position=point-Vector2(target_pointer.get_minimum_size().x*0.5,22)
+	var show_path:=active and not flying and mode in ["pass","shot"] and preview_points.size()>1
+	trajectory_guide.visible=show_path
+	trajectory_endpoint.visible=show_path and preview_crossing.is_finite() and mode=="shot"
+	if show_path:
+		var points:=PackedVector2Array()
+		for point in preview_points:
+			points.append(camera.unproject_position(point))
+		trajectory_guide.points=points
+		if trajectory_endpoint.visible:
+			var center:=camera.unproject_position(preview_crossing)
+			var ring:=PackedVector2Array()
+			for i in range(25):
+				var angle:=TAU*float(i)/24.0
+				ring.append(center+Vector2(cos(angle),sin(angle))*6.0)
+			trajectory_endpoint.points=ring
+
+func clear_guides()->void:
+	if is_instance_valid(trajectory_guide): trajectory_guide.hide()
+	if is_instance_valid(trajectory_endpoint): trajectory_endpoint.hide()
+	if is_instance_valid(target_pointer): target_pointer.hide()
 
 func clear_gate() -> void:
 	for node in gate.get_children():
@@ -387,20 +490,26 @@ func reset_attempt() -> void:
 		var target:Vector2=SHOT_TARGETS[attempts]
 		gate.position=Vector3(target.x,target.y,SHOT_PLANE)
 		Facility.goal_target(gate,SHOT_HALF_WIDTH,SHOT_HALF_HEIGHT,Facility.AMBER)
-		target_label.text="Hedef %d / 6 • %s" % [attempts+1,"Üst bölge" if target.y>1.0 else "Alt bölge"]
+		target_label.text="Hedef %d / 6 • %s %s" % [attempts+1,"Sol" if target.x<0 else ("Sağ" if target.x>0 else "Orta"),"üst" if target.y>1.0 else "alt"]
 	else:
 		var target:Vector2=TARGETS[attempts]
 		gate.position=Vector3(target.x,0,target.y)
 		Facility.passing_gate(gate,HALF_GATE,0.80,Facility.AMBER)
-		target_label.text="Hedef %d / %d • %.0f m" % [attempts+1,Career.WEEKLY_DRILL_ATTEMPTS,target.length()]
+		target_label.text="Hedef %d / %d • %s • %.0f m" % [attempts+1,Career.WEEKLY_DRILL_ATTEMPTS,"Sol" if target.x<0 else ("Sağ" if target.x>0 else "Orta"),target.length()]
 	pass_button.disabled=false
 	aim.editable=true
 	power.editable=true
 	if loft!=null:
 		loft.editable=true
 	aim_line.show()
+	show_training_state("HAZIR",UI.MINT)
 	update_score()
 	preview_aim()
+
+func show_training_state(text:String,color:Color)->void:
+	if not is_instance_valid(state_label): return
+	state_label.text=text
+	state_label.add_theme_color_override("font_color",color)
 
 func update_score() -> void:
 	score.text="%d / 6 hedef • %d hak kaldı\n%s" % [hits,Career.WEEKLY_DRILL_ATTEMPTS-attempts,"Serbest çalışma • XP yok" if practice else "Mevcut isabet XP: +%d (tamamla)" % (hits*Career.WEEKLY_DRILL_XP_PER_HIT if Career.current.level<99 else 0)]
@@ -416,10 +525,14 @@ func reset_course_gate() -> void:
 	balance_hold=0.0
 	update_score()
 	update_course_label()
+	refresh_training_guides()
 
 func update_course_label() -> void:
 	var task:="Deparla halkaya gir" if attempts%2==0 else "Halkada dur ve dengeni koru"
 	target_label.text="Hedef %d / 6 • %s • %.0f sn" % [attempts+1,task,maxf(0,COURSE_LEG_SECONDS-course_age)]
+	if is_instance_valid(start_hint) and started:
+		var speed:=flat(player.velocity).length()
+		start_hint.text=("Hız %.1f / %.1f m/sn" % [speed,SPRINT_MIN_SPEED*player.skill("speed")]) if attempts%2==0 else ("Denge %.1f / %.1f sn • hareketsiz kal" % [balance_hold,BALANCE_HOLD])
 
 func start_course() -> void:
 	if finished:
@@ -427,6 +540,8 @@ func start_course() -> void:
 			persist_result()
 		return
 	started=true
+	action_started=true
+	show_training_state("AKTİF",UI.MINT)
 	pass_button.disabled=true
 	pass_button.text="Parkur başladı"
 	feedback.text="Sarı: depar • Yeşil: dur ve dengelen"
@@ -488,16 +603,17 @@ func shoot() -> void:
 	if flying or ready_delay>0.0 or returning:
 		return
 	var d:=direction()
-	var speed:float=lerpf(3.0,19.0,power.value)*clampf(player.skill("pass"),0.75,1.15)
-	var lift:=Tuning.PASS_GROUND_LOFT
-	if mode=="shot":
-		speed=Tuning.shot_speed(power.value,player.skill("shot"))
-		lift=loft.value
+	var launch:=launch_velocity()
+	var speed:=flat(launch).length()
+	var lift:=launch.y
+	flight_crossing=Vector3.INF
 	ball.freeze=false
 	ball.sleeping=false
 	ball.strike(d,speed,lift)
 	player.begin_kick(power.value,0.70,"shot" if mode=="shot" else "pass")
 	flying=true
+	action_started=true
+	show_training_state("AKTİF",UI.MINT)
 	age=0.0
 	pass_button.disabled=true
 	aim.editable=false
@@ -505,6 +621,7 @@ func shoot() -> void:
 	if loft!=null:
 		loft.editable=false
 	aim_line.hide()
+	refresh_training_guides()
 	feedback.text="Top hareket halinde…"
 
 func _physics_process(delta:float) -> void:
@@ -536,6 +653,7 @@ func _physics_process(delta:float) -> void:
 	var now:Vector3=ball.position
 	if previous.z>gate.position.z and now.z<=gate.position.z:
 		var crossing:=previous.lerp(now,(previous.z-gate.position.z)/(previous.z-now.z))
+		flight_crossing=crossing
 		var valid:=absf(crossing.x-gate.position.x)<=HALF_GATE-Football.RADIUS and crossing.y<=0.5
 		if mode=="shot":
 			valid=absf(crossing.x-gate.position.x)<=SHOT_HALF_WIDTH-Football.RADIUS and absf(crossing.y-gate.position.y)<=SHOT_HALF_HEIGHT-Football.RADIUS
@@ -556,14 +674,19 @@ func _physics_process(delta:float) -> void:
 
 func record_attempt(success:bool,reason:String="") -> void:
 	flying=false
+	clear_guides()
 	if attempts<attempt_segments.size():
-		attempt_segments[attempts].color=Facility.MINT if success else Color("#cc766a")
+		attempt_segments[attempts].color=Color("#126444") if success else Color("#773f46")
+		attempt_badges[attempts].text=("%d ✓"%[attempts+1]) if success else ("%d ×"%[attempts+1])
 	attempts+=1
 	hits+=1 if success else 0
 	feedback.text=reason if not reason.is_empty() else ("HEDEF BAŞARILI!" if success else "Hedef tamamlanamadı.")
 	update_score()
 	if attempts>=Career.WEEKLY_DRILL_ATTEMPTS:
 		finished=true
+		sprinting=false
+		if is_instance_valid(sprint_button): sprint_button.disabled=true
+		if is_instance_valid(ball): ball.freeze=true
 		move_buttons.clear()
 		touch_move_ids.clear()
 		if mode=="dribble":
@@ -584,10 +707,14 @@ func record_attempt(success:bool,reason:String="") -> void:
 		reset_course_gate()
 	else:
 		ready_delay=0.75
+		show_training_state("BEKLE",UI.AMBER)
 
 func finish_timeout(reason:String) -> void:
 	timed_out=true
 	finished=true
+	show_training_state("SÜRE DOLDU",UI.AMBER)
+	clear_guides()
+	sprinting=false
 	flying=false
 	move_buttons.clear()
 	touch_move_ids.clear()
@@ -614,6 +741,7 @@ func persist_result() -> void:
 		return
 	saved=Career.complete_weekly_drill(ticket,hits,attempts)
 	if saved:
+		show_training_state("TAMAMLANDI",UI.MINT)
 		feedback.text="%d/6 hedef • Serbest çalışma • +0 XP" % hits if practice else "%d/6 hedef • Kazanılan XP: +%d" % [hits,Career.current.weekly_training_last.xp]
 		if mode=="dribble":
 			feedback.text+="\nGerçek çalım teması: %d / %d" % [total_skill_contacts,skill_attempts]
@@ -639,9 +767,10 @@ func _exit_tree() -> void:
 
 func _notification(what:int) -> void:
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT:
+		action_touch_ids.clear()
 		move_buttons.clear()
 		touch_move_ids.clear()
-		if mode=="dribble":
+		if mode in ["sprint","dribble"]:
 			sprinting=false
 			if is_instance_valid(sprint_button): sprint_button.text="Depar: KAPALI"
 	if what==NOTIFICATION_WM_GO_BACK_REQUEST:
@@ -685,7 +814,7 @@ func setup_cone()->void:
 
 func build_dribble_pad(layer:CanvasLayer)->void:
 	var pad:=PanelContainer.new()
-	pad.name="DribbleMovement"
+	pad.name="DribbleMovement" if mode=="dribble" else "SprintMovement"
 	movement_pad=pad
 	layer.add_child(pad)
 	pad.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
@@ -700,11 +829,8 @@ func build_dribble_pad(layer:CanvasLayer)->void:
 			var inset:=maxf(16.0,float(safe.position.x)*get_viewport().get_visible_rect().size.x/float(screen.x)+12.0)
 			pad.offset_left+=inset-16
 			pad.offset_right+=inset-16
-	var style:=StyleBoxFlat.new()
-	style.bg_color=Color("#112635e8")
-	style.set_corner_radius_all(14)
-	style.set_content_margin_all(8)
-	pad.add_theme_stylebox_override("panel",style)
+	pad.theme=UI.theme_for()
+	pad.add_theme_stylebox_override("panel",UI.surface(8,Color("#1c2938ee")))
 	var grid:=GridContainer.new()
 	grid.columns=3
 	grid.add_theme_constant_override("h_separation",4)
@@ -713,14 +839,14 @@ func build_dribble_pad(layer:CanvasLayer)->void:
 	var dirs:=[Vector2(-1,-1),Vector2(0,-1),Vector2(1,-1),Vector2(-1,0),Vector2.ZERO,Vector2(1,0),Vector2(-1,1),Vector2(0,1),Vector2(1,1)]
 	# Text glyphs are labels, not platform emoji. Every direction has a
 	# dedicated button event and the real movement/physics path is shared.
-	var captions:=["SOL-İLERİ","İLERİ","SAĞ-İLERİ","SOL","Dur","SAĞ","SOL-GERİ","GERİ","SAĞ-GERİ"]
+	var captions:=["↖","↑","↗","←","•","→","↙","↓","↘"]
 	for i in range(dirs.size()):
 		var d:Vector2=dirs[i]
 		var b:=Button.new()
 		b.name="Move%d" % i
 		b.text=captions[i]
-		b.custom_minimum_size=Vector2(70,44)
-		b.add_theme_font_size_override("font_size",12)
+		b.custom_minimum_size=Vector2(70,48)
+		b.add_theme_font_size_override("font_size",25)
 		b.disabled=d==Vector2.ZERO
 		grid.add_child(b)
 		dribble_pad_buttons[d]=b
@@ -760,6 +886,9 @@ func reset_dribble_station()->void:
 	started=false
 	update_score()
 	update_dribble_label()
+	training_facility.show_route(player.position,gate.position)
+	show_training_state("HAZIR",UI.MINT)
+	refresh_training_guides()
 
 func start_dribble()->void:
 	if finished:
@@ -767,6 +896,8 @@ func start_dribble()->void:
 		return
 	if ready_delay>0.0 or started: return
 	started=true
+	action_started=true
+	show_training_state("AKTİF",UI.MINT)
 	ball.freeze=false
 	ball.sleeping=false
 	pass_button.disabled=true
@@ -897,7 +1028,16 @@ func move_at(point:Vector2)->Vector2:
 func _input(event:InputEvent)->void:
 	# Real multi-touch: keep the movement finger independent of the
 	# skill finger even on Android, where GUI mouse emulation is single-pointer.
-	if mode!="dribble" or not started or finished or ready_delay>0.0: return
+	if mode not in ["sprint","dribble"]: return
+	# Always consume release of an owned action finger, including after
+	# the station ended. It must not become a second GUI mouse click.
+	if event is InputEventScreenTouch and (not event.pressed or event.canceled) and action_touch_ids.erase(event.index):
+		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventScreenDrag and action_touch_ids.has(event.index):
+		get_viewport().set_input_as_handled()
+		return
+	if not started or finished or ready_delay>0.0: return
 	if event is InputEventScreenTouch:
 		if not event.pressed or event.canceled:
 			if touch_move_ids.erase(event.index):
@@ -909,7 +1049,12 @@ func _input(event:InputEvent)->void:
 			move_buttons.clear()
 			touch_move_ids[event.index]=d
 			get_viewport().set_input_as_handled()
-		elif is_instance_valid(skill_button) and skill_button.get_global_rect().has_point(event.position):
+		elif is_instance_valid(sprint_button) and not sprint_button.disabled and sprint_button.get_global_rect().has_point(event.position):
+			action_touch_ids[event.index]=true
+			toggle_sprint()
+			get_viewport().set_input_as_handled()
+		elif is_instance_valid(skill_button) and not skill_button.disabled and skill_button.get_global_rect().has_point(event.position):
+			action_touch_ids[event.index]=true
 			request_skill()
 			get_viewport().set_input_as_handled()
 	elif event is InputEventScreenDrag and touch_move_ids.has(event.index):

@@ -1,50 +1,50 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
 <defs>
   <linearGradient id="glassBody" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="#4d7788"/><stop offset=".36" stop-color="#203d52"/><stop offset="1" stop-color="#081421"/>
+    <stop offset="0" stop-color="#405565"/><stop offset=".36" stop-color="#1c2938"/><stop offset="1" stop-color="#0f172a"/>
   </linearGradient>
   <linearGradient id="activeBody" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="#3c9a93"/><stop offset=".42" stop-color="#1b615e"/><stop offset="1" stop-color="#122c38"/>
+    <stop offset="0" stop-color="#2b9d76"/><stop offset=".42" stop-color="#1c624e"/><stop offset="1" stop-color="#12352c"/>
   </linearGradient>
   <linearGradient id="rim" x1="0" y1="0" x2=".65" y2="1">
-    <stop offset="0" stop-color="#d2eff8"/><stop offset=".46" stop-color="#668c9e"/><stop offset="1" stop-color="#38566b"/>
+    <stop offset="0" stop-color="#a9b5c6"/><stop offset=".46" stop-color="#506274"/><stop offset="1" stop-color="#314253"/>
   </linearGradient>
   <radialGradient id="knob" cx=".32" cy=".20" r=".78">
-    <stop offset="0" stop-color="#c3e7eb"/><stop offset=".45" stop-color="#78aaba"/><stop offset="1" stop-color="#2c5368"/>
+    <stop offset="0" stop-color="#c8e4d9"/><stop offset=".45" stop-color="#759f96"/><stop offset="1" stop-color="#28473e"/>
   </radialGradient>
   <radialGradient id="stickFace" cx=".46" cy=".32" r=".72">
-    <stop offset="0" stop-color="#36596b"/><stop offset=".75" stop-color="#1b3446"/><stop offset="1" stop-color="#081521"/>
+    <stop offset="0" stop-color="#314b4b"/><stop offset=".75" stop-color="#1c2938"/><stop offset="1" stop-color="#0f172a"/>
   </radialGradient>
 </defs>
 <g transform="translate(0.0 0.0) scale(1.10344828 1.10344828) translate(116.0 116.0)">
 <circle cx="0" cy="0" r="96" fill="url(#glassBody)" fill-opacity="0.7482"/>
 <circle cx="0" cy="0" r="100" fill="none" fill-opacity="1" stroke="url(#rim)" stroke-width="3.6" stroke-opacity=".68"/>
 <circle cx="0" cy="0" r="89" fill="none" fill-opacity="1" stroke="url(#rim)" stroke-width="1.8" stroke-opacity=".45"/>
-<circle cx="0" cy="0" r="84" fill="#334f66" fill-opacity="0.07"/>
+<circle cx="0" cy="0" r="84" fill="#415267" fill-opacity="0.07"/>
 </g>
 <g transform="translate(256.0 0.0) scale(1.10344828 1.10344828) translate(116.0 116.0)">
 <circle cx="0" cy="0" r="96" fill="url(#glassBody)" fill-opacity="0.6960000000000001"/>
 <circle cx="0" cy="0" r="100" fill="none" fill-opacity="1" stroke="url(#rim)" stroke-width="3.6" stroke-opacity=".68"/>
 <circle cx="0" cy="0" r="89" fill="none" fill-opacity="1" stroke="url(#rim)" stroke-width="1.8" stroke-opacity=".45"/>
-<circle cx="0" cy="0" r="84" fill="#334f66" fill-opacity="0.07"/>
+<circle cx="0" cy="0" r="84" fill="#415267" fill-opacity="0.07"/>
 </g>
 <g transform="translate(512.0 0.0) scale(1.10344828 1.10344828) translate(116.0 116.0)">
 <circle cx="0" cy="0" r="96" fill="url(#glassBody)" fill-opacity="0.6786"/>
 <circle cx="0" cy="0" r="100" fill="none" fill-opacity="1" stroke="url(#rim)" stroke-width="3.6" stroke-opacity=".68"/>
 <circle cx="0" cy="0" r="89" fill="none" fill-opacity="1" stroke="url(#rim)" stroke-width="1.8" stroke-opacity=".45"/>
-<circle cx="0" cy="0" r="84" fill="#334f66" fill-opacity="0.07"/>
+<circle cx="0" cy="0" r="84" fill="#415267" fill-opacity="0.07"/>
 </g>
 <g transform="translate(768.0 0.0) scale(1.10344828 1.10344828) translate(116.0 116.0)">
 <circle cx="0" cy="0" r="96" fill="url(#glassBody)" fill-opacity="0.48"/>
 <circle cx="0" cy="0" r="100" fill="none" fill-opacity="1" stroke="url(#rim)" stroke-width="3.6" stroke-opacity=".68"/>
 <circle cx="0" cy="0" r="89" fill="none" fill-opacity="1" stroke="url(#rim)" stroke-width="1.8" stroke-opacity=".45"/>
-<circle cx="0" cy="0" r="84" fill="#334f66" fill-opacity="0.07"/>
+<circle cx="0" cy="0" r="84" fill="#415267" fill-opacity="0.07"/>
 </g>
 <g transform="translate(0.0 256.0) scale(1.10344828 1.10344828) translate(116.0 116.0)">
 <circle cx="0" cy="0" r="96" fill="url(#activeBody)" fill-opacity="0.86"/>
 <circle cx="0" cy="0" r="100" fill="none" fill-opacity="1" stroke="url(#rim)" stroke-width="3.6" stroke-opacity=".68"/>
 <circle cx="0" cy="0" r="89" fill="none" fill-opacity="1" stroke="url(#rim)" stroke-width="1.8" stroke-opacity=".45"/>
-<circle cx="0" cy="0" r="84" fill="#334f66" fill-opacity="0.07"/>
+<circle cx="0" cy="0" r="84" fill="#415267" fill-opacity="0.07"/>
 </g>
 <g transform="translate(256.0 256.0) scale(284.44444444 284.44444444) translate(0.45 0.45)">
 <circle cx="0" cy="0" r="0.39" fill="url(#knob)" fill-opacity=".88"/>
@@ -52,9 +52,9 @@
 <circle cx="0" cy="0" r="0.29" fill="#638799" fill-opacity="0.18"/>
 </g>
 <g transform="translate(512.0 256.0) scale(1.10344828 1.10344828) translate(116.0 116.0)">
-<path d="M0.000 -102.000 A102 102 0 0 1 92.128 43.778" fill="none" stroke="#7ce0ce" stroke-opacity=".86" stroke-width="4.7"/>
-<path d="M88.335 51.000 A102 102 0 0 1 -83.976 57.896" fill="none" stroke="#a9d382" stroke-opacity=".86" stroke-width="4.7"/>
-<path d="M-88.335 51.000 A102 102 0 0 1 -8.151 -101.674" fill="none" stroke="#8986f3" stroke-opacity=".86" stroke-width="4.7"/>
+<path d="M0.000 -102.000 A102 102 0 0 1 92.128 43.778" fill="none" stroke="#15b981" stroke-opacity=".86" stroke-width="4.7"/>
+<path d="M88.335 51.000 A102 102 0 0 1 -83.976 57.896" fill="none" stroke="#d6e68a" stroke-opacity=".86" stroke-width="4.7"/>
+<path d="M-88.335 51.000 A102 102 0 0 1 -8.151 -101.674" fill="none" stroke="#a9b5c6" stroke-opacity=".86" stroke-width="4.7"/>
 </g>
 <g transform="translate(768.0 256.0) scale(1.10344828 1.10344828) translate(116.0 116.0)">
 <path d="M0.000 -101.000 A101 101 0 0 1 93.027 39.331" fill="none" stroke="#b4d6e4" stroke-opacity=".84" stroke-width="4.9"/>
@@ -64,7 +64,7 @@
 <circle cx="0" cy="0" r="100" fill="none" fill-opacity="1" stroke="url(#rim)" stroke-width="2.0" stroke-opacity=".76"/>
 <circle cx="0" cy="0" r="88" fill="#456378" fill-opacity=".11"/>
 <circle cx="0" cy="0" r="88" fill="none" fill-opacity="1" stroke="url(#rim)" stroke-width="1.8" stroke-opacity=".57"/>
-<path d="M0.000 -100.000 A100 100 0 0 1 100.000 0.000" fill="none" stroke="#79c9ec" stroke-opacity="1" stroke-width="2.73"/>
+<path d="M0.000 -100.000 A100 100 0 0 1 100.000 0.000" fill="none" stroke="#00e676" stroke-opacity="1" stroke-width="2.73"/>
 <polygon points="0.000,-79.000 7.273,-69.909 -7.273,-69.909" fill="#c2d9e0" fill-opacity=".48"/>
 <polygon points="79.000,0.000 69.909,7.273 69.909,-7.273" fill="#c2d9e0" fill-opacity=".48"/>
 <polygon points="0.000,79.000 -7.273,69.909 7.273,69.909" fill="#c2d9e0" fill-opacity=".48"/>

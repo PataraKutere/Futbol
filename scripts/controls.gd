@@ -15,8 +15,8 @@ const HudPrimitives=preload("res://scripts/hud_primitives.gd")
 const BroadcastTheme=preload("res://assets/hud/broadcast_theme.tres")
 const HudRegular=preload("res://assets/hud/fonts/Inter-Regular.ttf")
 const HudBold=preload("res://assets/hud/fonts/Inter-Bold.ttf")
-const MINT=Color("#6df1ca")
-const CYAN=Color("#75cfff")
+const MINT=Color("#00e676")
+const CYAN=Color("#a9b5c6")
 const ROLE_NAMES={"ST":"SANTRAFOR","LW":"SOL KANAT","RW":"SAĞ KANAT","CM":"ORTA SAHA","DM":"ÖN LİBERO","LB":"SOL BEK","CB":"STOPER","RB":"SAĞ BEK","GK":"KALECİ"}
 const RADIUS_REF={"ORTA":48.0,"PAS":56.0,"ARA PAS":54.0,"DEPAR":72.0,"ŞUT":61.0}
 var hud_scale:=0.8
@@ -846,6 +846,7 @@ var telemetry_enabled := false
 var device_probe:DeviceProbe
 var adaptive_graphics:AdaptiveGraphics
 var adaptive_last_us:=0
+var device_rate_previous:=Vector2i(1,1)
 var device_focus_lost:=false
 var device_paused:=false
 const FRAME_WINDOW := 180
@@ -935,14 +936,16 @@ func device_process_frame(now_override:int=0)->void:
 		var interval:int=now-telemetry_last_tick
 		if interval>0:
 			record_frame(interval/1000000.0)
-			device_probe.frame_us(interval)
+			device_probe.frame_us(interval,device_rate_previous.x,device_rate_previous.y)
 	telemetry_last_tick=now
+	device_rate_previous=Vector2i(game.rate,game.bench_effective_rate)
 	device_probe.last_clock=game.clock
 	if now>=device_probe.next_draw_us:
 		var draw_count:int=0
 		if DisplayServer.get_name()!="headless":
 			draw_count=RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
 		device_probe.draw_counter(now,draw_count)
+		device_probe.engine_monitor(Performance.get_monitor(Performance.TIME_PROCESS),Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS))
 
 func kick_power(action_index:int,action:String)->float:
 	var fallback:=shot_power if action=="ŞUT" else (cross_power if action=="ORTA" else pass_power)
@@ -1083,6 +1086,7 @@ func layout() -> void:
 	shot_cancel_radius=touch_geometry.cancel_radius
 	shot_cancel_min_travel=100.0*hud_scale
 	shot_cancel_center=touch_geometry.cancel
+	layout_bench_speed_button()
 	queue_redraw()
 
 func button_radius(key:String)->float:
@@ -1234,6 +1238,30 @@ func possession_share()->Vector2:
 
 func profile_rect()->Rect2:
 	return Rect2(Vector2(inset,safe_top+62.0*top_scale),Vector2(347,67)*top_scale)
+
+func career_status_rect()->Rect2:
+	var rows:=1 if not is_instance_valid(game) or not game.on_field else (3 if telemetry_enabled else 2)
+	var height:=28.0+24.0*(rows-1)
+	return Rect2(profile_rect().position+Vector2(0,120)*top_scale,Vector2(275,height)*top_scale)
+
+func bench_speed_rect()->Rect2:
+	# Place the native spectator control below its actual career card, not
+	# over the possession badge. Use the same safe-area and shared scale.
+	var card:=career_status_rect()
+	var available:=maxf(0.0,size.x-inset-card.position.x)
+	var extent:=Vector2(minf(available,maxf(184.0,card.size.x)),maxf(48.0,46.0*top_scale))
+	var origin:=Vector2(card.position.x,card.end.y+maxf(8.0,10.0*top_scale))
+	return Rect2(origin,extent)
+
+func layout_bench_speed_button()->void:
+	if not is_instance_valid(game) or not "speed_button" in game or not is_instance_valid(game.speed_button): return
+	var button:Button=game.speed_button
+	if not button.visible: return
+	var rect:=bench_speed_rect()
+	button.position=rect.position
+	button.custom_minimum_size=Vector2.ZERO
+	button.add_theme_font_size_override("font_size",maxi(14,hud_font_size(18.0,top_scale)))
+	button.size=rect.size
 
 func score_rect(mid:Vector2)->Rect2:
 	return Rect2(mid-Vector2(185,27.5)*top_scale,Vector2(370,55)*top_scale)
@@ -1419,14 +1447,14 @@ func draw_player_charge()->void:
 	var width:=r.size.x
 	var charge:float=data.charge
 	# Dark rim + thin filled bar follows exact charge, disappearing on release.
-	draw_rect(r.grow(2*sc),Color("#10222cee"))
-	draw_rect(r,Color("#42525d"))
+	broadcast_panel(r.grow(3*sc))
+	draw_rect(r,Color("#506274"))
 	var tint:=power_color(charge,false)
 	draw_rect(Rect2(r.position,Vector2(r.size.x*charge,r.size.y)),tint)
-	var caption:="%s • %d%%"%[data.caption,roundi(charge*100)]
+	var caption:="%s • %d%%"%[str(data.caption).to_upper(),roundi(charge*100)]
 	var caption_width:=maxf(width,154*sc)
 	var label_rect:=Rect2(r.get_center()+Vector2(-caption_width*0.5,10*sc),Vector2(caption_width,19*sc))
-	draw_rect(label_rect,Color("#10222ccf"))
+	broadcast_panel(label_rect)
 	hud_text(caption,label_rect.get_center(),hud_font_size(12,sc),Color.WHITE,true,label_rect.size.x-6*sc)
 
 func draw_receiver_lock()->void:
@@ -1498,6 +1526,10 @@ func draw_circle_action(key:String)->void:
 	primitive_sprite(center,r*1.16,HudPrimitives.body_region(broadcast_atmosphere(),enabled,pressed),control_tint(Color.WHITE,key))
 	if key=="ŞUT" and not defensive():
 		primitive_sprite(center,r*1.16,HudPrimitives.SHOT_RING,control_tint(Color.WHITE if enabled else Color(1,1,1,0.48),key))
+		# A live arc mirrors the physically accepted hold, not decoration or an invented power.
+		if pressed and not gesture_cancelled:
+			var charge:=clampf(shot_hold,0.20,1.0)
+			draw_arc(center,r*1.015,-PI*0.5,-PI*0.5+TAU*charge,40,control_tint(power_color(charge),key),maxf(2.0,3.0*hud_scale),true)
 
 	elif key=="DEPAR":
 		primitive_sprite(center,r*1.16,HudPrimitives.SPRINT_RING,control_tint(Color.WHITE if enabled else Color(1,1,1,0.48),key))
@@ -1605,7 +1637,7 @@ func draw_profile_card()->void:
 	var b:=rect.position+Vector2(183,48)*sc
 	draw_line(a,b,Color("#304857"),8*sc,true)
 	if stamina_value>0.0:
-		draw_line(a,a.lerp(b,stamina_value),Color("#4bdb9f") if stamina_value>0.25 else Color("#e7ac5c"),8*sc,true)
+		draw_line(a,a.lerp(b,stamina_value),Color("#15b981") if stamina_value>0.25 else Color("#e7ac5c"),8*sc,true)
 	var current:=current_possession_label()
 	var badge:=Rect2(rect.position+Vector2(0,80)*sc,Vector2(139,33)*sc)
 	broadcast_panel(badge,current[0]=="TOP SENDE")
@@ -1688,9 +1720,7 @@ func draw_career_status(mid:Vector2)->void:
 	var grade:=Career.rating(game.career_stats,game.user.identity.get("role","ST"),signi(game.score[0]-game.score[1])) if game.on_field else 0.0
 	var sc:=top_scale
 	var e:Dictionary=game.career_stats
-	var rows:int=1 if not game.on_field else (3 if telemetry_enabled else 2)
-	var h:float=28.0+24.0*(rows-1)
-	var r:=Rect2(profile_rect().position+Vector2(0,120)*sc,Vector2(275,h)*sc)
+	var r:=career_status_rect()
 	broadcast_panel(r)
 	var summary:="%d dk • %.1f puan"%[minutes,grade] if game.on_field else "YEDEK • Giriş %d. dk"%roundi(game.sub_at*90/match_seconds())
 	if not game.on_field and ("user_dismissed" in game) and game.user_dismissed:
@@ -1823,7 +1853,7 @@ func _draw() -> void:
 
 func device_summary_rect()->Rect2:
 	var available:=Vector2(maxf(80,size.x-inset*2-20),maxf(80,size.y-safe_top-safe_bottom-28))
-	var card_size:=Vector2(minf(850,available.x),minf(300,available.y))
+	var card_size:=Vector2(minf(850,available.x),minf(350,available.y))
 	return Rect2(Vector2(size.x*0.5,(safe_top+size.y-safe_bottom)*0.5)-card_size*0.5,card_size)
 
 func device_result_lines(report:Dictionary)->PackedStringArray:
@@ -1833,7 +1863,7 @@ func device_result_lines(report:Dictionary)->PackedStringArray:
 	var slow:="%%%0.1f"%float(report.missed_budget_pct) if int(f.samples)>0 else "—"
 	var draw:="—" if int(report.draw_samples)<=0 else "%.0f / %d (%d)"%[float(report.draw_mean),int(report.draw_max),int(report.draw_samples)]
 	var text_touch:="— (aksiyon örneği yok)" if int(t.samples)==0 else "%s ms (%d)"%[DeviceProbe.percentile_text(float(t.p95_ms)),int(t.samples)]
-	return PackedStringArray([
+	var lines:=PackedStringArray([
 		"%d FPS HEDEF • %d-%d • %d dk"%[int(report.target_fps),int(report.score[0]),int(report.score[1]),int(report.duration_s)/60],
 		"Ort. FPS %s • p95 %s ms"%[fps,DeviceProbe.percentile_text(float(f.p95_ms))],
 		"p99 %s ms • geç kare %s"%[DeviceProbe.percentile_text(float(f.p99_ms)),slow],
@@ -1842,6 +1872,19 @@ func device_result_lines(report:Dictionary)->PackedStringArray:
 		"Dokunma olayı->fizik p95 "+text_touch,
 		"Çizim ort./maks. "+draw,
 		"Kesinti %d • 3B %d%% • değişim %d"%[int(report.gaps),roundi(float(report.final_scale)*100.0),int(report.quality_switches)] ])
+	if int(report.get("script_ticks",{}).get("samples",0))>0:
+		lines.append("Betik %.1f • takım %.1f • anim. %.1f ms"%[float(report.script_ticks.mean_ms),float(report.team_ms_tick),float(report.animation_ms_tick)])
+		if int(report.get("engine_monitor_samples",0))>0:
+			lines.append("Motor işlem/fizik %.1f / %.1f ms"%[float(report.engine_process_ms),float(report.engine_physics_ms)])
+		var rates:Dictionary=report.get("effective_rates",{})
+		var labels:=PackedStringArray()
+		for r in [1,2,3,4]:
+			if rates.has(r):
+				var wall:float=float(rates[r].wall_s)
+				var seconds:float=float(report.get("simulated_seconds",{}).get(r,0.0))
+				labels.append("%d×: %.0f FPS/~%.1f×"%[r,float(rates[r].fps),seconds/wall] if wall>=1.0 and seconds>0.0 else "%d×: %.0f FPS"%[r,float(rates[r].fps)])
+		lines.append("  •  ".join(labels))
+	return lines
 
 func draw_device_match_summary()->void:
 	var history:=DeviceProbe.benchmark_history() if DeviceProbe.benchmark_active else DeviceProbe.history()
@@ -1851,19 +1894,19 @@ func draw_device_match_summary()->void:
 	panel(rect,Color("#071625f5"))
 	var scale:=minf(rect.size.x/850.0,rect.size.y/300.0)
 	var font_px:=maxi(9,roundi((13 if history.size()==3 else 17)*clampf(scale,0.55,1.0)))
-	var line_h:=rect.size.y/12.0
+	var line_h:=rect.size.y/14.0
 	var mint:=Color("#6df1ca")
 	label_at("FPS KARŞILAŞTIRMA • TAM MAÇ" if DeviceProbe.benchmark_active else "CİHAZ TESTİ • MAÇ SONU",rect.position+Vector2(rect.size.x*0.5,line_h*0.8),roundi(font_px*1.28),mint)
 	var width:=rect.size.x/float(history.size())
 	for i in range(history.size()):
 		var x:=rect.position.x+width*(float(i)+0.5)
 		var lines:=device_result_lines(history[i])
-		if i>0: draw_line(Vector2(rect.position.x+width*i,rect.position.y+line_h*1.6),Vector2(rect.position.x+width*i,rect.position.y+line_h*9.2),Color("#43596c"),1)
+		if i>0: draw_line(Vector2(rect.position.x+width*i,rect.position.y+line_h*1.6),Vector2(rect.position.x+width*i,rect.position.y+line_h*11.2),Color("#43596c"),1)
 		for j in range(lines.size()):
 			label_at(lines[j],Vector2(x,rect.position.y+line_h*(2.0+j*0.92)),font_px,mint if j==0 else Color.WHITE)
 	var footer:=maxi(9,roundi(font_px*0.82))
-	label_at("Geç kare: hedef sürenin %120 üstü • dokunma ölçümü ekran gecikmesi değil.",Vector2(rect.get_center().x,rect.position.y+line_h*10.0),footer,Color("#bfd3d6"))
-	label_at("Isı sensörü ölçülmedi: telefon ısısını elle bildir. Ekran görüntüsü al.",Vector2(rect.get_center().x,rect.position.y+line_h*11.0),footer,Color("#e5c78c"))
+	label_at("Geç kare: hedef sürenin %120 üstü • dokunma ölçümü ekran gecikmesi değil.",Vector2(rect.get_center().x,rect.position.y+line_h*12.0),footer,Color("#bfd3d6"))
+	label_at("Isı sensörü ölçülmedi: telefon ısısını elle bildir. Ekran görüntüsü al.",Vector2(rect.get_center().x,rect.position.y+line_h*13.0),footer,Color("#e5c78c"))
 
 ## Presentation-only response. "Dengeli" retains original immediate 0.94
 ## press transform; Akıcı smooths it, Sert has firmer immediate visual feedback.
@@ -1965,9 +2008,9 @@ func draw_shot_summary(mid:Vector2)->void:
 
 func power_color(power:float,cancelled:bool=false) -> Color:
 	if cancelled: return Color("#ff7979")
-	if power<0.34: return Color("#71ecd0")
-	if power<0.72: return Color("#ffd063")
-	return Color("#ff8a50")
+	if power<0.34: return Color("#00e676")
+	if power<0.72: return Color("#f2cf66")
+	return Color("#f3a94c")
 
 func technique_color(technique:String,power:float) -> Color:
 	match technique:
