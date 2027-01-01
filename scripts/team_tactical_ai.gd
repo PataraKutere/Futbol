@@ -1,4 +1,5 @@
 extends RefCounted
+const GroundPass=preload("res://scripts/ground_pass_profile.gd")
 const Evolution=preload("res://scripts/match_tactical_evolution.gd")
 ## Runtime-only tactical coordinator. Nothing here changes ball physics,
 ## player ownership, refereeing, saved career fields or human input.
@@ -183,8 +184,14 @@ static func lane_projection(origin:Vector3,target:Vector3,position:Vector3,veloc
 	var length:=path.length()
 	if length<0.01: return flat(position)
 	var along:=clampf(flat(position-origin).dot(path/length),0.0,length)
-	var arrival:=clampf(along/18.0,0.0,0.65)
+	var arrival:=lane_arrival(along,GroundPass.speed_for(length))
 	return flat(position)+flat(velocity).limit_length(8.0)*arrival
+
+# Forecast only the short decision horizon; the live rolling profile, not
+# a universal 18 m/s assumption, determines when a defender can close.
+static func lane_arrival(along:float,speed:float)->float:
+	if along>=GroundPass.travel(speed,0.65): return 0.65
+	return clampf(GroundPass.time_for(along,speed),0.0,0.65)
 
 static func lane_score(target:Vector3,p:CharacterBody3D,carrier:CharacterBody3D,players:Array[CharacterBody3D])->float:
 	var open:=8.0
@@ -195,6 +202,7 @@ static func lane_score(target:Vector3,p:CharacterBody3D,carrier:CharacterBody3D,
 	var length_squared:=maxf(0.01,path.length_squared())
 	var lane_length:=path.length()
 	var lane_axis:=path/lane_length if lane_length>=0.01 else Vector3.ZERO
+	var lane_speed:=GroundPass.speed_for(lane_length)
 	for q in players:
 		if q==p or q==carrier or q.discipline_dismissed: continue
 		var projected:=flat(q.position+q.velocity*0.24)
@@ -205,7 +213,7 @@ static func lane_score(target:Vector3,p:CharacterBody3D,carrier:CharacterBody3D,
 			var lane_position:=flat(q.position)
 			if lane_length>=0.01:
 				var along:=clampf(flat(q.position-origin).dot(lane_axis),0.0,lane_length)
-				var arrival:=clampf(along/18.0,0.0,0.65)
+				var arrival:=lane_arrival(along,lane_speed)
 				lane_position+=flat(q.velocity).limit_length(8.0)*arrival
 			var t:=clampf((lane_position-origin).dot(path)/length_squared,0.0,1.0)
 			if t>0.12 and t<0.92:

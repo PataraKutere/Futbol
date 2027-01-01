@@ -512,6 +512,9 @@ func render() -> void:
 	var status:String={"trial":"Altyapı / seçme","offer":"Sözleşme teklifi","starter":"İlk 11","bench":"Yedek kulübesi","reserve":"Rezerv kadro","retired":"Emekli"}[state]
 	var lineup:=panel(left,1,7,true)
 	pair_labels(lineup,"Kadro durumu",status)
+	var chapter:=Career.Lifecycle.chapter(p,d,str(c.get("name","")))
+	label(lineup,str(chapter.title),15,TEXT).name="CareerStoryChapter"
+	label(lineup,str(chapter.text),13,MUTED).name="CareerStoryContext"
 	if d.stage=="professional" and int(p.age)>30:
 		label(lineup,Career.Lifecycle.phase(int(p.age))+" • Hız/dayanıklılık yaşla azalır.",13,MUTED).name="CareerAgePhase"
 	if d.stage=="professional":

@@ -1,6 +1,7 @@
 extends SceneTree
 const Profile=preload("res://scripts/profile.gd")
 const Career=preload("res://scripts/career.gd")
+const Flight=preload("res://scripts/set_piece_target.gd")
 const Pref=preload("res://scripts/control_preferences.gd")
 var m
 var near_runner:CharacterBody3D
@@ -126,6 +127,41 @@ func opponent_cut()->void:
 		if m.carrier!=null: break
 	check(m.carrier==rival,"physical rival contact intercepts locked pass")
 
+func physical_lane_ranking()->void:
+	setup()
+	# A high ball clears the midfield defender, while a real grounded
+	# delivery risks contact. The same defender is dangerous at landing.
+	var point:=Vector3(0,0,-28)
+	far_runner.position=point+Vector3.UP*0.02
+	near_runner.position=Vector3(24,0.02,30)
+	var defender:CharacterBody3D=m.players[12]
+	defender.position=Vector3(0,0.02,-14)
+	await physics_frame
+	var launch:Dictionary=m.lob_launch(m.user,point)
+	var flight:Dictionary=Flight.forecast(m.ball.position,Vector3.FORWARD*float(launch.speed)+Vector3.UP*float(launch.lift),0.0)
+	var ground_risk:float=m.passing_risk(m.user,point)
+	var air_risk:float=m.aerial_delivery_risk(m.user,flight)
+	check(ground_risk>0.9 and air_risk<ground_risk,"height-aware risk distinguishes blocked ground corridor from lob")
+	defender.position=Vector3(flight.endpoint.x,0.02,flight.endpoint.z)
+	await physics_frame
+	check(m.aerial_delivery_risk(m.user,flight)>air_risk and m.aerial_delivery_risk(m.user,flight)>0.65,"defender at actual landing remains dangerous")
+	setup()
+	near_runner.position=Vector3(24,0.02,30)
+	far_runner.position=Vector3(0,0.02,-47)
+	far_runner.velocity=Vector3.FORWARD*7
+	await physics_frame
+	var route:Dictionary=m.controlled_route(m.user,far_runner,false,false,0.0,Vector3.FORWARD,true)
+	check(not route.feasible,"rolling model rejects impossible long weak delivery")
+	check(m.select_pass_receiver(m.user,false,Vector3.FORWARD,false,false,{"level":Pref.ASSIST_AUTO,"power":0.0})==null,"automatic target lock refuses impossible travel instead of promising reception")
+	m.queue_user_kick("PAS",Vector3.ZERO,0.0)
+	check(not m.pending_kick.is_empty() and m.pending_kick.receiver==null,"neutral weak pass into space queues without invented receiver")
+	var aim:Vector3=m.pending_kick.target
+	var expected:float=m.space_pass_speed(m.user,aim,false,false,0.0)
+	for i in 4: m.advance_kick_windup()
+	await physics_frame
+	check(m.intended_receiver==null and m.flat(m.ball.linear_velocity).normalized().dot(Vector3.FORWARD)>0.99,"neutral space pass physically preserves facing and no target lock")
+	check(absf(m.flat(m.ball.linear_velocity).length()-expected)<0.5,"space delivery uses recoverable physical launch pace")
+
 func run()->void:
 	var old:=Pref.get_assist("pass")
 	var old_cross:=Pref.get_assist("cross")
@@ -180,6 +216,7 @@ func run()->void:
 	await cross_delivery()
 	await receiver_run()
 	await opponent_cut()
+	await physical_lane_ranking()
 	Pref.set_assist("pass",old)
 	Pref.set_assist("cross",old_cross)
 	m.queue_free()

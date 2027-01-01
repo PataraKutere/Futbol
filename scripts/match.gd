@@ -1159,6 +1159,17 @@ func advance_kick_windup()->void:
 		var resolved:=controlled_route(p,receiver,plan.action=="ARA PAS" if manual_actor(p) else bool(plan.route_through),plan.action=="SERT PAS",float(plan.pass_intent.get("charge",0.5)),plan.pass_intent.get("heading",Vector3.ZERO),bool(plan.pass_intent.get("target_lock",false)))
 		target=resolved.point
 		strength=resolved.speed
+		if bool(plan.pass_intent.get("target_lock",false)) and not bool(resolved.feasible):
+			# The original receiver may become unreachable during windup.
+			# Release only into recoverable input-directed space; do not
+			# promise possession or silently substitute another teammate.
+			var charge:=float(plan.pass_intent.get("charge",0.5))
+			var through:bool=plan.action=="ARA PAS"
+			var driven:bool=plan.action=="SERT PAS"
+			target=directed_space(flat(ball.position),plan.pass_intent.heading,Delivery.charge_range(charge,through,false))
+			strength=space_pass_speed(p,target,through,driven,charge)
+			receiver=null
+			plan.pass_intent["reason"]="manual_space"
 	elif plan.ground and is_instance_valid(receiver):
 		# Keep the planned sector/space intent while following only the
 		# recipient's actual short movement since the decision.
@@ -1217,7 +1228,7 @@ func advance_kick_windup()->void:
 			target=directed_space(flat(ball.position),heading,reach)
 			receiver=null
 			active_pass_intent["reason"]="assist_cone_replan" if int(active_pass_intent.get("assist_level",0))>0 else "manual_cone_replan"
-			if plan.ground: strength=minf(pass_speed_for_actor(p,target,plan.action=="ARA PAS",plan.action=="SERT PAS"),maxf(GroundPass.MIN_SPEED,GroundPass.edge_speed(flat(target-ball.position).length(),3.0)))
+			if plan.ground: strength=space_pass_speed(p,target,plan.action=="ARA PAS",plan.action=="SERT PAS",float(active_pass_intent.get("charge",0.5)))
 			elif bool(plan.get("lob_route",false)):
 				var fallback_lob:=lob_launch(p,target)
 				strength=fallback_lob.speed
@@ -1439,7 +1450,8 @@ func select_pass_receiver(p: CharacterBody3D, through: bool = false, intent: Vec
 	var aim_direction:Vector3=flat(intent).normalized() if flat(intent).length_squared()>0.0144 else p.facing
 	var best:CharacterBody3D
 	var best_score:float=-INF
-	var pressure:=1.0-smoothstep(1.2,4.0,clearance(p.position,p.team))
+	var pressure_gap:=clearance(p.position,p.team)
+	var pressure:=1.0-smoothstep(1.2,4.0,pressure_gap)
 	var manual:=manual_actor(p) and flat(intent).length_squared()>0.0144
 	var assist_level:=int(assist_context.get("level",0))
 	var charge:=float(assist_context.get("power",0.5))
@@ -1452,6 +1464,7 @@ func select_pass_receiver(p: CharacterBody3D, through: bool = false, intent: Vec
 	for other in active_roster:
 		if other==p or other.team!=p.team or other.is_keeper or not receive_eligible(other):
 			continue
+		if auto_lock and likely_offside(other,p.team): continue
 		var offset:=flat(other.position-p.position)
 		if offset.length()<1.4:
 			continue
@@ -1462,9 +1475,13 @@ func select_pass_receiver(p: CharacterBody3D, through: bool = false, intent: Vec
 		if assist_active:
 			lead_plan=pass_intercept_plan(p,other,through,driven,charge)
 			target=lead_plan.point
+		elif (manual or auto_lock) and not lob:
+			lead_plan=controlled_route(p,other,through,driven,charge,aim_direction,auto_lock,pressure_gap)
+			target=lead_plan.point
+			# Never lock a ball which cannot reach the predicted runner.
+			if auto_lock and not bool(lead_plan.feasible): continue
 		else:
-			target=controlled_route(p,other,through,driven,charge,aim_direction,auto_lock).point if (manual or auto_lock) and not lob else pass_aim(p,other,through,lob,driven)
-		if auto_lock and (likely_offside(other,p.team) or not receive_eligible(other)): continue
+			target=pass_aim(p,other,through,lob,driven)
 		if manual or auto_lock:
 			# The receiver may be running across the joystick sector. Compare
 			# the *future meeting point*, not his old body position.
@@ -1472,9 +1489,17 @@ func select_pass_receiver(p: CharacterBody3D, through: bool = false, intent: Vec
 			if future.length()<1.2: continue
 			alignment=future.normalized().dot(aim_direction)
 			if alignment<MANUAL_PASS_CONE: continue
-		var risk:=passing_risk(p,target,through,false,driven)
+		var risk:=passing_risk(p,target,through,false,driven,float(lead_plan.speed) if auto_lock and lead_plan!=null else -1.0)
 		var reception_space:=minf(5.0,clearance(target,p.team))
-		var margin:=receiver_margin(p,other,target)
+		var margin:=float(lead_plan.time)-lane_intercept_time(other,target) if auto_lock and lead_plan!=null else receiver_margin(p,other,target)
+		if auto_lock and lob:
+			# Airborne deliveries must not use a ground-only interception
+			# score: a defender cannot cut a ball above head height.
+			var launch:=lob_launch(p,target)
+			var ray:=flat(target-ball.position).normalized()
+			var flight:=SetPieceTarget.forecast(ball.position,ray*float(launch.speed)+Vector3.UP*float(launch.lift),0.0)
+			risk=aerial_delivery_risk(p,flight)
+			margin=float(flight.seconds)-lane_intercept_time(other,flat(flight.endpoint))
 		# Passing assistance chooses the safe nearby outlet in the requested
 		# direction. The ball still follows its original rigid-body trajectory.
 		var value:=alignment*16.0-offset.length()*0.31+reception_space*1.15-risk*(17.0+pressure*10.0)+clampf(margin,-1.0,1.0)*3.0
@@ -1606,8 +1631,8 @@ func pass_speed_for_actor(p:CharacterBody3D,point:Vector3,through:bool,driven:bo
 
 # One shared solver for selection, buffering and actual release. A through
 # ball invites a run into space, bounded by acceleration and rolling time.
-func controlled_route(p:CharacterBody3D,mate:CharacterBody3D,through:bool,driven:bool,charge:float,heading:Vector3,locked:bool)->Dictionary:
-	var route:=pass_intercept_plan(p,mate,through,driven,charge)
+func controlled_route(p:CharacterBody3D,mate:CharacterBody3D,through:bool,driven:bool,charge:float,heading:Vector3,locked:bool,pressure_gap:float=-1.0)->Dictionary:
+	var route:=pass_intercept_plan(p,mate,through,driven,charge,pressure_gap)
 	if not locked or not through or manual_actor(mate) or not route.feasible: return route
 	var start:=flat(mate.position)
 	var origin:=flat(ball.position)
@@ -1622,13 +1647,13 @@ func controlled_route(p:CharacterBody3D,mate:CharacterBody3D,through:bool,driven
 		var point:=start+reachable_lead(mate,wanted,t)
 		point=point.clamp(Vector3(-32.5,0,-51),Vector3(32.5,0,51))
 		if not inside_pass_cone(point,heading) or (point-base).dot(ray)<0.05: break
-		var speed:=clampf(pass_speed_for_actor(p,point,true,driven)*Delivery.charge_scale(charge),GroundPass.MIN_SPEED,GroundPass.MAX_SPEED)
+		var speed:=clampf(pass_speed_for_actor(p,point,true,driven,pressure_gap)*Delivery.charge_scale(charge),GroundPass.MIN_SPEED,GroundPass.MAX_SPEED)
 		t=GroundPass.time_for(origin.distance_to(point),speed)
-		if t>=PassIntercept.HORIZON: break
+		if t>=PassIntercept.HORIZON or flat(point-start).length()>reachable_lead(mate,point-start,t).length()+0.01: break
 		route={"point":point,"time":t,"speed":speed,"feasible":true}
 	return route
 
-func pass_intercept_plan(p:CharacterBody3D,receiver:CharacterBody3D,through:bool,driven:bool,charge:float=0.5)->Dictionary:
+func pass_intercept_plan(p:CharacterBody3D,receiver:CharacterBody3D,through:bool,driven:bool,charge:float=0.5,known_pressure_gap:float=-1.0)->Dictionary:
 	var origin:=flat(ball.position)
 	var start:=flat(receiver.position)
 	var velocity:=flat(receiver.velocity).limit_length(receiving_run_speed(receiver))
@@ -1644,7 +1669,7 @@ func pass_intercept_plan(p:CharacterBody3D,receiver:CharacterBody3D,through:bool
 			waypoint=candidate
 	# One exact live pressure query per low-skilled controlled solver,
 	# not one roster scan for every candidate ball-flight iteration.
-	var pressure_gap:=clearance(p.position,p.team) if manual_actor(p) and p.skill("pass")<1.0 else INF
+	var pressure_gap:=known_pressure_gap if known_pressure_gap>=0.0 else (clearance(p.position,p.team) if manual_actor(p) and p.skill("pass")<1.0 else INF)
 	var speed_at:=func(point:Vector3)->float: return clampf(pass_speed_for_actor(p,point,through,driven,pressure_gap)*Delivery.charge_scale(charge),GroundPass.MIN_SPEED,GroundPass.MAX_SPEED)
 	return PassIntercept.solve(origin,start,velocity,speed_at,waypoint)
 
@@ -1702,6 +1727,13 @@ func pass_speed(distance:float, quality:float=1.0) -> float:
 	# Preserve a receiving speed at the target, accounting for rolling resistance.
 	return Tuning.pass_speed(distance,quality)
 
+# A pass into space has no guaranteed receiving boot to absorb momentum.
+# Match its charge and arrival speed to the recoverable physical route.
+func space_pass_speed(p:CharacterBody3D,aim:Vector3,through:bool,driven:bool,charge:float)->float:
+	var speed:=clampf(pass_speed_for_actor(p,aim,through,driven)*Delivery.charge_scale(charge),GroundPass.MIN_SPEED,GroundPass.MAX_SPEED)
+	var residual:=4.5 if through else (4.0 if driven else 2.5)
+	return minf(speed,maxf(GroundPass.MIN_SPEED,GroundPass.edge_speed(flat(aim-ball.position).length(),residual)))
+
 func play_pass(p: CharacterBody3D, through: bool, intent: Vector3 = Vector3.ZERO, lob:bool=false,driven:bool=false,timed:bool=false,assist_level:int=0,assist_power:float=0.5) -> bool:
 	var result:=play_pass_impl(p,through,intent,lob,driven,timed,assist_level,assist_power)
 	active_pass_intent={}
@@ -1735,12 +1767,11 @@ func play_pass_impl(p: CharacterBody3D, through: bool, intent: Vector3 = Vector3
 		active_pass_intent["assist_level"]=assist_level
 		active_pass_intent["min_alignment"]=PassAssist.min_alignment(assist_level)
 	var speed:=clampf(pass_speed_for_actor(p,aim,through,driven)*Delivery.charge_scale(assist_power if manual_actor(p) else 0.5),GroundPass.MIN_SPEED,GroundPass.MAX_SPEED)
-	if manual_actor(p) and not lob and not is_instance_valid(receiver) and flat(intent).length()>0.12:
+	if manual_actor(p) and not lob and not is_instance_valid(receiver) and (flat(intent).length()>0.12 or assist_level==ControlPreferences.ASSIST_AUTO):
 		# Without an intended receiver there is no boot to stop the ball.
 		# Pace the pass for a recoverable space, rather than a 9 m aim
 		# rolling 30+ m past its target. Selected passes keep their profile.
-		var residual:=4.5 if through else (4.0 if driven else 2.5)
-		speed=minf(speed,maxf(GroundPass.MIN_SPEED,GroundPass.edge_speed(flat(aim-ball.position).length(),residual)))
+		speed=space_pass_speed(p,aim,through,driven,assist_power)
 	if lob:
 		var launch:=lob_launch(p,aim)
 		if timed:
@@ -2965,6 +2996,25 @@ func passing_risk(p:CharacterBody3D,aim:Vector3,through:bool=false,shot_lane:boo
 	var endpoint_space:=clearance(end,p.team)
 	risk=maxf(risk,(1.0-smoothstep(0.75,2.5,endpoint_space))*0.94)
 	return clampf(risk,0.0,1.0)
+
+# The same sampled flight used by the visible route and the real kick.
+# Risk is only a ranking hint: the live ball and contact rules still decide
+# the interception. No future body position is written to the scene.
+func aerial_delivery_risk(p:CharacterBody3D,flight:Dictionary)->float:
+	var points:PackedVector3Array=flight.points
+	var times:PackedFloat32Array=flight.sample_times
+	var risk:=0.0
+	for i in range(1,mini(points.size(),times.size())):
+		var point:=points[i]
+		if times[i]<0.12 or point.y>2.25: continue
+		for q in active_roster:
+			if q.team==p.team or not receive_eligible(q): continue
+			var gap:=flat(q.position-point).length()
+			if gap>1.0+receiving_run_speed(q)*times[i]: continue
+			var margin:=float(times[i])-lane_intercept_time(q,flat(point))
+			var proximity:=lerpf(0.55,1.0,1.0-smoothstep(1.0,4.5,gap))
+			risk=maxf(risk,smoothstep(-0.24,0.28,margin)*proximity)
+	return risk
 
 func safe_lane(p:CharacterBody3D,aim:Vector3,pass_evaluation:bool=false)->bool:
 	var open:=evaluate_lane(p,aim)

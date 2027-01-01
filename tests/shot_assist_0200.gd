@@ -265,6 +265,12 @@ func run()->void:
 				break
 			last=now
 		check(crossed and absf(crossing.x)<3.66 and crossing.y<2.44,"physical goal-mouth crossing from "+str(distance)+"m: "+str(crossing))
+	# Deliberately choosing a valid far corner must not be compressed
+	# back toward the goalkeeper by automatic guidance.
+	var goal_point:=Vector3(2.4,0.0,-52.5)
+	var shot_origin:=Vector3(0.0,0.12,-40.8)
+	var precise:Dictionary=m.ShotAssist.plan(shot_origin,(goal_point-shot_origin).normalized(),Vector3.FORWARD,-1.0,3,func(_point:Vector3)->bool: return true)
+	check(absf(precise.goal_x-2.4)<0.015,"automatic assistance retains a valid far-corner stick ray")
 	# Full automation is directional guidance, not maximum power, guaranteed
 	# accuracy, immunity to pressure or a replacement for career attributes.
 	var launches:Dictionary={}

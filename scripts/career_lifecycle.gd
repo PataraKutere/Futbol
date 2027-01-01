@@ -38,6 +38,24 @@ static func phase(years:int)->String:
 	if years<FIRST_RETIRE_AGE: return "Tecrübe dönemi"
 	return "Son kariyer yılları"
 
+# Derived from the active save only: no migration, new persisted flags or
+# wall-clock dependencies. A transfer or season naturally updates this story.
+static func chapter(base:Dictionary,state:Dictionary,club_name:String="")->Dictionary:
+	var years:=age(base,state)
+	var stage:=str(state.get("stage",""))
+	var club:=club_name
+	if stage=="retired":
+		return {"title":"Mirasın", "text":"Son düdük çaldı. Kazandığın formalar ve sezon istatistikleri kariyer arşivinde."}
+	if stage!="professional":
+		return {"title":"İlk adım", "text":"Altyapıda yerini kazan. Antrenmanlar ve seçmeler ilk profesyonel sözleşmenin yolunu açacak."}
+	if years<=20:
+		return {"title":"Kendini kanıtla", "text":"Düzenli forma için mücadele et. Maç performansın, teknik direktörün güvenini belirliyor."}
+	if years<=30:
+		return {"title":"Zirveye yürüyüş", "text":("%s ile takımın yükünü paylaş." % club if not club.is_empty() else "Takımının yükünü paylaş.")+" Sezon hedefleri ve performansın bir sonraki sözleşmeni şekillendiriyor."}
+	if years<FIRST_RETIRE_AGE:
+		return {"title":"Sahanın tecrübesi", "text":"Hızın zamanla değişirken teknik becerilerin ve doğru kararların önem kazanıyor."}
+	return {"title":"Son forma", "text":"Sezonu tamamla; kariyerini sürdürmek veya emekliliğe geçmek artık senin kararın." if years<FINAL_AGE else "Son sezonunu tamamla ve kariyer arşivini gelecek nesle bırak."}
+
 static func can_retire(base:Dictionary,state:Dictionary)->bool:
 	return state.get("stage","")=="professional" and state.get("league",{}).get("finished",false) and age(base,state)>=FIRST_RETIRE_AGE
 

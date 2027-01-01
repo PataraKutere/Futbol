@@ -99,5 +99,7 @@ func show_receive(point:Vector3,seconds:float)->void:
 	position=Vector3(point.x,0.045,point.z)
 	var radius:=lerpf(0.40,0.74,smoothstep(0.05,1.7,seconds))
 	scale=Vector3(radius,0.025,radius)
-	material.albedo_color=Color(0.35,0.92,0.72,0.80)
+	# Time-to-meet is visible through contraction and a brighter rim
+	# near contact, without another overlay, mesh or physical marker.
+	material.albedo_color=Color(0.35,0.92,0.72,lerpf(0.96,0.60,smoothstep(0.08,1.7,seconds)))
 	show()

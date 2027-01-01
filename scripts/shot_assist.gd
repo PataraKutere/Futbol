@@ -20,6 +20,14 @@ static func plan(origin:Vector3,input:Vector3,facing:Vector3,side:float,level:in
 			var across:=Vector3(center.z*side,0,-center.x*side).normalized()
 			var lateral:=stick.normalized().dot(across) if stick.length()>0.12 else 0.0
 			var pocket:=clampf(lateral*3.0,-2.65,2.65)
+			# When the joystick already points at the mouth, preserve its
+			# projected world-space target instead of compressing a valid
+			# far-corner attempt toward the centre. The post-safe margin
+			# and the actual keeper physics still apply.
+			if stick.length()>0.12 and raw.z*side>0.01 and raw.dot(center.normalized())>cos(deg_to_rad(25.0)):
+				var projected_x:=origin.x+raw.x*center.z/raw.z
+				if absf(projected_x)<=POST_X+1.25:
+					pocket=clampf(projected_x,-2.65,2.65)
 			var guided:=Vector3(pocket-origin.x,0,center.z).normalized()
 			result.direction=guided
 			result.goal_x=pocket

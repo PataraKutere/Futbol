@@ -100,6 +100,7 @@ var prepare_kind:=0 # 1=kick, 2=foot, 3=chest, 4=thigh; visual only
 var prepare_pressure:=0.0
 var prepare_style:="instep_cushion"
 var prepare_weight:=0.0
+var receive_prepare_blend:=0.0
 var pose_from:Array[Vector3]=[]
 var pose_blend_time:=0.0
 var pose_blend_total:=0.10
@@ -1366,6 +1367,7 @@ func clear_preparation()->void:
 	prepare_world=Vector3.INF
 	prepare_kind=0
 	prepare_weight=0.0
+	receive_prepare_blend=0.0
 	prepare_style="instep_cushion"
 	prepare_pressure=0.0
 
@@ -1378,6 +1380,7 @@ func prepare_kick_pose(contact_world:Vector3,weight:float=0.65)->void:
 
 func prepare_receive_pose(contact_world:Vector3,weight:float=0.45,incoming:Vector3=Vector3.ZERO,pressure_gap:float=INF)->void:
 	if contact_world.is_finite() and anim_bridge.active==AnimBridge.Action.LOCOMOTION and slide_time<=0 and header_time<=0 and not is_keeper:
+		if prepare_time<=0.0 or prepare_kind==1: receive_prepare_blend=0.0
 		var plan:=ReceivePose.anticipate(position,contact_world,incoming,velocity)
 		prepare_world=plan.point
 		prepare_style=plan.style
@@ -1836,7 +1839,13 @@ func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> vo
 		prepare_time=maxf(0.0,prepare_time-delta)
 		var local:=rig.to_local(prepare_world)
 		if local.length()<1.8:
-			var w:=prepare_weight if prepare_kind==1 else prepare_weight*smoothstep(0.0,0.09,prepare_time)
+			# Approach the readiness pose over multiple physical ticks,
+			# rather than snapping from a running stride to a raised leg.
+			var w:=prepare_weight
+			if prepare_kind!=1:
+				var desired:=prepare_weight*smoothstep(0.0,0.09,prepare_time)
+				receive_prepare_blend=move_toward(receive_prepare_blend,desired,delta*5.0)
+				w=receive_prepare_blend
 			var leg:=kick_leg if prepare_kind==1 else (0 if local.x<0 else 1)
 			if prepare_kind==3:
 				# Chest preparation opens shoulders before the physical arrival.

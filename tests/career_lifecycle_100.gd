@@ -62,6 +62,7 @@ func run()->void:
 	var slot2_profile_hash:=FileAccess.get_sha256(Entry.slot_path(PROFILE_BASE,2))
 	use_slot(1)
 	check(Career.current.start_age==16 and LIFE.age(Profile.current,Career.current)==16,"slot 1 starts age 16")
+	check(LIFE.chapter(Profile.current,Career.current).title=="İlk adım","academy story uses initial stage")
 	check(Career.choose("marmara"),"choose real academy")
 	check(not Career.retire(Profile.current),"young active academy cannot retire")
 	for i in 2:
@@ -73,6 +74,9 @@ func run()->void:
 	var peak:Dictionary={}
 	for year in range(1,26):
 		var actual_age:=15+year
+		var chapter:=LIFE.chapter(Profile.current,Career.current,"Marmara")
+		var expected:="Kendini kanıtla" if actual_age<=20 else ("Zirveye yürüyüş" if actual_age<=30 else ("Sahanın tecrübesi" if actual_age<35 else "Son forma"))
+		check(chapter.title==expected and not str(chapter.text).is_empty(),"correct chapter at age %d"%actual_age)
 		check(Career.current.league.season==year and LIFE.age(Profile.current,Career.current)==actual_age and Career.effective_profile(Profile.current,Career.current).age==actual_age,"age from actual rollover: %d"%actual_age)
 		check(Profile.current.age==16 and Career.current.start_age==16,"base profile remains stable")
 		check(not Career.retire(Profile.current),"active season cannot retire even at final age")
@@ -146,6 +150,7 @@ func run()->void:
 	await process_frame
 	await process_frame
 	check(view.find_child("CareerArchivedSeason1",true,false)!=null and view.find_child("CareerArchivedSeason25",true,false)!=null,"full history UI displays both first and final season")
+	check(LIFE.chapter(Profile.current,Career.current).title=="Mirasın","retired story reflects terminal state")
 	var terminal:=Career.current.duplicate(true)
 	var terminal_sha:=FileAccess.get_sha256(Career.save_path)
 	check(not Career.begin() and not Career.begin_competition("club_cup",Profile.current) and not Career.train(Profile.current,"speed") and Career.begin_weekly_drill("pass").is_empty(),"retirement blocks new matches, XP and training")

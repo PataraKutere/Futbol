@@ -63,7 +63,11 @@ func run()->void:
 	var side:Vector3=p.facing.cross(Vector3.UP)
 	ball_center=p.position+side*0.25+p.facing*0.35+Vector3.UP*0.11
 	p.prepare_receive_pose(ball_center)
-	p.animate(0.05,0.0)
+	p.animate(1.0/60.0,0.0)
+	check(p.receive_prepare_blend>0.0 and p.receive_prepare_blend<0.15,"receiving pose starts with a bounded transition")
+	p.prepare_receive_pose(ball_center)
+	p.animate(1.0/60.0,0.0)
+	check(p.receive_prepare_blend>0.10 and p.receive_prepare_blend<=0.20,"repeated approach updates blend rather than snapping")
 	p.begin_receive(-p.facing*14,0.8,"instep_cushion",ball_center)
 	var leg:int=p.receive_leg_override
 	toe=bone_toe(p,leg)
