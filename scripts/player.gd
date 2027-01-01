@@ -504,7 +504,7 @@ func apply_cmu_motion(visual_pace:float,delta:float,action_base:bool=false)->voi
 			mocap_extra_frames+=1
 			if winding and windup_anchor.is_finite(): solve_ankle(1-striking_foot(),windup_anchor)
 		return
-	if anim_bridge.active in [AnimBridge.Action.PASS,AnimBridge.Action.SHOOT] and not anim_bridge.cross and anim_bridge.technique in ["","NORMAL","GÜÇ","SERT"]:
+	if anim_bridge.active in [AnimBridge.Action.PASS,AnimBridge.Action.SHOOT] and not anim_bridge.cross and anim_bridge.technique in ["","NORMAL","GÜÇ","POWER","SERT"]:
 		var is_pass:=anim_bridge.active==AnimBridge.Action.PASS
 		var clip:=CMUMotion.RIGHT_KICK_C if is_pass else (CMUMotion.RIGHT_KICK_B if kick_power>0.72 else (CMUMotion.RIGHT_KICK_D if kick_power>=0.35 and kick_power<=0.68 else CMUMotion.RIGHT_KICK_A))
 		var winding:=anim_bridge.windup_ticks>0
@@ -1136,7 +1136,7 @@ func windup_pose()->void:
 	var t:=anim_bridge.windup_progress()
 	var build:=smoothstep(0.0,0.65,t)
 	var through:=smoothstep(0.42,1.0,t)
-	var swing:=lerpf(-0.52-0.25*kick_power,0.42,through)
+	var swing:=lerpf(-0.52-0.25*kick_power-(0.31 if technique=="POWER" else 0.0),0.42,through)
 	legs[striking_foot()].rotation.x=lerpf(legs[striking_foot()].rotation.x,swing,build)
 	knees[striking_foot()].rotation.x=lerpf(knees[striking_foot()].rotation.x,lerpf(-0.83,-0.25,through),build)
 	ankles[striking_foot()].rotation.y=(1-2*striking_foot())*0.28*build
@@ -1829,7 +1829,7 @@ func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> vo
 			arms[1-striking_foot()].rotation.z=-turn*0.72
 		elif technique=="RÖVEŞATA":
 			overhead_pose(t,blend)
-		elif technique in ["GÜÇ","SERT"]:
+		elif technique in ["GÜÇ","POWER","SERT"]:
 			rig.rotation.x=-0.22*blend
 			legs[striking_foot()].rotation.x+=0.31*blend
 		if t<0.30 and technique!="RÖVEŞATA":

@@ -253,11 +253,18 @@ func lan_action(p:CharacterBody3D,data:Dictionary,side:int)->bool:
 			"YARIM VOLE": speed=clampf(speed+1.0,14.0,28.0); lift=1.35+power*0.7
 			"VOLE": speed=clampf(speed+2,18,29); lift=2.2
 			"RÖVEŞATA": speed=clampf(speed*0.90+1.0,15.0,27.0); lift=1.65
-			"PLASE": speed*=0.85; curve=-9.0*foot; lift=maxf(3.6,lift)
-			"DIŞ": curve=9.0*foot; lift=maxf(3.8,lift)
+			"PLASE","DIŞ","AŞIRT",ShotTechnique.POWER_STYLE:
+				var range_m:=Delivery.ray_distance_to_goal(ball.position,dir,signf(goal_z))
+				var plan:=ShotTechnique.profile(queued_style,power,p.skill("shot"),1.0,range_m,ball.position.y,speed,lift,contact_foot(p),weak_contact_factor(p),float(ProjectSettings.get_setting("physics/3d/default_linear_damp",0.1)))
+				speed=plan.speed
+				lift=plan.lift
+				curve=plan.spin
+				target=ball.position+dir.rotated(Vector3.UP,plan.offset)*range_m
 			"GÜÇ": speed=maxf(Tuning.SHOT_MIN,SkillEffects.power_shot_speed(power,p.skill("shot"))); lift=lerpf(1.8,5.1,power)
-			"AŞIRT": lift=maxf(5.5,lift)
 		ok=schedule_kick(p,target,speed,lift,curve,"shot",null,false,false,"",false,false,false,queued_style)
+		if ok and not pending_kick.is_empty() and queued_style in ["PLASE","DIŞ","AŞIRT",ShotTechnique.POWER_STYLE]:
+			pending_kick["release_ray"]=flat(target-ball.position).normalized()
+			pending_kick["release_range"]=flat(target-ball.position).length()
 
 	queued_action=""; queued_style=""
 	return ok

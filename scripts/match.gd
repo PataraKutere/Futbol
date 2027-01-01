@@ -41,6 +41,7 @@ const SetPieceRuns=preload("res://scripts/set_piece_runs.gd")
 const AISetPiece=preload("res://scripts/ai_set_piece.gd")
 const ClubKits=preload("res://scripts/club_kits.gd")
 const SceneLoading=preload("res://scripts/scene_loading.gd")
+const ShotTechnique=preload("res://scripts/shot_technique.gd")
 const HALF_X := 34.0
 const HALF_Z := 52.5
 var players: Array[CharacterBody3D] = []
@@ -1195,7 +1196,10 @@ func schedule_kick(p:CharacterBody3D,target:Vector3,strength:float,loft:float,cu
 	# Actual first-time redirects, airborne volleys and keeper distribution
 	# already have a physical contact now; delaying would miss that ball.
 	aimed_ground=aimed_ground or (ground_pass and called and receiver==user)
-	var quick:bool=(manual_actor(p) and redirect_ready and carrier==p) or p.is_keeper or (carrier==null and kind=="shot" and (ball.position.y>0.55 or (manual_actor(p) and manual_air_shot_style(p)=="YARIM VOLE")))
+	var style:String=queued_style if manual_actor(p) else ai_style
+	var power_windup:bool=kind=="shot" and style==ShotTechnique.POWER_STYLE
+	if power_windup and (carrier!=p or ball.position.y>0.55): return false
+	var quick:bool=not power_windup and ((manual_actor(p) and redirect_ready and carrier==p) or p.is_keeper or (carrier==null and kind=="shot" and (ball.position.y>0.55 or (manual_actor(p) and manual_air_shot_style(p)=="YARIM VOLE"))))
 	if quick:
 		if kick(p,target,strength,loft,curl,kind,receiver,cross,ground_pass,aimed_ground,ai_style,forecast_aerial):
 			kick_metrics(p,event,count_ai,called,receiver)
@@ -1203,7 +1207,6 @@ func schedule_kick(p:CharacterBody3D,target:Vector3,strength:float,loft:float,cu
 		return false
 	var loose:bool=carrier==null
 	if not kick_windup_valid(p,kind,loose): return false
-	var style:String=queued_style if manual_actor(p) else ai_style
 	var action:String=str(active_pass_intent.get("action",queued_action)) if manual_actor(p) else ""
 	# A non-predictive delayed delivery preserves its explicit pace ratio
 	# against the SAME actor contact profile used during release. Predictive
@@ -1211,10 +1214,13 @@ func schedule_kick(p:CharacterBody3D,target:Vector3,strength:float,loft:float,cu
 	var speed_ratio:=1.0
 	if ground_pass and not aimed_ground and is_instance_valid(receiver):
 		speed_ratio=strength/maxf(0.001,pass_speed_for_actor(p,target,action=="ARA PAS",action=="SERT PAS"))
-	var ticks:int=6 if kind=="shot" else (5 if cross or not ground_pass else 4)
+	var ticks:int=ShotTechnique.POWER_WINDUP_TICKS if power_windup else (6 if kind=="shot" else (5 if cross or not ground_pass else 4))
 	if p.identity.has("weak_foot") and p.has_method("set_contact_foot"): p.call("set_contact_foot",contact_foot(p))
 	if not p.begin_kick_windup(clampf(strength/Tuning.KICK_MAX_SPEED,0,1),kind,style,cross,ticks): return false
 	pending_kick={"actor":p,"target":target,"strength":strength,"loft":loft,"curl":curl,"kind":kind,"receiver":receiver,"receiver_start":receiver.position if is_instance_valid(receiver) else Vector3.ZERO,"had_receiver":is_instance_valid(receiver),"cross":cross,"ground":ground_pass,"speed_ratio":speed_ratio,"ticks":ticks,"style":style,"action":action,"loose":loose,"event":event,"count_ai":count_ai,"called":called,"aimed_ground":aimed_ground,"pass_intent":active_pass_intent.duplicate(true),"route_through":queued_action=="ARA PAS" if manual_actor(p) else (called and through_request)}
+	if power_windup and p==user:
+		notice="Güçlü şut hazırlanıyor"
+		notice_time=0.40
 	return true
 
 func advance_kick_windup()->void:
@@ -1405,8 +1411,11 @@ func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, cur
 	if d.length_squared() < 0.1:
 		d = p.facing
 	var distribution:=""
+	# The prepared boot, rather than a late lateral ball movement, owns
+	# the inside/outside spin and weak-foot contact of special shots.
+	var locked_foot:int=p.active_contact_foot if releasing_windup and kind=="shot" and timed_release_style in ["PLASE","DIŞ","AŞIRT",ShotTechnique.POWER_STYLE] else -1
 	if not ground_pass and not hands:
-		strength*=weak_contact_factor(p)
+		strength*=weak_contact_factor(p,locked_foot)
 	if hands:
 		var distance:=flat(target-ball.position).length()
 		if distance<13:
@@ -1469,11 +1478,12 @@ func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, cur
 	elif kind=="shot":
 		match_shots[p.team]+=1
 	keeper_contact_latched.assign([false,false])
+	var kick_limit:=ShotTechnique.POWER_MAX_SPEED if kind=="shot" and (timed_release_style==ShotTechnique.POWER_STYLE or ai_style==ShotTechnique.POWER_STYLE or (manual_actor(p) and queued_style==ShotTechnique.POWER_STYLE)) else Tuning.KICK_MAX_SPEED
 	if diagnostics_enabled:
-		trace_log().kick(clock,kind,ball.position,ball.linear_velocity,p.team,p.jersey_number,target,d*clampf(strength,Tuning.KICK_MIN_SPEED,Tuning.KICK_MAX_SPEED)+Vector3.UP*loft,intended_receiver.jersey_number if is_instance_valid(intended_receiver) else -1)
+		trace_log().kick(clock,kind,ball.position,ball.linear_velocity,p.team,p.jersey_number,target,d*clampf(strength,Tuning.KICK_MIN_SPEED,kick_limit)+Vector3.UP*loft,intended_receiver.jersey_number if is_instance_valid(intended_receiver) else -1)
 	ground_pass_active=ground_pass
 	chase_air_refresh=-1.0
-	var released_velocity:Vector3=ball.strike(d,clampf(strength,Tuning.KICK_MIN_SPEED,Tuning.KICK_MAX_SPEED),loft,curl,ground_pass)
+	var released_velocity:Vector3=ball.strike(d,clampf(strength,Tuning.KICK_MIN_SPEED,kick_limit),loft,curl,ground_pass)
 	var observed_target:=target
 	if (forecast_aerial or (cross and manual_actor(p))) and is_instance_valid(intended_receiver):
 		var flight:=SetPieceTarget.forecast(ball.position,released_velocity,ball.spin)
@@ -1507,7 +1517,7 @@ func kick(p: CharacterBody3D, target: Vector3, strength: float, loft: float, cur
 		if strength>=24.0*p.skill("shot"): pose_style="GÜÇ"
 		elif lateral>0.40: pose_style="DIŞ"
 		elif lateral< -0.20: pose_style="PLASE"
-	if p.identity.has("weak_foot") and p.has_method("set_contact_foot"): p.call("set_contact_foot",contact_foot(p))
+	if p.identity.has("weak_foot") and p.has_method("set_contact_foot"): p.call("set_contact_foot",locked_foot if locked_foot>=0 else contact_foot(p))
 	p.begin_kick(clampf(strength/Tuning.KICK_MAX_SPEED,0,1),flat(p.position-ball.position).length(),kind,pose_style,cross,ball.position,d)
 	sounds.ball_contact("shot" if kind=="shot" else "pass",ball.position,p.team,strength)
 	if p==user: impact=1.0 if kind=="shot" else 0.42
@@ -1742,10 +1752,10 @@ func contact_foot(p:CharacterBody3D)->int:
 	var lateral:=flat(ball.position-p.position).dot(flat(p.facing).normalized().cross(Vector3.UP))
 	return (0 if lateral<0.0 else 1) if absf(lateral)>0.20 else preferred
 
-func weak_contact_factor(p:CharacterBody3D)->float:
+func weak_contact_factor(p:CharacterBody3D,locked_foot:int=-1)->float:
 	if not p.identity.has("weak_foot") or p.is_keeper: return 1.0
 	var preferred:=0 if str(p.identity.get("dominant_foot", "left" if p.identity.get("foot","Sağ")=="Sol" else "right"))=="left" else 1
-	return 1.0 if contact_foot(p)==preferred else lerpf(0.86,1.0,float(clampi(int(p.identity.weak_foot),1,5)-1)/4.0)
+	return 1.0 if (contact_foot(p) if locked_foot<0 else locked_foot)==preferred else lerpf(0.86,1.0,float(clampi(int(p.identity.weak_foot),1,5)-1)/4.0)
 
 func pass_quality_for(p:CharacterBody3D,point:Vector3)->float:
 	var quality:float=p.skill("pass")
@@ -2110,22 +2120,17 @@ func try_queued_kick(dt:float) -> void:
 			"VOLE":
 				speed=clampf(speed+2,18,29)
 				lift=2.2
-			"AŞIRT":
-				var chip_distance:=Delivery.ray_distance_to_goal(ball.position,dir if auto_goal else manual_aim,-1.0 if user.team==0 else 1.0)
-				var chip_time:=clampf(chip_distance/12.0,1.1,1.85)
-				chip_time=clampf(chip_time*SkillEffects.delivery_time_scale(shot_skill),1.1,1.85)
-				speed=clampf((exp(Football.AIR_DRAG*chip_distance)-1.0)/(Football.AIR_DRAG*chip_time),6,23)
-				lift=5.05*chip_time+0.45
-			"PLASE":
-				speed*=0.85
-				spin=-9.0*foot
-				lift=maxf(3.6,lift)
+			"AŞIRT","PLASE","DIŞ",ShotTechnique.POWER_STYLE:
+				var technique_distance:=Delivery.ray_distance_to_goal(ball.position,dir if auto_goal else manual_aim,-1.0 if user.team==0 else 1.0)
+				var plan:=ShotTechnique.profile(queued_style,queued_power,shot_skill,shot_weight,technique_distance,ball.position.y,speed,lift,contact_foot(user),weak_contact_factor(user),float(ProjectSettings.get_setting("physics/3d/default_linear_damp",0.1)))
+				speed=plan.speed
+				lift=plan.lift
+				spin=plan.spin
+				dir=dir.rotated(Vector3.UP,plan.offset)
+				target=ball.position+dir*technique_distance
 			"GÜÇ":
 				speed=maxf(Tuning.SHOT_MIN,SkillEffects.power_shot_speed(queued_power,shot_skill)*shot_weight)
 				lift=lerpf(1.8,5.1,queued_power)
-			"DIŞ":
-				spin=9.0*foot
-				lift=maxf(3.8,lift)
 		accepted=schedule_kick(user,target,speed,lift,spin,"shot")
 		if accepted:
 			last_shot_assist=assist_plan
@@ -7056,6 +7061,10 @@ func camera_step(dt:float) -> void:
 		var box_zoom:=smoothstep(30.0,42.0,-user.position.z)
 		lens-=2.0+box_zoom*2.5
 		offset*=1.0-0.065*box_zoom
+	if on_field and not pending_kick.is_empty() and pending_kick.actor==user and pending_kick.style==ShotTechnique.POWER_STYLE:
+		# Cinematic anticipation only; no global time_scale, AI/referee
+		# and opponent challenges continue during the prolonged backswing.
+		lens-=2.5*sin(PI*user.anim_bridge.windup_progress())
 	if on_field:
 		var height_target:=clampf(ball.position.y-0.15,0,6)*0.48
 		var new_mode:=previous_mode!=mode

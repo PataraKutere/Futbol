@@ -662,6 +662,7 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 				if shot_axis.length()<=0.12 and stick_id==-1 and shot_axis_release_us>0 and Time.get_ticks_usec()-shot_axis_release_us<=120000:
 					shot_axis=shot_release_axis
 				kick_world_actions[actions.size()]=shot_axis
+				if style=="GÜÇ" and shot_power>=0.82: style="POWER"
 				append_touch_action("ŞUT",input_event_us,style)
 			else:
 				style=""
@@ -1345,8 +1346,9 @@ func live_charge()->Dictionary:
 		var selected:=style
 		if selected=="" and game.has_method("manual_air_shot_style"): selected=game.manual_air_shot_style(game.user)
 		var charge:=clampf(shot_hold,0.20,1.0)
+		if selected=="GÜÇ" and charge>=0.82: selected="POWER"
 		var label:="Havadan Şut" if charge>=0.4 else "Yerden Şut"
-		if selected!="": label={"PLASE":"Plase","AŞIRT":"Aşırtma","GÜÇ":"Sert Şut","DIŞ":"Dış Şut","VOLE":"Vole","YARIM VOLE":"Yarım Vole","RÖVEŞATA":"Röveşata","KAFA":"Kafa"}.get(selected,selected.capitalize())
+		if selected!="": label={"PLASE":"Plase","AŞIRT":"Aşırtma","GÜÇ":"Sert Şut","POWER":"Güçlü Şut","DIŞ":"Dış Şut","VOLE":"Vole","YARIM VOLE":"Yarım Vole","RÖVEŞATA":"Röveşata","KAFA":"Kafa"}.get(selected,selected.capitalize())
 		return {"charge":charge,"caption":label,"style":selected}
 	if cross_id!=-1 and not gesture_cancelled:
 		return {"charge":clampf(cross_hold,0.20,1.0),"caption":{"YÜKSEK":"Yüksek Orta","SERT":"Sert / Alçak Orta","KAVİS":"Falsolu Orta"}.get(style,"Orta"),"style":style}
@@ -1970,7 +1972,7 @@ func power_color(power:float,cancelled:bool=false) -> Color:
 func technique_color(technique:String,power:float) -> Color:
 	match technique:
 		"PLASE": return Color("#38bdf8")
-		"GÜÇ","SERT": return Color("#f97316")
+		"GÜÇ","POWER","SERT": return Color("#f97316")
 		"DIŞ": return Color("#a855f7")
 		"YÜKSEK","AŞIRT": return Color("#facc15")
 	return power_color(power)

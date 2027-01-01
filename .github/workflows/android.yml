@@ -324,6 +324,8 @@ jobs:
           run_suite godot --headless --fixed-fps 120 --script res://tests/dribble_touch_201.gd
           run_suite godot --headless --fixed-fps 60 --script res://tests/through_pass_charge_201.gd
           run_suite godot --headless --fixed-fps 120 --script res://tests/through_pass_charge_201.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/shot_technique_201.gd
+          run_suite godot --headless --fixed-fps 120 --script res://tests/shot_technique_201.gd
           run_suite godot --headless --fixed-fps 60 --script res://tests/stamina_cycles_201.gd
           run_suite godot --headless --fixed-fps 120 --script res://tests/stamina_cycles_201.gd
           run_suite godot --headless --fixed-fps 60 --script res://tests/width_discipline_balance.gd

@@ -73,7 +73,7 @@ static func clean_input(raw:Variant)->Dictionary:
 	var power:Variant=raw.get("power",0.5)
 	if not (power is float or power is int) or not is_finite(float(power)): return {}
 	var style:Variant=raw.get("style","")
-	if not style is String or not style in ["","PLASE","GÜÇ","DIŞ","YÜKSEK","AŞIRT","SERT","KAVİS","ARA LOB","UZAKLAŞTIR"]: style=""
+	if not style is String or not style in ["","PLASE","GÜÇ","POWER","DIŞ","YÜKSEK","AŞIRT","SERT","KAVİS","ARA LOB","UZAKLAŞTIR"]: style=""
 	return {"seq":int(raw.seq),"axis":Vector3(axis.x,0,axis.z).limit_length(),"aim":Vector3(aim.x,0,aim.z).limit_length(),"action":action,"power":clampf(float(power),0.0,1.0),"sprint":raw.get("sprint",false)==true,"chase":raw.get("chase",false)==true,"style":style}
 func listen(ip:String,seconds:int=240,port:int=PORT,allow_loopback:bool=false,team:String=DEFAULT_TEAMS[0])->bool:
 	close()
