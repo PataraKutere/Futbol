@@ -1,7 +1,7 @@
 name: Android APK
 on:
   push:
-    branches: [main]
+    branches: [main, release/edo-2.1.0]
   workflow_dispatch:
     inputs:
       build_apk:
@@ -45,11 +45,11 @@ jobs:
     # Pin stable LTS: ubuntu-latest 26.04 / llvmpipe LLVM22 hangs at
     # normal Vulkan shutdown after all radar pixel assertions.
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       GODOT_VERSION: 4.8
       # User-authorized one-shot release trigger; all ordinary pushes remain test-only.
-      BUILD_PRIVATE_APK: ${{ (github.event_name == 'workflow_dispatch' && inputs.build_apk == true) || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Authorize private EDO 2.1.0 ARM64 APK') }}
+      BUILD_PRIVATE_APK: ${{ (github.event_name == 'workflow_dispatch' && inputs.build_apk == true) || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/edo-2.1.0') && github.event.head_commit.message == 'Authorize private EDO 2.1.0 ARM64 APK') }}
       TEST_KEYSTORE_B64: ${{ secrets.FUTBOL_TEST_KEYSTORE_B64 }}
     steps:
       - uses: actions/checkout@v4
@@ -406,11 +406,30 @@ jobs:
           grep -F 'CAREER_DASHBOARD_0200 38/38' /tmp/edo-career-dashboard.log
           timeout 180 xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1920x1080 --script res://tests/visual_capture_027_hud.gd 2>&1 | tee /tmp/futbol-vulkan-hud.log
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error|VULKAN_HUD (missing|actual fixture pass rejected|screenshot save failed)' /tmp/futbol-vulkan-hud.log
-          timeout 100 xvfb-run -a -s "-screen 0 1280x720x24" godot --audio-driver Dummy --fixed-fps 60 --rendering-method mobile --rendering-driver vulkan --resolution 1280x720 --script res://tests/render_work_0190.gd -- --render-proof 2>&1 | tee /tmp/edo-render-work-0190.log
-          ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error' /tmp/edo-render-work-0190.log
+          # Isolate only the radar proof from the Ubuntu LLVM20/22 shutdown fault.
+          # Copy tracked source, not .git credentials, signing key, or build output.
+          radar_src="$RUNNER_TEMP/edo-radar-source"
+          mkdir -p "$radar_src"
+          git archive HEAD | tar -x -C "$radar_src"
+          docker build --pull -t edo-radar-vulkan:trixie -f tools/ci/radar-vulkan.Dockerfile tools/ci
+          docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges \
+            --user "$(id -u):$(id -g)" \
+            -v "$radar_src:/input:ro" \
+            -v "$(readlink -f "$(command -v godot)"):/usr/local/bin/godot:ro" \
+            edo-radar-vulkan:trixie bash -euc '
+              dpkg-query -W mesa-vulkan-drivers libllvm19 libvulkan1 xvfb
+              mkdir -p /tmp/edo-radar-project
+              cp -a /input/. /tmp/edo-radar-project/
+              bash /tmp/edo-radar-project/tools/ci/radar-vulkan.sh
+            ' 2>&1 | tee /tmp/edo-render-work-0190.log
+          if grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error' /tmp/edo-render-work-0190.log; then exit 1; fi
+          grep -E 'Vulkan [0-9]+\.[0-9]+\.[0-9]+ - Forward Mobile - Using Device' /tmp/edo-render-work-0190.log
+          grep -F 'llvmpipe (LLVM 19.1.7' /tmp/edo-render-work-0190.log
           grep -F 'RENDER_WORK_0190 16/16' /tmp/edo-render-work-0190.log
           grep -F 'RENDER_WORK_VULKAN_CLEANUP completed' /tmp/edo-render-work-0190.log
           grep -F 'RADAR_STREAM_VULKAN' /tmp/edo-render-work-0190.log
+          grep -Fx 'RADAR_GODOT_EXIT=0' /tmp/edo-render-work-0190.log
+          grep -Fx 'RADAR_XVFB_CLEANUP completed' /tmp/edo-render-work-0190.log
           cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_027_hud/"*.png build/visual-2.1.0/
           test "$(find build/visual-2.1.0 -name '*.png' | wc -l)" -eq 16
           timeout 120 xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-method mobile --rendering-driver vulkan --resolution 1920x1080 --script res://tests/visual_capture_037_athlete.gd 2>&1 | tee /tmp/futbol-vulkan-athlete.log
