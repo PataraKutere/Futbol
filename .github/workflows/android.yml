@@ -13,6 +13,8 @@ permissions:
   contents: write
 jobs:
   delivery-match-gate:
+    # Exact one-shot recovery is separately gated by the already completed source/visual tests.
+    if: github.event_name != 'push' || github.event.head_commit.message != 'Authorize private EDO 2.5.0 verified recovery APK'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     strategy:

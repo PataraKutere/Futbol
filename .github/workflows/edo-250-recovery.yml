@@ -1,0 +1,185 @@
+name: EDO 2.5 verified APK recovery
+'on':
+  push:
+    branches:
+    - main
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verified-export:
+    if: github.event.head_commit.message == 'Authorize private EDO 2.5.0 verified
+      recovery APK'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      GODOT_VERSION: '4.8'
+      BUILD_PRIVATE_APK: 'true'
+      TEST_KEYSTORE_B64: ${{ secrets.FUTBOL_TEST_KEYSTORE_B64 }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    - name: Verify exact previously tested source and completed gates
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        set -euo pipefail
+        tested=874b701c40eb36584c6b18166090b44781e72495
+        test "$(git rev-parse HEAD^)" = "$tested"
+        test "$(git rev-parse "$tested^{tree}")" = '506dc362f2f2088839b763d652f18b9889803462'
+        git diff --name-only "$tested" HEAD > "$RUNNER_TEMP/changed.txt"
+        gh api repos/PataraKutere/Futbol/actions/runs/53196541454 > "$RUNNER_TEMP/previous-run.json"
+        gh api 'repos/PataraKutere/Futbol/actions/runs/53196541454/jobs?per_page=100' > "$RUNNER_TEMP/previous-jobs.json"
+        python3 - "$RUNNER_TEMP" <<'PYPROOF'
+        import json,sys,pathlib
+        p=pathlib.Path(sys.argv[1])
+        changed=set((p/'changed.txt').read_text().splitlines())
+        allowed={'.github/workflows/android.yml','.github/workflows/edo-250-recovery.yml','tools/check_android_orientation.py','docs/release-2.5.0.md'}
+        assert changed==allowed,changed
+        run=json.loads((p/'previous-run.json').read_text())
+        assert run['id']==53196541454 and run['head_sha']=='874b701c40eb36584c6b18166090b44781e72495' and run['status']=='completed' and run['conclusion']=='failure',run['status']
+        jobs=json.loads((p/'previous-jobs.json').read_text())['jobs']
+        assert len(jobs)==6
+        matches=[j for j in jobs if j['name'].startswith('delivery-match-gate (')]
+        assert {j['name'] for j in matches}=={f'delivery-match-gate ({i})' for i in range(301,306)}
+        assert all(j['status']=='completed' and j['conclusion']=='success' for j in matches)
+        build=next(j for j in jobs if j['id']==164734352438 and j['name']=='build')
+        status={s['name']:s['conclusion'] for s in build['steps']}
+        for step in ['Set up job','Run actions/checkout@v4','Godot and export templates','Android SDK and debug signing','Import and test','Prepare private embedded team artwork','Capture actual 1080p software Vulkan frames','Encrypt menu visual proof for private QA','Run actions/upload-artifact@v4']:
+            assert any(x['name']==step and x['conclusion']=='success' for x in build['steps']),step
+        assert status['Export signed ARM64 APK']=='failure'
+        print('RECOVERY_PROOF: exact tested game source unchanged, 5/5 match gates, all source tests and actual Vulkan proof passed')
+        PYPROOF
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: '17'
+    - name: Godot and export templates
+      run: |
+        set -euo pipefail
+        base="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable"
+        curl -fL --retry 3 "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip" -o /tmp/godot.zip
+        unzip -q /tmp/godot.zip -d /tmp/godot
+        sudo install /tmp/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64 /usr/local/bin/godot
+        curl -fL --retry 3 "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz" -o /tmp/templates.zip
+        unzip -q /tmp/templates.zip -d /tmp/godot-templates
+        mkdir -p "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+        cp /tmp/godot-templates/templates/* "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/"
+    - name: Restore persistent test-only signing key
+      if: env.TEST_KEYSTORE_B64 == ''
+      uses: actions/cache@v4
+      id: test-key
+      with:
+        path: ~/.android/futbol-test.keystore
+        key: futbol-android-test-signing-v1
+    - name: Android SDK and debug signing
+      env:
+        GH_TOKEN: ${{ github.token }}
+        RESTORED: ${{ steps.test-key.outputs.cache-hit }}
+      run: |
+        set -euo pipefail
+        sdk="${ANDROID_HOME:?Android SDK missing}"
+        mkdir -p "$HOME/.config/godot" "$HOME/.android" build
+        key="$HOME/.android/futbol-test.keystore"
+        if [ -n "$TEST_KEYSTORE_B64" ]; then
+          printf '%s' "$TEST_KEYSTORE_B64" | base64 -d > "$key"
+        elif [ ! -s "$key" ]; then
+          if gh release view v0.6.0 >/dev/null 2>&1; then
+            echo "::error::Existing test key unavailable. Restore the owner-held key; refusing to rotate the signing identity."
+            exit 1
+          fi
+          keytool -genkeypair -keystore "$key" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=FUTBOL Test,O=Development,C=TR"
+        fi
+        chmod 600 "$key"
+        keytool -list -keystore "$key" -storepass android -alias androiddebugkey >/dev/null
+        cat > "$HOME/.config/godot/editor_settings-4.8.tres" <<SETTINGS
+        [gd_resource type="EditorSettings" format=3]
+        [resource]
+        export/android/android_sdk_path = "$sdk"
+        export/android/java_sdk_path = "$JAVA_HOME"
+        export/android/debug_keystore = "$HOME/.android/futbol-test.keystore"
+        export/android/debug_keystore_user = "androiddebugkey"
+        export/android/debug_keystore_pass = "android"
+        SETTINGS
+    - name: Import exact tested game
+      run: |
+        set -euo pipefail
+        godot --headless --editor --import --quit 2>&1 | tee /tmp/import.log
+        ! grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/import.log
+    - name: Prepare private embedded team artwork
+      run: |
+        set -euo pipefail
+        bash tools/unseal_private_crests.sh "$HOME/.android/futbol-test.keystore"
+        godot --headless --editor --import --quit 2>&1 | tee /tmp/private-import.log
+        ! grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/private-import.log
+        godot --headless --fixed-fps 60 --script res://tests/embedded_crests_0148.gd
+        godot --headless --fixed-fps 60 --script res://tests/resource_cleanup_0180.gd
+        godot --headless --fixed-fps 60 --script res://tests/career_dashboard_0146.gd
+        godot --headless --fixed-fps 60 --script res://tests/career_dashboard_0200.gd
+        godot --headless --fixed-fps 60 --script res://tests/career_depth_0149.gd
+        godot --headless --fixed-fps 60 --script res://tests/career_selection_0153.gd
+        godot --headless --fixed-fps 60 --script res://tests/entry_cards_0146.gd
+        godot --headless --fixed-fps 60 --script res://tests/entry_settings_modal.gd
+    - name: Export signed ARM64 APK
+      if: env.BUILD_PRIVATE_APK == 'true'
+      run: |
+        set -euo pipefail
+        test ! -e override.cfg # host-only visual settings must never ship
+        godot --headless --export-debug Android build/EDO-2.5.0.apk
+        test -s build/EDO-2.5.0.apk
+        signer="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
+        curl -fsSL --retry 3 https://github.com/PataraKutere/Futbol/releases/download/v0.6.0/FUTBOL-0.6.0.apk -o /tmp/previous.apk
+        for apk in /tmp/previous.apk build/EDO-2.5.0.apk; do
+          "$signer" verify --print-certs "$apk" | grep 'certificate SHA-256 digest:' > "$apk.fingerprint"
+          test -s "$apk.fingerprint"
+        done
+        diff /tmp/previous.apk.fingerprint build/EDO-2.5.0.apk.fingerprint
+        echo "Signing certificate matches 0.6.0"
+        "$signer" verify --verbose build/EDO-2.5.0.apk
+        unzip -l build/EDO-2.5.0.apk | grep 'lib/arm64-v8a/libgodot_android.so'
+        unzip -p build/EDO-2.5.0.apk assets/assets/edo_private/crests.json > "$RUNNER_TEMP/edo-apk-embedded-crests.json"
+        cmp assets/edo_private/crests.json "$RUNNER_TEMP/edo-apk-embedded-crests.json"
+        echo "EDO_EMBEDDED_APK_CREsts: exact verified private pack embedded"
+        python3 tools/check_apk_resources.py build/EDO-2.5.0.apk
+        python3 tools/check_android_orientation.py build/EDO-2.5.0.apk
+        rm -f "$RUNNER_TEMP/edo-apk-embedded-crests.json"
+
+        aapt2="$(find "$ANDROID_HOME/build-tools" -type f -name aapt2 | sort -V | tail -n 1)"
+        "$aapt2" dump badging build/EDO-2.5.0.apk | tee /tmp/edo-apk-badging.log
+        grep -F "package: name='com.patarakutere.futbol'" /tmp/edo-apk-badging.log
+        grep -F "versionCode='87'" /tmp/edo-apk-badging.log
+        grep -F "versionName='2.5.0'" /tmp/edo-apk-badging.log
+        "$aapt2" dump permissions build/EDO-2.5.0.apk | grep -F 'android.permission.INTERNET'
+        unzip -p build/EDO-2.5.0.apk assets/data/story_events.json | cmp - data/story_events.json
+        unzip -l build/EDO-2.5.0.apk | grep 'assets/lan_lobby.tscn.remap'
+        unzip -l build/EDO-2.5.0.apk | grep 'assets/lan_match.tscn.remap'
+
+        grep -F "application-label:'EDO'" /tmp/edo-apk-badging.log
+        grep -F "application-icon-" /tmp/edo-apk-badging.log
+    - name: Protect final APK during artifact transfer
+      if: env.BUILD_PRIVATE_APK == 'true'
+      run: |
+        set -euo pipefail
+        sha256sum build/EDO-2.5.0.apk > build/EDO-2.5.0.apk.sha256
+        openssl cms -encrypt -binary -aes-256-gcm -outform DER -in build/EDO-2.5.0.apk -out build/EDO-2.5.0.apk.cms tools/edo_private_recipient.pem tools/edo_delivery_recipient.pem
+        test -s build/EDO-2.5.0.apk.cms
+    - uses: actions/upload-artifact@v4
+      if: env.BUILD_PRIVATE_APK == 'true'
+      with:
+        name: EDO-2.5.0-PRIVATE-ARM64-ENCRYPTED
+        path: 'build/EDO-2.5.0.apk.cms
+
+          build/EDO-2.5.0.apk.sha256
+
+          '
+        if-no-files-found: error
+        retention-days: 3
+    - name: Finish private-only APK export
+      if: env.BUILD_PRIVATE_APK == 'true'
+      run: |
+        set -euo pipefail
+        test -s build/EDO-2.5.0.apk.cms
+        echo "EDO private export ready: verified original signed APK for owner-only delivery."
+        rm -f build/EDO-2.5.0.apk
+        rm -rf build/visual-2.5.0 assets/edo_private

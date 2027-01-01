@@ -1,7 +1,7 @@
 # EDO 2.5.0 sürüm adayı
 
 2.4.0 temelinden tek pakette: UI ortak kart/buton/istek durumu, 20:9 güvenli alan,
-Android sensorLandscape, gerçek Wi-Fi RTT/sürüm, mevcut menajer puanı,
+Android userLandscape (Godot sensor landscape, cihazın otomatik dönüş ayarını izler), gerçek Wi-Fi RTT/sürüm, mevcut menajer puanı,
 haftalık beceri odağı ve oyuncu arketipi. Çim biçme şeritleri artık
 ayrı kutu yüzeylerinden değil aynı kesintisiz sahadan filtrelenir.
 Futbol fizik süresi, çarpışma düzlemi, kamera ve kariyer kayıt şeması korunur.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify exported Android binary manifest has the launcher in sensorLandscape."""
+"""Verify Godot 4.8 automatic landscape export uses Android userLandscape (11)."""
 import argparse, struct, zipfile
 from pathlib import Path
 
@@ -67,8 +67,12 @@ def launcher_orientation(data):
 if __name__=="__main__":
     parser=argparse.ArgumentParser()
     parser.add_argument("apk",type=Path)
-    parser.add_argument("--expected",type=int,default=6)
+    parser.add_argument("--expected",type=int,default=11)
     args=parser.parse_args()
     with zipfile.ZipFile(args.apk) as z: result=launcher_orientation(z.read("AndroidManifest.xml"))
-    assert all(orientation in (args.expected,"sensorLandscape" if args.expected==6 else "landscape") for _,orientation in result),result
+    # Godot SCREEN_SENSOR_LANDSCAPE exports userLandscape, respecting the
+    # device's rotation lock. Android's sensorLandscape (6) ignores that lock.
+    # https://developer.android.com/guide/topics/manifest/activity-element
+    labels={0:"landscape",6:"sensorLandscape",11:"userLandscape"}
+    assert all(orientation in (args.expected,labels.get(args.expected)) for _,orientation in result),result
     print("EDO_ANDROID_ORIENTATION",result,"expected",args.expected)
