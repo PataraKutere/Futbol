@@ -5340,6 +5340,7 @@ func snapshot(p: CharacterBody3D) -> void:
 # Physical player positions, score, RNG, restart wait and saved career state
 # are not changed. Participants are captured before the kickoff arrangement.
 var goal_reaction_members:Array[CharacterBody3D]=[]
+var miss_reaction:CharacterBody3D
 var goal_reaction_remaining:=0.0
 var goal_camera_from:=Transform3D.IDENTITY
 var goal_camera_target:=Transform3D.IDENTITY
@@ -5372,8 +5373,9 @@ func collect_goal_reaction(attack:int,goal_point:Vector3)->Array[Dictionary]:
 	if direction.is_zero_approx(): direction=flat(leader.facing)
 	var projected:=leader.position+direction*0.85
 	var can_slide:=leader==scorer and flat(leader.velocity).length()>=3.2 and absf(projected.x)<HALF_X-0.7 and absf(projected.z)<HALF_Z-0.7
-	var style:="knee_slide" if can_slide else ("arms_wide" if leader==scorer else "team_response")
-	members.append({"player":leader,"origin":leader.position,"heading":direction,"style":style,"slide":0.85 if can_slide else 0.0})
+	var late:=MatchDuration.reference_clock(regulation_clock(),match_duration_seconds)>=200.0
+	var style:=Player.MotionDetail.celebration_style(can_slide,leader==scorer,late,int(score[attack])-int(score[1-attack])+1)
+	members.append({"player":leader,"origin":leader.position,"heading":direction,"style":style,"slide":0.85 if style=="knee_slide" else 0.0})
 	var nearby:Array[CharacterBody3D]=[]
 	for athlete in active_roster:
 		if athlete==leader or athlete.team!=attack or athlete.is_keeper: continue
@@ -5414,6 +5416,8 @@ func begin_goal_reaction(members:Array[Dictionary],attack:int,prior_camera:Trans
 	if goal_reaction_members.has(user) and is_instance_valid(player_marker): player_marker.hide()
 
 func clear_goal_reaction(stop_swell:bool=false)->void:
+	if is_instance_valid(miss_reaction): miss_reaction.cancel_celebration()
+	miss_reaction=null
 	for athlete in goal_reaction_members:
 		if is_instance_valid(athlete): athlete.cancel_celebration()
 	if goal_reaction_members.has(user) and is_instance_valid(player_marker): player_marker.show()
@@ -5439,7 +5443,8 @@ func frame_goal_reaction()->void:
 	var blend:=smoothstep(0.46,1.0,progress)
 	camera.global_transform=hold_view.interpolate_with(camera.global_transform,blend)
 	StadiumCameraClearance.constrain_blended(camera)
-	camera.fov=lerpf(goal_camera_fov,camera.fov,blend)
+	var focus:=smoothstep(0.0,0.30,progress)*(1.0-blend)
+	camera.fov=lerpf(goal_camera_fov,camera.fov,blend)-minf(4.0,goal_camera_fov*0.065)*focus
 
 func stop_play(kind:String, team:int, location:Vector3, adapt_corner:bool=false) -> void:
 	skip_replay()
@@ -6002,11 +6007,15 @@ func boundary() -> void:
 				trace_log().crossed(clock,"Korner",exit_point,ball.linear_velocity,last_touch,attack)
 			stop_play("Korner",attack,Vector3(33.9 if exit_point.x>=0 else -33.9,0,signf(exit_point.z)*52.4),retry)
 		else:
+			var disappointed:CharacterBody3D=shot_actor if not active_shot.is_empty() and is_instance_valid(shot_actor) and shot_actor.team==attack else null
 			finish_shot_contact("miss")
 			diag_inc("goal_kick_awarded",1-attack)
 			if diagnostics_enabled:
 				trace_log().crossed(clock,"Aut",exit_point,ball.linear_velocity,last_touch,1-attack)
 			stop_play("Aut",1-attack,Vector3(0,0,signf(exit_point.z)*47))
+			if is_instance_valid(disappointed) and disappointed!=taker and active_roster.has(disappointed):
+				if disappointed.begin_celebration("disappointed",disappointed.position,disappointed.facing):
+					miss_reaction=disappointed
 	elif outside_x:
 		finish_shot_contact("throw")
 		diag_inc("touchline_cross",last_touch)
@@ -6629,7 +6638,7 @@ func restart_move_step(dt:float)->void:
 	var origin:=flat(spot)
 	var side:float=-1.0 if taker.team==0 else 1.0
 	for p in active_roster:
-		if p==taker or goal_reaction_members.has(p): continue
+		if p==taker or goal_reaction_members.has(p) or p==miss_reaction: continue
 		var attack:bool=p.team==taker.team
 		var input:=Vector3.ZERO
 		if lan_mode and manual_actor(p):
@@ -7338,9 +7347,15 @@ func _physics_work(delta:float)->void:
 		sounds.set_stoppage(true)
 		sounds.stop_footsteps()
 		for resting in active_roster:
-			if resting!=taker and not resting.is_keeper and resting.stamina<0.22 and not goal_reaction_members.has(resting):
+			if resting!=taker and not resting.is_keeper and resting.stamina<0.22 and not goal_reaction_members.has(resting) and resting!=miss_reaction:
 				resting.rest_pose()
 		advance_goal_reaction(delta)
+		if is_instance_valid(miss_reaction):
+			if miss_reaction==user and controls.movement().length()>0.12:
+				miss_reaction.cancel_celebration()
+			else:
+				miss_reaction.celebration_step(delta)
+			if miss_reaction.celebration_style=="": miss_reaction=null
 		restart_move_step(delta)
 		piece_preview(delta)
 		resume_play(delta)

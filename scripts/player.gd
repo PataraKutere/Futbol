@@ -132,6 +132,7 @@ var pose_from:Array[Vector3]=[]
 var pose_blend_time:=0.0
 var pose_blend_total:=0.10
 var impact_foot:=Vector3.INF
+var impact_surface_local:=Vector3(0,-0.025,-0.14)
 var impact_target:=Vector3.INF
 var receive_leg_override:=-1
 var receive_pressure:=0.0
@@ -632,7 +633,10 @@ func sync_skin() -> void:
 		athlete_skeleton.set_bone_pose_rotation(joint_bones[first+2],Quaternion.from_euler(ankles[i].rotation))
 		athlete_skeleton.set_bone_pose_rotation(joint_bones[first+3],Quaternion.from_euler(arms[i].rotation))
 		athlete_skeleton.set_bone_pose_rotation(joint_bones[first+4],Quaternion.from_euler(elbows[i].rotation))
-		athlete_skeleton.set_bone_pose_rotation(joint_bones[first+5],Quaternion.IDENTITY)
+		var wrist:=Quaternion.IDENTITY
+		if not is_keeper and anim_bridge.active==AnimBridge.Action.LOCOMOTION and slide_phase()==SlidePhase.NONE:
+			wrist=MotionDetail.wrist(elbows[i].rotation.x,arms[i].rotation.x,float(2*i-1),maxf(locomotion.activity,0.35 if celebration_style!="" else 0.0))
+		athlete_skeleton.set_bone_pose_rotation(joint_bones[first+5],wrist)
 
 enum SlidePhase { NONE, ENTRY, SCRAPE, GETUP }
 
@@ -726,7 +730,9 @@ func apply_shoulder_reaction(delta:float)->void:
 		var brace:=0.60+float(2*j-1)*side*0.28
 		arms[j].rotation.z=lerpf(arms[j].rotation.z,(2*j-1)*(0.38+0.28*brace),load)
 		arms[j].rotation.x=lerpf(arms[j].rotation.x,0.32+0.15*brace,load)
-		elbows[j].rotation.x=lerpf(elbows[j].rotation.x,0.95,load)
+		elbows[j].rotation.x=lerpf(elbows[j].rotation.x,0.80+0.32*brace,load)
+		# The near arm braces while the far arm counterbalances the load.
+		arms[j].rotation.y=lerpf(arms[j].rotation.y,side*0.18*float(2*j-1),load)
 
 func protect_from(opponent:CharacterBody3D,ball_point:Vector3=Vector3.INF)->void:
 	shield_axis=Vector3.ZERO
@@ -785,6 +791,8 @@ func blocked_kick()->void:
 # normal clock and player positions; only the rig is temporarily presented
 # at its real pre-restart location.
 const CELEBRATION_DURATION:=0.90
+const MotionDetail=preload("res://scripts/athlete_motion_detail.gd")
+var breath_clock:=0.0
 var celebration_style:=""
 var celebration_elapsed:=0.0
 var celebration_origin:=Vector3.ZERO
@@ -794,7 +802,7 @@ var celebration_yaw:=0.0
 var celebration_restore:Dictionary={}
 
 func begin_celebration(style:String,origin:Vector3,heading:Vector3,slide:float=0.0)->bool:
-	if is_keeper or style not in ["knee_slide","arms_wide","team_response"] or not is_instance_valid(rig):
+	if is_keeper or style not in ["knee_slide","arms_wide","team_response","fist_pump","victory_jump","disappointed"] or not is_instance_valid(rig):
 		return false
 	cancel_celebration()
 	var joints:Array[Vector3]=[]
@@ -841,6 +849,18 @@ func celebration_step(delta:float)->void:
 		var lift:=0.38 if celebration_style!="team_response" else 1.10
 		arms[j].rotation=Vector3(lift*w,0.0,lr*spread*w)
 		elbows[j].rotation=Vector3((0.20 if celebration_style!="team_response" else 0.78)*w,0.0,0.0)
+		if celebration_style=="fist_pump" or celebration_style=="victory_jump":
+			var lead:=j==kick_leg
+			arms[j].rotation=Vector3(1.65 if lead else 0.57,0.0,lr*(0.70 if lead else 0.42))
+			elbows[j].rotation.x=(1.45 if lead else 0.80)+0.25*sin(TAU*t) if lead else 0.75
+			if celebration_style=="victory_jump":
+				var crouch:=sin(PI*clampf(t/0.26,0.0,1.0))*(1.0-smoothstep(0.25,0.35,t))
+				var landing:=sin(PI*clampf((t-0.64)/0.22,0.0,1.0))
+				legs[j].rotation.x=0.36*maxf(crouch,landing)
+				knees[j].rotation.x=-0.72*maxf(crouch,landing)
+		elif celebration_style=="disappointed":
+			arms[j].rotation=Vector3(2.08,0.0,lr*0.52)
+			elbows[j].rotation=Vector3(1.40,0.0,-lr*0.18)
 		# Fade the pose against the exact restart pose rather than advancing the
 		# ordinary locomotion clocks during a stoppage.
 		legs[j].rotation=Vector3(base_pose[j*5]).lerp(legs[j].rotation,w)
@@ -848,6 +868,15 @@ func celebration_step(delta:float)->void:
 		ankles[j].rotation=Vector3(base_pose[j*5+2]).lerp(ankles[j].rotation,w)
 		arms[j].rotation=Vector3(base_pose[j*5+3]).lerp(arms[j].rotation,w)
 		elbows[j].rotation=Vector3(base_pose[j*5+4]).lerp(elbows[j].rotation,w)
+	if celebration_style=="victory_jump":
+		var crouch:=sin(PI*clampf(t/0.26,0.0,1.0))
+		var landing:=sin(PI*clampf((t-0.64)/0.22,0.0,1.0))
+		rig.position.y+=rig.scale.y*(0.28*sin(PI*clampf((t-0.26)/0.40,0.0,1.0))-0.12*maxf(crouch,landing))
+		upper_balance.x=-0.12*w
+	elif celebration_style=="disappointed":
+		upper_balance.x=-0.26*w
+	if is_instance_valid(athlete_mesh):
+		athlete_mesh.set_instance_shader_parameter("reaction_expression",-w if celebration_style=="disappointed" else w)
 	sync_skin()
 
 func cancel_celebration()->void:
@@ -864,6 +893,7 @@ func cancel_celebration()->void:
 			elbows[j].rotation=saved[j*5+4]
 		sync_skin()
 	celebration_restore.clear()
+	if is_instance_valid(athlete_mesh): athlete_mesh.set_instance_shader_parameter("reaction_expression",0.0)
 	celebration_style=""
 	celebration_elapsed=0.0
 
@@ -1169,6 +1199,8 @@ func save_pose(weight:float)->void:
 			var trailing:=0.72 if lead else 1.0
 			legs[j].rotation.x=lerpf(legs[j].rotation.x,0.36*trailing,landing)
 			knees[j].rotation.x=lerpf(knees[j].rotation.x,-0.88*trailing,landing)
+			ankles[j].rotation.x=lerpf(ankles[j].rotation.x,0.25*trailing,landing)
+			arms[j].rotation.y=lerpf(arms[j].rotation.y,float(2*j-1)*0.18,landing)
 		if tuck:
 			knees[j].rotation.x=lerpf(knees[j].rotation.x,-1.05,reach)
 			legs[j].rotation.x=lerpf(legs[j].rotation.x,0.64,reach)
@@ -1454,7 +1486,7 @@ func begin_kick(power: float, contact_distance:float=0.70,kind:String="shot",sty
 	if accepted_support.is_finite() and not is_keeper:
 		solve_ankle(1-striking_foot(),accepted_support)
 	if contact_world.is_finite():
-		solve_ball_contact(striking_foot(),contact_world)
+		solve_ball_contact(striking_foot(),contact_world,MotionDetail.kick_yaw(style,striking_foot()),MotionDetail.kick_surface(style,striking_foot()))
 	sync_skin()
 	if contact_world.is_finite() and not is_keeper: plant_contact_support(1-striking_foot())
 
@@ -1839,18 +1871,26 @@ func blend_secondary_pose(delta:float)->void:
 		elbows[j].rotation=Quaternion.from_euler(pose_from[j*5+4]).slerp(Quaternion.from_euler(elbows[j].rotation),t).get_euler()
 	if pose_blend_time<=0: pose_from.clear()
 
-func solve_ball_contact(index:int,contact_world:Vector3,yaw_offset:float=0.0)->void:
-	# The ball-surface point is approximated by the toe and a small radius.
+func solve_ball_contact(index:int,contact_world:Vector3,yaw_offset:float=0.0,boot_surface:Vector3=Vector3(0,-0.025,-0.14))->void:
+	# Fit the selected original boot surface to the actual ball sphere.
 	# Only the render rig moves; an unreachable contact stays measurable.
 	var local:=rig.to_local(contact_world)
 	var boot_yaw:=atan2(-local.x,-local.z)
 	var yaw:=clampf(boot_yaw+yaw_offset,-0.65,0.65)
-	var sole:=Vector3(0,-0.025,-0.14)
+	var sole:=boot_surface
 	var approach:=Vector3(contact_world.x-position.x,0,contact_world.z-position.z).normalized()
 	var surface:=contact_world-approach*0.11
 	var ankle_target:=surface-rig.global_basis*Basis(Vector3.UP,yaw)*sole
 	impact_target=contact_world
-	if solve_ankle(index,ankle_target,yaw):
+	var fitted:=solve_ankle(index,ankle_target,yaw)
+	# The side surface may be just beyond anatomical reach. Fall back to
+	# the toe rather than stretching the leg or moving the body/ball.
+	if not fitted and sole!=Vector3(0,-0.025,-0.14):
+		sole=Vector3(0,-0.025,-0.14)
+		ankle_target=surface-rig.global_basis*Basis(Vector3.UP,yaw)*sole
+		fitted=solve_ankle(index,ankle_target,yaw)
+	impact_surface_local=sole
+	if fitted:
 		impact_leg=index
 		impact_pose.assign([legs[index].rotation,knees[index].rotation,ankles[index].rotation])
 	var hip:=Vector3(0,HIP_Y,0)+Quaternion.from_euler(upper_balance)*Vector3(legs[index].position.x,0,0)
@@ -1935,6 +1975,7 @@ func animate(delta:float,pace:float,actual_motion:Vector3=Vector3.INF)->void:
 	var local_heading:=Vector2(actual_heading.dot(facing),actual_heading.dot(facing.cross(Vector3.UP)))
 	locomotion.update(delta,visual_pace,local_heading,clampf(-turn_lean/0.18,-1,1),rig.scale.z,actual_heading)
 	var pose_response:=Locomotion.response(delta)
+	breath_clock=fposmod(breath_clock+maxf(delta,0.0),120.0)
 	var ordinary_pose:=not is_keeper and anim_bridge.active==AnimBridge.Action.LOCOMOTION and slide_phase()==SlidePhase.NONE and header_time<=0.0 and prepare_time<=0.0 and receive_prepare_blend<=0.01 and charge_pose<=0.02 and shield_weight<=0.01
 	update_visual_attention(delta,ordinary_pose,visual_pace)
 	# Render stance communicates physical acceleration, never creates speed.
@@ -2017,6 +2058,7 @@ func animate(delta:float,pace:float,actual_motion:Vector3=Vector3.INF)->void:
 			var roll:=locomotion.swing_roll(j)*(1.0-smoothstep(0.0,0.45,dribble_weight))
 			# Preserve toe clearance during a low walking stride.
 			ankles[j].rotation.x+=clampf(roll,-swing/0.21,swing/0.13)
+		arms[j].rotation.y=lerpf(arms[j].rotation.y,0.0,pose_response)
 		arms[j].rotation.x=-foot.x*lerpf(0.25,0.92,run_blend)*arm_motion*locomotion.direction.x
 		elbows[j].rotation.x=lerpf(0.12,1.03+0.26*foot.x,arm_motion)
 	if is_keeper:
@@ -2341,6 +2383,10 @@ func animate(delta:float,pace:float,actual_motion:Vector3=Vector3.INF)->void:
 		for j in 2:
 			arms[j].rotation.z=lerpf(arms[j].rotation.z,(2*j-1)*(0.30+0.14*maxf(0.0,visual_dribble_load*float(1-2*j))),control_posture*0.55)
 			elbows[j].rotation.x=lerpf(elbows[j].rotation.x,0.94,control_posture*0.38)
+	if ordinary_pose and visual_pace<0.25 and shoulder_reaction_time<=0.0 and not planted[0] and not planted[1]:
+		# Upper-body only, after contact anchors; quiet idle breathing becomes
+		# more visible when tired without shifting the physical root.
+		upper_balance.x+=MotionDetail.breath(breath_clock,stamina,visual_pace)
 	blend_dribble_boot(visual_pace)
 	if anim_bridge.active==AnimBridge.Action.FEINT: skill_impact_clock+=delta
 	blend_save_gloves(delta)

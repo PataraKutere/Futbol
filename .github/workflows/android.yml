@@ -125,6 +125,7 @@ jobs:
           run_suite godot --headless --fixed-fps 60 --script res://tests/pitch_seams_250.gd
           run_suite godot --headless --fixed-fps 60 --script res://tests/ground_control_250.gd
           run_suite godot --headless --fixed-fps 60 --script res://tests/motion_weighted_250.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/motion_detail_next.gd
           run_suite godot --headless --fixed-fps 60 --script res://tests/tactical_run_endgame_250.gd
           run_suite godot --headless --fixed-fps 60 --script res://tests/mobile_performance_250.gd
           run_suite godot --headless --fixed-fps 60 --script res://tests/extended_roles_250.gd

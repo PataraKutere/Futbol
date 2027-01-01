@@ -306,6 +306,7 @@ static func skin(skin_tint:Color,hair_tint:Color,stubble:float,face:int=0,beard:
 		face_shader=Shader.new()
 		face_shader.code="""shader_type spatial;
 uniform vec4 skin_tint:source_color;
+instance uniform float reaction_expression : hint_range(-1.0,1.0) = 0.0;
 uniform vec4 brow_tint:source_color;
 uniform float stubble;
 uniform int beard_style;
@@ -387,8 +388,16 @@ void fragment(){
 		ALBEDO=mix(ALBEDO,brow_tint.rgb,brow*0.70);
 		float nostril=oval(vec2(x-0.012,local.y-1.619),vec2(0.0060,0.0023),0.65)*front*detail;
 		ALBEDO=mix(ALBEDO,skin_tint.rgb*0.53,nostril*0.54);
-		float lips=oval(vec2(local.x,local.y-1.598),vec2(landmarks.w,0.0053),0.65)*front*detail;
-		float lip_line=oval(vec2(local.x,local.y-1.598),vec2(landmarks.w*0.92,0.0012),0.55)*front*detail;
+		// Per-athlete expression, driven only by authoritative match reactions.
+		// Reuse the same material and weighted geometry; fade in broadcast view.
+		float corner_lift=reaction_expression*0.005*smoothstep(0.006,landmarks.w,x);
+		float mouth_y=local.y-1.598-corner_lift;
+		float lips=oval(vec2(local.x,mouth_y),vec2(landmarks.w*(1.0+0.09*max(reaction_expression,0.0)),0.0053),0.65)*front*detail;
+		float philtrum=oval(vec2(local.x,local.y-1.606),vec2(0.004,0.006),0.75)*front*detail;
+		float lower_lip=oval(vec2(local.x,local.y-1.594),vec2(landmarks.w*0.84,0.003),0.75)*front*detail;
+		ALBEDO*=1.0-0.06*philtrum+0.04*lower_lip;
+		ROUGHNESS-=0.05*lower_lip;
+		float lip_line=oval(vec2(local.x,mouth_y),vec2(landmarks.w*0.92,0.0012),0.55)*front*detail;
 		ALBEDO=mix(ALBEDO,skin_tint.rgb*vec3(0.90,0.67,0.64),lips*0.72);
 		ALBEDO=mix(ALBEDO,skin_tint.rgb*0.67,lip_line*0.52);
 		float jaw=smoothstep(1.537,1.554,local.y)*(1.0-smoothstep(1.580,1.600,local.y))*side;
