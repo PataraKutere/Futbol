@@ -52,9 +52,11 @@ static func evidence(state:Dictionary,role:String,include_reserves:bool=true)->D
 			measured+=1
 	return {"fixtures":observations.size(),"appearances":appearances,"starts":starts,"minutes":minutes,"grade":grade_sum/maxf(weight,0.001),"points":roundi(weighted_points/maxi(1,measured)),"measured":measured}
 
+const EXTRA_NEED:={"marmara":["LCM","RCM"],"bogaz":["CAM","RM"],"liman":["SS","LWB"],"kayisdagi":["SS","LWB"],"atasehir":["CAM","RM"],"giresun":["RCM","RWB"],"anadolu":["LM","LCM"],"birlik":["CAM","SS"],"zirve":["RM","RWB"]}
+static func needs_role(club:String,role:String)->bool:
+	return role in NEED.get(club,[]) or role in EXTRA_NEED.get(club,[])
 static func depth_target(club:String,role:String)->int:
-	var need:Array=NEED.get(club,[])
-	return int(DEPTH.get(club,63))+(3 if role in ["ST","GK"] else 0)-(4 if role in need else 0)
+	return int(DEPTH.get(club,63))+(3 if role in ["ST","GK"] else (2 if role in ["CAM","SS"] else 0))-(4 if needs_role(club,role) else 0)
 
 static func lineup(state:Dictionary,role:String,legacy_starter:bool)->Dictionary:
 	var form:=evidence(state,role,true)
@@ -66,12 +68,12 @@ static func lineup(state:Dictionary,role:String,legacy_starter:bool)->Dictionary
 	if ready:
 		starter=trust>=58 and form.appearances>=2 and form.minutes>=4.0 and form.measured>=2 and form.grade>=6.1 and score>=required
 	var rank:=1 if starter else (2 if trust>=30 else 3)
-	return {"form":form,"score":score if ready else trust,"required":required if ready else 65,"ready":ready,"starter":starter,"rank":rank,"need":role in NEED.get(str(state.get("club","")),[])}
+	return {"form":form,"score":score if ready else trust,"required":required if ready else 65,"ready":ready,"starter":starter,"rank":rank,"need":needs_role(str(state.get("club","")),role)}
 
 static func scouting(state:Dictionary,base:Dictionary,club_id:String)->Dictionary:
 	var role:=str(base.get("role","ST"))
 	var form:=evidence(state,role,false)
-	var need:bool=role in NEED.get(club_id,[])
+	var need:bool=needs_role(club_id,role)
 	var age:=int(base.get("age",16))+maxi(0,int(state.get("league",{}).get("season",1))-1)
 	var target:=6.5 if club_id in ["birlik","zirve"] else 6.0
 	if need: target-=0.15
@@ -84,6 +86,6 @@ static func national(state:Dictionary,base:Dictionary,gen:int,average:float)->Di
 	var form:=evidence(state,role,false)
 	var legacy:bool=clean(state.get("selection_history",[])).is_empty()
 	var score:=roundi(float(state.get("trust",0))*0.25+float(gen)*0.30+form.grade*10.0*0.30+float(form.points)*0.15)
-	var rank_target:=72 if role in ["ST","GK"] else 69
+	var rank_target:=72 if role in ["ST","GK","CAM","SS"] else 69
 	var eligible:bool=gen>=64 and int(state.get("trust",0))>=65 and average>=6.7 and (legacy or (form.appearances>=3 and form.minutes>=6.0 and form.measured>=2 and form.grade>=6.7 and score>=rank_target))
 	return {"eligible":eligible,"form":form,"score":score,"target":rank_target,"legacy":legacy,"rank":1 if eligible else (2 if score>=rank_target-7 else 3)}

@@ -14,11 +14,12 @@ const BroadcastTheme=preload("res://assets/hud/menu_theme.tres")
 const Bold=preload("res://assets/hud/fonts/Inter-MenuBold.ttf")
 const MENU_LOGO=preload("res://assets/hud/menu_logo.svg")
 const BACKDROP_PATH:="res://assets/hud/menu_stadium.webp"
-const TEXT:=Color("#f8fafc")
-const MUTED:=Color("#a9b5c6")
-const CYAN:=Color("#00e676")
-const MINT:=Color("#15b981")
-const ROLE_NAMES:={"ST":"Santrafor","LW":"Sol kanat","RW":"Sağ kanat","CM":"Orta saha","DM":"Ön libero","LB":"Sol bek","CB":"Stoper","RB":"Sağ bek","GK":"Kaleci"}
+const UI=preload("res://scripts/edo_career_ui.gd")
+const TEXT:=UI.TEXT
+const MUTED:=UI.MUTED
+const CYAN:=UI.MINT
+const MINT:=UI.ACTIVE
+const ROLE_NAMES:=Profile.ROLE_NAMES
 
 class SlotGlass extends PanelContainer:
 	var occupied:=false
@@ -90,11 +91,7 @@ func set_status(message:String)->void:
 	target.visible=not message.is_empty()
 
 func box(fill:Color,border:Color,radius:int=10,padding_x:float=10.0,padding_y:float=5.0)->StyleBoxFlat:
-	var style:=StyleBoxFlat.new()
-	style.bg_color=fill
-	style.border_color=border
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(radius)
+	var style:=UI.surface(0,fill,border,radius)
 	style.content_margin_left=padding_x
 	style.content_margin_right=padding_x
 	style.content_margin_top=padding_y
@@ -124,18 +121,9 @@ func fit_label(label:Label)->void:
 func tune_button(button:BaseButton,primary:=false)->void:
 	var control:=button as Control
 	if not control: return
+	UI.decorate_button(button,primary,40)
 	button.add_theme_font_override("font",Bold)
 	button.add_theme_font_size_override("font_size",15)
-	button.add_theme_color_override("font_color",Color("#102b34") if primary else TEXT)
-	button.add_theme_color_override("font_hover_color",Color("#102b34") if primary else Color.WHITE)
-	button.add_theme_color_override("font_pressed_color",Color("#102b34") if primary else MINT)
-	button.add_theme_color_override("font_focus_color",Color("#102b34") if primary else CYAN)
-	var normal:=box(Color("#15b981") if primary else Color("#1c2938ed"),Color("#53e8b5") if primary else Color("#506274"),8,11,6)
-	button.add_theme_stylebox_override("normal",normal)
-	button.add_theme_stylebox_override("hover",box(Color("#8df6d2") if primary else Color("#1b3c53"),CYAN,8,11,6))
-	button.add_theme_stylebox_override("pressed",box(Color("#44c8a4") if primary else Color("#10394b"),MINT,8,11,6))
-	button.add_theme_stylebox_override("focus",box(Color.TRANSPARENT,MINT,8,11,6))
-	button.add_theme_stylebox_override("disabled",box(Color("#102332"),Color("#345262"),8,11,6))
 
 func backdrop(bg:ColorRect)->void:
 	var image:=TextureRect.new()
@@ -173,7 +161,7 @@ func _ready()->void:
 	ControlPreferences.apply_render_fps(ControlPreferences.get_render_fps(preference_path))
 	var bg:=ColorRect.new()
 	bg.color=Color("#071322")
-	bg.theme=BroadcastTheme
+	bg.theme=UI.theme_for()
 	bg.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	add_child(bg)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -740,7 +728,7 @@ func build_test_setup(parent:VBoxContainer)->void:
 		label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		if selects.has(key):
 			var choice:=OptionButton.new()
-			for item in selects[key]: choice.add_item(str(item))
+			for item in selects[key]: choice.add_item(Profile.role_label(str(item)) if key=="role" else str(item))
 			choice.select(selects[key].find(values[key]))
 			choice.custom_minimum_size=Vector2(130,40)
 			row.add_child(choice)

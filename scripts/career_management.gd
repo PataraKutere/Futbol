@@ -57,31 +57,34 @@ static func return_trust(loan:Dictionary,state:Dictionary,average:float)->int:
 	var shift:=clampi(roundi((average-6.3)*8.0),-10,12) if int(review.get("rated",0))>=4 else -3
 	return clampi(int(loan.parent_trust)+shift,30,90)
 
-static func recommend(offers:Array,state:Dictionary,base:Dictionary,gen:int)->Dictionary:
-	if offers.is_empty(): return {}
+static func assess_offer(offer:Dictionary,state:Dictionary,base:Dictionary,gen:int)->Dictionary:
 	var priority:=clean_priority(state.get("agent_priority","minutes"))
 	var role:=str(base.get("role","ST"))
 	var old_depth:=Selection.depth_target(str(state.club),role)
+	var depth:=Selection.depth_target(str(offer.club),role)
+	var headroom:=gen-depth
+	var salary:=float(offer.salary)
+	var promise:=str(offer.get("expectation",{}).get("role",""))
+	var security:=int(offer.years)+(1 if offer.kind=="loan" else 0)
+	var playing:=float(headroom)*3.5+float({"starter":20,"rotation":9,"development":0}.get(promise,0))+(10.0 if offer.kind=="loan" else 0.0)
+	var score:=playing+float(security)*2.0+salary/30000.0
+	var reason:="GEN / mevki rekabeti farkı %+d • hedeflenen rol: %s."%[headroom,{"starter":"İlk 11 adayı","rotation":"Rotasyon","development":"Gelişim"}.get(promise,"Kadro rekabeti")]
+	if priority=="earnings":
+		score=salary*12*float(offer.years)+float(offer.bonus)
+		reason="Mevcut teklifte toplam sözleşme maaşı ve imza primi ₺%d."%roundi(score)
+	elif priority=="development":
+		score=float(depth-old_depth)*1.8+float(headroom)*1.2+float(security)*4.0+(12.0 if offer.kind=="loan" else 0.0)
+		reason="Mevki rekabeti ve sözleşme güvencesi birlikte değerlendirildi."
+	return {"score":score,"reason":reason,"priority":priority,"headroom":headroom,"depth":depth,"contract_total":roundi(salary*12*float(offer.years)+float(offer.bonus))}
+
+static func recommend(offers:Array,state:Dictionary,base:Dictionary,gen:int)->Dictionary:
 	var best:Dictionary={}
 	var best_score:=-INF
 	for offer in offers:
-		var depth:=Selection.depth_target(str(offer.club),role)
-		var headroom:=gen-depth
-		var salary:=float(offer.salary)
-		var promise:=str(offer.get("expectation",{}).get("role",""))
-		var security:=int(offer.years)+(1 if offer.kind=="loan" else 0)
-		var playing:=float(headroom)*3.5+float({"starter":20,"rotation":9,"development":0}.get(promise,0)) + (10.0 if offer.kind=="loan" else 0.0)
-		var score:=playing+float(security)*2.0+salary/30000.0
-		var reason:="GEN / mevki rekabeti farkı %+d • hedeflenen rol: %s."%[headroom,{"starter":"İlk 11 adayı","rotation":"Rotasyon","development":"Gelişim"}.get(promise,"Kadro rekabeti")]
-		if priority=="earnings":
-			score=salary*12*float(offer.years)+float(offer.bonus)
-			reason="Mevcut teklifte toplam sözleşme maaşı ve imza primi ₺%d."%roundi(score)
-		elif priority=="development":
-			score=float(depth-old_depth)*1.8+float(headroom)*1.2+float(security)*4.0+(12.0 if offer.kind=="loan" else 0.0)
-			reason="Mevki rekabeti ve sözleşme güvencesi birlikte değerlendirildi."
-		if score>best_score:
-			best_score=score
-			best={"id":str(offer.id),"club":str(offer.club),"kind":str(offer.kind),"reason":reason,"priority":priority}
+		var evaluated:=assess_offer(offer,state,base,gen)
+		if float(evaluated.score)>best_score:
+			best_score=float(evaluated.score)
+			best={"id":str(offer.id),"club":str(offer.club),"kind":str(offer.kind),"reason":evaluated.reason,"priority":evaluated.priority}
 	return best
 
 static func personal_awards(state:Dictionary)->Array:

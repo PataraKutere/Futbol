@@ -128,6 +128,36 @@ static func pressure_trigger(backward_alignment:float,ball_gap:float,carrier_spe
 	# something real to attack. Don't chase blindly into the carrier's back.
 	return ball_gap>0.82 or carrier_speed<1.25 or (depth>0.0 and backward_alignment>0.25)
 
+# Read-only prediction of a running AI teammate. The actual committed
+# station is a stopping bound, not an order to turn the receiving player.
+# Unaligned/stale plans never replace measured velocity.
+static func committed_run_route(start:Vector3,velocity:Vector3,route:Vector3,space:Vector3)->bool:
+	if not route.is_finite(): return false
+	var remaining:=flat(route-start)
+	var movement:=flat(velocity)
+	if movement.length()<1.35 or remaining.length()<0.18 or remaining.length()>12.0: return false
+	if movement.normalized().dot(remaining.normalized())<0.90: return false
+	return space.length()<0.10 or flat(space).normalized().dot(remaining.normalized())>0.65
+
+static func committed_run_offset(start:Vector3,velocity:Vector3,route:Vector3,desired:Vector3)->Vector3:
+	# Limit the *existing* velocity ray to the waypoint's projection.
+	# This prevents a large speculative lead past a player about to brake,
+	# while still respecting his movement when the station is far away.
+	var along:Vector3=flat(velocity).normalized()
+	var limit:=maxf(0.0,flat(route-start).dot(along))
+	if desired.dot(along)<=limit: return desired
+	return desired-along*(desired.dot(along)-limit)
+
+static func running_outlet_bonus(velocity:Vector3,lead:Vector3,side:float,risk:float,space:float,margin:float,urgency:float=0.0)->float:
+	if risk>=0.38 or space<2.8 or margin<0.0 or lead.length()<0.45: return 0.0
+	var moving:=flat(velocity)
+	var run:=flat(lead)
+	if moving.length()<1.5 or moving.normalized().dot(run.normalized())<0.85: return 0.0
+	# Reward an open receiver moving into rather than away from the play.
+	# The small addend cannot bypass the lane, offside or reach gates.
+	var progress:=smoothstep(0.7,3.8,moving.z*side)
+	return (0.65+progress*(0.65+clampf(urgency,0.0,1.0)*0.45))*smoothstep(1.5,4.5,moving.length())*(1.0-risk)
+
 static func contextual_pass_preference(policy_values:Dictionary,distance:float,gain:float,risk:float,space:float)->float:
 	if risk>0.55: return 0.0
 	var progressive:float=float(policy_values.get("progress_preference",0.0))*clampf(gain,-5.0,16.0)

@@ -3,6 +3,9 @@ render_mode cull_back;
 uniform vec4 grass : source_color;
 uniform vec4 marking_color : source_color = vec4(0.89,0.91,0.86,1.0);
 uniform bool runoff = false;
+uniform bool unified_pitch = false;
+uniform vec4 stripe_light : source_color = vec4(0.211765,0.466667,0.278431,1.0);
+uniform vec4 stripe_dark : source_color = vec4(0.168627,0.384314,0.223529,1.0);
 uniform sampler2D turf_noise:filter_linear_mipmap,repeat_enable;
 varying vec2 field;
 
@@ -107,7 +110,16 @@ void fragment(){
 	// coordinates make both material batches and their shared ends seamless.
 	// Compress the rigid mesh stripe into a natural mower contrast and
 	// bias it to olive green instead of fluorescent blue-green.
-	vec3 base=mix(vec3(0.038,0.118,0.037),grass.rgb,0.83)*vec3(0.80,0.69,0.45);
+	// The playable field and runoff now share one actual surface. The
+	// continuous filtered blend never exposes a darker mesh underneath.
+	float boundary=max(abs(field.x)-34.0,abs(field.y)-52.5);
+	float band_phase=(field.y+52.5)*0.41887902;
+	float band_width=clamp(footprint*0.41887902,0.015,0.7);
+	float band_light=smoothstep(-band_width,band_width,sin(band_phase));
+	float pitch_blend=1.0-smoothstep(-max(0.002,footprint)*0.5,max(0.002,footprint)*0.5,boundary);
+	vec3 surface_grass=grass.rgb;
+	if(unified_pitch){ surface_grass=mix(grass.rgb,mix(stripe_dark.rgb,stripe_light.rgb,band_light),pitch_blend); }
+	vec3 base=mix(vec3(0.038,0.118,0.037),surface_grass,0.83)*vec3(0.80,0.69,0.45);
 	// Damp broad patches retain natural olive/chlorophyll variation rather
 	// than one neon hue. Existing LUT, no added sample or draw.
 	base*=vec3(1.0+0.21*moisture,1.0+0.045*moisture,1.0-0.17*moisture);
@@ -135,7 +147,7 @@ void fragment(){
 	float trampled=max(goal_wear,centre_wear)*0.55+wear*0.12;
 	float relief=fade*0.093*(1.0-0.55*trampled);
 	float paint_roughness=0.0;
-	if(runoff){
+	if(runoff && (!unified_pitch || boundary>0.0)){
 		// Muted perimeter, distinct service path and painted technical area.
 		// Existing mesh, no extra geometry, no collision or gameplay changes.
 		float outside=max(abs(field.x)-34.0,abs(field.y)-52.5);

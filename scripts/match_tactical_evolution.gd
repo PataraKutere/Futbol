@@ -3,6 +3,7 @@ extends RefCounted
 ## adapt with a short confirmation window, not a different saved player.
 const BASE:="BASE"
 const CHASING:="CHASING"
+const FINAL_PUSH:="FINAL_PUSH"
 const TIRED_CHASE:="TIRED_CHASE"
 const PROTECT:="PROTECT"
 const MANAGE:="MANAGE"
@@ -27,7 +28,12 @@ static func desired(identity:String,rival:String,margin:int,minute:float,fitness
 	# but do not spend the rest of the match in an exhausted high press.
 	var trailing:=margin<0 and (minute>=64.0 or (margin<=-2 and minute>=45.0))
 	if trailing:
-		return TIRED_CHASE if fitness<(0.50 if current==TIRED_CHASE else 0.40) else CHASING
+		if fitness<(0.50 if current==TIRED_CHASE else 0.40): return TIRED_CHASE
+		# The last five minutes call for more midfield commitment only if
+		# the side still has the legs. A narrow deficit at 70 minutes does
+		# not justify sacrificing rest defence or sprinting every player.
+		if minute>=85.0 and fitness>=(0.48 if current==FINAL_PUSH else 0.56): return FINAL_PUSH
+		return CHASING
 	if margin>0 and (minute>=69.0 or (margin>=2 and minute>=54.0)): return PROTECT
 	if minute>=50.0 and fitness<(0.53 if current==MANAGE else 0.42): return MANAGE
 	if identity=="PRESS" and fitness>=(0.51 if current==HIGH_PRESS else 0.64) and minute<78.0 and margin<=0 and rival!="COUNTER": return HIGH_PRESS
@@ -65,6 +71,10 @@ func apply(base:Dictionary)->Dictionary:
 		HIGH_PRESS:
 			out.press_drive=clampf(float(out.get("press_drive",0.0))+0.12,0.0,1.0)
 			out.screen=clampf(float(out.screen)-0.25,2.8,7.5)
+		FINAL_PUSH:
+			out.press_drive=clampf(float(out.get("press_drive",0.0))+0.16,0.0,1.0)
+			out.screen=clampf(float(out.screen)-0.35,2.8,7.5)
+			out["progress_preference"]=clampf(float(out.get("progress_preference",0.0))+0.07,-0.25,0.40)
 		CHASING:
 			out.press_drive=clampf(float(out.get("press_drive",0.0))+0.10,0.0,1.0)
 			out.screen=clampf(float(out.screen)-0.25,2.8,7.5)
@@ -92,10 +102,11 @@ static func attack_delta(home:Vector3,ball:Vector3,side:float,phase_name:String)
 	if depth>=27.0:
 		# Preserve both centre-backs and far-side fullback. Only the near
 		# flank can join after the ball has actually reached forward space.
-		if phase_name==CHASING and near_flank and ball.z*side>8.0: return 2.2
+		if phase_name in [CHASING,FINAL_PUSH] and near_flank and ball.z*side>8.0: return 3.0 if phase_name==FINAL_PUSH else 2.2
 		if phase_name in [PROTECT,REST_DEFENCE,MANAGE,TIRED_CHASE]: return -1.5
 		return 0.0
 	match phase_name:
+		FINAL_PUSH: return 1.8 if depth<12.0 else (0.0 if anchor else 4.2)
 		CHASING: return 1.2 if depth<12.0 else (0.0 if anchor else 3.0)
 		TIRED_CHASE: return 0.6 if depth<12.0 else (0.0 if anchor else 1.8)
 		PROTECT: return (-0.6 if front_outlet else -3.8) if depth<12.0 else (-3.2 if anchor else -2.2)
@@ -113,6 +124,7 @@ static func defence_delta(home:Vector3,ball:Vector3,side:float,phase_name:String
 	var forward:=0.0
 	match phase_name:
 		HIGH_PRESS: forward=2.0 if front else (1.3 if middle else 0.0)
+		FINAL_PUSH: forward=2.3 if front else (1.7 if middle else 0.0)
 		CHASING: forward=1.5 if front else (1.2 if middle else 0.0)
 		TIRED_CHASE: forward=0.4 if front else (-0.4 if middle else -0.6)
 		PROTECT: forward=(-1.0 if front_outlet else -6.2) if front else (-2.0 if middle else -0.7)

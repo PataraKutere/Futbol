@@ -36,7 +36,7 @@ const STORY_CONTEXT={
 	"transfer":["SOYUNMA ODASI","Takım arkadaşı"],"renewal":["İMZA MASASI","Kaptan"],"halftime":["DEVRE ARASI","Teknik direktör"],
 	"first_start":["MAÇ SONU","Teknik direktör"],"comeback":["SOYUNMA ODASI","Kaptan"]
 }
-const ROLE_NAMES={"ST":"Santrafor","LW":"Sol kanat","RW":"Sağ kanat","CM":"Orta saha","DM":"Ön libero","LB":"Sol bek","CB":"Stoper","RB":"Sağ bek","GK":"Kaleci"}
+const ROLE_NAMES=Profile.ROLE_NAMES
 const STADIUM_BACKGROUND="res://assets/hud/menu_stadium.webp"
 var header:BoxContainer
 var dashboard:BoxContainer
@@ -53,6 +53,9 @@ var base_safe_top:=14
 var base_safe_bottom:=12
 var base_safe_left:=22
 var base_safe_right:=22
+var last_display_stamp:=""
+var next_display_check:=0
+const ScreenInsets=preload("res://scripts/screen_insets.gd")
 var back_to_top:Button
 var navigation_tabs:Dictionary={}
 var active_navigation:="overview"
@@ -134,6 +137,8 @@ func _ready() -> void:
 		up.visible=value>120
 		sync_navigation_to_scroll())
 	resized.connect(apply_responsive)
+	last_display_stamp=ScreenInsets.display_stamp()
+	set_process(OS.get_name()=="Android")
 	render()
 	var first_section:=str(get_tree().get_meta("edo_home_section",initial_section))
 	if get_tree().has_meta("edo_home_section"): get_tree().remove_meta("edo_home_section")
@@ -142,11 +147,7 @@ func _ready() -> void:
 	if not first_section.is_empty(): jump_to.call_deferred(first_section)
 
 func glass(padding:float=14.0,background:Color=Color(0.11,0.16,0.22,0.94))->StyleBoxFlat:
-	var style:=StyleBoxFlat.new()
-	style.bg_color=background
-	style.border_color=UI.STROKE
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(13)
+	var style:=UI.surface(padding,background,UI.STROKE,13)
 	style.shadow_color=Color(0,0.02,0.06,0.3)
 	style.shadow_size=4
 	style.shadow_offset=Vector2(0,3)
@@ -174,25 +175,9 @@ func one_line(parent:Control,value:String,px:int=16,color:Color=TEXT)->Label:
 func button(parent:Control,value:String,callback:Callable,primary:bool=false)->Button:
 	var b:=Button.new()
 	b.text=value
-	b.custom_minimum_size=Vector2(0,40)
-	b.add_theme_font_override("font",UI_BOLD if primary else UI_FONT)
+	UI.decorate_button(b,primary,40)
 	b.add_theme_font_size_override("font_size",16)
 	b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	for state in ["normal","hover","pressed","disabled","focus"]:
-		var style:=StyleBoxFlat.new()
-		style.bg_color=(Color("#087f69") if state=="normal" else Color("#16967f")) if primary else (Color("#172b42") if state=="normal" else Color("#253e58"))
-		if state=="disabled": style.bg_color=Color("#233346")
-		if state=="focus": style.bg_color=Color.TRANSPARENT
-		style.border_color=Color("#72e7cfb8") if primary else Color("#667e9c75")
-		style.set_border_width_all(1 if state!="focus" else 2)
-		style.set_corner_radius_all(8)
-		style.content_margin_left=10
-		style.content_margin_right=10
-		style.content_margin_top=5
-		style.content_margin_bottom=5
-		b.add_theme_stylebox_override(state,style)
-	b.add_theme_color_override("font_color",Color.WHITE)
-	b.add_theme_color_override("font_disabled_color",Color("#899aab"))
 	b.pressed.connect(callback)
 	parent.add_child(b)
 	return b
@@ -347,19 +332,11 @@ func avatar(parent:Control,extent:float)->TextureRect:
 
 func apply_safe_insets()->void:
 	if not is_instance_valid(safe_margin): return
-	base_safe_left=22
-	base_safe_right=22
-	base_safe_top=14
-	base_safe_bottom=12
-	if OS.get_name()=="Android":
-		var safe:=DisplayServer.get_display_safe_area()
-		var screen:=DisplayServer.screen_get_size()
-		if screen.x>0 and safe.size.x>0:
-			base_safe_left=maxi(base_safe_left,ceili(safe.position.x*size.x/screen.x)+12)
-			base_safe_right=maxi(base_safe_right,ceili((screen.x-safe.end.x)*size.x/screen.x)+12)
-		if screen.y>0 and safe.size.y>0:
-			base_safe_top=maxi(base_safe_top,ceili(safe.position.y*size.y/screen.y)+6)
-			base_safe_bottom=maxi(base_safe_bottom,ceili((screen.y-safe.end.y)*size.y/screen.y)+6)
+	var insets:=ScreenInsets.live_padding(size,Vector4(22,14,22,12),Vector4(12,6,12,6))
+	base_safe_left=ceili(insets.x)
+	base_safe_top=ceili(insets.y)
+	base_safe_right=ceili(insets.z)
+	base_safe_bottom=ceili(insets.w)
 	safe_margin.add_theme_constant_override("margin_left",base_safe_left)
 	safe_margin.add_theme_constant_override("margin_right",base_safe_right)
 	safe_margin.add_theme_constant_override("margin_top",base_safe_top+roundi(clampf((size.y-576.0)*0.18,0.0,34.0)))
@@ -369,6 +346,15 @@ func apply_safe_insets()->void:
 		back_to_top.offset_right=-float(base_safe_right)
 		back_to_top.offset_top=-float(base_safe_bottom+52)
 		back_to_top.offset_bottom=-float(base_safe_bottom+8)
+
+func _process(_dt:float)->void:
+	var now:=Time.get_ticks_msec()
+	if now<next_display_check: return
+	next_display_check=now+250
+	var stamp:=ScreenInsets.display_stamp()
+	if stamp!=last_display_stamp:
+		last_display_stamp=stamp
+		apply_responsive()
 
 func apply_responsive()->void:
 	var width:=size.x
@@ -945,6 +931,13 @@ func render() -> void:
 			label(offer_words,club_data.name,25,TEXT)
 			if advice.get("id","")==offer.id:
 				label(offer_words,"MENAJERİN ÖNERİSİ",14,MINT)
+			var evaluation_gen:=Profile.rating(Career.effective_profile(Profile.current,d))
+			# UI derives a real score from exactly the same function used by
+			# the career's existing recommendation; it is not transfer odds.
+			var evaluation:=Career.Management.assess_offer(offer,d,Profile.current,evaluation_gen)
+			var evaluation_text:="Toplam sözleşme: ₺%d"%int(evaluation.contract_total) if evaluation.priority=="earnings" else "Menajer puanı: %+.1f"%float(evaluation.score)
+			var eval_label:=label(offer_panel,evaluation_text+" • GEN / rekabet %+d"%int(evaluation.headroom),16,MINT)
+			eval_label.name="CareerOfferScore_"+offer_key
 			divider(offer_panel)
 			if offer.kind=="transfer" and int(offer.get("scout",{}).get("samples",0))>=3:
 				label(offer_panel,"Mevki performansın izleme barajını geçti.",16,Color("#72eac3"))
@@ -1165,6 +1158,12 @@ func render() -> void:
 		tile.get_parent().name="WeeklyMode_"+mode
 		label(tile,str(drill_names[mode]).to_upper(),18,TEXT)
 		label(tile,str(drill_help[mode]),14,MUTED)
+		var focus_text:=UI.badge(tile,UI.training_focus(mode),UI.BLUE)
+		focus_text.tooltip_text="Bu çalışmanın beceri odağı; ödül genel XP olarak işlenir."
+		focus_text.name="WeeklyAttribute_"+mode
+		var reward_text:="HAZIR • +%d XP"%int(Career.WEEKLY_DRILL_ATTEMPTS*Career.WEEKLY_DRILL_XP_PER_HIT) if can_reward and int(d.level)<99 else ("TAMAMLANDI • +0 XP" if this_week and drill_last.get("mode","")==mode else "SERBEST • +0 XP")
+		if not can_practice: reward_text="KAPALI"
+		UI.badge(tile,reward_text,UI.MINT if can_reward and can_practice else UI.MUTED).name="WeeklyRewardBadge_"+mode
 		var caption:String=drill_names[mode]+(" • XP kazan" if can_reward else " • Serbest çalışma")
 		var drill_button:=button(tile,caption,launch_weekly_drill.bind(mode,not can_reward),can_reward)
 		drill_button.custom_minimum_size.y=48
@@ -1371,7 +1370,7 @@ func open_office(kind:String)->bool:
 		"coach":
 			label(body,lineup_summary(state,str(Profile.current.role)),17,TEXT)
 			label(body,"Önümüzdeki 3 lig haftasında iki gerçek başarı hedefle. Başarı güven +3; yeterli ölçümle kaçırırsan -2. Yeterli süre yoksa ceza yok. İlk 11 garanti değil.",15,MUTED)
-			for key in Career.Office.GOALS:
+			for key in Career.Office.goals_for(str(Profile.current.role)):
 				choices.append([key,str(Career.Office.GOALS[key]).to_upper(),"İki ölçümlü başarı gerekli. Puanlar yalnızca oynadığın lig maçından hesaplanır."])
 	for item in choices:
 		var tile:=panel(body,1,7,true)

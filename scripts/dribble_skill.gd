@@ -33,11 +33,14 @@ static func choose_neutral(facing:Vector3,opponent_offset:Vector3)->Vector3:
 # Control quality is a continuous physical response, not a success roll.
 # A weaker foot retains more of the incoming momentum. Pressure and an
 # abrupt cut at full pace reduce correction; no defender is frozen or moved.
-static func response(kind:String,direction:Vector3,facing:Vector3,actor_velocity:Vector3,incoming:Vector3,skill:float,stamina:float,path_clearance:float,opponent_ball_gap:float)->Dictionary:
+static func response(kind:String,direction:Vector3,facing:Vector3,actor_velocity:Vector3,incoming:Vector3,skill:float,stamina:float,path_clearance:float,opponent_ball_gap:float,foot_factor:float=1.0)->Dictionary:
 	var pace:=actor_velocity.length()
 	var turn:=1.0-clampf((direction.dot(facing)+1.0)*0.5,0.0,1.0)
 	var pressure:=1.0-smoothstep(0.40,1.65,path_clearance)
 	var quality:=clampf(0.72+0.58*(skill-1.0)-0.27*pressure-0.19*turn*smoothstep(2.0,7.4,pace)-0.12*(1.0-stamina),0.18,0.97)
+	# Only the measured contacting foot matters. Lower correction retains
+	# more real momentum, especially in a crowded high-speed cut.
+	quality=clampf(quality-(1.0-clampf(foot_factor,0.86,1.0))*(0.50+0.35*pressure+0.20*turn),0.18,0.97)
 	var touch_speed:=3.7
 	match kind:
 		"sole_roll": touch_speed=2.45

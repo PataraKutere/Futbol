@@ -33,6 +33,16 @@ static func role_for(slot:int,formation_name:String="4-3-3")->String:
   "4-2-3-1": roles=["ST","LW","RW","DM","CM","DM","LB","CB","CB","RB","GK"]
  return roles[slot]
 static func slot_for(role:String,formation_name:String)->int:
+ if role in Profile.EXTENDED_ROLES:
+  match role:
+   "CAM": return 3 if formation_name in ["4-4-2","3-5-2"] else 4
+   "SS": return 4
+   "LCM": return 3
+   "RCM": return 9 if formation_name=="3-5-2" else (5 if formation_name in ["4-4-2","4-2-3-1"] else 4)
+   "LM": return 1
+   "RM": return 2
+   "LWB": return 1 if formation_name=="3-5-2" else 6
+   "RWB": return 2 if formation_name=="3-5-2" else 9
  for i in range(11):
   if role_for(i,formation_name)==role: return i
  return 1 if role=="LW" else 2 if role=="RW" else Profile.slot(role)
@@ -43,8 +53,23 @@ static func formation(name:String)->Array:
   "3-5-2": return [Vector2(-7,2),Vector2(-26,17),Vector2(26,17),Vector2(-8,17),Vector2(7,2),Vector2(0,25),Vector2(-22,33),Vector2(0,35),Vector2(22,33),Vector2(9,19),Vector2(0,50)]
   "4-2-3-1": return [Vector2(0,2),Vector2(-23,11),Vector2(23,11),Vector2(-8,25),Vector2(0,13),Vector2(8,25),Vector2(-25,32),Vector2(-8,35),Vector2(8,35),Vector2(25,32),Vector2(0,50)]
  return [Vector2(0,1),Vector2(-21,5),Vector2(21,5),Vector2(-11,16),Vector2(11,16),Vector2(0,23),Vector2(-25,30),Vector2(-8,34),Vector2(8,34),Vector2(25,30),Vector2(0,50)]
+# Coordinates normalized to the home-team half; adjusted user anchor is
+# physical, not cosmetic. The opponent and every other home player retain
+# the selected formation. All new slots avoid the ST/keeper.
+static func with_user_role(positions:Array,role:String,formation_name:String)->Array:
+ var result:=positions.duplicate()
+ if role not in Profile.EXTENDED_ROLES: return result
+ var at:Vector2={
+  "CAM":Vector2(0,12),"SS":Vector2(6,8),
+  "LCM":Vector2(-11,18),"RCM":Vector2(11,18),
+  "LM":Vector2(-25,17),"RM":Vector2(25,17),
+  "LWB":Vector2(-27,25),"RWB":Vector2(27,25)
+ }[role]
+ result[slot_for(role,formation_name)]=at
+ return result
+
 static func rated(role:String,ovr:int,variation:int=0)->Dictionary:
- var offsets:Dictionary={"ST":[1,6,-2,2,-11,0,1],"LW":[5,1,0,5,-8,1,-3],"RW":[5,1,0,5,-8,1,-3],"CM":[0,-2,6,3,0,4,-1],"DM":[-2,-7,5,0,6,4,3],"CB":[-3,-10,-2,-5,7,1,6],"LB":[4,-6,2,0,4,5,0],"RB":[4,-6,2,0,4,5,0],"GK":[-5,-14,-1,-9,8,0,5]}
+ var offsets:Dictionary={"ST":[1,6,-2,2,-11,0,1],"LW":[5,1,0,5,-8,1,-3],"RW":[5,1,0,5,-8,1,-3],"CM":[0,-2,6,3,0,4,-1],"DM":[-2,-7,5,0,6,4,3],"CB":[-3,-10,-2,-5,7,1,6],"LB":[4,-6,2,0,4,5,0],"RB":[4,-6,2,0,4,5,0],"GK":[-5,-14,-1,-9,8,0,5],"CAM":[0,3,7,5,-6,0,-3],"SS":[2,6,2,5,-8,0,0],"LCM":[0,-2,6,2,1,4,0],"RCM":[0,-2,6,2,1,4,0],"LM":[4,0,3,3,-3,4,-2],"RM":[4,0,3,3,-3,4,-2],"LWB":[4,-5,3,1,3,6,-1],"RWB":[4,-5,3,1,3,6,-1]}
  var out:Dictionary={"role":role}
  var bias:Array=offsets.get(role,offsets.CM)
  for i in Profile.STATS.size(): out[Profile.STATS[i]]=clampi(ovr+bias[i]+variation,40,99)

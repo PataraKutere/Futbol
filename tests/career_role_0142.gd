@@ -45,7 +45,7 @@ func run()->void:
 		var task:=RoleForm.assignment(role)
 		task_titles[task.title]=true
 		check(task.target>0 and task.zone>=60 and RoleForm.assignment(role,"bench").target<=task.target,"role and bench task "+role)
-	check(task_titles.size()==9,"all nine roles get distinct coach instructions")
+	check(task_titles.size()==Profile.ROLES.size(),"all current roles get distinct coach instructions")
 	check(Career.begin(),"actual league match begins")
 	var match_scene=load("res://main.tscn").instantiate()
 	root.add_child(match_scene)

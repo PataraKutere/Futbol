@@ -1,0 +1,20 @@
+EDO • EN DEĞERLİ OYUNCU — 2.5.0 ARAYÜZ PAKETİ
+Bu belgede 2.0.1 tanıtımından sonra güncellenen gerçek ekranlar listelenir.
+2.4.0, yayımlanmış kararlı temel; 2.5.0 bu revizyonun sürüm adayıdır.
+Görsel dokümanlar gerçek Godot Mobile Vulkan ekran çıktılarından oluşturulur.
+Konsept görselleri, cihaz performans ölçümü veya bitmiş oyun görüntüsü değildir.
+
+Tasarım sistemi
+Koyu slate #0F172A, kart #1C2938, zümrüt #15B981, vurgu #00E676,
+ana metin #F8FAFC ve ikincil metin #A9B5C6.
+Arayüzde ortak StyleBoxFlat kart, buton ve rozet; ağır ekran bulanıklığı yok.
+Yatay otomatik döndürme: normal ve ters yatay. Dikey oyun modu yok.
+Telefon sensörü ve termal davranış fiziksel cihazda ayrıca doğrulanmalıdır.
+
+Ekran seti
+01 Ana menü: kariyer slotları, hızlı kısayollar, ayarlar modalı.
+02 Kariyer / Transfer: dinamik form ve gerçek sözleşme menajer puanı.
+03 Haftalık antrenman: beceri odağı, haftalık hak ve gerçek XP.
+04 Futbolcu oluşturma: ölçülen yedi özellik ve açıklayıcı arketip.
+05 Maç: canlı güç göstergesi, radar, bağlamsal kontrol; kamera açısı korunur.
+06 Wi-Fi: yerel oda, sürüm bilgisi ve gerçek yerel RTT (ölçülmemişse —).

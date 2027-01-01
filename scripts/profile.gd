@@ -1,7 +1,17 @@
 extends RefCounted
 
 const FILE := "user://footballer_v1.json"
-const ROLES := ["ST","LW","RW","CM","DM","LB","CB","RB","GK"]
+# Append only: old role indices and saved profile spellings remain stable.
+const ROLES := ["ST","LW","RW","CM","DM","LB","CB","RB","GK","CAM","SS","LCM","RCM","LM","RM","LWB","RWB"]
+const EXTENDED_ROLES := ["CAM","SS","LCM","RCM","LM","RM","LWB","RWB"]
+const ROLE_NAMES := {"ST":"Santrafor","LW":"Sol kanat","RW":"Sağ kanat","CM":"Orta saha","DM":"Ön libero","LB":"Sol bek","CB":"Stoper","RB":"Sağ bek","GK":"Kaleci","CAM":"10 numara","SS":"İkinci forvet","LCM":"Sol iç","RCM":"Sağ iç","LM":"Sol açık","RM":"Sağ açık","LWB":"Sol kanat bek","RWB":"Sağ kanat bek"}
+const DEFENSIVE_ROLES := ["GK","CB","LB","RB","DM","LWB","RWB"]
+static func role_label(role:String)->String:
+	return str(ROLE_NAMES.get(role,role))
+static func role_labels()->Array:
+	var labels:Array=[]
+	for role in ROLES: labels.append(role_label(role))
+	return labels
 const COUNTRIES := ["Türkiye","Almanya","Fransa","İngiltere","İspanya","İtalya","Portekiz","Hollanda","Brezilya","Arjantin","Diğer","Nijerya"]
 const STATS := ["speed","shot","pass","dribble","defense","stamina","physical"]
 static var current: Dictionary = {}
@@ -57,13 +67,15 @@ static func load_saved(path: String=FILE) -> Dictionary:
 	return p if not p.first.is_empty() and not p.last.is_empty() else {}
 
 static func slot(role: String) -> int:
-	return {"ST":0,"LW":1,"RW":2,"CM":3,"DM":5,"LB":6,"CB":7,"RB":9,"GK":10}.get(role,0)
+	return {"ST":0,"LW":1,"RW":2,"CM":3,"DM":5,"LB":6,"CB":7,"RB":9,"GK":10,"CAM":4,"SS":4,"LCM":3,"RCM":4,"LM":1,"RM":2,"LWB":6,"RWB":9}.get(role,0)
 
 static func rating(p:Dictionary) -> int:
 	var weights: Array = {
 		"ST":[2,4,1,2,0,1,2],"LW":[4,2,1,3,0,1,1],"RW":[4,2,1,3,0,1,1],
 		"CM":[1,1,4,2,1,2,1],"DM":[1,0,3,1,4,2,1],"CB":[1,0,1,0,5,2,3],
-		"LB":[3,0,2,1,3,2,1],"RB":[3,0,2,1,3,2,1],"GK":[0,0,1,0,6,2,3]
+		"LB":[3,0,2,1,3,2,1],"RB":[3,0,2,1,3,2,1],"GK":[0,0,1,0,6,2,3],
+		"CAM":[1,2,4,3,0,1,1],"SS":[2,3,2,3,0,1,1],"LCM":[1,1,3,2,2,2,1],"RCM":[1,1,3,2,2,2,1],
+		"LM":[3,1,3,2,1,2,0],"RM":[3,1,3,2,1,2,0],"LWB":[3,0,2,1,2,3,1],"RWB":[3,0,2,1,2,3,1]
 	}.get(p.get("role","ST"),[2,2,2,2,2,1,1])
 	var sum:=0.0
 	for i in STATS.size():

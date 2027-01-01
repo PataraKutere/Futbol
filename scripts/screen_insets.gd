@@ -33,3 +33,9 @@ static func match_padding(viewport_extent:Vector2,screen_extent:Vector2i,safe:Re
 static func live_match_padding(viewport_extent:Vector2)->Vector3:
 	if OS.get_name()!="Android": return Vector3(30,0,0)
 	return match_padding(viewport_extent,DisplayServer.screen_get_size(),DisplayServer.get_display_safe_area())
+
+static func geometry_stamp(screen_extent:Vector2i,safe:Rect2i)->String:
+	return str([screen_extent,safe.position,safe.size])
+
+static func display_stamp()->String:
+	return geometry_stamp(DisplayServer.screen_get_size(),DisplayServer.get_display_safe_area()) if OS.get_name()=="Android" else ""

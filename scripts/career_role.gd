@@ -3,7 +3,8 @@ extends RefCounted
 ## physics ticks. The incumbent is a transparent club-level coach benchmark,
 ## not a fabricated log of another footballer's matches.
 const WINDOW:=5
-const ROLES:=["ST","LW","RW","CM","DM","LB","CB","RB","GK"]
+const Profile=preload("res://scripts/profile.gd")
+const ROLES:=Profile.ROLES
 const BENCHMARKS:={"marmara":62,"bogaz":64,"liman":67,"anadolu":69,"birlik":73,"zirve":77}
 
 static func assignment(role:String,kind:String="starter")->Dictionary:
@@ -16,7 +17,15 @@ static func assignment(role:String,kind:String="starter")->Dictionary:
 		"LB":{"title":"Sol çizgide kademe ve destek","metric":"Tamamlanan pas","short":"Pas","key":"pass_completed","target":4,"zone":66},
 		"RB":{"title":"Sağ çizgide kademe ve destek","metric":"Tamamlanan pas","short":"Pas","key":"pass_completed","target":4,"zone":66},
 		"CB":{"title":"Savunma hattını ve alanı koru","metric":"Top kazanma","short":"Top kazanma","key":"recoveries","target":2,"zone":70},
-		"GK":{"title":"Kaleni koru, güvenli oyun kur","metric":"Kurtarış veya tamamlanan pas","short":"Kurtarış/pas","key":"keeper_action","target":3,"zone":72}
+		"GK":{"title":"Kaleni koru, güvenli oyun kur","metric":"Kurtarış veya tamamlanan pas","short":"Kurtarış/pas","key":"keeper_action","target":3,"zone":72},
+		"CAM":{"title":"Hat arasına gir, son pası hazırla","metric":"Kilit pas","short":"Kilit pas","key":"key_passes","target":2,"zone":67},
+		"SS":{"title":"Santrafora yakın oyna, gol tehdidi yarat","metric":"İsabetli şut + kilit pas","short":"Şut/kilit pas","key":"forward_action","target":3,"zone":65},
+		"LCM":{"title":"Sol iç koridorda bağlantıyı kur","metric":"Tamamlanan pas","short":"Pas","key":"pass_completed","target":5,"zone":67},
+		"RCM":{"title":"Sağ iç koridorda bağlantıyı kur","metric":"Tamamlanan pas","short":"Pas","key":"pass_completed","target":5,"zone":67},
+		"LM":{"title":"Sol çizgide topu güvenle ileri taşı","metric":"Tamamlanan pas + top kazanma","short":"Pas/top","key":"wingback_action","target":5,"zone":66},
+		"RM":{"title":"Sağ çizgide topu güvenle ileri taşı","metric":"Tamamlanan pas + top kazanma","short":"Pas/top","key":"wingback_action","target":5,"zone":66},
+		"LWB":{"title":"Sol çizgide hücum ve savunmayı bağla","metric":"Top kazanma + tamamlanan pas","short":"Top/pas","key":"wingback_action","target":5,"zone":68},
+		"RWB":{"title":"Sağ çizgide hücum ve savunmayı bağla","metric":"Top kazanma + tamamlanan pas","short":"Top/pas","key":"wingback_action","target":5,"zone":68}
 	}.get(role,{"title":"Takım oyununa katıl","metric":"Tamamlanan pas","short":"Pas","key":"pass_completed","target":4,"zone":65}).duplicate()
 	if kind=="bench":
 		task.target=maxi(1,ceili(float(task.target)*0.5))
@@ -26,6 +35,10 @@ static func assignment(role:String,kind:String="starter")->Dictionary:
 static func count(task:Dictionary,e:Dictionary)->int:
 	if task.key=="keeper_action":
 		return maxi(0,int(e.get("saves",0)))+maxi(0,int(e.get("pass_completed",0)))
+	if task.key=="forward_action":
+		return maxi(0,int(e.get("on_target",0)))+maxi(0,int(e.get("key_passes",0)))
+	if task.key=="wingback_action":
+		return maxi(0,int(e.get("recoveries",0)))+maxi(0,int(e.get("pass_completed",0)))
 	return maxi(0,int(e.get(task.key,0)))
 
 # User side is normalized by attacking direction: attack toward negative Z.
@@ -44,6 +57,24 @@ static func spatial_score(role:String,position:Vector3,home:Vector3,ball:Vector3
 			flank=-1.0 if role=="LW" else 1.0
 			anchor=Vector3(flank*clampf(24.0+flank*ball.x*0.13,17.0,29.0),0,clampf(ball.z+(-8.0 if phase==1 else 2.0),-46.0,30.0))
 			width=10; depth=18
+		"CAM":
+			anchor=Vector3(ball.x*0.35,0,clampf(ball.z+(-3.0 if phase==1 else 5.0),-39.0,29.0))
+			width=13; depth=14
+		"SS":
+			anchor=Vector3(home.x*0.45+ball.x*0.3,0,clampf(ball.z+(-7.0 if phase==1 else 1.0),-44.0,25.0))
+			width=14; depth=16
+		"LCM","RCM":
+			flank=-1.0 if role=="LCM" else 1.0
+			anchor=Vector3(flank*11.0+ball.x*0.22,0,clampf(ball.z+(5.0 if phase==1 else 11.0),-31.0,39.0))
+			width=11; depth=16
+		"LM","RM":
+			flank=-1.0 if role=="LM" else 1.0
+			anchor=Vector3(flank*clampf(23.0+flank*ball.x*0.1,18.0,28.0),0,clampf(ball.z+(0.0 if phase==1 else 8.0),-37.0,37.0))
+			width=9; depth=16
+		"LWB","RWB":
+			flank=-1.0 if role=="LWB" else 1.0
+			anchor=Vector3(flank*clampf(25.0+flank*ball.x*0.08,21.0,29.0),0,clampf(ball.z+(5.0 if phase==1 else 11.0),-31.0,43.0))
+			width=10; depth=17
 		"CM":
 			anchor.z=clampf(ball.z+(4.0 if phase==1 else 10.0),-32.0,38.0)
 			width=16; depth=17
@@ -133,7 +164,7 @@ static func competition(state:Dictionary,role:String="")->Dictionary:
 	if role in ROLES:
 		form=form.filter(func(item):return str(item.role)==role)
 	var baseline:int=BENCHMARKS.get(state.get("club",""),65)
-	baseline+=2 if role in ["ST","GK"] else (1 if role in ["LW","RW"] else 0)
+	baseline+=2 if role in ["ST","GK","SS"] else (1 if role in ["LW","RW","CAM"] else 0)
 	var points:=0
 	for entry in form: points+=int(entry.points)
 	var average:=roundi(float(points)/maxi(1,form.size()))

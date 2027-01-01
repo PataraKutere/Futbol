@@ -54,6 +54,11 @@ var players: Array[CharacterBody3D] = []
 # Stable 22 slots remain intact for saves. Only active roster participates
 # in all physical, tactical, rule and restart selection paths.
 var active_roster:Array[CharacterBody3D]=[]
+# Preserve global slot order in the two reusable live side lists. Unlike
+# a spatial or tick cache, these contain only references: position,
+# velocity and capabilities are fresh for every individual query.
+var active_side_zero:Array[CharacterBody3D]=[]
+var active_side_one:Array[CharacterBody3D]=[]
 var discipline_yellow_totals:Array[int]=[0,0]
 var discipline_red_totals:Array[int]=[0,0]
 var user_dismissed:=false
@@ -70,18 +75,25 @@ func manual_actor(p:CharacterBody3D)->bool:
 
 func rebuild_active_roster()->void:
 	active_roster.clear()
+	active_side_zero.clear()
+	active_side_one.clear()
 	for p in players:
-		if is_instance_valid(p) and not p.discipline_dismissed: active_roster.append(p)
+		if is_instance_valid(p) and not p.discipline_dismissed:
+			active_roster.append(p)
+			if p.team==0: active_side_zero.append(p)
+			else: active_side_one.append(p)
+
+func side_roster(team:int)->Array[CharacterBody3D]:
+	return active_side_zero if team==0 else active_side_one
 
 func active_team_count(team:int)->int:
-	var count:=0
-	for p in active_roster:
-		if p.team==team: count+=1
-	return count
+	if team not in [0,1]: return 0
+	return side_roster(team).size()
 
 func team_keeper(team:int)->CharacterBody3D:
-	for p in active_roster:
-		if p.team==team and p.is_keeper: return p
+	if team not in [0,1]: return null
+	for p in side_roster(team):
+		if p.is_keeper: return p
 	return null
 
 func appoint_replacement_keeper(team:int)->CharacterBody3D:
@@ -107,6 +119,8 @@ func dismiss_player(p:CharacterBody3D)->void:
 	var keeper:bool=p.is_keeper
 	p.set_match_dismissed(true)
 	active_roster.erase(p)
+	if p.team==0: active_side_zero.erase(p)
+	else: active_side_one.erase(p)
 	flagged.erase(p)
 	if carrier==p: carrier=null
 	if intended_receiver==p: intended_receiver=null
@@ -597,8 +611,8 @@ func pitch() -> void:
 		for j in range(12):
 			box(Vector3(side*36,0.52,j*8.5-46.75),Vector3(0.12,1.04,8.4),Color("135370") if j%2 else Color("128069"))
 	add_child(preload("res://scripts/stadium_ads.gd").create())
-	for i in range(14):
-		box(Vector3(0,0.002,-48.75+i*7.5),Vector3(68,0.008,7.5),Color("#367747") if i%2==0 else Color("#2b6239"))
+	# Mowing bands are filtered color on the original unbroken field mesh.
+	# Separate coplanar boxes caused depth seams against the runoff surface.
 	# Regulation lines and spots are filtered in the shared turf shader.
 	for d in [-1,1]:
 		for x in [-34,34]:
@@ -732,6 +746,9 @@ func _ready() -> void:
 	grass_surround.shader=preload("res://turf.gdshader")
 	grass_surround.set_shader_parameter("grass",Color("#2a5934"))
 	grass_surround.set_shader_parameter("runoff",true)
+	grass_surround.set_shader_parameter("unified_pitch",true)
+	grass_surround.set_shader_parameter("stripe_light",Color("#367747"))
+	grass_surround.set_shader_parameter("stripe_dark",Color("#2b6239"))
 	surround.material_override=grass_surround
 	ball = Football.new()
 	ball.name = "Ball"
@@ -817,7 +834,9 @@ func _ready() -> void:
 			for t in range(2): match_formations.append({"COUNTER":"4-4-2","PRESS":"4-3-3","SHORT_PASS":"4-2-3-1"}.get(tactic_profiles[t],"4-3-3"))
 	var profile:Dictionary=Profile.defaults() if lan_mode else (Career.effective_profile(Profile.current) if career_match else Profile.current)
 	if not test_match_config.is_empty(): profile=TestMatchSetup.profile(test_match_config)
-	var user_slot:=TestMatchSetup.slot_for(profile.get("role","ST"),match_formations[0]) if not test_match_config.is_empty() else Profile.slot(profile.get("role","ST"))
+	var user_role:=str(profile.get("role","ST"))
+	var user_formation:=match_formations[0] if match_formations.size()==2 else "4-3-3"
+	var user_slot:=TestMatchSetup.slot_for(user_role,user_formation) if not test_match_config.is_empty() or user_role in Profile.EXTENDED_ROLES else Profile.slot(user_role)
 	user_slot_index=user_slot
 	var numbers:=[9,7,11,8,10,6,3,4,5,2,1]
 	var desired:int=profile.get("number",numbers[user_slot])
@@ -835,6 +854,7 @@ func _ready() -> void:
 			positions[4]=Vector2(8,19)
 			positions[5]=Vector2(23,16)
 		if match_formations.size()==2: positions=TestMatchSetup.formation(match_formations[side])
+		if side==0 and user_role in Profile.EXTENDED_ROLES: positions=TestMatchSetup.with_user_role(positions,user_role,user_formation)
 		for i in range(11):
 			var p := Player.new()
 			p.setup(side,Vector3(positions[i].x,0.02,positions[i].y*(1 if side==0 else -1)),i==10,numbers[i] if side==0 else [9,7,11,8,10,6,3,4,5,2,1][i],profile if side==0 and i==user_slot and not lan_mode else {},club_color if side==0 else enemy_color,own_kit if side==0 else enemy_kit)
@@ -999,10 +1019,11 @@ func flat(v: Vector3) -> Vector3:
 func nearest(side: int) -> CharacterBody3D:
 	var best: CharacterBody3D
 	var distance := INF
-	for p in active_roster:
-		if p.team != side or p.is_keeper:
-			continue
-		var d := flat(p.position-ball.position).length_squared()
+	if side not in [0,1]: return null
+	var ball_at:=ball.position
+	for p in side_roster(side):
+		if p.is_keeper: continue
+		var d := flat(p.position-ball_at).length_squared()
 		if d < distance:
 			best = p
 			distance = d
@@ -1786,6 +1807,11 @@ func weak_contact_factor(p:CharacterBody3D,locked_foot:int=-1)->float:
 	var preferred:=0 if str(p.identity.get("dominant_foot", "left" if p.identity.get("foot","Sağ")=="Sol" else "right"))=="left" else 1
 	return 1.0 if (contact_foot(p) if locked_foot<0 else locked_foot)==preferred else lerpf(0.86,1.0,float(clampi(int(p.identity.weak_foot),1,5)-1)/4.0)
 
+# LAN host overrides this with the selected player's own acknowledged
+# direction, so a guest never inherits the local player's joystick.
+func manual_carry_intent(p:CharacterBody3D)->Vector3:
+	return controls.camera_pitch_axis(controls.movement()) if p==user else Vector3.ZERO
+
 func pass_quality_for(p:CharacterBody3D,point:Vector3)->float:
 	var quality:float=p.skill("pass")
 	if not manual_actor(p): return quality*weak_contact_factor(p)
@@ -1858,6 +1884,11 @@ func ground_pass_aim(p:CharacterBody3D, receiver:CharacterBody3D, space:Vector3=
 	var start:=flat(receiver.position)
 	var velocity:=flat(receiver.velocity).limit_length(7.4*receiver.skill("speed"))
 	var aim:=start+space
+	var waypoint:=Vector3.INF
+	if formation_evolution_enabled and p==carrier and ai_previous_carrier==p and not manual_actor(p) and not manual_actor(receiver):
+		var slot:=players.find(receiver)
+		var committed:Vector3=flat(ai_targets.get(slot,Vector3.INF))
+		if TeamAI.committed_run_route(start,velocity,committed,space): waypoint=committed
 	# Bounded fixed point: iterate the time to the moving target, not a fixed
 	# .24 second extrapolation. Clamp lead to what is reasonable on a pitch.
 	for iteration in range(3):
@@ -1865,6 +1896,7 @@ func ground_pass_aim(p:CharacterBody3D, receiver:CharacterBody3D, space:Vector3=
 		var speed:=ground_speed_to(aim,p.skill("pass"),through,driven)
 		var flight:=GroundPass.time_for(distance,speed)
 		var desired:Vector3=(velocity*clampf(flight,0.0,1.75)).limit_length(9.0)+space
+		if waypoint.is_finite(): desired=TeamAI.committed_run_offset(start,velocity,waypoint,desired)
 		aim=start+reachable_lead(receiver,desired,flight)
 		aim.x=clampf(aim.x,-33,33)
 		aim.z=clampf(aim.z,-51,51)
@@ -2705,13 +2737,15 @@ func update_carrier(delta: float) -> void:
 				var gap:=flat(ball.position-carrier.position).length()
 				var pressure_gap:=receive_pressure_gap
 				first_touch_softness=FirstTouch.contact_quality(incoming_planar,carrier.velocity,carrier.facing,gap,pressure_gap,touch_skill)
-				if carrier==user:
-					first_touch_softness=SkillEffects.receiving_quality(first_touch_softness,touch_skill,flat(incoming_planar-carrier.velocity).length(),pressure_gap,carrier.stamina)
+				if manual_actor(carrier):
+					var relative_speed:=flat(incoming_planar-carrier.velocity).length()
+					first_touch_softness=SkillEffects.receiving_quality(first_touch_softness,touch_skill,relative_speed,pressure_gap,carrier.stamina)
+					first_touch_softness=ContactFeel.foot_cushion_quality(first_touch_softness,weak_contact_factor(carrier,carrier.receiving_foot(ball.position)),relative_speed,pressure_gap)
 				var cushioned:=FirstTouch.touch_velocity(incoming_planar,carrier.velocity,carrier.facing,Vector3.ZERO,first_touch_softness)
-				if carrier==user:
+				if manual_actor(carrier):
 					# Same actual camera pitch projection as movement and kick
 					# intent; the old fixed two-mode rotation missed newer cameras.
-					var manual:Vector3=controls.camera_pitch_axis(controls.movement())
+					var manual:=manual_carry_intent(carrier)
 					if manual.length()>0.22:
 						receive_visual_intent=manual.normalized()
 					var rival_offset:=nearest_contact_rival(carrier) if pressure_gap<2.25 else Vector3.INF
@@ -2757,10 +2791,16 @@ func update_carrier(delta: float) -> void:
 		var control:float=lerpf(1.0,0.72+contact*1.18,smoothstep(1.5,5.0,pace))
 		if flat(ball.position-carrier.position).length()>1.10:
 			control=1.55
-		if carrier==user and pace<4.5 and skill_move.is_empty() and touch_settle_left<=0.0:
-			var tight:=ContactFeel.tight_dribble(offset,pace,carrier.skill("dribble"),carrier.stamina,clearance(carrier.position,carrier.team))
-			offset=tight.offset
-			control*=float(tight.guide)
+		if manual_actor(carrier) and skill_move.is_empty() and touch_settle_left<=0.0 and not carrier.is_keeper:
+			var rival:=nearest_contact_rival(carrier)
+			if pace<4.5:
+				var tight:=ContactFeel.tight_dribble(offset,pace,carrier.skill("dribble"),carrier.stamina,rival.length() if rival.is_finite() else INF)
+				offset=tight.offset
+				control*=float(tight.guide)
+			if skill_exit.is_empty() and carrier.shield_weight<=0.0 and not carrier.charge_pose>0.02:
+				var carry:=ContactFeel.carry_response(offset,carrier.velocity,carrier.facing,flat(ball.position-carrier.position),ball.linear_velocity,manual_carry_intent(carrier),carrier.skill("dribble"),carrier.stamina,rival,weak_contact_factor(carrier,carrier.receiving_foot(ball.position)))
+				offset=carry.offset
+				control*=float(carry.guide)
 		if carrier==touch_settle_owner and touch_settle_left>0.0:
 			control*=1.0-smoothstep(0.0,TOUCH_SETTLE_TIME,touch_settle_left)
 		if control>0.001:
@@ -3309,11 +3349,12 @@ var passes := 0
 func nearest_contact_rival(p:CharacterBody3D)->Vector3:
 	var best:=2.25*2.25
 	var offset:=Vector3.INF
-	for rival in active_roster:
-		if rival.team==p.team: continue
-		var candidate:=flat(rival.position-p.position)
-		if candidate.length_squared()<best:
-			best=candidate.length_squared()
+	var origin:=p.position
+	for rival in side_roster(1-p.team):
+		var candidate:=flat(rival.position-origin)
+		var distance:=candidate.length_squared()
+		if distance<best:
+			best=distance
 			offset=candidate
 	return offset
 
@@ -3324,14 +3365,13 @@ func clearance(point: Vector3, team: int) -> float:
 	var best_squared:=400.0
 	var nearest:=Vector3.ZERO
 	var found:=false
-	for q in active_roster:
-		if q.team != team:
-			var offset:=flat(q.position-point)
-			var squared:=offset.length_squared()
-			if squared<best_squared:
-				best_squared=squared
-				nearest=offset
-				found=true
+	for q in (side_roster(1-team) if team in [0,1] else active_roster):
+		var offset:=flat(q.position-point)
+		var squared:=offset.length_squared()
+		if squared<best_squared:
+			best_squared=squared
+			nearest=offset
+			found=true
 	return minf(20.0,nearest.length()) if found else 20.0
 
 # Analytical rolling-ball arrival from the existing launch speed and drag.
@@ -3376,9 +3416,7 @@ func passing_risk(p:CharacterBody3D,aim:Vector3,through:bool=false,shot_lane:boo
 	var direction:Vector3=(end-start).normalized()
 	var speed:=Tuning.SHOT_AI_POWER if shot_lane else (actor_launch if actor_launch>0.0 else ground_speed_to(aim,p.skill("pass"),through,driven))
 	var risk:=0.0
-	for q in active_roster:
-		if q.team==p.team:
-			continue
+	for q in side_roster(1-p.team):
 		var at:=q.position
 		var relative:=flat(at-start)
 		var along:=relative.dot(direction)
@@ -3419,16 +3457,34 @@ func aerial_delivery_risk(p:CharacterBody3D,flight:Dictionary)->float:
 	var points:PackedVector3Array=flight.points
 	var times:PackedFloat32Array=flight.sample_times
 	var risk:=0.0
+	# Pure calculation: no player moves during this call. Capture each live
+	# rival's attributes once, rather than repeating native getters and
+	# stamina envelopes for every ~60Hz flight sample. Never reuse a
+	# snapshot across calls, ticks, substitutions or collision updates.
+	var locations:Array[Vector3]=[]
+	var velocities:Array[Vector3]=[]
+	var run_speeds:Array[float]=[]
+	var speed_skills:Array[float]=[]
+	var physical_skills:Array[float]=[]
+	for q in side_roster(1-p.team):
+		if not receive_eligible(q): continue
+		locations.append(q.position)
+		velocities.append(q.velocity)
+		run_speeds.append(receiving_run_speed(q))
+		speed_skills.append(q.skill("speed"))
+		physical_skills.append(q.skill("physical"))
 	for i in range(1,mini(points.size(),times.size())):
 		var point:=points[i]
-		if times[i]<0.12 or point.y>2.25: continue
-		for q in active_roster:
-			if q.team==p.team or not receive_eligible(q): continue
-			var gap:=flat(q.position-point).length()
-			if gap>1.0+receiving_run_speed(q)*times[i]: continue
-			var margin:=float(times[i])-lane_intercept_time(q,flat(point))
+		var time:=float(times[i])
+		if time<0.12 or point.y>2.25: continue
+		var sample:=flat(point)
+		for j in locations.size():
+			var gap:=flat(locations[j]-point).length()
+			if gap>1.0+run_speeds[j]*time: continue
+			var margin:=time-lane_intercept_snapshot(locations[j],velocities[j],speed_skills[j],physical_skills[j],sample)
 			var proximity:=lerpf(0.55,1.0,1.0-smoothstep(1.0,4.5,gap))
 			risk=maxf(risk,smoothstep(-0.24,0.28,margin)*proximity)
+			if risk>=1.0: return 1.0
 	return risk
 
 func safe_lane(p:CharacterBody3D,aim:Vector3,pass_evaluation:bool=false)->bool:
@@ -3455,8 +3511,8 @@ func clear_shot_lane(p:CharacterBody3D,aim:Vector3)->bool:
 	var length:=start.distance_to(end)
 	if length<0.5 or length>31.0: return false
 	var direction:Vector3=(end-start).normalized()
-	for defender in active_roster:
-		if defender.team==p.team or defender.is_keeper: continue
+	for defender in side_roster(1-p.team):
+		if defender.is_keeper: continue
 		var relative:=flat(defender.position-start)
 		var along:=relative.dot(direction)
 		if along<0.45 or along>length: continue
@@ -3482,8 +3538,7 @@ func offside_line(team:int) -> float:
 	var first:float=-INF
 	var second:float=-INF
 	var count:=0
-	for q in active_roster:
-		if q.team==team: continue
+	for q in (side_roster(1-team) if team in [0,1] else active_roster):
 		var depth:=q.position.z*side
 		count+=1
 		if depth>=first:
@@ -3970,6 +4025,10 @@ func rotation_pass_bonus(p:CharacterBody3D,q:CharacterBody3D,candidate:Vector3,r
 	if route.length()<0.6 or lead.length()<0.5 or route.normalized().dot(lead.normalized())<0.55 or flat(q.velocity).dot(route.normalized())<1.0: return 0.0
 	return 1.35*(1.0-risk)
 
+func running_outlet_bonus(p:CharacterBody3D,q:CharacterBody3D,target:Vector3,risk:float,space:float,margin:float,policy:Dictionary)->float:
+	if not formation_evolution_enabled or p!=carrier or manual_actor(p) or manual_actor(q) or (request>0.0 and p.team==user.team): return 0.0
+	return TeamAI.running_outlet_bonus(flat(q.velocity),flat(target-q.position),-1.0 if p.team==0 else 1.0,risk,space,margin,float(policy.get("chase",0.0)))
+
 func try_progressive_pass(p:CharacterBody3D,side:float) -> bool:
 	# Line-breaking passes take priority over speculative shots when an
 	# available teammate has space behind the midfield pressure line.
@@ -4005,6 +4064,7 @@ func try_progressive_pass(p:CharacterBody3D,side:float) -> bool:
 			var value:=gain+minf(6.0,space)*1.5-distance*0.27-risk*9.5+clampf(margin,0.0,1.0)*2.0
 			value+=TeamAI.contextual_pass_preference(context,distance,gain,risk,space)
 			value+=rotation_pass_bonus(p,q,candidate,risk,space,margin)
+			value+=running_outlet_bonus(p,q,candidate,risk,space,margin,context)
 			if absf(candidate.x)>24.0 and absf(candidate.x)-absf(p.position.x)>7.0 and space>3.4: value+=3.0
 			if value>best:
 				best=value
@@ -4059,6 +4119,7 @@ func distribute(p: CharacterBody3D, sign_z: float) -> void:
 		value+=TeamAI.passing_preference(tactic_profiles[p.team],length,(candidate.z-p.position.z)*sign_z,risk,counter_active(p.team))
 		value+=TeamAI.contextual_pass_preference(policy,length,(candidate.z-p.position.z)*sign_z,risk,open)
 		value+=rotation_pass_bonus(p,q,candidate,risk,open,margin)
+		value+=running_outlet_bonus(p,q,candidate,risk,open,margin,policy)
 		if tactical_call_carrier==p and tactical_call==q and clock<tactical_call_until and risk<0.45:
 			value+=2.4
 		value+=match_rng.randf_range(-0.35,0.35)
@@ -4487,6 +4548,7 @@ func try_contextual_outlet(p:CharacterBody3D,side:float,policy:Dictionary)->bool
 		var margin:=receiver_margin(p,q,aim)
 		if space<2.8 or risk>(0.42 if chase else 0.29) or margin< -0.12: continue
 		var value:=space*1.1+gain*(0.8 if chase else 0.22)-travel*(0.19 if chase else 0.30)-risk*9.5+clampf(margin,0.0,1.0)*2.0
+		value+=running_outlet_bonus(p,q,aim,risk,space,margin,policy)
 		if value>best:
 			best=value
 			receiver=q
@@ -6061,7 +6123,9 @@ func advance_skill_move(dt:float)->void:
 	var kind:String=skill_move.kind
 	var pressure:=skill_move_pressure(direction,actor)
 	var incoming:=flat(ball.linear_velocity)
-	var response:=DribbleSkill.response(kind,direction,facing,flat(actor.velocity),incoming,actor.skill("dribble"),actor.stamina,pressure.path_clearance,pressure.ball_gap)
+	var foot:int=actor.skill_contact_foot(ball.position)
+	var foot_factor:=weak_contact_factor(actor,foot)
+	var response:=DribbleSkill.response(kind,direction,facing,flat(actor.velocity),incoming,actor.skill("dribble"),actor.stamina,pressure.path_clearance,pressure.ball_gap,foot_factor)
 	var outgoing:Vector3=response.velocity
 	# One physically grounded contact impulse, then let the ball coast.
 	# No position correction, new possession, forced opponent movement or
@@ -6075,7 +6139,7 @@ func advance_skill_move(dt:float)->void:
 	touch_settle_owner=actor
 	touch_settle_left=TOUCH_SETTLE_TIME
 	last_touch=actor.team
-	skill_move_last={"kind":kind,"result":"contested" if bool(response.contested) else "controlled","quality":response.quality,"direction":direction,"outgoing":outgoing}
+	skill_move_last={"kind":kind,"result":"contested" if bool(response.contested) else "controlled","quality":response.quality,"direction":direction,"outgoing":outgoing,"foot":foot,"foot_factor":foot_factor}
 	if bool(response.contested):
 		carrier=null
 		release_player=actor
@@ -6663,6 +6727,11 @@ func resolve_controlled_shoulder()->bool:
 			ball.apply_central_impulse((outgoing-incoming)*ball.mass)
 			cancel_kick_windup()
 			if victim==user: cancel_skill_move("shoulder")
+			# Accepted physical shoulder response only: show victim recoil
+			# and attacker brace. No new collision, impulse, ownership or clock.
+			var shoulder_direction:=flat(Vector3(impact.body)).normalized()
+			victim.begin_shoulder_reaction(-shoulder_direction,float(response.force),true)
+			actor.begin_shoulder_reaction(shoulder_direction,float(response.force),false)
 			carrier=null
 			release_player=victim
 			intended_receiver=null
@@ -7333,18 +7402,9 @@ func _physics_work(delta:float)->void:
 		skill_move_cooldown=maxf(0.0,skill_move_cooldown-delta)
 		feint_cooldown=maxf(0.0,feint_cooldown-delta)
 		feint_time=maxf(0.0,feint_time-delta)
-		if skill_move.is_empty() and skill_move_cooldown<=0.0 and carrier==user and sprinting and feint_cooldown<=0 and flat(user.velocity).length()>3.5 and manual.length()>0.65 and previous_manual.length()>0.65 and manual.normalized().dot(previous_manual.normalized())<0.60:
-			var pressure_speed:=0.0
-			for opponent in active_roster:
-				if opponent.team!=user.team and flat(opponent.position-user.position).length()<3.0:
-					pressure_speed=maxf(pressure_speed,flat(opponent.velocity-user.velocity).length())
-			var timing:=absf(cos(user.phase*TAU))
-			var chance:=clampf(0.40+0.30*timing+0.20*user.skill("dribble")-0.035*pressure_speed,0.20,0.90)
-			feint_cooldown=1.1
-			if match_rng.randf()<chance:
-				feint_time=0.24
-				feint_direction=manual.normalized()
-				user.begin_feint(feint_direction)
+		# A normal joystick turn is governed by the physical carry profile.
+		# Only pressing ÇALIM starts the authored, measured skill action.
+		# No random hidden turn impulse or visual-only rival defeat.
 		previous_manual=manual
 		var challenger:CharacterBody3D=null
 		if carrier==user and skill_move.is_empty() and skill_exit.is_empty() and not sprinting and manual.length()<0.22 and flat(user.velocity).length()<2.4:
@@ -7643,12 +7703,7 @@ func batch_pitch() -> void:
 			part.visible=false
 			part.queue_free()
 		batch.multimesh=mm
-		if color==Color("#367747") or color==Color("#2b6239"):
-			var turf:=ShaderMaterial.new()
-			turf.shader=preload("res://turf.gdshader")
-			turf.set_shader_parameter("grass",color)
-			batch.material_override=turf
-		elif color==Color("#e6e8cd"):
+		if color==Color("#e6e8cd"):
 			batch.name="StadiumLampBatch"
 			batch.material_override=stadium_atmosphere.lamp_material
 		else:

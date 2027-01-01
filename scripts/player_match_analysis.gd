@@ -1,4 +1,5 @@
 extends RefCounted
+const Profile=preload("res://scripts/profile.gd")
 ## Bounded, optional observation of real controlled-player actions. Never
 ## consulted by match physics, player selection, ratings, XP or transfers.
 const RoleForm=preload("res://scripts/career_role.gd")
@@ -10,7 +11,7 @@ const MAX_SECONDS:=1200.0
 const MAX_ACTIONS:=4096
 const PASS_RESULTS:=["pending","complete","intercepted","self","deflected","out","offside","goal","interrupted"]
 const SHOT_RESULTS:=["pending","goal","save","blocked","post","miss","out","corner","control","interrupted"]
-const ROLE_NAMES:={"ST":"Santrafor","LW":"Sol kanat","RW":"Sağ kanat","CM":"Orta saha","DM":"Ön libero","LB":"Sol bek","CB":"Stoper","RB":"Sağ bek","GK":"Kaleci"}
+const ROLE_NAMES:=Profile.ROLE_NAMES
 
 static func fresh()->Dictionary:
 	var heat:Array=[]
@@ -172,7 +173,7 @@ static func coach_lines(data:Dictionary,stats:Dictionary,kind:String,grade:float
 		result.append("Konum: %d / 100 • Gerçek süreye göre"%position if position>=0 else "Konum için yeterli süre yok.")
 		result.append("Test maçı: kariyer görevi veya puanı verilmez.")
 	if position>=0:
-		var advice:String={"ST":"Topa göre ileri koşu ve ceza sahası tehdidini koru.","LW":"Sol çizgide genişliği koru, uygun anda içe kat et.","RW":"Sağ çizgide genişliği koru, uygun anda içe kat et.","CM":"Topun yakınında güvenli destek üçgenini koru.","DM":"Savunma önünde pas koridorlarını kapat.","LB":"Sol kanatta destek verirken savunma kademesini kaybetme.","RB":"Sağ kanatta destek verirken savunma kademesini kaybetme.","CB":"Topa göre savunma hattında dengeli kal.","GK":"Kale ve top arasındaki doğru pozisyonu koru."}.get(role,"Takım şekline göre alanını koru.")
+		var advice:String={"ST":"Topa göre ileri koşu ve ceza sahası tehdidini koru.","LW":"Sol çizgide genişliği koru, uygun anda içe kat et.","RW":"Sağ çizgide genişliği koru, uygun anda içe kat et.","CM":"Topun yakınında güvenli destek üçgenini koru.","DM":"Savunma önünde pas koridorlarını kapat.","LB":"Sol kanatta destek verirken savunma kademesini kaybetme.","RB":"Sağ kanatta destek verirken savunma kademesini kaybetme.","CB":"Topa göre savunma hattında dengeli kal.","GK":"Kale ve top arasındaki doğru pozisyonu koru.","CAM":"Rakibin orta saha ve savunma hattı arasına gir; yüzünü kaleye dön.","SS":"Santrafora yakın çapraz destek ver, ikinci koşuda ceza sahasına gir.","LCM":"Sol iç koridorda güvenli pas üçgeni oluştur.","RCM":"Sağ iç koridorda güvenli pas üçgeni oluştur.","LM":"Sol çizgide topa pas açısı sağla, topsuzken orta hattı tamamla.","RM":"Sağ çizgide topa pas açısı sağla, topsuzken orta hattı tamamla.","LWB":"Sol çizgide bindir, kayıpta savunma kademesine dön.","RWB":"Sağ çizgide bindir, kayıpta savunma kademesine dön."}.get(role,"Takım şekline göre alanını koru.")
 		result.append("Konum örneği hedefin altında: "+advice if position<int(task.zone) else "Kaydedilen konum örneği hedefle uyumlu.")
 	var attempts:=int(data.get("pass_attempts",0))
 	var completed:=int(data.get("pass_completed",0))

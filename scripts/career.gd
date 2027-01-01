@@ -488,7 +488,7 @@ static func rating(e:Dictionary,role:String,result:int) -> float:
 		return 0.0
 	var attempts:=maxi(0,int(e.get("pass_attempts",0)))
 	var complete:=clampi(int(e.get("pass_completed",0)),0,attempts)
-	var defensive:=role in ["GK","CB","LB","RB","DM"]
+	var defensive:=role in Profile.DEFENSIVE_ROLES
 	var grade:=5.8
 	grade+=minf(0.8,complete*0.10)
 	if attempts>0:
@@ -631,7 +631,7 @@ static func development_sample(e:Dictionary,role:String) -> Dictionary:
 	var defense_score:=clampf((maxi(0,int(e.get("recoveries",0)))*0.18+maxi(0,int(e.get("saves",0)))*0.25)-maxi(0,int(e.get("fouls",0)))*0.12,0.0,1.0)
 	var stamina_score:=clampf(stamina,0.0,1.0)*minf(1.0,float(e.get("seconds",0.0))/120.0)*minf(1.0,involved(e)/4.0)
 	# Position-aware defensive development; physical workload matters but standing idle cannot train stamina.
-	if role in ["GK","CB","LB","RB","DM"]:
+	if role in Profile.DEFENSIVE_ROLES:
 		defense_score=clampf(defense_score*1.2,0.0,1.0)
 	return {"shot":shot_score,"pass":pass_score,"defense":defense_score,"stamina":stamina_score}
 
@@ -681,8 +681,14 @@ static func coach_note(e:Dictionary,role:String,grade:float,meaningful:bool) -> 
 		return "Kaliteli şanslar buldun. Şut yönü ve zamanlamaya odaklan."
 	if int(e.get("key_passes",0))>=2:
 		return "Tehlikeli pozisyonlar hazırladın; oyunu yönlendirmeye devam et."
-	if role in ["GK","CB","LB","RB","DM"] and int(e.get("recoveries",0))+int(e.get("saves",0))>=3:
+	if role in Profile.DEFENSIVE_ROLES and int(e.get("recoveries",0))+int(e.get("saves",0))>=3:
 		return "Savunmada güven verdin. Zamanlamanı koru."
+	if role in Profile.EXTENDED_ROLES and RoleForm.position_rating(e)>=0:
+		var task:=RoleForm.assignment(role)
+		if RoleForm.position_rating(e)<int(task.zone):
+			return Profile.role_label(role)+" için konumlanmanı iyileştir. "+str(task.title)+"."
+		if RoleForm.count(task,e)<int(task.target):
+			return Profile.role_label(role)+" görevinde "+str(task.metric).to_lower()+" hedefini geliştir."
 	if grade>=7.2:
 		return "Güçlü performans. Bu seviyeyi arka arkaya maçlarda sürdür."
 	return "Top kayıplarını azalt ve takım arkadaşlarınla bağlantını koru."
@@ -932,7 +938,7 @@ static func match_microcard(before:Dictionary,after:Dictionary,kind:String,e:Dic
 		source="Maç sonu basın"
 		message="Kalede %d kurtarış yaptın. " % saves
 		message+=("Galibiyette savunmanın payı var." if result>0 else "Kaleyi koruma çaban maç notlarına yansıdı.")
-	elif role in ["CB","LB","RB","DM"] and rec>=3:
+	elif role in ["CB","LB","RB","DM","LWB","RWB"] and rec>=3:
 		source="Soyunma odası • Kaptan"
 		message="Savunmada %d top kazandın; doğru zamanda müdahaleye devam et." % rec
 	elif key_passes>=2:

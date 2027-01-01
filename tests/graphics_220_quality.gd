@@ -38,7 +38,8 @@ func run()->void:
 	var fields:=0
 	for child in scene.get_children():
 		if child is MultiMeshInstance3D and child.material_override is ShaderMaterial and child.material_override.shader==Turf: fields+=1
-	check(fields==2,"both original pitch stripe batches still use actual terrain resource")
+	var continuous:=scene.get_node_or_null("PitchRunoff") as MeshInstance3D
+	check(fields==0 and continuous!=null and continuous.material_override.shader==Turf and continuous.material_override.get_shader_parameter("unified_pitch"),"one continuous pitch uses shared terrain resource without overlapping geometry")
 	check(scene.players.size()==22,"actual 22 athletes retained")
 	for player in scene.players:
 		check(player.athlete_mesh.mesh.get_surface_count()==5,"five original weighted body surfaces")

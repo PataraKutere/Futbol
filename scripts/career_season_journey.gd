@@ -4,7 +4,7 @@ extends RefCounted
 const League=preload("res://scripts/league.gd")
 const Role=preload("res://scripts/career_role.gd")
 const ARCHIVE_LIMIT:=32 # enough for every season from age 16 through retirement
-const GRADE_TARGETS:={"ST":6.7,"LW":6.6,"RW":6.6,"CM":6.6,"DM":6.5,"LB":6.5,"RB":6.5,"CB":6.5,"GK":6.4}
+const GRADE_TARGETS:={"ST":6.7,"LW":6.6,"RW":6.6,"CM":6.6,"DM":6.5,"LB":6.5,"RB":6.5,"CB":6.5,"GK":6.4,"CAM":6.7,"SS":6.7,"LCM":6.6,"RCM":6.6,"LM":6.6,"RM":6.6,"LWB":6.5,"RWB":6.5}
 
 static func number(value:Variant)->bool:
 	return (value is int or value is float) and is_finite(float(value))
