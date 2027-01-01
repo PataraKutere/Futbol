@@ -512,9 +512,6 @@ func render() -> void:
 	var status:String={"trial":"Altyapı / seçme","offer":"Sözleşme teklifi","starter":"İlk 11","bench":"Yedek kulübesi","reserve":"Rezerv kadro","retired":"Emekli"}[state]
 	var lineup:=panel(left,1,7,true)
 	pair_labels(lineup,"Kadro durumu",status)
-	var chapter:=Career.Lifecycle.chapter(p,d,str(c.get("name","")))
-	label(lineup,str(chapter.title),15,TEXT).name="CareerStoryChapter"
-	label(lineup,str(chapter.text),13,MUTED).name="CareerStoryContext"
 	if d.stage=="professional" and int(p.age)>30:
 		label(lineup,Career.Lifecycle.phase(int(p.age))+" • Hız/dayanıklılık yaşla azalır.",13,MUTED).name="CareerAgePhase"
 	if d.stage=="professional":
@@ -954,6 +951,11 @@ func render() -> void:
 	var interview_story:=Career.Interview.for_state(d)
 	var interview_journal:=panel(journey,1,12,true)
 	section(interview_journal,"YÜKSELİŞ • KARİYER HİKÂYESİ")
+	# Keep lifecycle narrative in the scrollable story journal so the match
+	# dashboard retains its compact landscape layout at every viewport.
+	var chapter:=Career.Lifecycle.chapter(p,d,str(c.get("name","")))
+	label(interview_journal,str(chapter.title),15,TEXT).name="CareerStoryChapter"
+	label(interview_journal,str(chapter.text),13,MUTED).name="CareerStoryContext"
 	label(interview_journal,"Taraftar: %d/100  •  Medya tansiyonu: %d/100" % [interview_story.fans,interview_story.media],16,MINT)
 	var settings:=HBoxContainer.new()
 	interview_journal.add_child(settings)
