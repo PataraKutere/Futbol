@@ -5,6 +5,7 @@ const Templates=preload("res://scripts/player_templates.gd")
 const Player=preload("res://scripts/player.gd")
 const Gauge=preload("res://scripts/creator_timing_gauge.gd")
 const Career=preload("res://scripts/career.gd")
+const Facility=preload("res://scripts/training_facility.gd")
 const STAGE_NAMES:=["TOP SEKTİRME","PAS","ŞUT","SPRİNT","ÇEVİKLİK"]
 const STAGE_HELP:=[
 	"Top aşağı inerken sarı işaret yeşil alana ulaşınca SEKTİR'e bir kez dokun. Çok erken veya geç dokunursan o deneme kaçırılır. 10 ayrı düşüş.",
@@ -49,6 +50,11 @@ var juggle_scored:=false
 var last_attempt_note:=""
 var attempt_gap:=0.0
 var practice_marker:MeshInstance3D
+var training_facility:Node3D
+var draft_floor:MeshInstance3D
+var preview_environment:Environment
+var preview_light:DirectionalLight3D
+var training_shadow:MeshInstance3D
 var marker_material:StandardMaterial3D
 var sprint_goal:=0.0
 var sprint_previous:=0.0
@@ -184,10 +190,12 @@ func _ready() -> void:
 	env.ambient_light_color=Color("#d1f1ee")
 	env.ambient_light_energy=0.85
 	world.environment=env
+	preview_environment=env
 	stage.add_child(world)
 	var light:=DirectionalLight3D.new()
 	light.rotation_degrees=Vector3(-32,145,0)
 	light.light_energy=1.45
+	preview_light=light
 	stage.add_child(light)
 	var floor_mesh:=MeshInstance3D.new()
 	var disc:=CylinderMesh.new()
@@ -200,6 +208,7 @@ func _ready() -> void:
 	floor_mat.albedo_color=Color("#264c4a")
 	floor_mesh.material_override=floor_mat
 	stage.add_child(floor_mesh)
+	draft_floor=floor_mesh
 	var camera:=Camera3D.new()
 	camera.position=Vector3(0,1.08,3.4)
 	camera.fov=43
@@ -676,31 +685,47 @@ func show_training()->void:
 	retry_button.show()
 	skip_button.show()
 	create_trial_ball()
+	ensure_training_facility()
 	setup_juggle_scene()
 	enter_ready(0,false)
+
+func ensure_training_facility()->void:
+	if not is_instance_valid(training_facility):
+		training_facility=Facility.create(-9.0)
+		stage.add_child(training_facility)
+	if not is_instance_valid(training_shadow):
+		training_shadow=Facility.contact_shadow(avatar,Vector2(0.42,0.30))
+	training_shadow.show()
+	training_facility.show()
+	draft_floor.hide()
+	if preview_environment.background_mode!=Environment.BG_SKY: Facility.style_environment(preview_environment,preview_light)
 
 func setup_juggle_scene()->void:
 	if is_instance_valid(arena):
 		arena.hide()
 		free_trial_arena()
+	ensure_training_facility()
+	training_facility.mode("juggle")
 	var cam:=preview.get_camera_3d()
 	# Positive Z is in front of the facing avatar, visible from the camera.
-	cam.position=Vector3(1.35,1.30,3.3)
-	cam.fov=47.0
-	cam.look_at(Vector3(0.10,0.83,0.20))
+	cam.position=Vector3(1.70,1.52,3.55)
+	cam.fov=45.0
+	cam.look_at(Vector3(0.10,0.83,0.25))
 	avatar.position=Vector3.ZERO
 	rotation_angle=PI
 	avatar.rotation.y=PI
 	if not is_instance_valid(practice_marker):
 		practice_marker=MeshInstance3D.new()
 		practice_marker.name="CreatorJuggleGroundTarget"
-		var mesh:=CylinderMesh.new()
-		mesh.top_radius=0.33
-		mesh.bottom_radius=0.33
-		mesh.height=0.018
+		var mesh:=TorusMesh.new()
+		mesh.inner_radius=0.265
+		mesh.outer_radius=0.33
+		mesh.rings=32
+		mesh.ring_segments=8
 		practice_marker.mesh=mesh
 		marker_material=StandardMaterial3D.new()
 		marker_material.albedo_color=Color("#be9256")
+		marker_material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 		practice_marker.material_override=marker_material
 		stage.add_child(practice_marker)
 	practice_marker.position=Vector3(0.18,0.02,0.54)
@@ -718,10 +743,28 @@ func setup_field_scene()->void:
 	if is_instance_valid(practice_marker): practice_marker.hide()
 	if not is_instance_valid(arena): build_drill_arena()
 	arena.show()
+	ensure_training_facility()
+	training_facility.mode("creator_"+str(["juggle","pass","shot","sprint","slalom"][clampi(drill,0,4)]))
+	# Onboarding keeps its exact test coordinates and independent timing;
+	# the camera now frames each mode rather than a generic empty pitch.
 	var cam:=preview.get_camera_3d()
-	cam.position=Vector3(0,5.4,7.5)
-	cam.fov=52
-	cam.look_at(Vector3(0,0,-3.8))
+	match drill:
+		3:
+			cam.position=Vector3(5.4,6.3,5.8)
+			cam.fov=49.0
+			cam.look_at(Vector3(0,0.55,-4.4))
+		4:
+			cam.position=Vector3(0,4.8,6.7)
+			cam.fov=49.0
+			cam.look_at(Vector3(0,0.35,-1.4))
+		_:
+			cam.position=Vector3(0,6.0,8.0)
+			cam.fov=51.0
+			cam.look_at(Vector3(0,0.40,-4.2))
+	for child in gate.get_children():
+		gate.remove_child(child)
+		child.queue_free()
+	Facility.passing_gate(gate,0.75 if drill==4 else 0.84,1.30,Facility.MINT,true)
 	avatar.rotation.y=0
 	avatar.position=Vector3.ZERO
 	avatar.clear_tackle()
@@ -739,6 +782,7 @@ func enter_ready(stage_index:int,with_guard:bool=true)->void:
 	start.add_theme_stylebox_override("hover",start_style)
 	if with_guard: guard_transition()
 	if drill>=5:
+		if is_instance_valid(training_facility): training_facility.mode("creator_review")
 		test_title.text="SEÇMELER TAMAMLANDI"
 		test_help.text="Aşağıdaki başlangıç özelliklerin seçme sonuçlarından hesaplandı. Kaydettiğinde kariyerin başlar."
 		test_status.text="%d GEN"%Profile.rating(data)
@@ -1061,6 +1105,16 @@ func reset_to_draft()->void:
 	if is_instance_valid(ball): ball.queue_free()
 	ball=null
 	if is_instance_valid(practice_marker): practice_marker.hide()
+	if is_instance_valid(training_facility): training_facility.hide()
+	if is_instance_valid(training_shadow): training_shadow.hide()
+	draft_floor.show()
+	preview_environment.background_mode=Environment.BG_COLOR
+	preview_environment.background_color=Color("#142a36")
+	preview_environment.ambient_light_color=Color("#d1f1ee")
+	preview_environment.ambient_light_energy=0.85
+	preview_light.rotation_degrees=Vector3(-32,145,0)
+	preview_light.light_color=Color.WHITE
+	preview_light.light_energy=1.45
 	test_panel.hide()
 	draft_scroll.show()
 	rotate_buttons.show()
@@ -1108,18 +1162,13 @@ func prop(parent:Node3D,at:Vector3,extent:Vector3,tint:Color) -> MeshInstance3D:
 func build_drill_arena() -> void:
 	arena=Node3D.new()
 	stage.add_child(arena)
-	for i in 10:
-		prop(arena,Vector3(0,-0.07,2-i*1.5),Vector3(22,0.1,1.5),Color("286348") if i%2 else Color("317653"))
-	for side in [-1,1]:
-		prop(arena,Vector3(side*3.66,1.22,-9),Vector3(0.10,2.44,0.10),Color.WHITE)
-	prop(arena,Vector3(0,2.44,-9),Vector3(7.42,0.1,0.10),Color.WHITE)
-	prop(arena,Vector3(0,0.02,-9),Vector3(17,0.03,0.08),Color.WHITE)
+	arena.name="CreatorTryoutTargets"
 	gate=Node3D.new()
+	gate.name="CreatorTargetGate"
 	arena.add_child(gate)
-	for side in [-1,1]:
-		prop(gate,Vector3(side*0.84,0.65,0),Vector3(0.09,1.3,0.09),Color("8affe0"))
-	prop(gate,Vector3(0,1.3,0),Vector3(1.76,0.09,0.09),Color("8affe0"))
-	cursor=prop(arena,Vector3.ZERO,Vector3(0.18,0.12,0.55),Color("ffcd52"))
+	Facility.passing_gate(gate,0.84,1.30,Facility.MINT,true)
+	cursor=Facility.box(arena,"CreatorAimMarker",Vector3.ZERO,Vector3(0.22,0.024,0.72),Facility.AMBER,true)
+	Facility.ring(cursor,"AimReticle",0.22,0.035,Facility.AMBER)
 
 func next_target(ready:bool=false) -> void:
 	flight=0

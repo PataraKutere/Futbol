@@ -10,31 +10,38 @@ var last_visible:PackedInt64Array
 var transform_buffer:=PackedFloat32Array()
 var matrix_uploads:=0
 var individual_writes_avoided:=0
+# 1.5 mm movement cannot alter a shadow pixel at broadcast distances.
+# Keep the last submitted world-local position (not a fabricated sample).
+const MIN_SHADOW_MOTION_SQ:=0.00000225
+static var shared_plane:PlaneMesh
+static var shared_shade:ShaderMaterial
 
 func configure(athletes:Array)->void:
 	# Godot Arrays are reference types; keep the live match slots.
 	# Substitutions replace a slot in place. A copied array would keep
 	# drawing a benched player's shadow and omit the replacement.
 	roster=athletes
-	var plane:=PlaneMesh.new()
-	plane.size=Vector2(1.16,0.84)
+	if shared_plane==null:
+		shared_plane=PlaneMesh.new()
+		shared_plane.size=Vector2(1.16,0.84)
 	var mesh:=MultiMesh.new()
 	mesh.transform_format=MultiMesh.TRANSFORM_3D
-	mesh.mesh=plane
+	mesh.mesh=shared_plane
 	mesh.instance_count=roster.size()
 	mesh.visible_instance_count=roster.size()
 	mesh.custom_aabb=AABB(Vector3(-40.0,-0.15,-60.0),Vector3(80.0,0.4,120.0))
 	multimesh=mesh
-	var shade:=ShaderMaterial.new()
-	shade.shader=Shader.new()
-	shade.shader.code="""shader_type spatial;
-	render_mode unshaded, blend_mix, depth_draw_never;
-	void fragment(){
-		ALBEDO=vec3(0.012,0.026,0.017);
-		float r=length(UV-vec2(0.5));
-		ALPHA=0.26*(1.0-smoothstep(0.02,0.49,r))+0.30*(1.0-smoothstep(0.04,0.25,r));
-	}"""
-	material_override=shade
+	if shared_shade==null:
+		shared_shade=ShaderMaterial.new()
+		shared_shade.shader=Shader.new()
+		shared_shade.shader.code="""shader_type spatial;
+		render_mode unshaded, blend_mix, depth_draw_never;
+		void fragment(){
+			ALBEDO=vec3(0.012,0.026,0.017);
+			float r=length(UV-vec2(0.5));
+			ALPHA=0.26*(1.0-smoothstep(0.02,0.49,r))+0.30*(1.0-smoothstep(0.04,0.25,r));
+		}"""
+	material_override=shared_shade
 	cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	reset_matrix_cache(roster.size())
 	update_shadows()
@@ -73,7 +80,7 @@ func update_shadows()->void:
 		point.y=0.052
 		var local:=inverse*point
 		var actor_id:=int(actor.get_instance_id())
-		if last_positions[count]!=local or last_visible[count]!=actor_id:
+		if last_visible[count]!=actor_id or not last_positions[count].is_finite() or last_positions[count].distance_squared_to(local)>MIN_SHADOW_MOTION_SQ:
 			var offset:=count*12
 			transform_buffer[offset+3]=local.x
 			transform_buffer[offset+7]=local.y

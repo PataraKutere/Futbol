@@ -3,41 +3,22 @@ render_mode cull_back;
 uniform vec4 grass : source_color;
 uniform vec4 marking_color : source_color = vec4(0.89,0.91,0.86,1.0);
 uniform bool runoff = false;
+uniform sampler2D turf_noise:filter_linear_mipmap,repeat_enable;
 varying vec2 field;
 
 void vertex(){
 	field=(MODEL_MATRIX*vec4(VERTEX,1.0)).xz;
 }
 
-float grain(vec2 p){
-	vec3 q=fract(vec3(p.xyx)*0.1031);
-	q+=dot(q,q.yzx+33.33);
-	return fract((q.x+q.y)*q.z);
+// Original 256² data texture stores periodic value-noise and its
+// two analytical gradients. One filtered sample replaces four lattice
+// hashes and interpolation/gradient arithmetic; no separate normal map.
+float soft_noise(vec2 p,vec2 gx,vec2 gy){
+	return textureGrad(turf_noise,p/32.0,gx/32.0,gy/32.0).r;
 }
-
-// Continuous value-noise instead of hard pixel squares; fade at the
-// pixel footprint before detail exceeds Nyquist (less moving shimmer).
-float soft_noise(vec2 p){
-	vec2 i=floor(p), f=fract(p);
-	f=f*f*(3.0-2.0*f);
-	return mix(mix(grain(i),grain(i+vec2(1.0,0.0)),f.x),
-		mix(grain(i+vec2(0.0,1.0)),grain(i+vec2(1.0,1.0)),f.x),f.y);
-}
-
-// The same four lattice hashes used for color yield a continuous gradient.
-// Derive micro normals from those actual blade clumps, not unrelated
-// periodic sine waves that make close grass read as rippled plastic.
-vec3 blade_field(vec2 p){
-	vec2 i=floor(p), f=fract(p);
-	vec2 u=f*f*(3.0-2.0*f);
-	vec2 du=6.0*f*(1.0-f);
-	float a=grain(i);
-	float b=grain(i+vec2(1.0,0.0));
-	float c=grain(i+vec2(0.0,1.0));
-	float d=grain(i+vec2(1.0,1.0));
-	return vec3(mix(mix(a,b,u.x),mix(c,d,u.x),u.y),
-		mix(b-a,d-c,u.y)*du.x,
-		mix(c-a,d-b,u.x)*du.y);
+vec3 blade_field(vec2 p,vec2 gx,vec2 gy){
+	vec3 tap=textureGrad(turf_noise,p/32.0,gx/32.0,gy/32.0).rgb;
+	return vec3(tap.r,(tap.gb-vec2(0.5))*3.0);
 }
 
 // Exact box-filtered coverage of a thin paint stripe. At subpixel
@@ -54,34 +35,55 @@ float box_edge(vec2 p,vec2 center,vec2 half_size){
 
 float paint_mask(vec2 p,float footprint){
 	vec2 mirrored=abs(p);
-	// All regulation markings are painted onto the same turf surfaces.
-	// Boundary centers are slightly inboard so the paint is wholly on grass.
+	// The half-way, touch and goal lines always evaluate. Expensive
+	// circular/box distance fields are evaluated only near their real
+	// bounds (with footprint margin), not on every grass pixel.
 	float dist=min(abs(mirrored.x-33.94),abs(mirrored.y-52.44));
 	dist=min(dist,mirrored.y);
-	dist=min(dist,abs(length(p)-9.15));
-	dist=min(dist,box_edge(mirrored,vec2(0.0,44.22),vec2(20.16,8.22)));
-	dist=min(dist,box_edge(mirrored,vec2(0.0,49.72),vec2(9.16,2.72)));
-	float penalty_arc=max(abs(length(mirrored-vec2(0.0,41.5))-9.15),mirrored.y-36.0);
-	dist=min(dist,penalty_arc);
-	// Corner arcs stay inside the existing 105 × 68 field.
-	float corner_arc=abs(length(mirrored-vec2(34.0,52.5))-1.0);
-	dist=min(dist,corner_arc);
+	float pad=0.20+footprint;
+	if(mirrored.x<=9.15+pad && mirrored.y<=9.15+pad){
+		dist=min(dist,abs(length(p)-9.15));
+	}
+	if(mirrored.y>=36.0-pad && mirrored.x<=20.16+pad){
+		dist=min(dist,box_edge(mirrored,vec2(0.0,44.22),vec2(20.16,8.22)));
+		if(mirrored.y>=47.0-pad && mirrored.x<=9.16+pad){
+			dist=min(dist,box_edge(mirrored,vec2(0.0,49.72),vec2(9.16,2.72)));
+		}
+	}
+	if(mirrored.y>=32.35-pad && mirrored.y<=36.0+pad && mirrored.x<=9.15+pad){
+		float penalty_arc=max(abs(length(mirrored-vec2(0.0,41.5))-9.15),mirrored.y-36.0);
+		dist=min(dist,penalty_arc);
+	}
+	if(mirrored.x>=33.0-pad && mirrored.y>=51.5-pad){
+		dist=min(dist,abs(length(mirrored-vec2(34.0,52.5))-1.0));
+	}
 	float coverage=stripe(dist,0.055,footprint);
-	float spot_distance=min(length(p),length(mirrored-vec2(0.0,41.5)));
-	float spot=1.0-smoothstep(0.115-footprint*0.5,0.115+footprint*0.5,spot_distance);
+	float spot=0.0;
+	if(mirrored.x<=0.115+pad){
+		if(mirrored.y<=0.115+pad || abs(mirrored.y-41.5)<=0.115+pad){
+			float spot_distance=min(length(p),length(mirrored-vec2(0.0,41.5)));
+			spot=1.0-smoothstep(0.115-footprint*0.5,0.115+footprint*0.5,spot_distance);
+		}
+	}
 	return max(coverage,spot);
 }
 
 void fragment(){
-	float footprint=max(length(dFdx(field)),length(dFdy(field)));
-	float macro=soft_noise(field*0.23)-0.5;
+	vec2 gx=dFdx(field);
+	vec2 gy=dFdy(field);
+	float footprint=max(length(gx),length(gy));
+	float macro=soft_noise(field*0.23,gx*0.23,gy*0.23)-0.5;
 	float fade=1.0-smoothstep(0.035,0.18,footprint);
 	float blades=0.0;
 	vec2 blade_slope=vec2(0.0);
 	// Skip high-frequency noise when its contribution is exactly zero.
 	// Color and normal detail share the same sample (no texture lookup).
 	if(fade>0.0){
-		vec3 detail=blade_field(field*vec2(12.0,7.0));
+		// Longer narrow blade clumps follow the mower's alternating
+		// lay; filtered world-space variation survives the close view.
+		vec2 blade_coord=field*vec2(16.0,8.5);
+		blade_coord.x+=sin(field.y*0.5984)*blade_coord.y*0.022;
+		vec3 detail=blade_field(blade_coord,gx*vec2(16.0,8.5),gy*vec2(16.0,8.5));
 		blades=(detail.x-0.5)*fade;
 		blade_slope=detail.yz;
 	}
@@ -90,17 +92,20 @@ void fragment(){
 	// fades with pixel footprint instead of producing temporal sparkle.
 	float mid_fade=1.0-smoothstep(0.24,0.90,footprint);
 	float cut=0.0;
-	if(mid_fade>0.0){ cut=(soft_noise(field*vec2(1.7,0.42))-0.5)*mid_fade; }
-	float wear_coord=field.x/13.5;
-	float wear=exp(-wear_coord*wear_coord)*(0.55+0.45*cos(field.y*0.115));
-	vec2 goal_coord=vec2(field.x/5.8,(abs(field.y)-50.6)/3.4);
-	float goal_wear=exp(-dot(goal_coord,goal_coord));
-	float centre_wear=exp(-dot(field,field)*0.028);
+	if(mid_fade>0.0){ cut=(soft_noise(field*vec2(1.7,0.42),gx*vec2(1.7,0.42),gy*vec2(1.7,0.42))-0.5)*mid_fade; }
+	float wear_coord=field.x/18.0;
+	float wear=(1.0-smoothstep(0.0,1.0,wear_coord*wear_coord))*(0.55+0.45*cos(field.y*0.115));
+	vec2 goal_coord=vec2(field.x/8.3,(abs(field.y)-50.6)/5.1);
+	float goal_wear=1.0-smoothstep(0.0,1.0,dot(goal_coord,goal_coord));
+	float centre_wear=1.0-smoothstep(0.0,1.0,dot(field,field)*0.018);
 	float edge=smoothstep(24.0,34.0,abs(field.x));
 	// Earthier, less fluorescent palette with real mowing bands. World
 	// coordinates make both material batches and their shared ends seamless.
-	vec3 base=grass.rgb*vec3(0.69,0.66,0.56);
-	base*=1.0+0.17*macro+0.12*blades-0.05*edge+0.14*cut;
+	vec3 base=grass.rgb*vec3(0.74,0.70,0.60);
+	// Warm/dark blades produce actual chroma variation, instead
+	// of monochrome brightness noise on a uniformly painted field.
+	base*=vec3(1.0+0.22*macro+0.15*blades,1.0+0.15*macro+0.17*blades,1.0+0.10*macro+0.20*blades);
+	base*=1.0-0.05*edge+0.14*cut;
 	// Long mower passes and subtle blade lay visible in the broadcast
 	// view. Fade at the pixel footprint; do not add meshes or texture reads.
 	// Real mowing lanes read as broad, softened direction changes, not
@@ -119,7 +124,7 @@ void fragment(){
 	// read as short grass rather than flat painted plastic. The existing
 	// derivative footprint fades it completely at broadcast distance.
 	float trampled=max(goal_wear,centre_wear)*0.55+wear*0.12;
-	float relief=fade*0.070*(1.0-0.55*trampled);
+	float relief=fade*0.093*(1.0-0.55*trampled);
 	float paint_roughness=0.0;
 	if(runoff){
 		// Muted perimeter, distinct service path and painted technical area.

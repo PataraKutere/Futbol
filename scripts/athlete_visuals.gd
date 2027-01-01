@@ -30,11 +30,11 @@ static func ai_face(number:int,side:int) -> int:
 # jaw width, chin prominence, nose projection and lower-face length. They are
 # artistic approximations, not scans or photographic measurements.
 const FACE_MORPH := {
-	3: Vector4(0.105,0.115,0.009,0.008),
-	4: Vector4(-0.065,-0.055,0.003,0.009),
-	5: Vector4(0.065,0.075,-0.003,0.002),
-	6: Vector4(-0.025,-0.055,0.008,0.006),
-	7: Vector4(-0.045,0.075,0.010,0.004),
+	3: Vector4(0.135,0.145,0.010,0.008),
+	4: Vector4(-0.085,-0.090,0.003,0.010),
+	5: Vector4(0.080,0.085,-0.003,0.002),
+	6: Vector4(-0.045,-0.075,0.009,0.006),
+	7: Vector4(-0.065,0.105,0.011,0.005),
 }
 const FACE_LENGTH := {3:-0.006,4:0.008,5:-0.003,6:0.002,7:0.005}
 # Eye spacing/width, brow arc and lip width follow authored facial landmarks.
@@ -77,7 +77,11 @@ static func morph_position(p:Vector3,face:int)->Vector3:
 	var nose_width:float=NOSE_WIDTH[face]*p.x*nose
 	var brow_band:=1.0-smoothstep(0.003,0.012,absf(p.y-1.681))
 	var brow:float=BROW_PROMINENCE[face]*brow_band*eye_edge
-	return p+Vector3(p.x*(profile.x*cheek+profile.y*jaw)+eye_shift+nose_width,float(FACE_LENGTH[face])*jaw,-profile.z*chin-profile.w*nose-brow)*front*fade
+	# Distinguish the actual cheekbone from the mouth/jaw; a shallow
+	# z-shape variation produces realistic broad facial light falloff.
+	var cheekbone:=cheek*smoothstep(0.023,0.044,absf(p.x))*(1.0-smoothstep(0.055,0.074,absf(p.x)))
+	var cheek_depth:float=[0.0,0.0,0.0,-0.0025,-0.0014,-0.0020,0.0018,-0.0031][face]
+	return p+Vector3(p.x*(profile.x*cheek+profile.y*jaw)+eye_shift+nose_width,float(FACE_LENGTH[face])*jaw,-profile.z*chin-profile.w*nose-brow+cheek_depth*cheekbone)*front*fade
 
 # The skin surface is shared per face, retains all glTF bone weights and UVs,
 # and changes only the small lower-face region. No extra draw surfaces.
@@ -193,7 +197,12 @@ static func _hair_vertex(st:SurfaceTool,p:Vector3,n:Vector3,style:int) -> void:
 		4: lift=0.003+top*(0.007+0.005*wave)
 		5: lift=0.004+top*(0.018+0.005*wave)
 		6: lift=0.0018+top*0.0015
-		7: lift=0.003+top*(0.009+0.008*smoothstep(-0.05,0.045,p.x))
+		7:
+			# Side part has an actual upper asymmetric sweep and a
+			# lower temple, rather than the same round helmet silhouette.
+			var side_part:=smoothstep(-0.045,0.045,p.x)
+			var front:=1.0-smoothstep(-0.14,-0.04,p.z)
+			lift=0.003+top*(0.006+0.015*side_part+0.006*front*side_part)
 	var offset:=0.001+lift*fade
 	var shade:=clampf(0.75+0.19*fade+0.035*wave,0.0,1.0)
 	if style==5:
@@ -254,29 +263,37 @@ static func add_hair(head:BoneAttachment3D,body:Mesh,style:int,tint:Color) -> Me
 	var instance:=MeshInstance3D.new()
 	instance.name="FittedHair"
 	instance.mesh=scalp
-	if not hair_materials.has(tint):
+	var hair_key:=[tint,style]
+	if not hair_materials.has(hair_key):
 		if not hair_shader:
 			hair_shader=Shader.new()
 			hair_shader.code="""shader_type spatial;
 uniform vec4 hair_tint:source_color;
+uniform int strand_style;
 varying vec3 local;
 void vertex(){local=VERTEX;}
 void fragment(){
 	// Stable directionally grouped strands. Fade before undersampling;
 	// no transparent shells, noise textures or extra draw passes.
 	float direction=local.x+local.z*0.36+local.y*0.12;
+	if(strand_style==7) direction=local.x*0.56+local.z*0.76+local.y*0.25;
+	if(strand_style==1) direction=local.x*0.82-local.z*0.48+local.y*0.22;
+	if(strand_style==5 || strand_style==6) direction=local.x+local.z*0.16;
 	float footprint=max(fwidth(direction),0.0001);
 	float visible=1.0-smoothstep(0.0018,0.0055,footprint);
-	float strand=0.5+0.5*cos(direction*400.0+local.z*33.0);
-	ALBEDO=hair_tint.rgb*COLOR.rgb*(0.96+visible*strand*0.08);
-	ROUGHNESS=0.79-visible*strand*0.055;
-	SPECULAR=0.30;
+	float strand=0.5+0.5*cos(direction*350.0+local.z*33.0);
+	float cluster=0.5+0.5*cos(direction*95.0+local.z*18.0);
+	float sheen=(0.055+0.12*cluster)*visible*strand;
+	ALBEDO=hair_tint.rgb*COLOR.rgb*(0.93+0.055*cluster+sheen)+vec3(0.021,0.014,0.008)*sheen;
+	ROUGHNESS=0.79-visible*strand*0.13;
+	SPECULAR=0.36;
 }"""
 		var mat:=ShaderMaterial.new()
 		mat.shader=hair_shader
 		mat.set_shader_parameter("hair_tint",tint)
-		hair_materials[tint]=mat
-	instance.material_override=hair_materials[tint]
+		mat.set_shader_parameter("strand_style",style)
+		hair_materials[hair_key]=mat
+	instance.material_override=hair_materials[hair_key]
 	# Hair already follows the body shadow; don't submit a second shadow mesh.
 	instance.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	head.add_child(instance)
@@ -329,7 +346,7 @@ void fragment(){
 	ALBEDO=mix(ALBEDO,ALBEDO*vec3(1.05,0.94,0.91),max(elbow,knee)*0.23);
 	float pore_detail=body_detail*(1.0-smoothstep(0.0003,0.0015,footprint));
 	float pores=0.0;
-	if(pore_detail>0.0){ pores=sin(local.x*820.0)*sin(local.y*810.0)*sin(local.z*790.0); }
+	if(pore_detail>0.0){ pores=sin((local.x+local.z*0.43)*716.0)*sin((local.y-local.x*0.31)*633.0); }
 	ALBEDO*=1.0+pores*0.018*pore_detail;
 	ROUGHNESS=0.71+0.065*joint_shade+0.025*pore_detail*pores;
 	SPECULAR=0.34;
@@ -342,18 +359,28 @@ void fragment(){
 		float detail=1.0-smoothstep(0.0015,0.007,max(fwidth(local.x),fwidth(local.y)));
 		float cheek=oval(vec2(x-0.044,local.y-1.635),vec2(0.022,0.019),0.80)*front;
 		float ear=oval(vec2(x-0.071,local.y-1.646),vec2(0.019,0.033),0.60);
-		float warmth=clamp(cheek*(face_style==3?0.19:0.14)+ear*0.08,0.0,0.22);
-		ALBEDO=mix(ALBEDO,skin_tint.rgb*vec3(1.03,0.83,0.78),warmth);
+		float warmth=clamp(cheek*(face_style==3?0.25:0.20)+ear*0.13,0.0,0.28);
+		ALBEDO=mix(ALBEDO,skin_tint.rgb*vec3(1.075,0.86,0.81),warmth);
+		// Anatomical planes extend the actual mesh lighting: temple,
+		// cheekbone, lower jaw and nose bridge, not painted harsh edges.
+		float temple=oval(vec2(x-0.062,local.y-1.693),vec2(0.017,0.022),0.75)*side;
+		float cheek_plane=oval(vec2(x-0.044,local.y-1.649),vec2(0.027,0.012),0.9)*front;
+		float jaw_plane=oval(vec2(x-0.048,local.y-1.573),vec2(0.024,0.017),0.75)*side;
+		float bridge=oval(vec2(local.x,local.y-1.644),vec2(0.010,0.026),0.85)*front;
+		ALBEDO*=1.0-0.10*temple-0.065*jaw_plane+0.070*cheek_plane+0.040*bridge;
+		ROUGHNESS=clamp(ROUGHNESS-0.075*bridge-0.030*cheek_plane,0.60,0.86);
 		float socket=oval(vec2(x-landmarks.x,local.y-1.669),vec2(landmarks.y+0.004,0.009),0.7)*front;
 		ALBEDO*=1.0-socket*0.09*detail;
-		float eye=oval(vec2(x-landmarks.x,local.y-1.666),vec2(landmarks.y,0.0042),0.35)*front*detail;
+		float eye=oval(vec2(x-landmarks.x,local.y-1.666),vec2(landmarks.y,0.0038),0.40)*front*detail;
+		float lid=oval(vec2(x-landmarks.x,local.y-1.6627),vec2(landmarks.y*0.92,0.0021),0.60)*front*detail;
+		ALBEDO*=1.0-0.075*lid;
 		float iris=oval(vec2(x-landmarks.x,local.y-1.666),vec2(0.0049,0.0050),0.45);
 		float pupil=oval(vec2(x-landmarks.x,local.y-1.666),vec2(0.0024,0.0028),0.42);
 		vec3 iris_color=mix(vec3(0.10,0.067,0.045),vec3(0.021,0.018,0.016),pupil);
-		ALBEDO=mix(ALBEDO,mix(vec3(0.48,0.49,0.46),iris_color,iris),eye*0.91);
+		ALBEDO=mix(ALBEDO,mix(vec3(0.57,0.54,0.49),iris_color,iris),eye*0.91);
 		float arch=landmarks.z*(1.0-smoothstep(0.004,0.019,abs(x-landmarks.x)));
 		float brow=oval(vec2(x-landmarks.x-0.002,local.y-1.679-arch),vec2(landmarks.y+0.003,0.0032),0.55)*front*detail;
-		ALBEDO=mix(ALBEDO,brow_tint.rgb,brow*0.76);
+		ALBEDO=mix(ALBEDO,brow_tint.rgb,brow*0.70);
 		float nostril=oval(vec2(x-0.012,local.y-1.619),vec2(0.0060,0.0023),0.65)*front*detail;
 		ALBEDO=mix(ALBEDO,skin_tint.rgb*0.53,nostril*0.54);
 		float lips=oval(vec2(local.x,local.y-1.598),vec2(landmarks.w,0.0053),0.65)*front*detail;
@@ -427,7 +454,13 @@ void fragment(){
 	if(detail>0.0){
 		weave=sin(local.x*430.0)*sin(local.y*370.0)*detail;
 	}
-	ALBEDO=tint.rgb*(0.96+0.04*panel)*(1.0-seam*0.065+0.035*weave);
+	// Gentle garment folds around the hips/calf, plus the actual hem.
+	// No extra surface or additional high-frequency texture fetch.
+	float fold=0.0;
+	if(kind==0){
+		fold=(0.5+0.5*cos(local.x*36.0+local.y*12.0+local.z*19.0))*smoothstep(0.68,0.81,local.y)*(1.0-smoothstep(0.87,0.97,local.y));
+	}
+	ALBEDO=tint.rgb*(0.96+0.04*panel)*(1.0-seam*0.065+0.035*weave-0.055*fold);
 	ALBEDO=mix(ALBEDO,clamp(tint.rgb*1.18+vec3(0.025),vec3(0.0),vec3(1.0)),hem*0.68);
 	ROUGHNESS=clamp(0.88+0.035*weave-0.06*hem,0.72,0.96);
 	SPECULAR=0.25;

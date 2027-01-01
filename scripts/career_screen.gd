@@ -19,6 +19,17 @@ const TEXT=Color("#eaf1fc")
 const MUTED=Color("#9bafc8")
 const MINT=Color("#63f1ad")
 const GREEN=Color("#1ca78d")
+const AMBER=Color("#f5c780")
+const ROSE=Color("#f4a9a7")
+const BLUE=Color("#90c9fa")
+const STORY_CONTEXT={
+	"signing":["İMZA MASASI","Kulüp basını"],"debut":["MAÇ SONU","Taraftar"],"competition":["TAKIM OTOBÜSÜ","Kaptan"],
+	"goal":["BASIN ALANI","Muhabir"],"poor":["ANALİZ ODASI","Teknik direktör"],"pressure":["TAKIM OTOBÜSÜ","Kaptan"],
+	"midseason":["KARİYER DEFTERİ","Sezon değerlendirmesi"],"final":["SEZON SONU","Altyapı hocası"],
+	"prematch":["OYUNCU TÜNELİ","Kaptan"],"lineup":["ANTRENMAN SAHASI","Teknik direktör"],
+	"transfer":["SOYUNMA ODASI","Takım arkadaşı"],"renewal":["İMZA MASASI","Kaptan"],"halftime":["DEVRE ARASI","Teknik direktör"],
+	"first_start":["MAÇ SONU","Teknik direktör"],"comeback":["SOYUNMA ODASI","Kaptan"]
+}
 const ROLE_NAMES={"ST":"Santrafor","LW":"Sol kanat","RW":"Sağ kanat","CM":"Orta saha","DM":"Ön libero","LB":"Sol bek","CB":"Stoper","RB":"Sağ bek","GK":"Kaleci"}
 const STADIUM_BACKGROUND="res://assets/hud/menu_stadium.webp"
 var header:BoxContainer
@@ -357,6 +368,16 @@ func apply_responsive()->void:
 	if is_instance_valid(dashboard):
 		dashboard.vertical=usable_width<746.0
 		dashboard.custom_minimum_size.y=maxf(0.0,size.y*.736) if not dashboard.vertical else 0.0
+		# Short landscape widths wrap more text. Reclaim decorative gaps
+		# rather than reducing type or the 40px touch targets.
+		var compact:=not dashboard.vertical and usable_width<1100.0 and size.y<=620.0
+		for card in dashboard.get_children():
+			if not card is PanelContainer: continue
+			var surface:StyleBox=card.get_theme_stylebox("panel")
+			surface.set_content_margin(SIDE_TOP,8.0 if compact else 12.0)
+			surface.set_content_margin(SIDE_BOTTOM,8.0 if compact else 12.0)
+			var stack:VBoxContainer=card.get_child(0)
+			stack.add_theme_constant_override("separation",4 if compact else 5)
 	if is_instance_valid(menu_stack):
 		menu_stack.add_theme_constant_override("separation",12+roundi(clampf((size.y-576.0)*0.065,0.0,12.0)))
 	if is_instance_valid(scroll): sync_navigation_to_scroll.call_deferred()
@@ -728,6 +749,10 @@ func render() -> void:
 		label(result_words,"SKOR",12,MUTED)
 		var score:Array=last.get("score",[])
 		label(result_words,"%d - %d" % [score[0],score[1]] if score.size()>=2 else "—",25,TEXT).name="CareerLastScore"
+		if score.size()>=2:
+			var result_text:="GALİBİYET" if int(score[0])>int(score[1]) else ("NORMAL SÜRE BERABERE" if score[0]==score[1] and not last.get("penalties",[]).is_empty() else ("BERABERLİK" if score[0]==score[1] else "MAĞLUBİYET"))
+			var result_ink:=MINT if score[0]>score[1] else (MUTED if score[0]==score[1] else ROSE)
+			label(result_words,result_text,12,result_ink).name="CareerLastOutcome"
 		divider(right)
 		var numbers:=GridContainer.new()
 		numbers.columns=3
@@ -761,8 +786,10 @@ func render() -> void:
 				feedback_preview.tooltip_text=feedback
 			if not microcard.is_empty():
 				if not feedback.is_empty(): divider(coach)
-				var preview:=one_line(coach,"MAÇ SONU • "+str(microcard.source)+" • "+str(microcard.context),13,MUTED)
-				preview.tooltip_text=str(microcard.text)
+				var preview:=button(coach,"MAÇ SONU NOTU  ›",jump_to.bind("last_review"))
+				preview.name="CareerLockerRoomLink"
+				preview.custom_minimum_size.y=40
+				preview.tooltip_text=str(microcard.source)+" • "+str(microcard.text)
 	var scene_pending:=Career.Interview.pending(d)
 	if not scene_pending.is_empty() and Career.session.is_empty() and d.stage!="retired":
 		var event:Dictionary=Career.Interview.events()[scene_pending.event_id]
@@ -830,7 +857,20 @@ func render() -> void:
 			var offer_panel:=panel(market)
 			var club_data:=Career.club(offer.club)
 			var heading:String={"stay":"Mevcut sözleşmeye devam","renew":"Sözleşmeni yenile","transfer":"Transfer teklifi","loan":"Kiralık transfer","return":"Bonservis kulübüne dönüş"}.get(offer.kind,"Teklif")
-			label(offer_panel,heading+" • "+club_data.name,21,Color("#72eac3"))
+			var offer_key:=str(offer.id).replace(":","_")
+			offer_panel.get_parent().name="CareerOffer_"+offer_key
+			var offer_header:=HBoxContainer.new()
+			offer_header.add_theme_constant_override("separation",12)
+			offer_panel.add_child(offer_header)
+			badge(offer_header,club_data,58)
+			var offer_words:=VBoxContainer.new()
+			offer_words.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			offer_header.add_child(offer_words)
+			section(offer_words,heading.to_upper())
+			label(offer_words,club_data.name,25,TEXT)
+			if advice.get("id","")==offer.id:
+				label(offer_words,"MENAJERİN ÖNERİSİ",14,MINT)
+			divider(offer_panel)
 			if offer.kind=="transfer" and int(offer.get("scout",{}).get("samples",0))>=3:
 				label(offer_panel,"Mevki performansın izleme barajını geçti.",16,Color("#72eac3"))
 			if offer.kind=="loan":
@@ -841,21 +881,31 @@ func render() -> void:
 			var expectation:=Career.Depth.expectation_text(offer)
 			if not expectation.is_empty():
 				label(offer_panel,expectation,16,MINT).name="CareerMarketExpectation_"+str(offer.id).replace(":","_")
-			label(offer_panel,"%d sezon • ₺%d / ay • ₺%d imza primi" % [offer.years,offer.salary,offer.bonus],17)
+			var contract_row:=GridContainer.new()
+			contract_row.columns=3
+			contract_row.add_theme_constant_override("h_separation",8)
+			offer_panel.add_child(contract_row)
+			metric(contract_row,str(offer.years),"Sezon").name="OfferYears_"+offer_key
+			metric(contract_row,"₺%d"%offer.salary,"Aylık maaş").name="OfferSalary_"+offer_key
+			metric(contract_row,"₺%d"%offer.bonus,"İmza primi").name="OfferBonus_"+offer_key
 			var delta:int=int(offer.salary)-int(d.contract.get("salary",0))
-			label(offer_panel,"Mevcut maaşa göre %+d ₺/ay • %s" % [delta,"Yeni kulüpte güven yeniden hesaplanır" if offer.kind in ["transfer","loan","return"] else "Kulüp ve güven korunur"],16,Color("#adc5cd"))
+			label(offer_panel,"Mevcut maaşa göre %+d ₺/ay"%delta,17,MINT if delta>=0 else ROSE).name="OfferSalaryDelta_"+offer_key
+			label(offer_panel,"Yeni kulüpte güven yeniden hesaplanır" if offer.kind in ["transfer","loan","return"] else "Kulüp ve güven korunur",15,MUTED)
 			var actions_row:=HBoxContainer.new()
 			offer_panel.add_child(actions_row)
 			var review:=button(actions_row,"Teklifi incele",review_market.bind(offer.id),true)
 			review.name="ContractReview_"+str(offer.id).replace(":","_")
 			review.disabled=not Career.session.is_empty()
 			if offer.kind=="transfer":
-				var counter_btn:=button(actions_row,"%10 daha iste",counter.bind(offer.id))
+				var counter_btn:=button(actions_row,"%10 daha iste",review_counter.bind(offer.id))
+				counter_btn.name="ContractCounter_"+offer_key
 				counter_btn.disabled=offer.get("negotiated",false) or not Career.session.is_empty()
 				var decline:=button(actions_row,"Reddet",review_rejection.bind(offer.id))
 				decline.disabled=not Career.session.is_empty()
 				if offer.get("negotiated",false):
-					label(offer_panel,"Karşı teklif kabul edildi." if offer.get("counter_accepted",false) else "Karşı teklif reddedildi; ilk teklif geçerli.",16)
+					var negotiation:=panel(offer_panel,1,8,true)
+					label(negotiation,"KARŞI TEKLİF KABUL EDİLDİ" if offer.get("counter_accepted",false) else "KARŞI TEKLİF REDDEDİLDİ",15,MINT if offer.get("counter_accepted",false) else AMBER).name="CareerNegotiation_"+offer_key
+					label(negotiation,"Güncel şartlar yukarıda. İmzalama kararın ayrı." if offer.get("counter_accepted",false) else "İlk teklif hâlâ geçerli. İmzalamak zorunda değilsin.",14,MUTED)
 	if d.stage in ["professional","retired"]:
 		var league_panel:=panel(content)
 		section_links["league"]=league_panel.get_parent()
@@ -918,6 +968,7 @@ func render() -> void:
 					break
 	if not d.last.is_empty():
 		var full_review:=panel(journey,1,12,true)
+		section_links["last_review"]=full_review.get_parent()
 		section(full_review,"SON MAÇIN AYRINTILARI")
 		var previous_stats:Dictionary=d.last.stats
 		if Career.PlayerMatchAnalysis.has_measurement(previous_stats.get("match_analysis",{})):
@@ -937,8 +988,10 @@ func render() -> void:
 			label(full_review,"Maaş ₺%d • Prim ₺%d" % [d.last.get("wages",0),d.last.get("bonus",0)],16,MUTED)
 		var last_microcard:Dictionary=d.last.get("microcard",{})
 		if not last_microcard.is_empty():
-			label(full_review,"MAÇ SONU • "+str(last_microcard.source)+" • "+str(last_microcard.context),15,MINT)
-			label(full_review,str(last_microcard.text),16,TEXT)
+			var locker:=panel(full_review,1,12,true)
+			section(locker,"MAÇ SONU • "+str(last_microcard.source))
+			label(locker,str(last_microcard.context),15,MUTED)
+			label(locker,str(last_microcard.text),19,TEXT).name="CareerLockerRoomMessage"
 	if d.milestones.is_empty():
 		label(journey,"İlk hedef: akademi seçmelerini başarıyla tamamla.",17,Color("#adc5cd"))
 	else:
@@ -950,13 +1003,18 @@ func render() -> void:
 			label(journey,str(entry.text),16,Color("#adc5cd"))
 	var interview_story:=Career.Interview.for_state(d)
 	var interview_journal:=panel(journey,1,12,true)
+	section_links["story_journal"]=interview_journal.get_parent()
 	section(interview_journal,"YÜKSELİŞ • KARİYER HİKÂYESİ")
 	# Keep lifecycle narrative in the scrollable story journal so the match
 	# dashboard retains its compact landscape layout at every viewport.
 	var chapter:=Career.Lifecycle.chapter(p,d,str(c.get("name","")))
 	label(interview_journal,str(chapter.title),15,TEXT).name="CareerStoryChapter"
 	label(interview_journal,str(chapter.text)+" "+Career.Lifecycle.chapter_context(d),13,MUTED).name="CareerStoryContext"
-	label(interview_journal,"Taraftar: %d/100  •  Medya tansiyonu: %d/100" % [interview_story.fans,interview_story.media],16,MINT)
+	var sentiment:=HBoxContainer.new()
+	sentiment.add_theme_constant_override("separation",8)
+	interview_journal.add_child(sentiment)
+	story_meter(panel(sentiment,1,7,true),"Taraftar",int(interview_story.fans),MINT)
+	story_meter(panel(sentiment,1,7,true),"Medya tansiyonu",int(interview_story.media),AMBER)
 	var settings:=HBoxContainer.new()
 	interview_journal.add_child(settings)
 	label(settings,"Sahne sıklığı",15,MUTED)
@@ -978,8 +1036,11 @@ func render() -> void:
 		# Optional narrative actions belong in the accessible story journal;
 		# don't add a fourth row to the fixed-height match dashboard.
 		button(interview_journal,"MAÇ BRİFİNGİ • İSTEĞE BAĞLI",open_briefing).name="CareerBriefingButton"
-	for entry in interview_story.history.slice(-6):
-		label(interview_journal,str(entry.text),15,TEXT)
+	section(interview_journal,"SON SAHNE KAYITLARI")
+	var entries:Array=interview_story.history.slice(-6)
+	if entries.is_empty(): label(interview_journal,"Henüz bir sahne kaydı yok.",15,MUTED)
+	for index in range(entries.size()-1,-1,-1):
+		story_timeline(interview_journal,entries[index],index)
 	if d.press_history.size()>1:
 		label(journey,"Önceki maçlardan",19)
 		for entry in d.press_history.slice(maxi(0,d.press_history.size()-4),d.press_history.size()-1):
@@ -1115,12 +1176,46 @@ func animate_cards() -> void:
 		fade.tween_property(child,"scale",Vector2.ONE,0.27).set_delay(0.045*card_index)
 		card_index+=1
 
+# Context labels identify the actual authored scene; no substitute
+# narrative, simulated results or new save fields are introduced.
+func scene_context(event_id:String)->Array:
+	return STORY_CONTEXT.get(event_id,["KARİYER HİKÂYESİ","Kulüp"])
+
+func story_meter(parent:Control,title:String,value:int,accent:Color)->void:
+	pair_labels(parent,title,"%d / 100"%value)
+	meter(parent,value,100,accent)
+
+func story_effect(parent:Control,name_text:String,delta:int)->Label:
+	var cell:=label(parent,"%s %+d"%[name_text,delta],13,MINT if delta>0 else (ROSE if delta<0 else MUTED))
+	cell.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	cell.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	return cell
+
+func story_timeline(parent:Control,entry:Dictionary,index:int)->void:
+	var card:=panel(parent,1,8,true)
+	card.get_parent().name="CareerJournalEntry%d"%index
+	var context:=scene_context(str(entry.event_id))
+	var top:=HBoxContainer.new()
+	card.add_child(top)
+	var kind:String={"choice":"KARAR","skip":"ATLANDI","result":"SAHA SONUCU"}.get(entry.kind,"KAYIT")
+	var heading:=label(top,"%s  •  %s"%[kind,context[0]],13,MINT if entry.kind=="result" else (MUTED if entry.kind=="skip" else BLUE))
+	heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var text_label:=label(card,str(entry.text),17,TEXT)
+	text_label.name="CareerJournalEntryText%d"%index
+
+func enable_interview_scroll(node:Node)->void:
+	if node is Control and not node is BaseButton and node.mouse_filter==Control.MOUSE_FILTER_STOP:
+		node.mouse_filter=Control.MOUSE_FILTER_PASS
+	for child in node.get_children(): enable_interview_scroll(child)
+
 func close_interview()->void:
 	if is_instance_valid(interview_overlay):
+		interview_overlay.hide()
 		interview_overlay.queue_free()
 		interview_overlay=null
 
 func answer_interview(stamp:String,choice:String)->void:
+	if not is_instance_valid(interview_overlay): return
 	if Career.choose_interview(stamp,choice):
 		close_interview()
 		render()
@@ -1150,48 +1245,108 @@ func open_interview()->bool:
 	backdrop.mouse_filter=Control.MOUSE_FILTER_STOP
 	overlay.add_child(backdrop)
 	backdrop.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	var center:=CenterContainer.new()
-	center.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	overlay.add_child(center)
-	center.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	var column:=panel(center,1,16)
-	column.get_parent().custom_minimum_size.x=minf(720.0,get_viewport_rect().size.x-40.0)
+	# Safe-area card, pinned header/footer, independently scrollable dialog
+	# body. Landscape uses a scene context rail and full-size response tiles.
+	var margin:=MarginContainer.new()
+	margin.name="InterviewSafeArea"
+	overlay.add_child(margin)
+	margin.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	for key in ["left","right","top","bottom"]:
+		var inset:int={"left":base_safe_left,"right":base_safe_right,"top":base_safe_top,"bottom":base_safe_bottom}[key]
+		margin.add_theme_constant_override("margin_"+key,inset+8)
+	var column:=panel(margin,1,12)
 	column.get_parent().name="InterviewCard"
-	column.add_theme_constant_override("separation",6)
+	column.add_theme_constant_override("separation",7)
 	var top:=HBoxContainer.new()
+	top.add_theme_constant_override("separation",10)
 	column.add_child(top)
-	badge(top,Career.club(state.club),46)
+	badge(top,Career.club(state.club),48)
 	var words:=VBoxContainer.new()
 	words.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	words.add_theme_constant_override("separation",2)
 	top.add_child(words)
-	section(words,"MAÇ DEFTERİ  /  "+str(event.arc))
-	label(words,str(event.title),26)
-	button(top,"KAPAT",close_interview).size_flags_horizontal=Control.SIZE_SHRINK_END
+	var context:=scene_context(str(pending.event_id))
+	section(words,"%s  /  %s"%[context[0],event.arc]).name="InterviewSceneContext"
+	label(words,str(event.title),27)
+	var close:=button(top,"KAPAT",close_interview)
+	close.name="InterviewClose"
+	close.size_flags_horizontal=Control.SIZE_SHRINK_END
+	close.custom_minimum_size=Vector2(100,44)
+	divider(column)
+	var body_scroll:=ScrollContainer.new()
+	body_scroll.name="InterviewBodyScroll"
+	body_scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	body_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	body_scroll.scroll_deadzone=10
+	column.add_child(body_scroll)
+	var body:=BoxContainer.new()
+	body.name="InterviewBody"
+	body.vertical=get_viewport_rect().size.x<750
+	body.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation",10)
+	body_scroll.add_child(body)
+	var scene:=panel(body,0.82,10,true)
+	var club_line:=HBoxContainer.new()
+	scene.add_child(club_line)
+	avatar(club_line,52).name="InterviewPlayerPortrait"
+	var scene_words:=VBoxContainer.new()
+	scene_words.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	club_line.add_child(scene_words)
+	section(scene_words,str(context[1]).to_upper())
+	label(scene_words,str(Career.club(state.club).get("name","Kariyer")),16)
 	var prompt:=Career.Interview.scene_prompt(event,story)
 	if pending.event_id in ["prematch","lineup"]:
 		var fixture:=Career.League.next_fixture(state.league,state.club)
 		var opponent:=Career.League.opponent(str(fixture.get("opponent","")))
 		if not opponent.is_empty():
 			prompt+="\nRakip: %s • %s • %d. hafta."%[opponent.name,"Ev sahibi" if fixture.home else "Deplasman",fixture.week]
-	label(column,prompt,17,TEXT).name="InterviewQuestion"
-	label(column,"TD güveni %d • Soğukkanlılık %d • Taraftar %d • Medya %d" % [state.trust,state.composure,story.fans,story.media],14,MUTED)
+	label(scene,prompt,18,TEXT).name="InterviewQuestion"
+	divider(scene)
+	story_meter(scene,"TD güveni",int(state.trust),MINT)
+	story_meter(scene,"Soğukkanlılık",int(state.composure),BLUE)
+	story_meter(scene,"Taraftar",int(story.fans),MINT)
+	story_meter(scene,"Medya tansiyonu",int(story.media),AMBER)
+	var choices:=VBoxContainer.new()
+	choices.name="InterviewResponses"
+	choices.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	choices.size_flags_stretch_ratio=1.5
+	choices.add_theme_constant_override("separation",5)
+	body.add_child(choices)
+	section(choices,"YANITINI SEÇ  •  DEĞERLERE ETKİSİ")
 	for choice in event.choices:
-		var strip:=panel(column,1,6,true)
+		var strip:=panel(choices,1,6,true)
+		strip.add_theme_constant_override("separation",3)
 		var e:Dictionary=choice.effects
-		var reply:=button(strip,str(choice.label)+"  |  "+str(choice.text),answer_interview.bind(str(pending.stamp),str(choice.id)),choice.id=="team")
+		var reply:=button(strip,str(choice.label)+"  ›",answer_interview.bind(str(pending.stamp),str(choice.id)))
 		reply.name="InterviewChoice_"+str(choice.id)
-		reply.custom_minimum_size.y=44
-		reply.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		reply.custom_minimum_size.y=42
+		reply.alignment=HORIZONTAL_ALIGNMENT_LEFT
 		reply.tooltip_text=str(choice.text)
-		var effect_text:="Güven %+d  •  Soğukkanlılık %+d  •  Taraftar %+d  •  Medya %+d" % [e.trust,e.composure,e.fans,e.media]
+		label(strip,str(choice.text),15,TEXT).name="InterviewQuote_"+str(choice.id)
+		# Display the true bounded delta, not the nominal +N when already capped.
+		var effects:=GridContainer.new()
+		effects.columns=4
+		effects.add_theme_constant_override("h_separation",4)
+		strip.add_child(effects)
+		var now:Dictionary={"trust":state.trust,"composure":state.composure,"fans":story.fans,"media":story.media}
+		for key in ["trust","composure","fans","media"]:
+			var value:=story_effect(effects,{"trust":"Güven","composure":"Soğukkanlılık","fans":"Taraftar","media":"Medya"}[key],clampi(int(now[key])+int(e[key]),0,100)-int(now[key]))
+			value.name="InterviewEffect_"+str(choice.id)+"_"+key
 		if not str(choice.goal).is_empty() and story.promise.is_empty():
-			effect_text+="  |  "+Career.Interview.goal_text(choice.goal)+" (+10 XP)"
-		label(strip,effect_text,13,MUTED)
+			label(strip,"SAHA HEDEFİ • "+Career.Interview.goal_text(choice.goal)+" (+10 XP)",13,AMBER)
+	enable_interview_scroll(body)
+	divider(column)
 	var actions:=HBoxContainer.new()
+	actions.add_theme_constant_override("separation",12)
 	column.add_child(actions)
-	button(actions,"ATLA • ETKİ YOK",answer_interview.bind(str(pending.stamp),"skip")).name="InterviewSkip"
-	var err:=label(actions,"",13,Color("#ffcf83"))
+	var note:=label(actions,"Kapatırsan yanıt bekler. Atlarsan hiçbir değer değişmez.",14,MUTED)
+	note.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var err:=label(actions,"",13,AMBER)
 	err.name="InterviewError"
+	var skip:=button(actions,"ATLA • ETKİ YOK",answer_interview.bind(str(pending.stamp),"skip"))
+	skip.name="InterviewSkip"
+	skip.size_flags_horizontal=Control.SIZE_SHRINK_END
+	skip.custom_minimum_size=Vector2(174,44)
 	# UI-only short fade, no video or match scene load.
 	overlay.modulate.a=0
 	overlay.create_tween().tween_property(overlay,"modulate:a",1.0,0.18)
@@ -1214,7 +1369,7 @@ func scroll_to_heading(section:String)->void:
 	if not is_instance_valid(target) or not is_instance_valid(scroll): return
 	# These panels are direct content children; scroll to their heading,
 	# not the bottom of a tall panel (ensure_control_visible can do that).
-	scroll.scroll_vertical=0 if section=="overview" else maxi(0,roundi(target.position.y))
+	scroll.scroll_vertical=0 if section=="overview" else maxi(0,roundi(target.get_global_rect().position.y-content.get_global_rect().position.y))
 	if navigation_tabs.has(section): mark_navigation(section)
 	else: sync_navigation_to_scroll()
 
@@ -1287,6 +1442,11 @@ func review_market(id:String) -> void:
 		terms+="\n"+expectation
 	show_market_dialog("Sözleşmeyi onayla",terms,"İmzala",accept_market.bind(id))
 
+func review_counter(id:String)->void:
+	var offer:=current_market_offer(id)
+	if offer.is_empty() or offer.kind!="transfer" or offer.get("negotiated",false) or not Career.session.is_empty(): return
+	show_market_dialog("Menajer görüşmesi","%s\nGüncel aylık teklif: ₺%d.\nMenajerin %%10 daha yüksek maaş isteyecek. Kulüp kabul etmeyebilir; ilk teklif geçerli kalır. Bu işlem sözleşme imzalamaz."%[Career.club(offer.club).name,offer.salary],"Karşı teklif gönder",counter.bind(id))
+
 func review_rejection(id:String) -> void:
 	var offer:=current_market_offer(id)
 	if offer.is_empty() or offer.kind!="transfer" or not Career.session.is_empty():
@@ -1302,12 +1462,22 @@ func show_market_dialog(heading:String,terms:String,ok_text:String,on_confirm:Ca
 	dialog.dialog_text=terms
 	dialog.ok_button_text=ok_text
 	dialog.cancel_button_text="Vazgeç"
+	var modal_theme:=theme.duplicate()
+	modal_theme.set_stylebox("panel","AcceptDialog",glass(20,Color("#10243a")))
+	modal_theme.set_font("font","Label",UI_FONT)
+	modal_theme.set_font_size("font_size","Label",17)
+	modal_theme.set_color("font_color","Label",TEXT)
+	dialog.theme=modal_theme
+	dialog.get_label().autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	dialog.get_label().custom_minimum_size.x=420
 	add_child(dialog)
+	dialog.get_ok_button().custom_minimum_size.y=44
+	dialog.get_cancel_button().custom_minimum_size.y=44
 	market_dialog=dialog
 	dialog.confirmed.connect(on_confirm)
 	dialog.confirmed.connect(dialog.queue_free)
 	dialog.canceled.connect(dialog.queue_free)
-	dialog.popup_centered(Vector2i(460,220))
+	dialog.popup_centered(Vector2i(mini(660,roundi(get_viewport_rect().size.x)-base_safe_left-base_safe_right-32),0))
 
 func accept_market(id:String) -> void:
 	if Career.accept_contract(Profile.current,id):

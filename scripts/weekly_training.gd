@@ -9,6 +9,7 @@ const DribbleSkill=preload("res://scripts/dribble_skill.gd")
 const GroundPass=preload("res://scripts/ground_pass_profile.gd")
 const AnimBridge=preload("res://scripts/player_anim_bridge.gd")
 const SceneLoading=preload("res://scripts/scene_loading.gd")
+const Facility=preload("res://scripts/training_facility.gd")
 const TARGETS:=[Vector2(-2,-8),Vector2(3,-10),Vector2(0,-13),Vector2(-4,-11),Vector2(4,-14),Vector2(-1.5,-15)]
 const HALF_GATE:=0.75
 const SHOT_TARGETS:=[Vector2(-2.55,0.47),Vector2(2.55,0.47),Vector2(0,1.7),Vector2(-2.55,1.7),Vector2(2.55,1.7),Vector2(0,0.47)]
@@ -54,6 +55,11 @@ var practice:=false
 var timed_out:=false
 var elapsed:=0.0
 var timer_label:Label
+var timer_bar:ProgressBar
+var attempt_segments:Array[ColorRect]=[]
+var training_facility:Node3D
+var training_panel:PanelContainer
+var movement_pad:PanelContainer
 var loft:HSlider
 var sprint_button:Button
 var sprinting:=false
@@ -97,6 +103,7 @@ func _ready() -> void:
 	light.rotation_degrees=Vector3(-55,-35,0)
 	light.light_energy=1.1
 	add_child(light)
+	Facility.style_environment(env,light)
 	var pitch:=StaticBody3D.new()
 	pitch.collision_layer=1
 	pitch.collision_mask=0
@@ -107,34 +114,37 @@ func _ready() -> void:
 	shape.size=Vector3(22,0.2,23)
 	col.shape=shape
 	pitch.add_child(col)
-	box(pitch,Vector3.ZERO,shape.size,Color("#2b794f"))
-	for i in range(6):
-		box(self,Vector3(0,0.002,-17.5+i*3.5),Vector3(22,0.004,1.75),Color("#347e55"))
-	for x in [-9.0,9.0]:
-		box(self,Vector3(x,0.008,-7.5),Vector3(0.05,0.008,20),Color("#dbe9d2"))
+	# Shared visual facility, not part of the drill's physical floor.
+	training_facility=Facility.create(SHOT_PLANE)
+	add_child(training_facility)
+	training_facility.mode(mode)
 	var cam:=Camera3D.new()
 	add_child(cam)
-	cam.position=Vector3(0,14,10)
-	cam.look_at(Vector3(0,0,-7.5))
+	cam.name="TrainingCamera"
+	cam.position=Vector3(3.0,13.4,12.0)
+	cam.look_at(Vector3(3.0,0.40,-7.5))
 	cam.fov=49
 	cam.current=true
 	if mode=="dribble":
 		# Keep this short station comfortably visible between the movement pad
 		# and action buttons, rather than zooming to an unused full pitch.
-		cam.position=Vector3(0,7.0,5.8)
-		cam.look_at(Vector3(0,0,-2.1))
-		cam.fov=54
+		cam.position=Vector3(1.35,7.0,6.3)
+		cam.look_at(Vector3(1.35,0.35,-2.15))
+		cam.fov=52
 	player=Player.new()
 	var identity:=Career.effective_profile(Profile.current)
 	player.setup(0,Vector3(0,0,0.7),false,int(identity.get("number",9)),identity,Color(Career.club(Career.current.club).get("color","#277bad")))
 	add_child(player)
+	Facility.contact_shadow(player,Vector2(0.40,0.28))
 	gate=Node3D.new()
+	gate.name="TrainingActiveGate"
 	add_child(gate)
 	if mode!="sprint":
 		ball=Football.new()
 		add_child(ball)
 		if mode!="dribble":
-			aim_line=box(self,Vector3.ZERO,Vector3(0.025,0.012,4),Color("#f8df83"))
+			aim_line=Facility.box(self,"TrainingAimLine",Vector3.ZERO,Vector3(0.040,0.012,4),Facility.AMBER,true)
+			Facility.box(aim_line,"AimTip",Vector3(0,0,-1.9),Vector3(0.21,0.01,0.10),Facility.AMBER,true)
 		else:
 			setup_cone()
 			ball.contact_monitor=true
@@ -142,10 +152,6 @@ func _ready() -> void:
 			ball.body_entered.connect(func(body:Node):
 				if body==cone and mode=="dribble" and started and not finished and ready_delay<=0.0:
 					station_contact=true)
-	if mode=="shot":
-		for x in [-3.66,3.66]:
-			box(self,Vector3(x,1.22,SHOT_PLANE),Vector3(0.12,2.44,0.12),Color.WHITE)
-		box(self,Vector3(0,2.44,SHOT_PLANE),Vector3(7.44,0.12,0.12),Color.WHITE)
 	build_ui()
 	reset_attempt()
 
@@ -165,6 +171,8 @@ func build_ui() -> void:
 	var layer:=CanvasLayer.new()
 	add_child(layer)
 	var panel:=PanelContainer.new()
+	training_panel=panel
+	panel.name="TrainingHUD"
 	layer.add_child(panel)
 	panel.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
 	panel.offset_left=-330
@@ -179,16 +187,51 @@ func build_ui() -> void:
 			panel.offset_left-=inset-16
 			panel.offset_right=-inset
 	var style:=StyleBoxFlat.new()
-	style.bg_color=Color("#112635e8")
+	style.bg_color=Color("#122b3bef")
+	style.border_color=Color("#577b87")
+	style.set_border_width_all(1)
 	style.set_corner_radius_all(14)
-	style.set_content_margin_all(16)
+	style.set_content_margin_all(12)
 	panel.add_theme_stylebox_override("panel",style)
+	var scroll:=ScrollContainer.new()
+	scroll.name="TrainingHUDScroll"
+	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	panel.add_child(scroll)
 	var v:=VBoxContainer.new()
-	v.add_theme_constant_override("separation",7)
-	panel.add_child(v)
+	v.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	v.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation",4)
+	scroll.add_child(v)
+	var brand:=title(v,"EDO  /  ANTRENMAN TESİSİ",13)
+	brand.modulate=Facility.MINT
 	title(v,{"pass":"PAS HEDEFİ","shot":"ŞUT BÖLGESİ","sprint":"DEPAR / DENGE","dribble":"ÇALIM PARKURU"}.get(mode,"ANTRENMAN"),23)
-	timer_label=title(v,"60 sn • "+("Serbest çalışma" if practice else "Haftalık XP"),19)
-	score=title(v,"",19)
+	timer_label=title(v,"60 sn • "+("Serbest çalışma" if practice else "Haftalık XP"),17)
+	timer_bar=ProgressBar.new()
+	timer_bar.name="TrainingTimerBar"
+	timer_bar.min_value=0
+	timer_bar.max_value=Career.WEEKLY_DRILL_MAX_SECONDS
+	timer_bar.value=Career.WEEKLY_DRILL_MAX_SECONDS
+	timer_bar.show_percentage=false
+	timer_bar.custom_minimum_size.y=6
+	for state in ["background","fill"]:
+		var bar_style:=StyleBoxFlat.new()
+		bar_style.set_corner_radius_all(3)
+		bar_style.bg_color=Facility.MINT if state=="fill" else Color("#294452")
+		timer_bar.add_theme_stylebox_override(state,bar_style)
+	v.add_child(timer_bar)
+	var progress_row:=HBoxContainer.new()
+	progress_row.name="TrainingAttempts"
+	progress_row.add_theme_constant_override("separation",4)
+	v.add_child(progress_row)
+	for i in range(Career.WEEKLY_DRILL_ATTEMPTS):
+		var segment:=ColorRect.new()
+		segment.color=Color("#3c5864")
+		segment.custom_minimum_size.y=5
+		segment.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		segment.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		progress_row.add_child(segment)
+		attempt_segments.append(segment)
+	score=title(v,"",17)
 	target_label=title(v,"",15)
 	feedback=title(v,"Hedefi tamamla." if mode=="sprint" else ("Topu sür, çalım yap ve sarı kapıdan geçir." if mode=="dribble" else "Yönü ve gücü ayarla; topu hedef bölgesinden geçir."),16)
 	if mode=="sprint":
@@ -237,6 +280,32 @@ func build_ui() -> void:
 	spacer.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	v.add_child(spacer)
 	quit_button=button(v,"Vazgeç / Çık","QuitButton",leave)
+	layout_training_hud()
+	get_viewport().size_changed.connect(layout_training_hud)
+
+func layout_training_hud()->void:
+	if not is_instance_valid(training_panel): return
+	var extent:=get_viewport().get_visible_rect().size
+	var inset:=Vector4(16,18,16,18)
+	if OS.get_name()=="Android":
+		var safe:=DisplayServer.get_display_safe_area()
+		var screen:=DisplayServer.screen_get_size()
+		if screen.x>0 and safe.size.x>0:
+			inset.x=maxf(inset.x,float(safe.position.x)*extent.x/screen.x+12.0)
+			inset.z=maxf(inset.z,float(screen.x-safe.end.x)*extent.x/screen.x+12.0)
+		if screen.y>0 and safe.size.y>0:
+			inset.y=maxf(inset.y,float(safe.position.y)*extent.y/screen.y+8.0)
+			inset.w=maxf(inset.w,float(screen.y-safe.end.y)*extent.y/screen.y+8.0)
+	var width:=clampf(extent.x*0.255,292.0,330.0)
+	training_panel.offset_left=-width-inset.z
+	training_panel.offset_right=-inset.z
+	training_panel.offset_top=inset.y
+	training_panel.offset_bottom=-inset.w
+	if is_instance_valid(movement_pad):
+		movement_pad.offset_left=inset.x
+		movement_pad.offset_right=inset.x+234.0
+		movement_pad.offset_top=-inset.w-158.0
+		movement_pad.offset_bottom=-inset.w
 
 func title(parent:Control,content:String,font:int) -> Label:
 	var l:=Label.new()
@@ -253,7 +322,7 @@ func slider(parent:Control,id:String,minimum:float,maximum:float,value:float,ste
 	s.max_value=maximum
 	s.step=step
 	s.value=value
-	s.custom_minimum_size.y=36
+	s.custom_minimum_size.y=32
 	s.value_changed.connect(func(_v):preview_aim())
 	parent.add_child(s)
 	return s
@@ -262,6 +331,16 @@ func button(parent:Control,content:String,id:String,callback:Callable) -> Button
 	var b:=Button.new()
 	b.name=id
 	b.text=content
+	var action_style:=StyleBoxFlat.new()
+	action_style.bg_color=Color("#1a795f") if id=="PassButton" or id=="SkillButton" else Color("#254554")
+	action_style.border_color=Color("#79cdb1") if id=="PassButton" or id=="SkillButton" else Color("#547180")
+	action_style.set_corner_radius_all(8)
+	action_style.set_border_width_all(1)
+	for state in ["normal","hover","pressed"]:
+		var style:=action_style.duplicate() as StyleBoxFlat
+		if state=="hover": style.bg_color=style.bg_color.lightened(0.12)
+		if state=="pressed": style.bg_color=style.bg_color.darkened(0.12)
+		b.add_theme_stylebox_override(state,style)
 	b.add_theme_font_size_override("font_size",20)
 	b.custom_minimum_size.y=44
 	b.pressed.connect(callback)
@@ -307,17 +386,12 @@ func reset_attempt() -> void:
 	if mode=="shot":
 		var target:Vector2=SHOT_TARGETS[attempts]
 		gate.position=Vector3(target.x,target.y,SHOT_PLANE)
-		for x in [-SHOT_HALF_WIDTH,SHOT_HALF_WIDTH]:
-			box(gate,Vector3(x,0,0),Vector3(0.055,SHOT_HALF_HEIGHT*2,0.06),Color("#fbbf24"))
-		for y in [-SHOT_HALF_HEIGHT,SHOT_HALF_HEIGHT]:
-			box(gate,Vector3(0,y,0),Vector3(SHOT_HALF_WIDTH*2,0.055,0.06),Color("#fbbf24"))
+		Facility.goal_target(gate,SHOT_HALF_WIDTH,SHOT_HALF_HEIGHT,Facility.AMBER)
 		target_label.text="Hedef %d / 6 • %s" % [attempts+1,"Üst bölge" if target.y>1.0 else "Alt bölge"]
 	else:
 		var target:Vector2=TARGETS[attempts]
 		gate.position=Vector3(target.x,0,target.y)
-		for x in [-HALF_GATE,HALF_GATE]:
-			box(gate,Vector3(x,0.4,0),Vector3(0.13,0.8,0.13),Color("#fbbf24"))
-		box(gate,Vector3(0,0.014,0),Vector3(HALF_GATE*2,0.028,0.13),Color("#8fefb4"))
+		Facility.passing_gate(gate,HALF_GATE,0.80,Facility.AMBER)
 		target_label.text="Hedef %d / %d • %.0f m" % [attempts+1,Career.WEEKLY_DRILL_ATTEMPTS,target.length()]
 	pass_button.disabled=false
 	aim.editable=true
@@ -334,18 +408,10 @@ func update_score() -> void:
 func reset_course_gate() -> void:
 	var target:Vector2=COURSE[attempts]
 	gate.position=Vector3(target.x,0,target.y)
-	var cylinder:=CylinderMesh.new()
-	cylinder.top_radius=COURSE_RADIUS
-	cylinder.bottom_radius=COURSE_RADIUS
-	cylinder.height=0.022
-	cylinder.radial_segments=28
-	var marker:=MeshInstance3D.new()
-	marker.mesh=cylinder
-	var material:=StandardMaterial3D.new()
-	material.albedo_color=Color("#fbbf24") if attempts%2==0 else Color("#8fefb4")
-	marker.material_override=material
-	gate.add_child(marker)
-	marker.position.y=0.014
+	var tint:=Facility.AMBER if attempts%2==0 else Facility.MINT
+	Facility.ring(gate,"TrainingCourseRing",COURSE_RADIUS,0.10,tint)
+	Facility.ring(gate,"TrainingCourseCenter",0.20,0.035,tint)
+	training_facility.show_route(player.position,gate.position)
 	course_age=0.0
 	balance_hold=0.0
 	update_score()
@@ -447,6 +513,7 @@ func _physics_process(delta:float) -> void:
 	if finished or get_tree().get_first_node_in_group("scene_loading_overlay")!=null:
 		return
 	elapsed=minf(Career.WEEKLY_DRILL_MAX_SECONDS,elapsed+delta)
+	if is_instance_valid(timer_bar): timer_bar.value=Career.WEEKLY_DRILL_MAX_SECONDS-elapsed
 	timer_label.text="%d sn • %s" % [ceili(Career.WEEKLY_DRILL_MAX_SECONDS-elapsed),"Serbest çalışma" if practice else "Haftalık XP"]
 	if elapsed>=Career.WEEKLY_DRILL_MAX_SECONDS:
 		finish_timeout("Süre doldu. Tamamlanmayan çalışma XP kazandırmaz.")
@@ -489,6 +556,8 @@ func _physics_process(delta:float) -> void:
 
 func record_attempt(success:bool,reason:String="") -> void:
 	flying=false
+	if attempts<attempt_segments.size():
+		attempt_segments[attempts].color=Facility.MINT if success else Color("#cc766a")
 	attempts+=1
 	hits+=1 if success else 0
 	feedback.text=reason if not reason.is_empty() else ("HEDEF BAŞARILI!" if success else "Hedef tamamlanamadı.")
@@ -606,10 +675,18 @@ func setup_cone()->void:
 	mesh.material_override=material
 	cone.add_child(mesh)
 	mesh.position.y=0.35
+	Facility.box(cone,"ConeRubberBase",Vector3(0,0.030,0),Vector3(0.50,0.06,0.50),Color("#303b3b"))
+	var stripe:=CylinderMesh.new()
+	stripe.top_radius=0.165
+	stripe.bottom_radius=0.210
+	stripe.height=0.11
+	stripe.radial_segments=24
+	Facility.mesh_node(cone,"ConeReflectiveBand",Vector3(0,0.43,0),stripe,Facility.WHITE)
 
 func build_dribble_pad(layer:CanvasLayer)->void:
 	var pad:=PanelContainer.new()
 	pad.name="DribbleMovement"
+	movement_pad=pad
 	layer.add_child(pad)
 	pad.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	pad.offset_left=16
@@ -676,9 +753,7 @@ func reset_dribble_station()->void:
 	var target:Vector2=DRIBBLE_GATES[attempts]
 	gate.position=Vector3(target.x,0,target.y)
 	cone.position=Vector3(0,0,-1.35-0.08*attempts)
-	for x in [-DRIBBLE_GATE_HALF,DRIBBLE_GATE_HALF]:
-		box(gate,Vector3(x,0.36,0),Vector3(0.10,0.72,0.10),Color("#ffdb65"))
-	box(gate,Vector3(0,0.015,0),Vector3(DRIBBLE_GATE_HALF*2,0.02,0.13),Color("#8fefb4"))
+	Facility.passing_gate(gate,DRIBBLE_GATE_HALF,0.72,Facility.AMBER)
 	pass_button.text="İstasyona başla"
 	pass_button.disabled=false
 	skill_button.disabled=true

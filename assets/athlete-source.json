@@ -20,8 +20,8 @@
       "sha256": "70e228ba7164737dae664454394536fc5935fa48d333c1a97d77e2dc6eacc5f5"
     }
   ],
-  "glb_sha256": "688ae85b18313fa6de1c39f0a44cad8ecf39a454dadb749553577d2a3de04e38",
-  "geometry": "CC0 body mesh + official adult male morph + official skin weights collapsed to 14 deform bones. Original cleat shell and kit material cuts. Original topology-preserving 3D sculpt relief: ribcage cloth drape, flared shorts, sock cuffs and facial contours; unchanged foot contact geometry.",
+  "glb_sha256": "75250ec69ccb48fabdc30a660b2540c6c3f9f53d5f2089e558465a3c62c9cc90",
+  "geometry": "CC0 body mesh + official adult male morph + official skin weights collapsed to 14 deform bones. Original cleat shell and kit material cuts. Original topology-preserving 3D sculpt relief: ribcage cloth drape, flared shorts, sock cuffs and facial contours; unchanged foot contact geometry. Fitted original loose jersey drape removes local anatomy imprint on the same weighted shirt surface.",
   "triangles": 9546,
   "vertices": 4779,
   "bones": 14,
@@ -48,5 +48,16 @@
       "moved": 0,
       "max_displacement_m": 0
     }
+  },
+  "previous_relief_sha256": "688ae85b18313fa6de1c39f0a44cad8ecf39a454dadb749553577d2a3de04e38",
+  "jersey_drape_build": "tools/fit_jersey_drape_210.py",
+  "jersey_drape_metrics": {
+    "base_sha256": "688ae85b18313fa6de1c39f0a44cad8ecf39a454dadb749553577d2a3de04e38",
+    "refined_sha256": "75250ec69ccb48fabdc30a660b2540c6c3f9f53d5f2089e558465a3c62c9cc90",
+    "shirt_vertices": 269,
+    "maximum_displacement_m": 0.020455762929544957,
+    "front_panel_deviation_before_m": 0.0026726316973940734,
+    "front_panel_deviation_after_m": 0.0007294457231104934,
+    "panel_samples": 100
   }
 }

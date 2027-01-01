@@ -77,6 +77,11 @@ var charge_pose:=0.0
 var turn_lean:=0.0
 var save_height:=1.0
 var dribble_weight:=0.0
+# Actual rigid-body sample supplied by match; never an authority for control.
+var visual_dribble_target:=Vector3.INF
+var visual_dribble_tap_leg:=-1
+var visual_dribble_tap_weight:=0.0
+var skill_impact_clock:=0.0
 var pelvis_bob:=0.0
 var anim_bridge:=AnimBridge.new()
 var locomotion:=Locomotion.new()
@@ -810,6 +815,11 @@ func clear_tackle() -> void:
 	cancel_celebration()
 	keeper_hands=false
 	save_time=0.0
+	glove_impact_pose.clear()
+	glove_impact_target=Vector3.INF
+	visual_dribble_target=Vector3.INF
+	visual_dribble_tap_leg=-1
+	visual_dribble_tap_weight=0.0
 	wall_time=0
 	block_time=0
 	rig.position.z=0
@@ -894,6 +904,11 @@ func fatigue_acceleration() -> float:
 
 var keeper_hands:=false
 var save_form:="dive_low"
+var glove_impact_target:=Vector3.INF
+var glove_impact_pose:Array[Vector3]=[]
+var glove_impact_weights:=[false,false]
+var glove_impact_elapsed:=0.0
+var glove_dive_scale:=1.0
 
 # Render-only authored follow-through curves. Physics owns the save event,
 # reach, latch and rebound. A keeper in the opposite goal mirrors bones in local
@@ -926,12 +941,17 @@ func keeper_hold_pose(weight:float)->void:
 		elbows[j].rotation.x=lerpf(elbows[j].rotation.x,1.38,weight)
 
 
-func begin_save(lateral:float,speed:float=0.0,corner:float=0.0,secured:bool=false,hit:bool=true,response:String="")->void:
+func begin_save(lateral:float,speed:float=0.0,corner:float=0.0,secured:bool=false,hit:bool=true,response:String="",contact_world:Vector3=Vector3.INF)->void:
 	if not is_keeper:
 		anim_bridge.trigger(AnimBridge.Action.SAVE,0.38,0.8,lateral)
 		return
 	save_side=lateral
 	save_time=0.38
+	glove_impact_target=contact_world if hit else Vector3.INF
+	glove_impact_pose.clear()
+	glove_impact_weights=[false,false]
+	glove_impact_elapsed=0.0
+	glove_dive_scale=lerpf(0.34,1.0,smoothstep(0.20,1.20,absf(contact_world.x-position.x))) if glove_impact_target.is_finite() else 1.0
 	keeper_hands=secured and hit
 	save_form="dive_low" if save_height<1.05 else "dive_high"
 	if keeper_hands: save_form="smother_1v1"
@@ -946,6 +966,66 @@ func begin_save(lateral:float,speed:float=0.0,corner:float=0.0,secured:bool=fals
 		if keeper_hands: keeper_hold_pose(1.0)
 		save_pose(1.0)
 		sync_skin()
+		if glove_impact_target.is_finite():
+			fit_save_gloves(glove_impact_target)
+
+# Solve the existing weighted arm chain at an accepted real contact only.
+# The active glove meets the surface rather than a generic diving direction.
+# Outside anatomical reach the glove reaches its limit; no ball/body move.
+func fit_save_gloves(contact:Vector3)->void:
+	if not is_instance_valid(athlete_skeleton): return
+	athlete_skeleton.force_update_all_bone_transforms()
+	var torso:=athlete_skeleton.get_bone_global_pose(torso_bone)
+	var target:=torso.affine_inverse()*athlete_skeleton.to_local(contact)
+	var two:=save_form in ["smother_1v1","punch"]
+	var local_side:=save_side if team==0 else -save_side
+	var lead:=0 if local_side<0 else 1
+	var primary:=athlete_skeleton.get_bone_rest(joint_bones[lead*6+3]).origin
+	var other:=athlete_skeleton.get_bone_rest(joint_bones[(1-lead)*6+3]).origin
+	# In a low central block the nominal lead glove may already be beyond
+	# the shot; the other hand can actually reach the accepted point.
+	if target.distance_to(primary)>0.69 and target.distance_to(other)+0.13<target.distance_to(primary): lead=1-lead
+	for j in 2:
+		glove_impact_pose.append_array([arms[j].rotation,elbows[j].rotation])
+		if not two and j!=lead: continue
+		var shoulder:=athlete_skeleton.get_bone_rest(joint_bones[j*6+3]).origin
+		var upper_len:=athlete_skeleton.get_bone_rest(joint_bones[j*6+4]).origin.length()
+		var lower_len:=athlete_skeleton.get_bone_rest(joint_bones[j*6+5]).origin.length()+0.075
+		var toward:=target-shoulder
+		if toward.length()<0.15 or upper_len<0.1 or lower_len<0.1: continue
+		var axis:=toward.normalized()
+		var radius:=0.11/maxf(0.1,rig.scale.y)
+		var surface:=toward-axis*radius
+		var distance:=clampf(surface.length(),absf(upper_len-lower_len)+0.03,upper_len+lower_len-0.006)
+		var plane:=Vector3.FORWARD-axis*axis.dot(Vector3.FORWARD)
+		if plane.length_squared()<0.015: plane=Vector3.DOWN-axis*axis.dot(Vector3.DOWN)
+		plane=plane.normalized()
+		var along:=(upper_len*upper_len+distance*distance-lower_len*lower_len)/(2.0*distance)
+		var elbow:=axis*along+plane*sqrt(maxf(0.0,upper_len*upper_len-along*along))
+		var upper_dir:=elbow.normalized()
+		var lower_dir:=(axis*distance-elbow).normalized()
+		var x:=upper_dir.cross(lower_dir).normalized()
+		if x.length_squared()<0.5: continue
+		var upper_basis:=Basis(x,-upper_dir,x.cross(-upper_dir)).orthonormalized()
+		var lower_basis:=Basis(x,-lower_dir,x.cross(-lower_dir)).orthonormalized()
+		arms[j].rotation=upper_basis.get_euler()
+		elbows[j].rotation=(upper_basis.inverse()*lower_basis).get_euler()
+		glove_impact_pose[j*2]=arms[j].rotation
+		glove_impact_pose[j*2+1]=elbows[j].rotation
+		glove_impact_weights[j]=true
+	sync_skin()
+
+func blend_save_gloves(dt:float)->void:
+	if glove_impact_pose.size()!=4: return
+	glove_impact_elapsed+=dt
+	if save_time<=0.0 or anim_bridge.active!=AnimBridge.Action.SAVE or glove_impact_elapsed>=0.115:
+		glove_impact_pose.clear()
+		return
+	var w:=1.0-smoothstep(0.0,0.115,glove_impact_elapsed)
+	for j in 2:
+		if not glove_impact_weights[j]: continue
+		arms[j].rotation=Quaternion.from_euler(arms[j].rotation).slerp(Quaternion.from_euler(glove_impact_pose[j*2]),w).get_euler()
+		elbows[j].rotation=Quaternion.from_euler(elbows[j].rotation).slerp(Quaternion.from_euler(glove_impact_pose[j*2+1]),w).get_euler()
 
 func save_pose(weight:float)->void:
 	var t:=clampf(1.0-save_time/0.38,0,1)
@@ -962,12 +1042,14 @@ func save_pose(weight:float)->void:
 	var two:=save_form in ["smother_1v1","punch"]
 	var tip:=save_form=="high_one_hand_tip"
 	var tuck:=save_form=="smother_1v1"
-	rig.rotation.z=0.0 if two else -local_side*reach*(0.83 if low else 0.51)
-	rig.position.x=0.0 if two else save_side*reach*0.24
+	rig.rotation.z=0.0 if two else -local_side*reach*(0.83 if low else 0.51)*glove_dive_scale
+	rig.position.x=0.0 if two else save_side*reach*0.24*glove_dive_scale
 	rig.position.y=lerpf(base_height,pelvis_bob+jump_height-(0.42 if tuck else (0.30 if low else 0.0)),reach)
-	upper_balance.x=lerpf(upper_balance.x,(-0.58 if tuck else -0.12),reach)-0.18*landing
+	var low_collection:=1.0-smoothstep(0.24,0.65,save_height) if tuck and glove_impact_target.is_finite() else 0.0
+	rig.position.y-=0.18*low_collection*reach
+	upper_balance.x=lerpf(upper_balance.x,(-0.58-0.18*low_collection if tuck else -0.12),reach)-0.18*landing
 	if not two:
-		rig.rotation.z-=local_side*0.25*landing
+		rig.rotation.z-=local_side*0.25*landing*glove_dive_scale
 		rig.position.y-=0.13*landing
 	for j in range(2):
 		var lead:=j==leading
@@ -989,6 +1071,14 @@ func save_pose(weight:float)->void:
 		if tuck:
 			knees[j].rotation.x=lerpf(knees[j].rotation.x,-1.05,reach)
 			legs[j].rotation.x=lerpf(legs[j].rotation.x,0.64,reach)
+			if low_collection>0.01:
+				# Grounded smother: fit bent stance to the lowered pelvis.
+				var hip_before:=Quaternion.from_euler(legs[j].rotation)
+				var knee_before:=Quaternion.from_euler(knees[j].rotation)
+				pose_leg(j,0.08,0.0,(2*j-1)*0.12)
+				var w:=low_collection*reach
+				legs[j].rotation=hip_before.slerp(Quaternion.from_euler(legs[j].rotation),w).get_euler()
+				knees[j].rotation=knee_before.slerp(Quaternion.from_euler(knees[j].rotation),w).get_euler()
 
 func release_pose(style:String,w:float)->void:
 	var roll:=style=="roll_short"
@@ -1087,8 +1177,17 @@ func begin_feint(direction:Vector3) -> void:
 	elif velocity.length()>5.2: kind="step_over"
 	elif velocity.length()<2.2 and absf(side)>0.68: kind="sole_roll"
 	if anim_bridge.trigger(AnimBridge.Action.FEINT,0.24,0.8,1.0 if side>=0 else -1.0,kind):
-		clear_contact_support()
+		start_pose_transition()
 		clear_foot_anchors()
+
+func visual_skill_contact(contact_world:Vector3)->void:
+	if anim_bridge.active!=AnimBridge.Action.FEINT or anim_bridge.impact_frame<0 or not contact_world.is_finite(): return
+	var local:=rig.to_local(contact_world)
+	var foot:=0 if local.x<0.0 else 1
+	if absf(local.x)<0.08: foot=1 if anim_bridge.side>0 else 0
+	skill_impact_clock=0.0
+	solve_ball_contact(foot,contact_world)
+	sync_skin()
 
 func piece_step(progress:float,contact:Vector2)->void:
 	var t:=clampf(progress,0,1)
@@ -1547,11 +1646,13 @@ func start_pose_transition()->void:
 
 func blend_contact_followthrough()->void:
 	if impact_leg<0 or impact_pose.size()!=3: return
-	if anim_bridge.active not in [AnimBridge.Action.PASS,AnimBridge.Action.SHOOT,AnimBridge.Action.RECEIVE] or anim_bridge.follow_progress()>=0.32:
+	var is_feint:=anim_bridge.active==AnimBridge.Action.FEINT
+	var progress:=clampf(skill_impact_clock/0.095,0.0,1.0)*0.32 if is_feint else anim_bridge.follow_progress()
+	if anim_bridge.active not in [AnimBridge.Action.PASS,AnimBridge.Action.SHOOT,AnimBridge.Action.RECEIVE,AnimBridge.Action.FEINT] or progress>=0.32:
 		impact_pose.clear()
 		impact_leg=-1
 		return
-	var weight:=smoothstep(0.0,0.32,anim_bridge.follow_progress())
+	var weight:=smoothstep(0.0,0.32,progress)
 	var joints:Array[Node3D]=[legs[impact_leg],knees[impact_leg],ankles[impact_leg]]
 	for j in range(3):
 		joints[j].rotation=Quaternion.from_euler(impact_pose[j]).slerp(Quaternion.from_euler(joints[j].rotation),weight).get_euler()
@@ -1593,6 +1694,33 @@ func dribble_offset(heading:Vector3, pace:float) -> Vector3:
 	var lead:=lerpf(0.46,0.76,run)/skill("dribble")
 	return heading*(lead+0.09*run*(1.0-stamina)+0.065*run*sin(2.0*cycle))+side*(0.12*run*cos(cycle))
 
+func blend_dribble_boot(pace:float)->void:
+	visual_dribble_tap_leg=-1
+	visual_dribble_tap_weight=0.0
+	if is_keeper or dribble_weight<0.50 or not visual_dribble_target.is_finite() or pace<0.35 or anim_bridge.active!=AnimBridge.Action.LOCOMOTION or slide_phase()!=SlidePhase.NONE or header_time>0.0 or prepare_time>0.0 or shield_weight>0.12: return
+	var offset:=visual_dribble_target-position
+	if offset.y>0.24 or Vector2(offset.x,offset.z).length()>0.84: return
+	var local:=rig.to_local(visual_dribble_target)
+	var foot:=0 if cos(phase*TAU)>0.0 else 1
+	var pulse:=pow(absf(cos(phase*TAU)),4.0)*dribble_weight
+	# The old contact clock stays intact. Keep the other foot's world anchor.
+	# The approaching boot fits only a reachable grounded ball sample.
+	if pulse<0.40 or (absf(local.x)>0.25 and local.x*float(2*foot-1)<0): return
+	var side:=float(2*foot-1)
+	var old_hip:=Quaternion.from_euler(legs[foot].rotation)
+	var old_knee:=Quaternion.from_euler(knees[foot].rotation)
+	var old_ankle:=Quaternion.from_euler(ankles[foot].rotation)
+	var yaw:=clampf(atan2(-local.x,-local.z)+0.18*side,-0.65,0.65)
+	var approach:=Vector3(offset.x,0,offset.z).normalized()
+	var target:=visual_dribble_target-approach*0.11-rig.global_basis*Basis(Vector3.UP,yaw)*Vector3(0,-0.025,-0.14)
+	if not solve_ankle(foot,target,yaw): return
+	var w:=smoothstep(0.40,0.92,pulse)*0.86
+	legs[foot].rotation=old_hip.slerp(Quaternion.from_euler(legs[foot].rotation),w).get_euler()
+	knees[foot].rotation=old_knee.slerp(Quaternion.from_euler(knees[foot].rotation),w).get_euler()
+	ankles[foot].rotation=old_ankle.slerp(Quaternion.from_euler(ankles[foot].rotation),w).get_euler()
+	visual_dribble_tap_leg=foot
+	visual_dribble_tap_weight=w
+
 func update_visual_attention(delta:float,ordinary_pose:bool,pace:float)->void:
 	var desired:=Vector2.ZERO
 	if ordinary_pose and visual_attention_target.is_finite() and dribble_weight<0.20:
@@ -1609,6 +1737,11 @@ func update_visual_attention(delta:float,ordinary_pose:bool,pace:float)->void:
 			# old symmetric 7.5 degree cap looked at the ground instead.
 			var vertical:=atan2(local.y-1.45,planar)
 			desired.y=clampf(vertical,-0.16,0.32)*range_weight
+	if ordinary_pose and visual_dribble_target.is_finite() and dribble_weight>0.50:
+		var ball_local:=rig.to_local(visual_dribble_target)
+		if ball_local.length()<1.25:
+			desired.x=clampf(atan2(-ball_local.x,-ball_local.z),-0.16,0.16)*0.6
+			desired.y=-lerpf(0.16,0.06,smoothstep(2.0,6.0,pace))
 	visual_attention=visual_attention.lerp(desired,Locomotion.response(delta,0.24))
 
 func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> void:
@@ -1634,6 +1767,7 @@ func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> vo
 
 	var run_blend:=locomotion.run_blend
 	var motion:=locomotion.activity
+	var control_posture:=smoothstep(0.45,0.85,dribble_weight)*motion if ordinary_pose and visual_dribble_target.is_finite() else 0.0
 	# Keep the last arm momentum for a fraction of a stride after braking.
 	# Feet, movement and physical contact cadence keep their existing clock.
 	visual_arm_activity=lerpf(visual_arm_activity,motion,Locomotion.response(delta,0.12))
@@ -1663,6 +1797,7 @@ func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> vo
 		# the body poised towards play, independent of the actual travel path.
 		upper_target.x+=0.12*locomotion.backpedal
 		upper_target.z-=0.08*locomotion.side_shuffle
+		upper_target.x-=0.072*control_posture
 	if is_keeper: upper_target=Vector3.ZERO
 	upper_balance=upper_balance.lerp(upper_target,Locomotion.response(delta))
 	kick_time=anim_bridge.remaining if anim_bridge.active in [AnimBridge.Action.PASS,AnimBridge.Action.SHOOT] else 0.0
@@ -1835,7 +1970,11 @@ func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> vo
 		if t<0.30 and technique!="RÖVEŞATA":
 			pose_leg(1-striking_foot(),0.04,0)
 	elif anim_bridge.active==AnimBridge.Action.RECEIVE:
-		pose_receive_contact((1.0-smoothstep(0.0,1.0,anim_bridge.progress()))*anim_bridge.blend)
+		var t:=anim_bridge.progress()
+		# A short load and rise reads as weight transfer rather than a static trap.
+		# Exact contact leg and support are still solved after this render offset.
+		rig.position.y-=0.052*receive_intensity*smoothstep(0.06,0.30,t)*(1.0-smoothstep(0.45,0.90,t))
+		pose_receive_contact((1.0-smoothstep(0.0,1.0,t))*anim_bridge.blend)
 	elif anim_bridge.active==AnimBridge.Action.FEINT:
 		# Keep the underlying stride moving during the fake. The original
 		# authored action enters and exits on a continuous skeletal envelope.
@@ -1846,7 +1985,7 @@ func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> vo
 		for j in range(2):
 			base.append_array([legs[j].rotation,knees[j].rotation,ankles[j].rotation,arms[j].rotation,elbows[j].rotation])
 		var t:=anim_bridge.progress()
-		var weight:=smoothstep(0.0,0.26,t)*(1.0-smoothstep(0.62,1.0,t))
+		var weight:=smoothstep(0.0,0.20,t)*(1.0-smoothstep(0.60,1.0,t))
 		var w:=sin(t*PI)
 		var load:=sin(PI*clampf(t*1.4,0,1))
 		var exit:=smoothstep(0.48,0.82,t)*(1.0-smoothstep(0.82,1.0,t))
@@ -1870,7 +2009,7 @@ func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> vo
 				ankles[foot].rotation.x=0.28*w
 				upper_balance.z=-side*0.28*w
 			_:
-				upper_balance.z=side*0.43*load-side*0.24*exit
+				upper_balance.z=side*0.51*load-side*0.34*exit
 				upper_balance.y=side*0.22*load
 				legs[foot].rotation.z+=side*0.25*w
 				pose_leg(1-foot,-0.05*load,0.0,-side*0.09*load)
@@ -1981,6 +2120,13 @@ func animate(delta: float, pace: float, actual_motion:Vector3=Vector3.INF) -> vo
 				arms[1-leg].rotation.z=lerpf(arms[1-leg].rotation.z,(1-2*leg)*(0.55+0.12*prepare_pressure),w)
 	var curved_follow:=kick_time>0 and anim_bridge.windup_ticks<=0 and not anim_bridge.cross and anim_bridge.active in [AnimBridge.Action.PASS,AnimBridge.Action.SHOOT] and technique in ["PLASE","DIŞ"]
 	if anim_bridge.active!=AnimBridge.Action.FEINT and not curved_follow and not action_gait: apply_cmu_motion(visual_pace,delta)
+	if control_posture>0.01:
+		for j in 2:
+			arms[j].rotation.z=lerpf(arms[j].rotation.z,(2*j-1)*0.30,control_posture*0.55)
+			elbows[j].rotation.x=lerpf(elbows[j].rotation.x,0.94,control_posture*0.38)
+	blend_dribble_boot(visual_pace)
+	if anim_bridge.active==AnimBridge.Action.FEINT: skill_impact_clock+=delta
+	blend_save_gloves(delta)
 	blend_contact_followthrough()
 	blend_contact_support()
 	blend_secondary_pose(delta)

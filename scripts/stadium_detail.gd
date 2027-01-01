@@ -4,6 +4,9 @@ extends Node3D
 ## animation/skeletons, light/shadow draw passes or per-frame CPU work.
 const ROWS:=5
 const Venue=preload("res://scripts/stadium_venue.gd")
+const Turf=preload("res://turf.gdshader")
+const TurfNoise=preload("res://assets/turf_noise_210.png")
+static var turf_texture_bound:=false
 const PALETTE:Array[Color]=[
 	Color("#9ab0c5"),Color("#596d84"),Color("#a85555"),Color("#8594a9"),
 	Color("#c8ccd0"),Color("#526873"),Color("#7693a0"),Color("#ba9260"),
@@ -13,9 +16,20 @@ var architecture_count:=0
 var home_spectators:=0
 var visiting_spectators:=0
 var fascia_color:=Color.TRANSPARENT
+# Identical geometry across venues; cache static meshes, never shared
+# mutable colors, instance buffers or atmosphere materials.
+static var shared_spectator_mesh:ArrayMesh
+static var shared_architecture_mesh:BoxMesh
 
 func populate(atmosphere:Node3D) -> void:
-	var crowd_mesh:=spectator_mesh()
+	# Shared default sampler on the existing field shader, bound before
+	# match pitch creation. No modification to match material setup.
+	if not turf_texture_bound:
+		Turf.set_default_texture_parameter("turf_noise",TurfNoise)
+		turf_texture_bound=true
+	if shared_spectator_mesh==null: shared_spectator_mesh=spectator_mesh()
+	if shared_architecture_mesh==null: shared_architecture_mesh=BoxMesh.new()
+	var crowd_mesh:=shared_spectator_mesh
 	var venue:Dictionary=atmosphere.venue_profile
 	var side_transforms:Array[Transform3D]=[]
 	var side_colors:Array[Color]=[]
@@ -108,7 +122,8 @@ func populate(atmosphere:Node3D) -> void:
 		add_box(style_transforms,style_colors,Vector3(side*49.4,9.67,0),Vector3(5.45,0.24,112.5),upper_dark)
 		add_box(style_transforms,style_colors,Vector3(side*46.8,9.48,0),Vector3(0.18,0.42,112.5),fascia)
 		for z in range(-48,49,12):
-			add_box(style_transforms,style_colors,Vector3(side*48.75,8.12,z),Vector3(0.22,1.68,10.9),glass_blue)
+			var reflection:=0.08+float(posmod(z/12+side*3,5))*0.035
+			add_box(style_transforms,style_colors,Vector3(side*48.75,8.12,z),Vector3(0.22,1.68,10.9),glass_blue.lerp(Color("#91a8b2"),reflection))
 			add_box(style_transforms,style_colors,Vector3(side*48.57,8.12,z-5.72),Vector3(0.26,2.42,0.32),pillar)
 			add_box(style_transforms,style_colors,Vector3(side*49.3,9.42,z),Vector3(4.4,0.12,0.20),pillar)
 	for end in [-1,1]:
@@ -117,7 +132,8 @@ func populate(atmosphere:Node3D) -> void:
 		add_box(style_transforms,style_colors,Vector3(0,9.67,end*66.3),Vector3(78.4,0.24,5.4),upper_dark)
 		add_box(style_transforms,style_colors,Vector3(0,9.48,end*63.6),Vector3(78.4,0.42,0.18),fascia)
 		for x in range(-32,33,16):
-			add_box(style_transforms,style_colors,Vector3(x,8.12,end*65.4),Vector3(14.8,1.68,0.22),glass_blue)
+			var reflection:=0.07+float(posmod(x/16+end*2,5))*0.035
+			add_box(style_transforms,style_colors,Vector3(x,8.12,end*65.4),Vector3(14.8,1.68,0.22),glass_blue.lerp(Color("#91a8b2"),reflection))
 			add_box(style_transforms,style_colors,Vector3(x-7.65,8.12,end*65.22),Vector3(0.32,2.42,0.26),pillar)
 	# One central mullion per press box preserves the window rhythm at
 	# broadcast distance. The existing pillars and roof define the other
@@ -136,7 +152,7 @@ func populate(atmosphere:Node3D) -> void:
 			add_box(style_transforms,style_colors,Vector3(x-side*0.13,2.22,z-1.46),Vector3(0.28,2.40,0.20),concrete)
 			add_box(style_transforms,style_colors,Vector3(x-side*0.13,2.22,z+1.46),Vector3(0.28,2.40,0.20),concrete)
 			add_box(style_transforms,style_colors,Vector3(x-side*0.13,3.46,z),Vector3(0.28,0.25,3.12),fascia)
-	var architecture:=create_batch("StadiumArchitecture",BoxMesh.new(),style_transforms,style_colors,false)
+	var architecture:=create_batch("StadiumArchitecture",shared_architecture_mesh,style_transforms,style_colors,false)
 	atmosphere.register_stand_material(architecture.material_override,Color.WHITE)
 	architecture_count=style_transforms.size()
 	fascia_color=style_colors[0]
@@ -153,6 +169,8 @@ func append_person(transforms:Array[Transform3D],colors:Array[Color],position:Ve
 	var basis:=Basis(Vector3.UP,angle).scaled_local(Vector3(width,height,width))
 	transforms.append(Transform3D(basis,position))
 	var original:=PALETTE[(h/10000)%PALETTE.size()]
+	# Varied fabric intensity keeps rows from reading as a repeated wall.
+	original=original.lerp(Color("#b4b7b8"),float((h/2900)%4)*0.055)
 	if visiting: visiting_spectators+=1
 	else: home_spectators+=1
 	if venue.active and (h/100)%100<76:
@@ -204,14 +222,14 @@ func quad(st:SurfaceTool,a:Vector3,b:Vector3,c:Vector3,d:Vector3,color:Color) ->
 func spectator_mesh() -> ArrayMesh:
 	var st:=SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var a:=Vector3(-0.16,0.0,-0.115)
-	var b:=Vector3(0.16,0.0,-0.115)
-	var c:=Vector3(0.16,0.0,0.115)
-	var d:=Vector3(-0.16,0.0,0.115)
-	var e:=Vector3(-0.215,0.39,-0.105)
-	var f:=Vector3(0.215,0.39,-0.105)
-	var g:=Vector3(0.205,0.405,0.125)
-	var j:=Vector3(-0.205,0.405,0.125)
+	var a:=Vector3(-0.155,0.0,-0.105)
+	var b:=Vector3(0.155,0.0,-0.105)
+	var c:=Vector3(0.155,0.0,0.12)
+	var d:=Vector3(-0.155,0.0,0.12)
+	var e:=Vector3(-0.197,0.37,-0.115)
+	var f:=Vector3(0.197,0.37,-0.115)
+	var g:=Vector3(0.213,0.405,0.13)
+	var j:=Vector3(-0.213,0.405,0.13)
 	# Seated torso rather than a squared pedestal: smooth radial shoulder
 	# normals and darker underarm sides. Preserve existing team tint.
 	for pair in [[a,b,f,e],[b,c,g,f],[c,d,j,g],[d,a,e,j],[e,f,g,j]]:
@@ -226,10 +244,10 @@ func spectator_mesh() -> ArrayMesh:
 			st.add_vertex(v)
 	# Eight head triangles are still an actual closed 3D mesh. The
 	# broader belt is the temple/cheek line, not a huge floating diamond.
-	var top:=Vector3(0,0.676,0.005)
-	var bottom:=Vector3(0,0.395,-0.005)
+	var top:=Vector3(0,0.665,0.005)
+	var bottom:=Vector3(0,0.405,-0.005)
 	var center:=Vector3(0,0.535,0)
-	var belt:Array[Vector3]=[Vector3(-0.091,0.550,0.005),Vector3(0,0.554,0.091),Vector3(0.091,0.550,0.005),Vector3(0,0.538,-0.101)]
+	var belt:Array[Vector3]=[Vector3(-0.088,0.549,0.005),Vector3(0,0.548,0.091),Vector3(0.088,0.549,0.005),Vector3(0,0.536,-0.102)]
 	for i in range(4):
 		for v in [top,belt[i],belt[(i+1)%4]]:
 			st.set_normal(((v-center)/Vector3(0.091,0.135,0.101)).normalized())
