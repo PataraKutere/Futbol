@@ -114,6 +114,7 @@ var gesture_origin:=Vector2.ZERO
 const HARD_PASS_SECONDS:=0.32
 const FULL_PASS_SECONDS:=0.80
 var pass_finger:=-1
+var pass_kind:="PAS"
 var pass_hold:=0.0
 var pass_pressed_us:=0
 var pass_origin:=Vector2.ZERO
@@ -516,6 +517,7 @@ func requesting_pass()->bool:
 
 func reset_pass_hold()->void:
 	pass_finger=-1
+	pass_kind="PAS"
 	pass_hold=0.0
 	pass_pressed_us=0
 	pass_cancelled=false
@@ -555,6 +557,9 @@ func update_pass_gesture(pos:Vector2)->void:
 	# 40 logical pixels also work on the smallest supported landscape layout.
 	pass_gesture=""
 	if offset.length()<40.0: return
+	if pass_kind=="ARA PAS":
+		if offset.y< -34.0 and absf(offset.y)>absf(offset.x): pass_gesture="ARA LOB"
+		return
 	if offset.y< -34.0 and absf(offset.x)>34.0:
 		pass_gesture="ARA LOB"
 	elif offset.y< -34.0 and absf(offset.y)>absf(offset.x):
@@ -568,6 +573,7 @@ func held_pass_action()->String:
 	if pass_cancelled: return "İPTAL"
 	if pass_request_at_press: return "İSTE"
 	if pass_gesture=="ARA LOB": return "HAVADAN ARA"
+	if pass_kind=="ARA PAS": return "ARA PAS"
 	if pass_gesture=="YÜKSEK": return "HAVADAN PAS"
 	if pass_gesture=="DIŞ": return "DIŞ PAS"
 	if pass_gesture=="UZAKLAŞTIR": return "UZAKLAŞTIR"
@@ -617,7 +623,7 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 				if preserve_axis:
 					kick_world_axis=pass_release_world
 					kick_world_actions[actions.size()]=pass_release_world
-				var action:="LOB" if pass_gesture in ["YÜKSEK","ARA LOB","UZAKLAŞTIR"] else ("SERT PAS" if held_pass_action()=="SERT PAS" else "PAS")
+				var action:="LOB" if pass_gesture in ["YÜKSEK","ARA LOB","UZAKLAŞTIR"] else ("ARA PAS" if pass_kind=="ARA PAS" else ("SERT PAS" if held_pass_action()=="SERT PAS" else "PAS"))
 				append_touch_action(action,input_event_us,pass_gesture,pass_power)
 			reset_pass_hold()
 		if id==cross_id:
@@ -732,8 +738,9 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 	fingers[id]=action
 	if action=="DEPAR":
 		sprint=true
-	elif action=="PAS":
+	elif action=="PAS" or (action=="ARA PAS" and not requesting_pass()):
 		pass_finger=id
+		pass_kind=action
 		pass_hold=0.0
 		pass_pressed_us=Time.get_ticks_usec()
 		pass_origin=pos
@@ -1345,7 +1352,7 @@ func live_charge()->Dictionary:
 		return {"charge":clampf(cross_hold,0.20,1.0),"caption":{"YÜKSEK":"Yüksek Orta","SERT":"Sert / Alçak Orta","KAVİS":"Falsolu Orta"}.get(style,"Orta"),"style":style}
 	if pass_finger!=-1 and not pass_cancelled and not pass_request_at_press:
 		var kind:=held_pass_action()
-		return {"charge":clampf(pass_hold/FULL_PASS_SECONDS,0.20,1.0),"caption":{"PAS":"Pas","SERT PAS":"Sert Pas","HAVADAN PAS":"Havadan Pas","HAVADAN ARA":"Havadan Ara Pas","DIŞ PAS":"Dış Ayak Pas","UZAKLAŞTIR":"Uzaklaştır"}.get(kind,kind),"style":pass_gesture}
+		return {"charge":clampf(pass_hold/FULL_PASS_SECONDS,0.20,1.0),"caption":{"PAS":"Pas","SERT PAS":"Sert Pas","ARA PAS":"Ara Pas","HAVADAN PAS":"Havadan Pas","HAVADAN ARA":"Havadan Ara Pas","DIŞ PAS":"Dış Ayak Pas","UZAKLAŞTIR":"Uzaklaştır"}.get(kind,kind),"style":pass_gesture}
 	return {}
 
 func field_overlay_point(actor:Node3D,height:float)->Vector2:
@@ -1471,7 +1478,7 @@ func circle_caption(key:String,action:String,active:bool)->String:
 	if key=="ORTA": return action
 	var teammate:bool=not defensive() and is_instance_valid(game) and is_instance_valid(game.carrier) and game.carrier!=game.user and game.carrier.team==game.user.team
 	var caption:="İSTE" if key=="PAS" and teammate else action
-	if key=="PAS" and active and action=="PAS" and pass_finger!=-1: caption=held_pass_action()
+	if key in ["PAS","ARA PAS"] and active and action==pass_kind and pass_finger!=-1: caption=held_pass_action()
 	if key=="ARA PAS" and teammate: caption="KOŞU İSTE"
 	if key=="ŞUT" and teammate: caption="ŞUT" if circle_button_visible(key) else "İSTE"
 	if key=="ŞUT" and is_instance_valid(game) and game.has_method("can_request_header") and game.can_request_header(game.user): caption="KAFA"
