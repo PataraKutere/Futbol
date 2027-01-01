@@ -1101,12 +1101,23 @@ func render() -> void:
 	story_meter(panel(sentiment,1,7,true),"Taraftar",int(interview_story.fans),MINT)
 	story_meter(panel(sentiment,1,7,true),"Medya tansiyonu",int(interview_story.media),AMBER)
 	var settings:=HBoxContainer.new()
+	settings.name="CareerStoryModeRow"
+	settings.add_theme_constant_override("separation",12)
 	interview_journal.add_child(settings)
-	label(settings,"Sahne sıklığı",15,MUTED)
+	# AUTOWRAP_WORD_SMART has a one-pixel horizontal minimum. When the
+	# expanding option takes the entire HBox, the label wraps one glyph
+	# per line and forces the option to inherit a hundreds-pixel height.
+	var frequency:=label(settings,"Sahne sıklığı",15,MUTED)
+	frequency.name="CareerStoryModeCaption"
+	frequency.autowrap_mode=TextServer.AUTOWRAP_OFF
+	frequency.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	frequency.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	var story_mode:=OptionButton.new()
 	story_mode.name="CareerInterviewMode"
-	story_mode.custom_minimum_size.y=44
-	story_mode.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	story_mode.custom_minimum_size=Vector2(235,44)
+	story_mode.size_flags_horizontal=Control.SIZE_SHRINK_END
+	story_mode.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	story_mode.tooltip_text="Kariyer röportajlarının ve hikâye sahnelerinin gösterilme sıklığı."
 	for text in ["Tüm sahneler","Sadece önemli sahneler","Kapalı"]: story_mode.add_item(text)
 	story_mode.select(Career.Interview.MODES.find(interview_story.mode))
 	story_mode.disabled=not Career.session.is_empty() or d.stage=="retired"

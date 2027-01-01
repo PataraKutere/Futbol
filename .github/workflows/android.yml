@@ -122,6 +122,7 @@ jobs:
           }
           run_suite godot --headless --script res://tests/smoke.gd
           run_suite godot --headless --fixed-fps 60 --script res://tests/ui_revision_250.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/career_story_layout_251.gd
           run_suite godot --headless --fixed-fps 60 --script res://tests/pitch_seams_250.gd
           run_suite godot --headless --fixed-fps 60 --script res://tests/ground_control_250.gd
           run_suite godot --headless --fixed-fps 60 --script res://tests/motion_weighted_250.gd
