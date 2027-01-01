@@ -188,6 +188,10 @@ func period_input_attack(team:int)->bool:
 		if data.action!="ŞUT" and (aim.normalized().z*side>0.30 or dangerous_attack_position(team,ball.position)): return true
 	return false
 
+func manual_carry_intent(p:CharacterBody3D)->Vector3:
+	if not is_instance_valid(p) or p.team not in [0,1] or selected[p.team]!=p: return Vector3.ZERO
+	return Vector3(current_input[p.team].get("axis",Vector3.ZERO)).limit_length()
+
 func lan_drive_both(dt:float)->void:
 	skill_move_cooldown=maxf(0.0,skill_move_cooldown-dt)
 	for side in [0,1]:

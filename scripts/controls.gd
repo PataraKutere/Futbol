@@ -16,9 +16,10 @@ const HudPrimitives=preload("res://scripts/hud_primitives.gd")
 const BroadcastTheme=preload("res://assets/hud/broadcast_theme.tres")
 const HudRegular=preload("res://assets/hud/fonts/Inter-Regular.ttf")
 const HudBold=preload("res://assets/hud/fonts/Inter-Bold.ttf")
-const MINT=Color("#00e676")
-const CYAN=Color("#a9b5c6")
-const ROLE_NAMES={"ST":"SANTRAFOR","LW":"SOL KANAT","RW":"SAĞ KANAT","CM":"ORTA SAHA","DM":"ÖN LİBERO","LB":"SOL BEK","CB":"STOPER","RB":"SAĞ BEK","GK":"KALECİ"}
+const UI=preload("res://scripts/edo_career_ui.gd")
+const MINT=UI.MINT
+const CYAN=UI.MUTED
+const ROLE_NAMES={"ST":"SANTRAFOR","LW":"SOL KANAT","RW":"SAĞ KANAT","CM":"ORTA SAHA","DM":"ÖN LİBERO","LB":"SOL BEK","CB":"STOPER","RB":"SAĞ BEK","GK":"KALECİ","CAM":"10 NUMARA","SS":"İKİNCİ FORVET","LCM":"SOL İÇ","RCM":"SAĞ İÇ","LM":"SOL AÇIK","RM":"SAĞ AÇIK","LWB":"SOL KANAT BEK","RWB":"SAĞ KANAT BEK"}
 const RADIUS_REF={"ORTA":48.0,"PAS":56.0,"ARA PAS":54.0,"DEPAR":72.0,"ŞUT":61.0}
 var hud_scale:=0.8
 var top_scale:=0.8
@@ -864,6 +865,7 @@ var inset := 30.0
 var safe_top := 0.0
 var safe_bottom := 0.0
 var next_safe_area_us:=0
+var last_display_stamp:=""
 var telemetry_enabled := false
 # Optional measurement, allocated only after explicit opt-in. Completed
 # results live in DeviceProbe RAM across two matches, never in career saves.
@@ -1070,6 +1072,9 @@ func apply_safe_padding(next:Vector3)->bool:
 	return true
 
 func refresh_android_insets()->void:
+	var stamp:=ScreenInsets.display_stamp()
+	if not last_display_stamp.is_empty() and stamp!=last_display_stamp and not down_touch_ids.is_empty(): clear_input()
+	last_display_stamp=stamp
 	update_safe_padding(ScreenInsets.live_match_padding(size))
 
 func update_safe_padding(padding:Vector3)->void:
@@ -2188,20 +2193,7 @@ func draw_broadcast(mid:Vector2) -> void:
 func draw_glass(rect:Rect2,active:bool,strong:bool=false) -> void:
 	var key:="%s:%s"%[active,strong]
 	if not action_boxes.has(key):
-		var outer:=StyleBoxFlat.new()
-		outer.bg_color=Color("#126d65ed") if active else Color("#0b202de8")
-		outer.border_color=Color("#7bf5df") if strong or active else Color("#9db9cb")
-		outer.set_border_width_all(2)
-		outer.set_corner_radius_all(23)
-		outer.shadow_color=Color(0,0,0,0.38)
-		outer.shadow_size=3
-		outer.shadow_offset=Vector2(0,3)
-		var inner:=StyleBoxFlat.new()
-		inner.bg_color=Color(0,0,0,0)
-		inner.border_color=Color(1,1,1,0.22)
-		inner.set_border_width_all(1)
-		inner.set_corner_radius_all(18)
-		action_boxes[key]=[outer,inner]
+		action_boxes[key]=UI.action_glass(active,strong)
 	draw_style_box(action_boxes[key][0],rect)
 	draw_style_box(action_boxes[key][1],rect.grow(-5))
 

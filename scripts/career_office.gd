@@ -5,7 +5,13 @@ const Interview=preload("res://scripts/career_interview.gd")
 const Profile=preload("res://scripts/profile.gd")
 const League=preload("res://scripts/league.gd")
 const Management=preload("res://scripts/career_management.gd")
-const GOALS:={"role":"Mevki görevini tamamla","position":"Pozisyon kalitesi en az 68/100","passing":"En az 3 pas, %75 isabet ve en fazla 2 top kaybı"}
+const GOALS:={"role":"Mevki görevini tamamla","position":"Pozisyon kalitesi en az 68/100","passing":"En az 3 pas, %75 isabet ve en fazla 2 top kaybı","creation":"En az 2 kilit pas veya 1 asist","finishing":"En az 2 isabetli şut veya 1 gol","recovery":"En az 2 top kazanma ve en fazla 1 faul"}
+static func goals_for(role:String)->Array:
+	var options:Array=["role","position","passing"]
+	if role in ["CAM","LCM","RCM","LM","RM"]: options.append("creation")
+	elif role=="SS": options.append("finishing")
+	elif role in ["LWB","RWB"]: options.append("recovery")
+	return options
 const PRESS:={
 	"team":{"title":"Takımı öne çıkar","text":"Önemli olan takımın doğru tepkiyi vermesi.","fans":1,"media":-3,"composure":1},
 	"ambitious":{"title":"İddialı konuş","text":"Sahada daha büyük sorumluluk alabilirim.","fans":3,"media":3,"composure":-1},
@@ -33,7 +39,7 @@ static func clean(raw:Variant,state:Dictionary)->Dictionary:
 		o.coach_scope=scope(state)
 		if raw.get("coach_next",0) is int or raw.get("coach_next",0) is float: o.coach_next=clampi(int(raw.get("coach_next",0)),0,League.WEEKS)
 	var plan:Variant=raw.get("coach",{})
-	if plan is Dictionary and plan.get("scope","")==scope(state) and plan.get("goal","") in GOALS and plan.get("role","") in Profile.ROLES:
+	if plan is Dictionary and plan.get("scope","")==scope(state) and plan.get("goal","") in goals_for(str(plan.get("role",""))) and plan.get("role","") in Profile.ROLES:
 		var valid:=true
 		for field in ["start","end","played","hits"]:
 			valid=valid and (plan.get(field,null) is int or plan.get(field,null) is float)
@@ -94,7 +100,7 @@ static func can_coach(state:Dictionary)->bool:
 	var week:=int(state.get("league",{}).get("round",0))
 	return state.get("stage","")=="professional" and not bool(state.get("league",{}).get("finished",false)) and week<=League.WEEKS-3 and week>=int(o.coach_next) and o.coach.is_empty()
 static func coach(state:Dictionary,expected:String,role:String,goal:String)->Dictionary:
-	if expected!=stamp(state) or not can_coach(state) or role not in Profile.ROLES or goal not in GOALS: return {}
+	if expected!=stamp(state) or not can_coach(state) or role not in Profile.ROLES or goal not in goals_for(role): return {}
 	var next:=state.duplicate(true)
 	var o:=for_state(state)
 	var week:=int(state.league.round)
@@ -124,6 +130,9 @@ static func advance(before:Dictionary,after:Dictionary,kind:String,stats:Diction
 				"passing":
 					var attempts:=int(stats.get("pass_attempts",0))
 					success=attempts>=3 and int(stats.get("pass_completed",0))*4>=attempts*3 and int(stats.get("losses",0))<=2
+				"creation": success=int(stats.get("key_passes",0))>=2 or int(stats.get("assists",0))>=1
+				"finishing": success=int(stats.get("on_target",0))>=2 or int(stats.get("goals",0))>=1
+				"recovery": success=int(stats.get("recoveries",0))>=2 and int(stats.get("fouls",0))<=1
 			if success: plan.hits=int(plan.hits)+1
 		if int(plan.hits)>=2 or int(after.league.round)>=int(plan.end):
 			var delta:=3 if int(plan.hits)>=2 else (-2 if int(plan.played)>=2 else 0)

@@ -2,6 +2,9 @@ extends Node3D
 ## Four physical weekly field sessions. Career tickets and score persistence
 ## retain the existing six-repetition, 60-second, +5 XP contract.
 const UI=preload("res://scripts/edo_career_ui.gd")
+const ScreenInsets=preload("res://scripts/screen_insets.gd")
+var last_display_stamp:=""
+var next_display_check:=0
 const Career=preload("res://scripts/career.gd")
 const Profile=preload("res://scripts/profile.gd")
 const Football=preload("res://scripts/football.gd")
@@ -290,19 +293,11 @@ func build_ui()->void:
 	quit_button=button(shell,"Kariyere dön","QuitButton",leave)
 	layout_training_hud()
 	get_viewport().size_changed.connect(layout_training_hud)
+	last_display_stamp=ScreenInsets.display_stamp()
 
 func layout_training_hud()->void:
 	var extent:=get_viewport().get_visible_rect().size
-	var inset:=Vector4(16,18,16,18)
-	if OS.get_name()=="Android":
-		var safe:=DisplayServer.get_display_safe_area()
-		var screen:=DisplayServer.screen_get_size()
-		if screen.x>0 and safe.size.x>0:
-			inset.x=maxf(inset.x,float(safe.position.x)*extent.x/screen.x+12)
-			inset.z=maxf(inset.z,float(screen.x-safe.end.x)*extent.x/screen.x+12)
-		if screen.y>0 and safe.size.y>0:
-			inset.y=maxf(inset.y,float(safe.position.y)*extent.y/screen.y+8)
-			inset.w=maxf(inset.w,float(screen.y-safe.end.y)*extent.y/screen.y+8)
+	var inset:=ScreenInsets.live_padding(extent,Vector4(16,18,16,18),Vector4(12,8,12,8))
 	var width:=clampf(extent.x*0.255,292,330)
 	training_panel.offset_left=-width-inset.z
 	training_panel.offset_right=-inset.z
@@ -689,6 +684,16 @@ func process_course(delta:float)->void:
 		return
 	update_labels()
 	refresh_guide()
+
+func _process(_dt:float)->void:
+	if OS.get_name()!="Android" or Time.get_ticks_msec()<next_display_check: return
+	next_display_check=Time.get_ticks_msec()+250
+	var stamp:=ScreenInsets.display_stamp()
+	if stamp!=last_display_stamp and is_instance_valid(training_panel):
+		last_display_stamp=stamp
+		release_all_inputs()
+		charging=false
+		layout_training_hud()
 
 func _physics_process(delta:float)->void:
 	if player==null or returning or finished or get_tree().get_first_node_in_group("scene_loading_overlay")!=null: return

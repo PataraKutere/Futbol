@@ -145,6 +145,7 @@ var redirect_pose_leg:=-1
 var redirect_visual_yaw:=0.0
 var impact_leg:=-1
 var windup_anchor:=Vector3.INF
+var windup_plant_start:=Vector3.INF
 var impact_pose:Array[Vector3]=[]
 # A short visual support-foot plant at an accepted receive/kick contact.
 # No physics root motion or new physical contact; this anchor is separate
@@ -520,7 +521,7 @@ func apply_cmu_motion(visual_pace:float,delta:float,action_base:bool=false)->voi
 		if w>0.01:
 			blend_cmu_upper(CMUMotion.RIGHT_KICK_D,segment,t,w,striking_foot()==0,0.20)
 			mocap_extra_frames+=1
-			if winding and windup_anchor.is_finite(): solve_ankle(1-striking_foot(),windup_anchor)
+			if winding: fit_windup_support()
 		return
 	if anim_bridge.active in [AnimBridge.Action.PASS,AnimBridge.Action.SHOOT] and not anim_bridge.cross and anim_bridge.technique in ["","NORMAL","GÜÇ","POWER","SERT"]:
 		var is_pass:=anim_bridge.active==AnimBridge.Action.PASS
@@ -693,6 +694,40 @@ var shield_weight:=0.0
 var signal_time:=0.0
 var signal_run:=false
 
+# A proven capsule shoulder impact can affect the weighted upper body without
+# moving its collision root or modifying any physical action/contact clock.
+var shoulder_reaction:=Vector3.ZERO
+var shoulder_reaction_strength:=0.0
+var shoulder_reaction_time:=0.0
+const SHOULDER_REACTION_SECONDS:=0.28
+
+func begin_shoulder_reaction(direction:Vector3,force:float,absorbing:bool)->void:
+	if is_keeper or slide_phase()!=SlidePhase.NONE or header_time>0.0: return
+	var planar:=Vector3(direction.x,0,direction.z)
+	if planar.length_squared()<0.01: return
+	shoulder_reaction=planar.normalized()
+	var load:=clampf((force-1.6)/5.0,0.18,1.0)
+	shoulder_reaction_strength=load*(1.0 if absorbing else 0.52)
+	shoulder_reaction_time=SHOULDER_REACTION_SECONDS
+
+func apply_shoulder_reaction(delta:float)->void:
+	if shoulder_reaction_time<=0.0: return
+	shoulder_reaction_time=maxf(0.0,shoulder_reaction_time-delta)
+	if anim_bridge.active!=AnimBridge.Action.LOCOMOTION or slide_phase()!=SlidePhase.NONE or header_time>0.0 or charge_pose>0.02: return
+	var t:=1.0-shoulder_reaction_time/SHOULDER_REACTION_SECONDS
+	var load:=smoothstep(0.0,0.16,t)*(1.0-smoothstep(0.30,1.0,t))*shoulder_reaction_strength
+	var local:=rig.global_basis.inverse()*shoulder_reaction
+	var side:=clampf(local.x,-1.0,1.0)
+	var fore:=clampf(-local.z,-1.0,1.0)
+	upper_balance.z-=side*0.24*load
+	upper_balance.y+=side*0.22*load
+	upper_balance.x-=fore*0.16*load
+	for j in 2:
+		var brace:=0.60+float(2*j-1)*side*0.28
+		arms[j].rotation.z=lerpf(arms[j].rotation.z,(2*j-1)*(0.38+0.28*brace),load)
+		arms[j].rotation.x=lerpf(arms[j].rotation.x,0.32+0.15*brace,load)
+		elbows[j].rotation.x=lerpf(elbows[j].rotation.x,0.95,load)
+
 func protect_from(opponent:CharacterBody3D,ball_point:Vector3=Vector3.INF)->void:
 	shield_axis=Vector3.ZERO
 	shield_weight=0.0
@@ -833,6 +868,12 @@ func cancel_celebration()->void:
 	celebration_elapsed=0.0
 
 func clear_tackle() -> void:
+	shoulder_reaction=Vector3.ZERO
+	shoulder_reaction_strength=0.0
+	shoulder_reaction_time=0.0
+	keeper_visual_extension=0.0
+	keeper_visual_side=0.0
+	keeper_visual_height=1.0
 	visual_attention_target=Vector3.INF
 	visual_attention=Vector2.ZERO
 	visual_arm_activity=0.0
@@ -951,10 +992,21 @@ var glove_dive_scale:=1.0
 # Render-only authored follow-through curves. Physics owns the save event,
 # reach, latch and rebound. A keeper in the opposite goal mirrors bones in local
 # space, while rig translation stays in world-aligned parent space.
+var keeper_visual_extension:=0.0
+var keeper_visual_side:=0.0
+var keeper_visual_height:=1.0
+
+func update_keeper_visual(delta:float)->void:
+	var response:=Locomotion.response(delta,0.080)
+	var target:=smoothstep(0.0,0.18,dive_time) if save_time<=0.0 and not keeper_hands else 0.0
+	keeper_visual_extension=lerpf(keeper_visual_extension,target,response)
+	keeper_visual_side=lerpf(keeper_visual_side,glove_side if target>0.0 else 0.0,response)
+	keeper_visual_height=lerpf(keeper_visual_height,save_height if target>0.0 else 1.0,response)
+
 func keeper_ready_pose(extension:float)->void:
 	var e:=clampf(extension,0,1)
-	var side:=glove_side if team==0 else -glove_side
-	var lift:=clampf(save_height-0.6,0.0,1.5)
+	var side:=keeper_visual_side if team==0 else -keeper_visual_side
+	var lift:=clampf(keeper_visual_height-0.6,0.0,1.5)
 	var stance:=0.65+0.35*e
 	rig.position.y-=0.095*stance
 	upper_balance.x=-0.18*stance
@@ -966,9 +1018,15 @@ func keeper_ready_pose(extension:float)->void:
 		elbows[j].rotation.x=0.84-0.4*e
 	if e>0:
 		var lead:=0 if side<0 else 1
-		arms[lead].rotation.z=(2*lead-1)*(0.45+0.85*e)
-		arms[lead].rotation.x+=lift*0.55*e
-		elbows[lead].rotation.x=0.85-0.73*e
+		var directional:=absf(side)*e
+		arms[lead].rotation.z+=float(2*lead-1)*0.63*directional
+		arms[lead].rotation.x+=lift*0.48*directional
+		elbows[lead].rotation.x=lerpf(elbows[lead].rotation.x,0.12,directional)
+		# A low ball needs a readable lowered leading glove; a high ball
+		# opens the upper reach instead. The physical glove proxy is not moved.
+		var low:float=1.0-smoothstep(0.35,1.05,keeper_visual_height)
+		arms[lead].rotation.x-=0.47*low*e
+		elbows[lead].rotation.x-=0.18*low*e
 
 func keeper_hold_pose(weight:float)->void:
 	# Keep hands visibly around the carried ball during the physical hold.
@@ -1138,6 +1196,16 @@ func clear_receive_visual()->void:
 	redirect_pose_leg=-1
 	redirect_visual_yaw=0.0
 
+# Use identical geometry for the physical response and rendered contact.
+func receiving_foot(contact_world:Vector3)->int:
+	var lateral:=rig.to_local(contact_world).x
+	return 0 if lateral< -0.08 else (1 if lateral>0.08 else kick_leg)
+
+func skill_contact_foot(contact_world:Vector3)->int:
+	var lateral:=rig.to_local(contact_world).x
+	if absf(lateral)<0.08: return 1 if anim_bridge.side>0 else 0
+	return 0 if lateral<0.0 else 1
+
 func begin_receive(incoming:Vector3,softness:float,technique_name:String="instep_cushion",contact_world:Vector3=Vector3.INF,pressure_gap:float=INF,desired:Vector3=Vector3.ZERO) -> void:
 	var relative:=ReceivePose.flat(incoming-velocity)
 	var speed:=relative.length()
@@ -1162,7 +1230,7 @@ func begin_receive(incoming:Vector3,softness:float,technique_name:String="instep
 		receive_style_side=side
 		if contact_world.is_finite():
 			var local:=rig.to_local(contact_world)
-			receive_leg_override=0 if local.x< -0.08 else (1 if local.x>0.08 else kick_leg)
+			receive_leg_override=receiving_foot(contact_world)
 			if absf(local.x)>0.06: receive_style_side=signf(local.x)
 			if chosen=="turn_cushion" and desired.length()>0.22:
 				var turn_side:=desired.dot(facing.cross(Vector3.UP))
@@ -1222,9 +1290,7 @@ func begin_feint(direction:Vector3) -> void:
 
 func visual_skill_contact(contact_world:Vector3)->void:
 	if anim_bridge.active!=AnimBridge.Action.FEINT or anim_bridge.impact_frame<0 or not contact_world.is_finite(): return
-	var local:=rig.to_local(contact_world)
-	var foot:=0 if local.x<0.0 else 1
-	if absf(local.x)<0.08: foot=1 if anim_bridge.side>0 else 0
+	var foot:=skill_contact_foot(contact_world)
 	skill_impact_clock=0.0
 	solve_ball_contact(foot,contact_world)
 	sync_skin()
@@ -1256,10 +1322,15 @@ func begin_kick_windup(power:float,kind:String,style:String,cross:bool,ticks:int
 	active_contact_foot=selected_foot
 	start_pose_transition()
 	clear_preparation()
-	clear_foot_anchors()
-	windup_anchor=ankle_world(1-striking_foot())
-	if absf(windup_anchor.y-grounded_ankle_y())<0.08:
+	var support:=1-striking_foot()
+	windup_plant_start=ankle_world(support)
+	windup_anchor=plant_anchor[support] if planted[support] else windup_plant_start
+	# Preserve the real support if already planted. Otherwise settle a
+	# raised swing boot onto the pitch early in preparation, never freeze
+	# it midair. Clamp only visual placement, not player movement.
+	if windup_anchor.is_finite():
 		windup_anchor.y=grounded_ankle_y()
+	clear_foot_anchors()
 	anim_bridge.cross=cross
 	kick_power=power
 	technique=style
@@ -1272,6 +1343,7 @@ func cancel_kick_windup()->void:
 		clear_preparation()
 		clear_foot_anchors()
 	windup_anchor=Vector3.INF
+	windup_plant_start=Vector3.INF
 
 func windup_pose()->void:
 	var t:=anim_bridge.windup_progress()
@@ -1292,8 +1364,20 @@ func windup_pose()->void:
 	upper_balance.y=lerpf(upper_balance.y,-side_sign*turn*stance_load,build)
 	arms[striking_foot()].rotation.x=lerpf(arms[striking_foot()].rotation.x,-0.22*stance_load,build)
 	elbows[1-striking_foot()].rotation.x=lerpf(elbows[1-striking_foot()].rotation.x,0.92*stance_load,build)
-	if windup_anchor.is_finite():
-		solve_ankle(1-striking_foot(),windup_anchor)
+	fit_windup_support()
+
+func fit_windup_support()->void:
+	if not windup_anchor.is_finite(): return
+	var support:=1-striking_foot()
+	var t:=anim_bridge.windup_progress()
+	var target:=windup_anchor
+	if windup_plant_start.is_finite():
+		target=windup_plant_start.lerp(windup_anchor,smoothstep(0.0,0.62,t))
+	# If the moving body outruns its planted boot, settle the next
+	# natural grounded support position. Do not retain impossible IK.
+	if not solve_ankle(support,target):
+		windup_anchor=Vector3.INF
+		windup_plant_start=Vector3.INF
 
 var kick_visual_yaw:=0.0
 
@@ -1312,7 +1396,9 @@ func begin_kick(power: float, contact_distance:float=0.70,kind:String="shot",sty
 	if timed:
 		anim_bridge.technique=style
 		anim_bridge.power=power
+	var accepted_support:=windup_anchor if timed else Vector3.INF
 	windup_anchor=Vector3.INF
+	windup_plant_start=Vector3.INF
 	start_pose_transition()
 	clear_receive_visual()
 	clear_preparation()
@@ -1361,6 +1447,8 @@ func begin_kick(power: float, contact_distance:float=0.70,kind:String="shot",sty
 	arms[striking_foot()].rotation.x=0.35
 	elbows[1-striking_foot()].rotation.x=0.42
 	upper_balance=Vector3(-0.04,(1-2*striking_foot())*0.10,0.05*(2*striking_foot()-1))
+	if accepted_support.is_finite() and not is_keeper:
+		solve_ankle(1-striking_foot(),accepted_support)
 	if contact_world.is_finite():
 		solve_ball_contact(striking_foot(),contact_world)
 	sync_skin()
@@ -1934,9 +2022,9 @@ func animate(delta:float,pace:float,actual_motion:Vector3=Vector3.INF)->void:
 		rig.position.y+=jump_height
 		rig.position.x=0
 		rig.rotation.z=0
-		var extension:=clampf(dive_time/0.18,0,1)
-		if visual_pace<2.8 or extension>0.0:
-			keeper_ready_pose(extension)
+		update_keeper_visual(delta)
+		if visual_pace<2.8 or keeper_visual_extension>0.005:
+			keeper_ready_pose(keeper_visual_extension)
 		if keeper_hands and anim_bridge.active in [AnimBridge.Action.SAVE,AnimBridge.Action.LOCOMOTION]:
 			keeper_hold_pose(1.0)
 		if save_time>0:
@@ -2241,6 +2329,7 @@ func animate(delta:float,pace:float,actual_motion:Vector3=Vector3.INF)->void:
 				upper_balance.y=lerpf(upper_balance.y,clampf(-local.x*0.45,-0.20,0.20),w)
 				arms[1-leg].rotation.z=lerpf(arms[1-leg].rotation.z,(1-2*leg)*(0.55+0.18*prepare_pressure),w)
 		if prepare_time<=0.0 and receive_prepare_blend<=0.001: clear_preparation()
+	apply_shoulder_reaction(delta)
 	update_foot_anchors(visual_pace)
 	var curved_follow:=kick_time>0 and anim_bridge.windup_ticks<=0 and not anim_bridge.cross and anim_bridge.active in [AnimBridge.Action.PASS,AnimBridge.Action.SHOOT] and technique in ["PLASE","DIŞ"]
 	if anim_bridge.active!=AnimBridge.Action.FEINT and not curved_follow and not action_gait: apply_cmu_motion(visual_pace,delta)

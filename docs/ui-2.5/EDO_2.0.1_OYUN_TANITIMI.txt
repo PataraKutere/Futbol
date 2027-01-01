@@ -1,0 +1,13 @@
+EDO — 2.0.1 TANITIM ARŞİVİ / 2.5.0 GÜNCELLEME NOTU
+Eski 2.0.1 referans görsellerindeki sayılar, kulüpler, oyuncular ve ping örnektir;
+yeni ekranlar yalnızca kayıt, lig, fizik ve yerel ağdan gelen verileri gösterir.
+
+EDO, Android ARM64, Godot 4.8 Mobile Vulkan tabanlı çevrimdışı futbolcu kariyeridir.
+Ana özellikler: sahada 11'e 11 maç, tek oyuncu kariyeri, pas/ara pas/orta/şut,
+gerçek top fiziği, antrenman, kulüp ve sözleşme, hikâye kararları, Wi-Fi 1v1.
+2.4.0'dan sonraki tasarım: koyu slate / zümrüt, ortak UI bileşenleri,
+güvenli kenar boşlukları, iki yatay yön, gerçek transfer puanı, test arketipi,
+haftalık çalışma rozetleri ve gerçek yerel oda gecikmesi.
+Kariyer XP, transfer şartları ve istatistikler mevcut ölçüm/kurallara bağlıdır.
+Beceri odağı açıklayıcıdır; antrenman ödülü genel XP olarak dağıtılır.
+Sürüm adayı özellikleri ve testlerin sonucu yayımlanan sürüm notunda ayrı doğrulanır.

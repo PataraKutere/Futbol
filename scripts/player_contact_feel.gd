@@ -47,6 +47,54 @@ static func tight_dribble(offset:Vector3,pace:float,skill:float,stamina:float,ga
 	var guide:=1.0-weight*(0.14+0.14*(1.0-mastery)+0.12*(1.0-clampf(stamina,0.0,1.0)))
 	return {"offset":offset*pocket,"guide":guide}
 
+# Weak-foot correction applies only to an actual contacted boot. A five-star
+# weak foot returns 1.0 (no penalty), and legacy profiles remain unchanged.
+# The stronger effect for fast, pressured arrivals leaves real momentum;
+# neither the receiving radius nor possession selection is changed.
+static func foot_cushion_quality(quality:float,foot_factor:float,relative_speed:float,pressure_gap:float)->float:
+	var deficit:=1.0-clampf(foot_factor,0.86,1.0)
+	if deficit<=0.0: return quality
+	var demand:=smoothstep(5.0,21.0,relative_speed)
+	var pressure:=1.0-smoothstep(0.8,2.25,pressure_gap)
+	return clampf(quality-deficit*(0.18+0.20*demand+0.17*pressure),0.76,quality)
+
+# Normal joystick carry, not a second skill impulse. Momentum, the actual
+# ball offset, pressure SIDE and the contact foot all constrain the pocket
+# and correction. Manual direction stays authoritative; opposing intent
+# brakes the ball with less assistance until the player's body can turn.
+# Open straight carry and neutral input preserve the established response.
+static func carry_response(offset:Vector3,velocity:Vector3,facing:Vector3,ball_offset:Vector3,incoming:Vector3,manual:Vector3,skill:float,stamina:float,rival_offset:Vector3,foot_factor:float)->Dictionary:
+	var direction:=flat(manual)
+	if direction.length()<0.22 or ball_offset.length()>1.42:
+		return {"offset":offset,"guide":1.0}
+	direction=direction.normalized()
+	var speed:=flat(velocity).length()
+	var heading:=flat(velocity).normalized() if speed>1.2 else flat(facing).normalized()
+	var turn:=smoothstep(0.12,0.94,(1.0-heading.dot(direction))*0.5)*smoothstep(1.9,6.5,speed)
+	var pressure:=0.0
+	var exposure:=0.0
+	if rival_offset.is_finite() and rival_offset.length()>0.02:
+		pressure=1.0-smoothstep(0.85,2.25,rival_offset.length())
+		exposure=maxf(0.0,direction.dot(flat(rival_offset).normalized()))*pressure
+	var mastery:=smoothstep(0.65,1.35,skill)
+	var fatigue:=1.0-clampf(stamina,0.0,1.0)
+	var foot_deficit:=(1.0-clampf(foot_factor,0.86,1.0))/0.14
+	# At a genuine sharp high-speed turn, keep the touch near the current
+	# stride; the player must brake first, not pull the ball through their
+	# body. A reachable open lane permits more forward correction.
+	var reachable:=1.0-smoothstep(0.65,1.06,ball_offset.length())
+	var relative:=flat(incoming-velocity)
+	var residual:=smoothstep(1.8,6.0,relative.length())
+	var guide:=1.0-turn*(0.15+0.14*(1.0-mastery)+0.08*fatigue)-exposure*(0.10+0.10*(1.0-mastery)+0.12*fatigue)-foot_deficit*reachable*(0.04+0.10*maxf(turn,exposure))
+	guide-=turn*residual*0.08
+	var pocket:=1.0-exposure*lerpf(0.08,0.17,mastery)
+	var next:=offset*pocket
+	# Only a short adjustment to the existing touch pocket, never direction
+	# substitution or a target outside physical control range.
+	var redirect:=turn*reachable*(1.0-exposure*0.6)*lerpf(0.10,0.26,mastery)
+	next=next.lerp(direction*minf(next.length(),0.66),redirect)
+	return {"offset":next,"guide":clampf(guide,0.50,1.0)}
+
 # Evaluate one real side-on capsule impact. Rear contact remains the
 # referee's responsibility. A shielded far-side ball is not dislodged
 # by shoulder contact alone, and this never assigns the rival control.

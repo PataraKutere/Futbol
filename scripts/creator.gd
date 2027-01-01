@@ -105,6 +105,9 @@ var flight:=0.0
 var aim_x:=0.0
 var rotate_buttons:HBoxContainer
 var touch_id:=-1
+const ScreenInsets=preload("res://scripts/screen_insets.gd")
+var last_display_stamp:=""
+var next_display_check:=0
 
 func theme_setup() -> void:
 	theme=UI.theme_for()
@@ -136,6 +139,7 @@ func _ready() -> void:
 	margin.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	apply_safe_area()
 	resized.connect(apply_safe_area)
+	last_display_stamp=ScreenInsets.display_stamp()
 	var root:=VBoxContainer.new()
 	root.add_theme_constant_override("separation",12)
 	margin.add_child(root)
@@ -279,7 +283,7 @@ func _ready() -> void:
 	numeric("weight","Kilo (kg)",48,100)
 	choice("foot","Baskın ayak",["Sağ","Sol"])
 	numeric("weak_foot","Zayıf ayak (1–5)",1,5)
-	choice("role","Mevki",Profile.ROLES,["Santrafor","Sol kanat","Sağ kanat","Orta saha","Ön libero","Sol bek","Stoper","Sağ bek","Kaleci"])
+	choice("role","Mevki",Profile.ROLES,Profile.role_labels())
 	numeric("number","Forma numarası",1,99)
 	choice_idx("face","Yüz",["Dengeli","Geniş","Uzun","Arda tipi","Osimhen tipi","Mbappé tipi","Messi tipi","Ronaldo tipi"])
 	choice_idx("hair","Saç",["Kısa","Üstü hacimli","Dalgalı","Tıraşlı","Yana taralı","Kıvırcık üst","Kısa fade","Yana ayrık"])
@@ -319,7 +323,7 @@ func _ready() -> void:
 	if fresh: info.text="5 kısa test. İlk testte top yeşil aralığa inerken SEKTİR'e dokun; ekrandaki işaretleri takip et."
 	start.custom_minimum_size=Vector2(230,52)
 	start.add_theme_font_size_override("font_size",19)
-	start_style=StyleBoxFlat.new()
+	start_style=UI.button_style(true)
 	start_style.bg_color=Color("#128660")
 	start_style.border_color=Color("#78e7b2")
 	start_style.set_corner_radius_all(9)
@@ -336,21 +340,9 @@ func _ready() -> void:
 
 func apply_safe_area()->void:
 	if not is_instance_valid(safe_margin): return
-	var left:=24
-	var right:=24
-	var top:=16
-	var bottom:=16
-	if OS.get_name()=="Android":
-		var safe:=DisplayServer.get_display_safe_area()
-		var screen:=DisplayServer.screen_get_size()
-		if screen.x>0 and safe.size.x>0:
-			left=maxi(left,ceili(safe.position.x*size.x/screen.x)+8)
-			right=maxi(right,ceili((screen.x-safe.end.x)*size.x/screen.x)+8)
-		if screen.y>0 and safe.size.y>0:
-			top=maxi(top,ceili(safe.position.y*size.y/screen.y)+6)
-			bottom=maxi(bottom,ceili((screen.y-safe.end.y)*size.y/screen.y)+6)
-	for side in [["left",left],["right",right],["top",top],["bottom",bottom]]:
-		safe_margin.add_theme_constant_override("margin_"+str(side[0]),int(side[1]))
+	var inset:=ScreenInsets.live_padding(size,Vector4(24,16,24,16),Vector4(8,6,8,6))
+	for side in [["left",inset.x],["top",inset.y],["right",inset.z],["bottom",inset.w]]:
+		safe_margin.add_theme_constant_override("margin_"+str(side[0]),ceili(side[1]))
 
 func training_label(parent:Control,text:String,size_px:int,tint:Color)->Label:
 	var l:=Label.new()
@@ -418,7 +410,7 @@ func show_result_review()->void:
 	result_stats_box.show()
 	trial_steps.hide()
 	result_profile.show()
-	var role_names:Dictionary={"ST":"Santrafor","LW":"Sol kanat","RW":"Sağ kanat","CM":"Orta saha","DM":"Ön libero","LB":"Sol bek","CB":"Stoper","RB":"Sağ bek","GK":"Kaleci"}
+	var role_names:Dictionary=Profile.ROLE_NAMES
 	result_profile.text="%s %s\n%s • #%d\n%d yaş • %d cm • %d kg • %s"%[data.first,data.last,role_names.get(data.role,data.role),data.number,data.age,data.height,data.weight,data.country]
 	for child in result_rows_box.get_children():
 		result_rows_box.remove_child(child)
@@ -448,6 +440,7 @@ func show_result_review()->void:
 		elif row.has("total"): UI.stat_bar(stack,float(row.score)*100.0/maxf(1.0,float(row.total)))
 		else: training_label(stack,"8 saniyelik ölçüm",12,UI.MUTED)
 	training_label(result_stats_box,"03  /  BAŞLANGIÇ ÖZELLİKLERİ",14,UI.MINT)
+	training_label(result_stats_box,UI.archetype(data).to_upper(),14,UI.MINT).name="CreatorArchetype"
 	var names:Dictionary={"dribble":"Top sürme","pass":"Pas","shot":"Şut","speed":"Hız","stamina":"Dayanıklılık","physical":"Fizik","defense":"Savunma"}
 	for key in names:
 		var row:=HBoxContainer.new()
@@ -978,6 +971,14 @@ func ready_touch() -> bool:
 	return playing and drill==0 and countdown<=0.0 and attempt_gap<=0.0 and not juggle_scored and vy<0 and ball.position.y>=JUGGLE_LOW and ball.position.y<=JUGGLE_HIGH
 
 func _process(dt:float) -> void:
+	if OS.get_name()=="Android" and Time.get_ticks_msec()>=next_display_check:
+		next_display_check=Time.get_ticks_msec()+250
+		var stamp:=ScreenInsets.display_stamp()
+		if stamp!=last_display_stamp:
+			last_display_stamp=stamp
+			apply_safe_area()
+			reset_pointer_tracking()
+			if trial_started: guard_transition()
 	update_release_guard(dt)
 	if not playing or is_instance_valid(back_dialog) or quiet_remaining>0.0: return
 	if countdown>0.0:

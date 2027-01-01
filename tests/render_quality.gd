@@ -50,9 +50,9 @@ func run() -> void:
 	for child in scene.get_children():
 		if child is MultiMeshInstance3D and child.material_override is ShaderMaterial and child.material_override.shader==Turf:
 			turf_batches+=1
-	check(turf_batches==2,"actual two turf batches retain shared field shader")
+	check(turf_batches==0,"no separate pitch strip mesh can overlap the continuous field")
 	var surround:=scene.get_node_or_null("PitchRunoff") as MeshInstance3D
-	check(surround!=null and surround.material_override is ShaderMaterial and surround.material_override.shader==Turf and surround.material_override.get_shader_parameter("runoff")==true,"original runoff mesh has independent filtered technical markings")
+	check(surround!=null and surround.material_override is ShaderMaterial and surround.material_override.shader==Turf and surround.material_override.get_shader_parameter("runoff")==true and surround.material_override.get_shader_parameter("unified_pitch")==true,"single actual field mesh preserves runoff and filtered markings")
 	check(scene.find_children("*","StaticBody3D",false,false).size()==7,"single field collider and six original goal colliders preserved")
 	check(scene.stadium_atmosphere.detail.architecture_count>=400 and scene.stadium_atmosphere.detail.get_child_count()==3,"technical shelters reuse existing three stadium batches")
 	var close_lens:float
