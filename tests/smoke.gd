@@ -354,7 +354,7 @@ func run() -> void:
 	var creator=load("res://creator.tscn").instantiate()
 	root.add_child(creator)
 	await process_frame
-	check(creator.fields.size()==14 and creator.fields.has("beard") and not creator.fields.has("speed"),"creator fields")
+	check(creator.fields.size()==15 and creator.fields.has("weak_foot") and creator.fields.has("beard") and not creator.fields.has("speed"),"creator fields")
 	check(creator.preview.own_world_3d and is_instance_valid(creator.avatar),"live preview world")
 	creator.data=profile.duplicate()
 	creator.rebuild()

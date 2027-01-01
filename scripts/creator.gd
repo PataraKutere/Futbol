@@ -118,6 +118,7 @@ func _ready() -> void:
 	if data.is_empty():
 		fresh=true
 		data=Profile.defaults()
+		data["weak_foot"]=3
 	theme_setup()
 	var bg:=ColorRect.new()
 	bg.color=Color("#0b1923")
@@ -252,6 +253,7 @@ func _ready() -> void:
 	numeric("height","Boy (cm)",155,200)
 	numeric("weight","Kilo (kg)",48,100)
 	choice("foot","Baskın ayak",["Sağ","Sol"])
+	numeric("weak_foot","Zayıf ayak (1–5)",1,5)
 	choice("role","Mevki",Profile.ROLES,["Santrafor","Sol kanat","Sağ kanat","Orta saha","Ön libero","Sol bek","Stoper","Sağ bek","Kaleci"])
 	numeric("number","Forma numarası",1,99)
 	choice_idx("face","Yüz",["Dengeli","Geniş","Uzun","Arda tipi","Osimhen tipi","Mbappé tipi","Messi tipi","Ronaldo tipi"])
@@ -428,7 +430,7 @@ func sync_draft_fields() -> void:
 	for key in fields:
 		var field:Control=fields[key]
 		if field is LineEdit: field.text=data[key]
-		elif field is SpinBox: field.set_value_no_signal(data[key])
+		elif field is SpinBox: field.set_value_no_signal(data.get(key,3))
 		elif field is OptionButton:
 			field.select(choice_values[key].find(data[key]) if choice_values.has(key) else int(data[key]))
 	syncing_fields=false
@@ -459,7 +461,7 @@ func numeric(key:String,title:String,lo:int,hi:int) -> void:
 	field.min_value=lo
 	field.max_value=hi
 	field.step=1
-	field.value=data[key]
+	field.value=data.get(key,5 if key=="weak_foot" and not fresh else 3)
 	field.custom_minimum_size.y=43
 	field.value_changed.connect(func(value): data[key]=int(value); changed(key))
 	cell(title).add_child(field)

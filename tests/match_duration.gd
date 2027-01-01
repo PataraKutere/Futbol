@@ -78,7 +78,8 @@ func run()->void:
 	m.user.stamina=0.5
 	m.update_kit_wear()
 	check(absf(m.user.match_wear-Player.wear_amount(120.0,0.5))<0.007,"wear uses display-equivalent elapsed time")
-	var expected_stamina:float=m.user.stamina-0.065/60.0/m.user.skill("stamina")*(2.0/3.0)
+	var role_load:=0.78 if m.user.identity.get("role","ST")=="GK" else (1.06 if m.user.identity.get("role","ST") in ["LW","RW","LB","RB","CM"] else 0.96)
+	var expected_stamina:float=m.user.stamina-0.0175*role_load/60.0/clampf(m.user.skill("stamina"),0.7,1.4)*(2.0/3.0)
 	m.user.drive(Vector3.FORWARD,true,1.0/60.0)
 	check(is_equal_approx(m.user.stamina,expected_stamina),"actual athlete sprint drains scaled fatigue only")
 	m.clock=179.995

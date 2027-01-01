@@ -27,6 +27,9 @@ static func clean(raw: Dictionary) -> Dictionary:
 		var value=raw.get(key,result[key])
 		if value is float or value is int:
 			result[key]=clampi(int(value),ranges[key][0],ranges[key][1])
+	# Optional schema-1 extension; old profiles remain byte-compatible on load.
+	if raw.has("weak_foot") and (raw.weak_foot is int or raw.weak_foot is float):
+		result["weak_foot"]=clampi(int(raw.weak_foot),1,5)
 	return result
 
 static func save(raw: Dictionary, path: String=FILE) -> bool:

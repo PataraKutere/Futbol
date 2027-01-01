@@ -3,7 +3,7 @@ extends Node3D
 ## when individual strands are smaller than one pixel; no collision changes.
 const NET_SHADER="""
 shader_type spatial;
-render_mode unshaded,cull_disabled,blend_mix,depth_draw_never;
+render_mode cull_disabled,blend_mix,depth_draw_never;
 uniform vec2 cells=vec2(20.0,7.0);
 uniform vec2 duty=vec2(0.049,0.053);
 // Instance data preserves shared materials and the existing eight draw calls.
@@ -39,8 +39,14 @@ void fragment(){
 	vec2 footprint=fwidth(q);
 	float a=rope(q.x,duty.x,footprint.x);
 	float b=rope(q.y,duty.y,footprint.y);
-	ALBEDO=vec3(0.80,0.85,0.82);
-	ALPHA=(1.0-(1.0-a)*(1.0-b))*0.88;
+	// Rope intersections are slightly more opaque; real stadium lights
+	// illuminate the strands, with only a restrained base reflectance.
+	float coverage=1.0-(1.0-a)*(1.0-b);
+	ALBEDO=vec3(0.79,0.82,0.80);
+	EMISSION=vec3(0.075,0.081,0.078);
+	ROUGHNESS=0.92;
+	SPECULAR=0.14;
+	ALPHA=coverage*0.86;
 }
 """
 

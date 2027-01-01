@@ -125,6 +125,7 @@ var cross_release_us:=0
 var pass_cancelled:=false
 var pass_request_at_press:=false
 var pass_haptic_sent:=false
+var pass_gesture:=""
 var cross_id:=-1
 var cross_hold:=0.0
 var cross_pressed_us:=0
@@ -447,8 +448,8 @@ func _input(event: InputEvent) -> void:
 		if fingers.get(event.index,"")=="TOPA KOŞ" and event.position.distance_to(chase_button.get_center())>chase_button.size.x*0.5+22.0*hud_scale:
 			fingers.erase(event.index)
 			blocked_touch_ids[event.index]=true
-		if event.index==pass_finger and event.position.distance_to(pass_origin)>swipe_cancel_radius:
-			pass_cancelled=true
+		if event.index==pass_finger:
+			update_pass_gesture(event.position)
 		if event.index == stick_id:
 			axis = ((event.position-stick_origin)/analog_travel()).limit_length()
 	elif event is InputEventKey and event.pressed and not event.echo:
@@ -520,6 +521,7 @@ func reset_pass_hold()->void:
 	pass_cancelled=false
 	pass_request_at_press=false
 	pass_haptic_sent=false
+	pass_gesture=""
 	last_pass_axis=Vector2.ZERO
 	pass_release_world=Vector3.ZERO
 	pass_release_us=0
@@ -539,9 +541,36 @@ func update_pass_hold(dt:float)->void:
 		# remain silent and no settings or new permission are required.
 		if OS.get_name()=="Android": Input.vibrate_handheld(15)
 
+# PAS swipe modifies the technique without adding any duplicate action
+# circles. The original joystick (not the finger swipe) still chooses the ray.
+func update_pass_gesture(pos:Vector2)->void:
+	if pass_finger==-1: return
+	var offset:=pos-pass_origin
+	if offset.length()>swipe_cancel_radius:
+		pass_cancelled=true
+		return
+	if pass_request_at_press or pass_cancelled:
+		pass_gesture=""
+		return
+	# 40 logical pixels also work on the smallest supported landscape layout.
+	pass_gesture=""
+	if offset.length()<40.0: return
+	if offset.y< -34.0 and absf(offset.x)>34.0:
+		pass_gesture="ARA LOB"
+	elif offset.y< -34.0 and absf(offset.y)>absf(offset.x):
+		pass_gesture="YÜKSEK"
+	elif absf(offset.x)>38.0 and absf(offset.x)>absf(offset.y):
+		pass_gesture="DIŞ"
+	elif offset.y>40.0 and absf(offset.y)>absf(offset.x) and is_instance_valid(game) and game.carrier==game.user and game.user.position.z*(1.0 if game.user.team==0 else -1.0)>18.0:
+		pass_gesture="UZAKLAŞTIR"
+
 func held_pass_action()->String:
 	if pass_cancelled: return "İPTAL"
 	if pass_request_at_press: return "İSTE"
+	if pass_gesture=="ARA LOB": return "HAVADAN ARA"
+	if pass_gesture=="YÜKSEK": return "HAVADAN PAS"
+	if pass_gesture=="DIŞ": return "DIŞ PAS"
+	if pass_gesture=="UZAKLAŞTIR": return "UZAKLAŞTIR"
 	return "SERT PAS" if pass_hold>=HARD_PASS_SECONDS else "PAS"
 
 func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
@@ -577,7 +606,7 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 	if not pressed:
 		if piece_release(id): return
 		if id==pass_finger:
-			if pos.distance_to(pass_origin)>swipe_cancel_radius: pass_cancelled=true
+			update_pass_gesture(pos)
 			update_pass_hold(0.0)
 			if not pass_cancelled and not defensive() and not (is_instance_valid(game) and game.finished):
 				pass_power=clampf(maxf(pass_hold,float(Time.get_ticks_usec()-pass_pressed_us)*0.000001)/FULL_PASS_SECONDS,0.20,1.0)
@@ -588,7 +617,8 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 				if preserve_axis:
 					kick_world_axis=pass_release_world
 					kick_world_actions[actions.size()]=pass_release_world
-				append_touch_action("SERT PAS" if held_pass_action()=="SERT PAS" else "PAS",input_event_us)
+				var action:="LOB" if pass_gesture in ["YÜKSEK","ARA LOB","UZAKLAŞTIR"] else ("SERT PAS" if held_pass_action()=="SERT PAS" else "PAS")
+				append_touch_action(action,input_event_us,pass_gesture,pass_power)
 			reset_pass_hold()
 		if id==cross_id:
 			cross_id=-1
@@ -713,6 +743,7 @@ func touch(id: int, pos: Vector2, pressed: bool, input_event_us:int=0) -> void:
 		pass_cancelled=false
 		pass_request_at_press=requesting_pass()
 		pass_haptic_sent=false
+		pass_gesture=""
 	elif action in ["ORTA","ŞUT"]:
 		if cross_id==-1 and shot_finger==-1:
 			gesture_origin=pos
@@ -1072,6 +1103,13 @@ func occupied_action_at(pos:Vector2)->bool:
 		if pos.distance_to(btns[key]*size)<=button_radius(key): return true
 	return false
 
+func circle_button_visible(key:String)->bool:
+	if not is_instance_valid(game) or not ("restart" in game): return true
+	if key=="ORTA": return circle_button_enabled(key)
+	if key=="ŞUT" and requesting_pass() and game.restart=="":
+		return game.intended_receiver==game.user and game.receive_window>0.0
+	return true
+
 func circle_button_enabled(key:String)->bool:
 	if key=="ORTA":
 		return hud_state()==HUDState.ATTACK and (not is_instance_valid(game) or not ("restart" in game) or (game.on_field and not game.finished and ((game.restart=="" and is_instance_valid(game.carrier)) or (game.restart=="Santra" and is_instance_valid(game.taker) and game.taker.team==game.user.team))))
@@ -1093,7 +1131,7 @@ func action_at(pos:Vector2)->String:
 		if distance<=radius and distance/maxf(radius,1.0)<closest:
 			closest=distance/maxf(radius,1.0)
 			nearest=key
-	if nearest=="" or not circle_button_enabled(nearest): return ""
+	if nearest=="" or not circle_button_enabled(nearest) or not circle_button_visible(nearest): return ""
 	return action_for(nearest)
 
 func analog_center()->Vector2:
@@ -1289,6 +1327,99 @@ func radar() -> void:
 		radar_batch.quad(HudPrimitives.centered(star_at,12.0*hud_scale),HudPrimitives.STAR)
 	draw_mesh(radar_batch.finish(),HudPrimitives.TEXTURE)
 
+# Same normalized physical input power as the eventual release event; no
+# additional interpolation or a fictional speed. 20% is the actual minimum.
+func live_charge()->Dictionary:
+	if not is_instance_valid(game) or game.finished or not game.on_field or defensive(): return {}
+	if piece_active() and piece_fire_id!=-1 and is_instance_valid(game.taker) and game.taker==game.user:
+		return {"charge":clampf(set_piece_power,0.2,1.0),"caption":set_piece_style.capitalize(),"style":set_piece_style}
+	if (requesting_pass() and shot_finger==-1) or (game.restart!="" and game.taker!=game.user): return {}
+	if shot_finger!=-1 and not gesture_cancelled:
+		var selected:=style
+		if selected=="" and game.has_method("manual_air_shot_style"): selected=game.manual_air_shot_style(game.user)
+		var charge:=clampf(shot_hold,0.20,1.0)
+		var label:="Havadan Şut" if charge>=0.4 else "Yerden Şut"
+		if selected!="": label={"PLASE":"Plase","AŞIRT":"Aşırtma","GÜÇ":"Sert Şut","DIŞ":"Dış Şut","VOLE":"Vole","YARIM VOLE":"Yarım Vole","RÖVEŞATA":"Röveşata","KAFA":"Kafa"}.get(selected,selected.capitalize())
+		return {"charge":charge,"caption":label,"style":selected}
+	if cross_id!=-1 and not gesture_cancelled:
+		return {"charge":clampf(cross_hold,0.20,1.0),"caption":{"YÜKSEK":"Yüksek Orta","SERT":"Sert / Alçak Orta","KAVİS":"Falsolu Orta"}.get(style,"Orta"),"style":style}
+	if pass_finger!=-1 and not pass_cancelled and not pass_request_at_press:
+		var kind:=held_pass_action()
+		return {"charge":clampf(pass_hold/FULL_PASS_SECONDS,0.20,1.0),"caption":{"PAS":"Pas","SERT PAS":"Sert Pas","HAVADAN PAS":"Havadan Pas","HAVADAN ARA":"Havadan Ara Pas","DIŞ PAS":"Dış Ayak Pas","UZAKLAŞTIR":"Uzaklaştır"}.get(kind,kind),"style":pass_gesture}
+	return {}
+
+func field_overlay_point(actor:Node3D,height:float)->Vector2:
+	if not is_instance_valid(game) or not is_instance_valid(actor) or not is_instance_valid(game.camera): return Vector2.INF
+	var world:=actor.global_position+Vector3.UP*height
+	if game.camera.is_position_behind(world): return Vector2.INF
+	var point:Vector2=game.camera.unproject_position(world)
+	var safe:=Rect2(Vector2(inset,safe_top+122*top_scale),size-Vector2(inset*2,safe_top+safe_bottom+142*top_scale))
+	return point if safe.has_point(point) else Vector2.INF
+
+func carrier_identity(actor:Node3D)->Dictionary:
+	if not is_instance_valid(actor): return {}
+	var data:Dictionary=actor.identity.duplicate()
+	var listed: int=game.players.find(actor)
+	var role:=str(data.get("role",""))
+	if actor.is_keeper: role="GK"
+	elif role.is_empty() and listed>=0: role=["ST","LW","RW","CM","CM","DM","LB","CB","CB","RB","GK"][listed%11]
+	if role.is_empty(): role="CM"
+	data.role=role
+	var name:=(str(data.get("first",""))+" "+str(data.get("last",""))).strip_edges()
+	# AI roster without personal names is honestly identified by actual shirt
+	# number; do not invent identity or modify the underlying skills.
+	if name.is_empty() or str(data.get("last",""))=="Takım": name="No %d"%actor.jersey_number
+	return {"name":name.left(18),"role":role,"gen":Profile.rating(data),"team":actor.team}
+
+func draw_carrier_identity()->void:
+	if not is_instance_valid(game) or not ("restart" in game) or game.finished or not is_instance_valid(game.carrier): return
+	var actor:Node3D=game.carrier
+	var point:=field_overlay_point(actor,2.42)
+	if not point.is_finite(): return
+	var data:=carrier_identity(actor)
+	if data.is_empty(): return
+	var sc:=clampf(top_scale,0.60,0.92)
+	var line:="%s | %s | %d GEN"%[data.name,data.role,data.gen]
+	var width:=clampf(float(hud_text_metrics(line,hud_font_size(12,sc),true,190*sc).x)+16*sc,92*sc,202*sc)
+	var r:=Rect2(point-Vector2(width*0.5,18*sc),Vector2(width,22*sc))
+	if r.position.x<inset or r.end.x>size.x-inset: return
+	draw_rect(r,Color("#10212cdb"))
+	var tint:=Color("#6ac4ff") if int(data.team)==0 else Color("#ff868d")
+	draw_rect(Rect2(r.position,Vector2(2.5*sc,r.size.y)),tint)
+	hud_text(line,r.get_center()+Vector2(1,0),hud_font_size(12,sc),Color.WHITE,true,r.size.x-9*sc)
+
+# Shoulder camera can place the boots just above the minimap. Keep the
+# small feedback block readable, shifting it only enough to avoid the radar.
+func player_charge_bar(at:Vector2)->Rect2:
+	var sc:=clampf(top_scale,0.65,1.0)
+	var width:=103*sc
+	var r:=Rect2(at+Vector2(-width*0.5,8*sc),Vector2(width,9*sc))
+	var radar:=radar_rect()
+	var complete:=Rect2(r.position+Vector2(-27*sc,-2*sc),Vector2(157,36)*sc)
+	if radar.intersects(complete):
+		r.position.y=minf(r.position.y,radar.position.y-36*sc)
+	return r
+
+func draw_player_charge()->void:
+	var data:=live_charge()
+	if data.is_empty(): return
+	var at:=field_overlay_point(game.user,0.035)
+	if not at.is_finite(): return
+	var sc:=clampf(top_scale,0.65,1.0)
+	var r:=player_charge_bar(at)
+	var width:=r.size.x
+	var charge:float=data.charge
+	# Dark rim + thin filled bar follows exact charge, disappearing on release.
+	draw_rect(r.grow(2*sc),Color("#10222cee"))
+	draw_rect(r,Color("#42525d"))
+	var tint:=power_color(charge,false)
+	draw_rect(Rect2(r.position,Vector2(r.size.x*charge,r.size.y)),tint)
+	var caption:="%s • %d%%"%[data.caption,roundi(charge*100)]
+	var caption_width:=maxf(width,154*sc)
+	var label_rect:=Rect2(r.get_center()+Vector2(-caption_width*0.5,10*sc),Vector2(caption_width,19*sc))
+	draw_rect(label_rect,Color("#10222ccf"))
+	hud_text(caption,label_rect.get_center(),hud_font_size(12,sc),Color.WHITE,true,label_rect.size.x-6*sc)
+
 func draw_receiver_lock()->void:
 	if not is_instance_valid(game) or not ("pending_kick" in game) or not is_instance_valid(game.camera): return
 	var mate:CharacterBody3D=null
@@ -1342,12 +1473,13 @@ func circle_caption(key:String,action:String,active:bool)->String:
 	var caption:="İSTE" if key=="PAS" and teammate else action
 	if key=="PAS" and active and action=="PAS" and pass_finger!=-1: caption=held_pass_action()
 	if key=="ARA PAS" and teammate: caption="KOŞU İSTE"
-	if key=="ŞUT" and teammate: caption="İSTE"
+	if key=="ŞUT" and teammate: caption="ŞUT" if circle_button_visible(key) else "İSTE"
 	if key=="ŞUT" and is_instance_valid(game) and game.has_method("can_request_header") and game.can_request_header(game.user): caption="KAFA"
 	if active and style!="" and action in ["ŞUT","ORTA"] and caption!="KAFA": caption=style
 	return caption
 
 func draw_circle_action(key:String)->void:
+	if not circle_button_visible(key): return
 	var enabled:=circle_button_enabled(key)
 	var action:=action_for(key)
 	var pressed:=enabled and fingers.values().has(action)
@@ -1356,18 +1488,11 @@ func draw_circle_action(key:String)->void:
 	var r:=button_radius(key)*feedback
 	primitive_sprite(center,r*1.16,HudPrimitives.body_region(broadcast_atmosphere(),enabled,pressed),control_tint(Color.WHITE,key))
 	if key=="ŞUT" and not defensive():
-		var start:=-PI*0.5
-		var charge:=shot_hold if shot_finger!=-1 else 0.0
 		primitive_sprite(center,r*1.16,HudPrimitives.SHOT_RING,control_tint(Color.WHITE if enabled else Color(1,1,1,0.48),key))
-		if shot_finger!=-1:
-			var tint:=power_color(charge,gesture_cancelled) if style=="" or gesture_cancelled else technique_color(style,charge)
-			draw_arc(center,r*1.07,start,start+maxf(0.01,charge)*TAU,38,control_tint(tint,key),4.5*hud_scale,true)
+
 	elif key=="DEPAR":
 		primitive_sprite(center,r*1.16,HudPrimitives.SPRINT_RING,control_tint(Color.WHITE if enabled else Color(1,1,1,0.48),key))
-	elif key=="PAS" and action=="PAS" and pass_finger!=-1 and not pass_request_at_press:
-		var progress:=clampf(pass_hold/(FULL_PASS_SECONDS),0.0,1.0)
-		var tint:=Color("#ff7979") if pass_cancelled else (Color("#ffd063") if pass_hold>=HARD_PASS_SECONDS else MINT)
-		draw_arc(center,r*0.98,-PI*0.5,-PI*0.5+maxf(0.01,progress)*TAU,28,control_tint(tint,key),3.0*hud_scale,true)
+
 	var caption:=circle_caption(key,action,pressed)
 	var icon_name:=caption if ICONS.has(caption) else action
 	var ink:=Color("#eff7f9") if enabled else Color("#8da4b1a6")
@@ -1378,12 +1503,9 @@ func draw_circle_action(key:String)->void:
 	var at:=center-Vector2(0,r*0.19)
 	draw_texture_rect(texture,Rect2(at-Vector2.ONE*icon_size*0.5,Vector2.ONE*icon_size),false,ink)
 	hud_text(caption,center+Vector2(0,r*0.46),hud_font_size(16 if caption.length()<9 else 12.5,r/float(TouchLayout.RADII[key])),ink,true,r*1.75)
-	if (key=="ŞUT" and shot_finger!=-1) or (action=="ORTA" and cross_id!=-1 and pressed):
-		var power:=cross_hold if action=="ORTA" else shot_hold
-		var detail:=style if style!="" else ("ORTA" if action=="ORTA" else ("HAVADAN" if shot_hold>=0.4 else "YERDEN"))
-		hud_text("%s • %d%%"%[detail,roundi(power*100)],center-Vector2(0,r+16*hud_scale),hud_font_size(15,hud_scale),control_tint(power_color(power,gesture_cancelled),key),true)
 
 func draw_chase_button()->void:
+	if not chase_available(): return
 	var enabled:=chase_available()
 	var held:=enabled and fingers.values().has("TOPA KOŞ")
 	var center:=chase_button.get_center()
@@ -1398,7 +1520,7 @@ func draw_chase_button()->void:
 	hud_text("TOPA KOŞ",center+Vector2(0,r*0.46),hud_font_size(16,r/61.0),ink,true,r*1.75)
 
 func draw_skill_button()->void:
-	if defensive(): return
+	if not skill_available(): return
 	var enabled:=skill_available()
 	var held:=enabled and fingers.values().has("ÇALIM")
 	var center:=skill_button.get_center()
@@ -1655,6 +1777,8 @@ func _draw() -> void:
 	if not match_finished:
 		ball_indicator()
 		draw_receiver_lock()
+		draw_carrier_identity()
+		draw_player_charge()
 	if match_finished:
 		draw_finish_button()
 		if game.has_method("analysis_report_available") and game.analysis_report_available():

@@ -4,6 +4,7 @@ extends RefCounted
 const Career=preload("res://scripts/career.gd")
 const League=preload("res://scripts/league.gd")
 const Competitions=preload("res://scripts/competitions.gd")
+const CrestSurface=preload("res://scripts/crest_surface.gd")
 const TEXTURES:Dictionary={
 	"marmara":preload("res://assets/club_identity/marmara.svg"),
 	"birlik":preload("res://assets/club_identity/birlik.svg"),
@@ -84,7 +85,7 @@ static func validated_pack(payload:PackedByteArray,eager_textures:bool=true)->Di
 			return {"ok":false,"error":"Arma okunamadı: "+id}
 		pngs[id]=bytes
 		if eager_textures:
-			image.generate_mipmaps()
+			image=CrestSurface.prepared(image)
 			textures[id]=ImageTexture.create_from_image(image)
 	return {"ok":true,"textures":textures,"pngs":pngs}
 
@@ -137,7 +138,7 @@ static func texture_for(id:String) -> Texture2D:
 	if private_pngs.has(id):
 		var image:=Image.new()
 		if image.load_png_from_buffer(private_pngs[id])==OK:
-			image.generate_mipmaps()
+			image=CrestSurface.prepared(image)
 			var texture:=ImageTexture.create_from_image(image)
 			private_textures[id]=texture
 			return texture

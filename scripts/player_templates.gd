@@ -27,6 +27,7 @@ static func make(id:String) -> Dictionary:
 	if not PRESETS.has(id): return {}
 	var result:=Profile.defaults()
 	result.merge(PRESETS[id],true)
+	result["weak_foot"]=3
 	return Profile.clean(result)
 
 static func random_profile(rng:RandomNumberGenerator) -> Dictionary:
@@ -45,5 +46,6 @@ static func random_profile(rng:RandomNumberGenerator) -> Dictionary:
 	result.number=rng.randi_range(1,99)
 	for key in ["face","hair","skin","hair_color","beard"]:
 		result[key]=rng.randi_range(0,7 if key in ["face","hair"] else 3)
+	result["weak_foot"]=rng.randi_range(2,4)
 	# Initial ability remains governed by the same measured youth tryout as any new player.
 	return Profile.clean(result)

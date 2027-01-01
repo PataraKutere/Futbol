@@ -1,6 +1,11 @@
 extends Node
 
 const RATE:=22050
+const AnimBridge=preload("res://scripts/player_anim_bridge.gd")
+const CUE_VARIANTS:=4
+const CONTACT_MIN_GAP:=0.075
+const BALL_AUDIBLE_RANGE:=45.0
+const NET_COOLDOWN:=0.30
 const FOOTSTEP_COUNT:=8
 const FOOTSTEP_TIMEOUT:=0.18
 const FOOTSTEP_VOLUME:=-22.0
@@ -25,6 +30,16 @@ var step_active:=false
 var step_previous:=Vector3.ZERO
 var step_has_previous:=false
 var step_previous_phase:=-1.0
+var step_contact_foot:=-1
+var contact_serial:=0
+var cue_rng:=RandomNumberGenerator.new()
+var cue_variants:Dictionary={}
+var cue_last_variant:Dictionary={}
+var listener_position:=Vector3.ZERO
+var has_listener:=false
+var net_voice:AudioStreamPlayer3D
+var net_gain:=-16.0
+var net_pending:Dictionary={}
 var stride_contact_count:=0
 var step_base_gain:=FOOTSTEP_VOLUME
 var remote_voices:Array[AudioStreamPlayer3D]=[]
@@ -82,6 +97,24 @@ func _ready() -> void:
 		add_child(voice)
 		voices[key]=voice
 	if AudioServer.get_driver_name()!="Dummy": voices.crowd.play()
+	cue_rng.randomize()
+	# Original bounded Foley banks. Existing non-musical crowd recordings
+	# are preserved; only per-event transients are selected from these banks.
+	for key in ["pass","shot","post","whistle","net"]:
+		var bank:Array[AudioStreamWAV]=[]
+		for variant in CUE_VARIANTS:
+			var sample_key:="%s_v%d"%[key,variant]
+			if not samples.has(sample_key):
+				samples[sample_key]=samples[key] if variant==0 and samples.has(key) else render_sound(key,variant)
+			bank.append(samples[sample_key])
+		cue_variants[key]=bank
+	net_voice=AudioStreamPlayer3D.new()
+	net_voice.bus="SFX"
+	net_voice.max_polyphony=1
+	net_voice.attenuation_model=AudioStreamPlayer3D.ATTENUATION_DISABLED
+	net_voice.panning_strength=0.78
+	net_voice.volume_db=-18.0
+	add_child(net_voice)
 	step_rng.randomize()
 	for variant in FOOTSTEP_COUNT:
 		var key:="grass_step_%d" % variant
@@ -127,9 +160,13 @@ func render_grass_step(variant:int) -> AudioStreamWAV:
 		mid=lerpf(mid,noise,0.28)
 		var turf:float=(mid-low)*roughness*exp(-t*32.0)
 		var impact:float=(sin(TAU*low_hz*t)*0.35+low*0.7)*exp(-t*67.0)
-		var fleck:float=(noise-mid)*0.11*exp(-t*95.0)
+		# A shorter heel/sole scuff follows the stud transient; vary the
+		# delay and band per clip instead of replaying a repeating click track.
+		var scuff_t:=maxf(0.0,t-(0.010+float(variant%4)*0.003))
+		var scuff:float=(mid-low)*sin(minf(1.0,scuff_t*150.0)*PI*0.5)*exp(-scuff_t*42.0)*0.075 if scuff_t>0.0 else 0.0
+		var fleck:float=(noise-mid)*(0.08+float(variant%3)*0.015)*exp(-t*95.0)
 		var fade:=clampf(minf(t/0.002,(duration-t)/0.008),0.0,1.0)
-		data.encode_s16(i*2,roundi(clampf((turf+impact+fleck)*fade,-1.0,1.0)*32767))
+		data.encode_s16(i*2,roundi(clampf((turf+impact+fleck+scuff)*fade,-1.0,1.0)*32767))
 	var clip:=AudioStreamWAV.new()
 	clip.format=AudioStreamWAV.FORMAT_16_BITS
 	clip.mix_rate=RATE
@@ -140,7 +177,23 @@ func render_grass_step(variant:int) -> AudioStreamWAV:
 
 # One local controlled athlete's actual planar displacement after movement. Teleports,
 # idle, sliding and visually airborne headers must not be mistaken for step contacts.
-func footsteps(world_position:Vector3,grounded:bool,dt:float,gait_phase:float=-1.0) -> bool:
+# Production calls this with the actual CharacterBody and animation pose.
+# No synthetic clock can create a cue while a kick, slide, dive or aerial
+# action has replaced the ordinary ground stride.
+func actor_ground_stride(p:Node3D)->bool:
+	return p.is_on_floor() and not p.discipline_dismissed and p.jump_height<=0.035 and p.header_time<=0.0 and p.wall_time<=0.0 and p.slide_phase()==0 and p.dive_time<=0.0 and p.anim_bridge.active==AnimBridge.Action.LOCOMOTION
+
+func footsteps_actor(p:Node3D,dt:float)->bool:
+	set_listener(p.global_position)
+	var grounded:=actor_ground_stride(p)
+	var foot_mask:=0
+	for foot in range(2):
+		# Read the same stance pose as the IK and animation: swing toes
+		# alone cannot produce a grounded event.
+		if p.locomotion.foot(foot).y<=0.001: foot_mask|=1<<foot
+	return footsteps(p.global_position,grounded,dt,float(p.locomotion.phase),foot_mask)
+
+func footsteps(world_position:Vector3,grounded:bool,dt:float,gait_phase:float=-1.0,foot_mask:int=3) -> bool:
 	if stoppage or not is_instance_valid(step_voice) or dt<=0.0:
 		return false
 	step_stale=0.0
@@ -160,17 +213,21 @@ func footsteps(world_position:Vector3,grounded:bool,dt:float,gait_phase:float=-1
 		stop_footsteps(false)
 		return false
 	step_active=true
-	var planted:=false
+	var foot:=-1
 	if gait_phase>=0.0 and step_previous_phase>=0.0:
-		planted=phase_contact(step_previous_phase,gait_phase)
+		foot=phase_contact_foot(step_previous_phase,gait_phase)
+	var planted:bool=foot>=0 and (foot_mask&(1<<foot))!=0
 	step_previous_phase=gait_phase
 	# Each threshold is one foot contact, not a timer tied to walking animation.
 	# Walking step length ~0.50 m, faster running/sprinting up to 1.22 m.
 	var stride:=lerpf(0.50,1.22,smoothstep(1.0,8.0,pace))
 	step_distance=minf(step_distance+travelled,stride*1.5)
-	if (planted and step_distance>=0.10 if gait_phase>=0.0 else step_distance>=stride) and step_gap>=0.125:
+	if (planted and step_distance>=0.10 if gait_phase>=0.0 else step_distance>=stride) and step_gap>=(CONTACT_MIN_GAP if gait_phase>=0.0 else 0.125):
 		step_distance=0.0 if gait_phase>=0.0 else step_distance-stride
-		if gait_phase>=0.0: stride_contact_count+=1
+		if gait_phase>=0.0:
+			stride_contact_count+=1
+			step_contact_foot=foot
+			contact_serial+=1
 		step_gap=0.0
 		var variant:=step_rng.randi_range(0,FOOTSTEP_COUNT-2)
 		if variant>=last_step_variant and last_step_variant>=0:
@@ -194,6 +251,7 @@ func stop_footsteps(reset_position:bool=true) -> void:
 	step_gap=0.0
 	step_stale=0.0
 	step_previous_phase=-1.0
+	step_contact_foot=-1
 	if reset_position:
 		step_has_previous=false
 		stop_nearby_footsteps()
@@ -273,7 +331,7 @@ func update_remote(index:int,p:Node3D,distance:float,dt:float) -> void:
 	offset.y=0.0
 	var travelled:=offset.length()
 	var pace:=travelled/dt
-	var grounded:bool=p.is_on_floor() and float(p.get("jump_height"))<=0.035 and float(p.get("slide_time"))<=0.0 and float(p.get("dive_time"))<=0.0
+	var grounded:=actor_ground_stride(p)
 	voice.global_position=p.global_position
 	if not grounded or pace<0.35 or travelled>maxf(1.4,dt*12.0):
 		voice.stop()
@@ -282,12 +340,13 @@ func update_remote(index:int,p:Node3D,distance:float,dt:float) -> void:
 		state.phase=float(p.locomotion.phase)
 		return
 	var gait_phase:float=p.locomotion.phase
-	var planted:=phase_contact(float(state.get("phase",gait_phase)),gait_phase)
+	var foot:=phase_contact_foot(float(state.get("phase",gait_phase)),gait_phase)
+	var planted:bool=foot>=0 and p.locomotion.foot(foot).y<=0.001
 	state.phase=gait_phase
 	state.gap=float(state.gap)+dt
 	var stride:=lerpf(0.50,1.22,smoothstep(1.0,8.0,pace))
 	state.distance=minf(float(state.distance)+travelled,stride*1.5)
-	if planted and float(state.distance)>=0.10 and float(state.gap)>=0.125:
+	if planted and float(state.distance)>=0.10 and float(state.gap)>=CONTACT_MIN_GAP:
 		state.distance=0.0
 		state.gap=0.0
 		var variant:=step_rng.randi_range(0,FOOTSTEP_COUNT-2)
@@ -295,6 +354,9 @@ func update_remote(index:int,p:Node3D,distance:float,dt:float) -> void:
 			variant+=1
 		state.last=variant
 		remote_step_count+=1
+		state.contact_foot=foot
+		# Stereo origin comes from the planted side, not an arbitrary timer.
+		voice.global_position=p.global_position+p.facing.cross(Vector3.UP)*(0.14 if foot==0 else -0.14)
 		voice.stream=step_clips[variant]
 		voice.pitch_scale=step_rng.randf_range(0.93,1.07)
 		state.variation=step_rng.randf_range(-2.0,2.0)
@@ -309,11 +371,17 @@ func update_remote(index:int,p:Node3D,distance:float,dt:float) -> void:
 
 # One full visual gait cycle contains two stance starts. Reject phase jumps
 # after teleports/restarts; the displacement filter still applies upstream.
-static func phase_contact(previous:float,current:float)->bool:
-	if previous<0.0 or current<0.0: return false
+static func phase_contact_foot(previous:float,current:float)->int:
+	if previous<0.0 or current<0.0: return -1
 	var advance:=fposmod(current-previous,1.0)
-	if advance<=0.00001 or advance>0.25: return false
-	return floori(previous*2.0)!=floori((previous+advance)*2.0)
+	if advance<=0.00001 or advance>0.25: return -1
+	var sector:=floori((previous+advance)*2.0)
+	if floori(previous*2.0)==sector: return -1
+	# Foot 0 starts stance at phase wrap, foot 1 at phase 0.5.
+	return posmod(sector,2)
+
+static func phase_contact(previous:float,current:float)->bool:
+	return phase_contact_foot(previous,current)>=0
 
 func remote_gain(distance:float) -> float:
 	return lerpf(-28.0,-48.0,smoothstep(0.0,REMOTE_RANGE,distance))
@@ -365,6 +433,7 @@ func update_mix(delta:float) -> void:
 		voices[key].volume_db=gain if key in PRIORITY_CUES else gain+duck_now
 	if is_instance_valid(step_voice):
 		step_voice.volume_db=step_base_gain+duck_now
+	if is_instance_valid(net_voice): net_voice.volume_db=net_gain+duck_now
 	for i in remote_states.size():
 		if not remote_states[i].is_empty():
 			remote_voices[i].volume_db=float(remote_states[i].gain)+duck_now
@@ -380,33 +449,102 @@ func _process(delta:float) -> void:
 		stop_nearby_footsteps()
 	for key in cue_cooldowns:
 		cue_cooldowns[key]=maxf(0.0,float(cue_cooldowns[key])-delta)
+	if not net_pending.is_empty():
+		net_pending.delay=float(net_pending.delay)-delta
+		if float(net_pending.delay)<=0.0:
+			var impact:=net_pending
+			net_pending={}
+			play_net_impact(impact.origin,float(impact.speed))
 	update_mix(delta)
 
-func render_sound(key:String) -> AudioStreamWAV:
+# Original physical Foley transients, not music. Seeded independent banks
+# reduce repetition. Each clip is short, faded and never looped.
+func render_sound(key:String,variant:int=0) -> AudioStreamWAV:
 	var rng:=RandomNumberGenerator.new()
-	rng.seed=128
-	var duration:float={"pass":0.15,"shot":0.26,"post":0.5,"whistle":0.32}[key]
+	rng.seed=128+variant*7919+key.hash()%1000
+	var duration:float={"pass":0.15,"shot":0.24,"post":0.47,"whistle":0.32,"net":0.28}[key]
+	duration*=rng.randf_range(0.94,1.08)
 	var count:=int(duration*RATE)
 	var data:=PackedByteArray()
 	data.resize(count*2)
+	var low:=0.0
+	var mid:=0.0
+	var contact_hz:float=rng.randf_range(113.0,145.0) if key=="pass" else rng.randf_range(74.0,98.0)
+	var metal_hz:=rng.randf_range(675.0,765.0)
+	var whistle_hz:=rng.randf_range(2410.0,2780.0)
 	for i in count:
 		var t:=float(i)/RATE
 		var noise:=rng.randf_range(-1.0,1.0)
+		low=lerpf(low,noise,0.060)
+		mid=lerpf(mid,noise,0.24)
 		var value:=0.0
 		match key:
-			"post": value=(sin(TAU*730*t)+0.5*sin(TAU*1138*t))*0.55*exp(-10*t)
-			"whistle": value=sin(TAU*2580*t+1.4*sin(TAU*40*t))*0.55
+			"post":
+				# Two hollow frame modes and a brief hard contact tap.
+				value=(sin(TAU*metal_hz*t)*0.43+sin(TAU*metal_hz*1.53*t)*0.22)*exp(-t*12.0)+(noise-mid)*0.27*exp(-t*155.0)
+			"whistle":
+				var air:=0.76+0.24*sin(TAU*27.0*t)
+				value=(sin(TAU*whistle_hz*t+0.95*sin(TAU*34.0*t))*0.49+0.065*(noise-mid))*air
+			"net":
+				# Irregular nylon tension/rustle clusters, not a pitched melodic tone.
+				var cluster:=sin(TAU*(13.0+float(variant))*t)
+				value=(mid-low)*0.54*exp(-t*15.0)*(0.55+0.45*cluster*cluster)+low*0.36*exp(-t*29.0)+(noise-mid)*0.14*exp(-t*43.0)
 			_:
-				var hz:=86 if key=="shot" else 126
-				value=0.72*sin(TAU*(hz*t+1.1*(1.0-exp(-80*t))))*exp(-5*t/duration)+0.5*noise*exp(-140*t)
-		var fade:=minf(1.0,minf(t*900,(duration-t)*90))
-		data.encode_s16(i*2,int(clampf(value*fade,-1,1)*32767))
+				# Boot and compressed ball: quick felt transient + damped
+				# low body, shot/pass have clearly different impact weight.
+				var body:=sin(TAU*(contact_hz*t+0.72*(1.0-exp(-85.0*t))))*0.64*exp(-t*(24.0 if key=="shot" else 38.0))
+				var slap:float=(mid-low)*0.72*exp(-t*108.0)+(noise-mid)*0.18*exp(-t*190.0)
+				value=body+slap+low*0.22*exp(-t*50.0)
+		var fade:=clampf(minf(1.0,minf(t*1000.0,float(count-1-i)/RATE*120.0)),0.0,1.0)
+		data.encode_s16(i*2,int(clampf(value*fade,-0.96,0.96)*32767))
 	var clip:=AudioStreamWAV.new()
 	clip.format=AudioStreamWAV.FORMAT_16_BITS
 	clip.mix_rate=RATE
 	clip.loop_mode=AudioStreamWAV.LOOP_DISABLED
 	clip.data=data
 	return clip
+
+func select_cue(key:String)->AudioStreamWAV:
+	var bank:Array=cue_variants[key]
+	var previous:=int(cue_last_variant.get(key,-1))
+	var next:=cue_rng.randi_range(0,bank.size()-1 if previous<0 else bank.size()-2)
+	if previous>=0 and next>=previous: next+=1
+	cue_last_variant[key]=next
+	return bank[next]
+
+func set_listener(world_position:Vector3)->void:
+	if world_position.is_finite():
+		listener_position=world_position
+		has_listener=true
+
+func ball_distance_gain(origin:Vector3)->float:
+	if not has_listener: return 0.0
+	var gap:=Vector2(origin.x-listener_position.x,origin.z-listener_position.z).length()
+	return -20.0*smoothstep(4.0,BALL_AUDIBLE_RANGE,gap)
+
+# Goal-line authority is the source, as for the existing net ripple.
+# A missed/blocked shot cannot fire this cue. One resource/voice, no clone.
+func goal_net_crossing(origin:Vector3,impact_speed:float,flight_delay:float=0.0)->bool:
+	if not is_instance_valid(net_voice) or not origin.is_finite() or not is_finite(impact_speed) or not is_finite(flight_delay) or not net_pending.is_empty() or float(cue_cooldowns.get("net",0.0))>0.0 or net_voice.playing: return false
+	# The ball resets to midfield on goal; schedule the same projected
+	# first mesh impact as GoalNet rather than pretending the line itself
+	# is a nylon contact. No timers, extra nodes or simulated physics.
+	if flight_delay>0.0:
+		net_pending={"origin":origin,"speed":impact_speed,"delay":clampf(flight_delay,0.0,0.65)}
+		return true
+	play_net_impact(origin,impact_speed)
+	return true
+
+func play_net_impact(origin:Vector3,impact_speed:float)->void:
+	net_voice.stream=select_cue("net")
+	net_voice.global_position=origin
+	var weight:=smoothstep(5.0,28.0,impact_speed)
+	net_gain=lerpf(-21.0,-14.0,weight)+ball_distance_gain(origin)*0.70
+	net_voice.volume_db=net_gain+duck_now
+	net_voice.pitch_scale=cue_rng.randf_range(0.96,1.04)
+	cue_cooldowns["net"]=NET_COOLDOWN
+	cue_count["net"]=int(cue_count.get("net",0))+1
+	if AudioServer.get_driver_name()!="Dummy": net_voice.play()
 
 func play(key:String) -> bool:
 	if not voices.has(key) or float(cue_cooldowns.get(key,0.0))>0.0 or voices[key].playing:
@@ -422,8 +560,13 @@ func play(key:String) -> bool:
 	elif key in ["pass","shot"]:
 		cue_cooldowns[key]=0.08
 	cue_count[key]=int(cue_count.get(key,0))+1
-	if key in ["pass","shot","whistle","post"]:
-		voices[key].pitch_scale=randf_range(0.94,1.06)
+	if cue_variants.has(key):
+		voices[key].stream=select_cue(key)
+		voices[key].pitch_scale=cue_rng.randf_range(0.94,1.06)
+	elif key in ["gasp","cheer"]:
+		# Preserve the existing crowd one-shots but avoid the exact same
+		# expression at each event, with no extra voices or loops.
+		voices[key].pitch_scale=cue_rng.randf_range(0.97,1.03)
 	if AudioServer.get_driver_name()!="Dummy":
 		voices[key].play()
 	return true
@@ -436,7 +579,7 @@ func ball_contact(kind:String,origin:Vector3,team:int,impact_speed:float=-1.0)->
 		# A true ball impulse, not a charged UI button. Bounded gain and lower
 		# pitch give harder strikes weight without stacking another voice.
 		var weight:=smoothstep(12.0,29.0,impact_speed)
-		base_gains[kind]=lerpf(-12.0,-8.0,weight)
+		base_gains[kind]=lerpf(-12.0,-8.0,weight)+ball_distance_gain(origin)
 		voices[kind].volume_db=float(base_gains[kind])+duck_now
 		voices[kind].pitch_scale=lerpf(1.05,0.93,weight)
 	var goal_z:float=-52.5 if team==0 else 52.5
@@ -452,6 +595,8 @@ func goal_reaction(margin_after:int,late:bool)->void:
 func cancel_goal_swell()->void:
 	goal_swell_remaining=0.0
 	goal_swell_strength=0.0
+	net_pending={}
+	if is_instance_valid(net_voice): net_voice.stop()
 
 # No stamina-triggered sound emitter; fatigue remains physical/gameplay-only.
 func set_critical(amount:float)->void:
@@ -463,6 +608,7 @@ func pressure(active:bool) -> void:
 
 func _exit_tree() -> void:
 	stop_nearby_footsteps()
+	if is_instance_valid(net_voice): net_voice.stop()
 	for voice in voices.values():
 		if is_instance_valid(voice):
 			voice.stop()

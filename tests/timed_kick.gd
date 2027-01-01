@@ -23,6 +23,10 @@ func setup()->void:
 	m.user.rig.rotation.y=0
 	m.user.facing=Vector3.FORWARD
 	m.players[3].position=Vector3(0,0.02,-12)
+	# Two actual defenders goal-side keep the timed-pass fixture legal
+	# under default automatic targeting; the contact/assertions stay exact.
+	m.players[17].position=Vector3(-25,0.02,-29)
+	m.players[21].position=Vector3(25,0.02,-49)
 	m.restart=""
 	m.finished=false
 	m.ball.freeze=false

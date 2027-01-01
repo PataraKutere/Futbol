@@ -9,8 +9,16 @@ const CLIP_MAX_AGE := 18.0
 
 var ring:Array[Dictionary]=[]
 var ring_sources:Array[Node3D]=[]
+var ring_rigs:Array[Node3D]=[]
+var ring_skeletons:Array[Skeleton3D]=[]
+var ring_bone_counts:=PackedInt32Array()
+var ring_pose_count:=0
+var capture_topology_rebuilds:=0
 var clip:Array[Dictionary]=[]
 var clip_sources:Array[Node3D]=[]
+var clip_rigs:Array[Node3D]=[]
+var clip_skeletons:Array[Skeleton3D]=[]
+var clip_bone_counts:=PackedInt32Array()
 var clip_title:="GOL"
 var clip_context:Dictionary={}
 const ANGLE_LABELS:Array[String]=["YAN", "KALE", "TAKTİK"]
@@ -23,6 +31,8 @@ var playback_duration:=0.0
 var ghost_root:Node3D
 var ghost_rigs:Array[Node3D]=[]
 var ghost_skeletons:Array[Skeleton3D]=[]
+var ghost_bone_counts:=PackedInt32Array()
+var playback_index:=1
 var ghost_ball:Node3D
 var replay_camera:Camera3D
 var live_camera:Camera3D
@@ -33,10 +43,17 @@ var camera_depth_offset:=11.0
 func clear_history(clear_clip:bool=false)->void:
 	ring.clear()
 	ring_sources.clear()
+	ring_rigs.clear()
+	ring_skeletons.clear()
+	ring_bone_counts.clear()
+	ring_pose_count=0
 	last_sample=-100.0
 	if clear_clip:
 		clip.clear()
 		clip_sources.clear()
+		clip_rigs.clear()
+		clip_skeletons.clear()
+		clip_bone_counts.clear()
 		clip_context.clear()
 		clip_clock=-100.0
 
@@ -47,47 +64,71 @@ func roster(players:Array,official:Node3D)->Array[Node3D]:
 	if is_instance_valid(official): result.append(official)
 	return result
 
+func source_matches(p:Node3D,index:int)->bool:
+	if index>=ring_sources.size() or ring_sources[index]!=p: return false
+	# Rigs/skeletons can be replaced independently of the body. A clip
+	# never applies old pose offsets to an incompatible current skin.
+	return is_instance_valid(p.rig) and is_instance_valid(p.athlete_skeleton) and ring_rigs[index]==p.rig and ring_skeletons[index]==p.athlete_skeleton and ring_bone_counts[index]==ring_skeletons[index].get_bone_count()
+
+func capture_topology_matches(players:Array,official:Node3D)->bool:
+	var index:=0
+	for p in players:
+		if not is_instance_valid(p): continue
+		if not source_matches(p,index): return false
+		index+=1
+	if is_instance_valid(official):
+		if not source_matches(official,index): return false
+		index+=1
+	return index==ring_sources.size()
+
+func rebuild_capture_topology(players:Array,official:Node3D)->bool:
+	clear_history()
+	for p in roster(players,official):
+		if not is_instance_valid(p.rig) or not is_instance_valid(p.athlete_skeleton):
+			clear_history()
+			return false
+		var skeleton:Skeleton3D=p.athlete_skeleton
+		var count:=skeleton.get_bone_count()
+		ring_sources.append(p)
+		ring_rigs.append(p.rig)
+		ring_skeletons.append(skeleton)
+		ring_bone_counts.append(count)
+		ring_pose_count+=count
+	capture_topology_rebuilds+=1
+	return true
+
 func capture(clock:float,players:Array,official:Node3D,ball:Node3D,force:bool=false)->void:
 	if not is_instance_valid(ball) or not is_instance_valid(ball.shell): return
 	if not force and clock>=last_sample and clock-last_sample<SAMPLE_INTERVAL-0.0001: return
-	# The substitution slot may be replaced and freed; never apply another
-	# player's skeleton/kit to old frames. Clear history at roster changes.
-	var sources:=roster(players,official)
-	if sources!=ring_sources:
-		clear_history()
-		ring_sources=sources
-	if last_sample>clock+0.001:
-		clear_history(true)
-		ring_sources=sources
+	if last_sample>clock+0.001: clear_history(true)
+	# The stable accepted roster and exact skeleton layout are reused;
+	# there is no new candidate array or repeated property lookup per bone.
+	if not capture_topology_matches(players,official):
+		if not rebuild_capture_topology(players,official): return
 	var transforms:Array[Transform3D]=[]
-	var rotations:=PackedFloat32Array()
+	transforms.resize(ring_sources.size())
+	var rotations:=PackedVector4Array()
+	rotations.resize(ring_pose_count)
 	var visibility:=PackedByteArray()
-	var count:=0
-	for p in ring_sources:
-		if not is_instance_valid(p.rig) or not is_instance_valid(p.athlete_skeleton): return
-		count+=p.athlete_skeleton.get_bone_count()
-	rotations.resize(count*4)
+	visibility.resize(ring_sources.size())
 	var offset:=0
-	for p in ring_sources:
-		if not is_instance_valid(p.rig) or not is_instance_valid(p.athlete_skeleton): return
-		transforms.append(p.rig.global_transform)
-		visibility.append(1 if p.rig.is_visible_in_tree() else 0)
-		var skeleton:Skeleton3D=p.athlete_skeleton
-		for j in range(skeleton.get_bone_count()):
+	for i in ring_sources.size():
+		var rig:=ring_rigs[i]
+		transforms[i]=rig.global_transform
+		visibility[i]=1 if rig.is_visible_in_tree() else 0
+		var skeleton:=ring_skeletons[i]
+		for j in ring_bone_counts[i]:
 			var q:=skeleton.get_bone_pose_rotation(j)
-			rotations[offset]=q.x
-			rotations[offset+1]=q.y
-			rotations[offset+2]=q.z
-			rotations[offset+3]=q.w
-			offset+=4
+			# Keep all four original 32-bit values in one packed slot.
+			# No quantization, decimation or dropped animated bones.
+			rotations[offset]=Vector4(q.x,q.y,q.z,q.w)
+			offset+=1
 	var frame:Dictionary={"clock":clock,"rigs":transforms,"rotations":rotations,"visible":visibility,"ball":ball.shell.global_transform}
 	# A saved shot can be classified in the same physics tick as the last
 	# observation; replace rather than fabricate a duplicate timestamp.
 	if not ring.is_empty() and absf(float(ring.back().clock)-clock)<0.0001:
 		ring[ring.size()-1]=frame
 	else:
-		# While stopped or at halftime the clock never advances. No windup
-		# or arranged-restart position contaminates the old match segment.
 		ring.append(frame)
 		if ring.size()>CAPACITY: ring.pop_front()
 	while ring.size()>1 and clock-float(ring[0].clock)>4.0+0.001:
@@ -100,6 +141,9 @@ func mark_event(title:String,clock:float,players:Array,official:Node3D,ball:Node
 	# Only one bounded clip, not a growing archive or part of career saves.
 	clip=ring.duplicate()
 	clip_sources=ring_sources.duplicate()
+	clip_rigs=ring_rigs.duplicate()
+	clip_skeletons=ring_skeletons.duplicate()
+	clip_bone_counts=ring_bone_counts.duplicate()
 	clip_title=title
 	clip_clock=clock
 	# One event context only: no archive or artificial statistics.
@@ -107,8 +151,9 @@ func mark_event(title:String,clock:float,players:Array,official:Node3D,ball:Node
 
 func available(clock:float)->bool:
 	if clip.size()<2 or clock-clip_clock>CLIP_MAX_AGE: return false
-	for p in clip_sources:
-		if not is_instance_valid(p): return false
+	for i in clip_sources.size():
+		var p:=clip_sources[i]
+		if not is_instance_valid(p) or not is_instance_valid(p.rig) or not is_instance_valid(p.athlete_skeleton) or p.rig!=clip_rigs[i] or p.athlete_skeleton!=clip_skeletons[i] or p.athlete_skeleton.get_bone_count()!=clip_bone_counts[i]: return false
 	return true
 
 func _hide_geometry(node:Node)->void:
@@ -130,6 +175,7 @@ func start_playback(clock:float,camera:Camera3D,ball:Node3D,live_nodes:Array,bud
 	add_child(ghost_root)
 	ghost_rigs.clear()
 	ghost_skeletons.clear()
+	ghost_bone_counts.clear()
 	for p in clip_sources:
 		# The duplicate is only the skin/rig tree; no CharacterBody, collision,
 		# gameplay script, input or animation process is duplicated.
@@ -141,6 +187,7 @@ func start_playback(clock:float,camera:Camera3D,ball:Node3D,live_nodes:Array,bud
 			return false
 		ghost_rigs.append(rig)
 		ghost_skeletons.append(skeletons[0])
+		ghost_bone_counts.append(skeletons[0].get_bone_count())
 	ghost_ball=ball.shell.duplicate(0)
 	ghost_root.add_child(ghost_ball)
 	# Use a separate camera. Input mapping, restart camera and the original
@@ -157,6 +204,7 @@ func start_playback(clock:float,camera:Camera3D,ball:Node3D,live_nodes:Array,bud
 	active=true
 	angle_index=0
 	elapsed=0.0
+	playback_index=1
 	playback_duration=minf(maxf(0.32,float(clip.back().clock)-float(clip[0].clock)),budget)
 	var end:Vector3=Transform3D(clip.back().ball).origin
 	camera_side=-1.0 if end.x>0 else 1.0
@@ -174,25 +222,35 @@ func update_playback(dt:float)->void:
 	_apply_frame(sample_clock)
 
 func _apply_frame(sample_clock:float)->void:
-	var a:Dictionary=clip[0]
-	var b:Dictionary=clip.back()
-	for i in range(1,clip.size()):
-		if float(clip[i].clock)>=sample_clock:
-			a=clip[i-1]
-			b=clip[i]
-			break
+	# Forward playback normally advances a single cursor. Also support
+	# seeking backwards for debugging without changing the interpolation.
+	var last:=clip.size()-1
+	playback_index=clampi(playback_index,1,last)
+	while playback_index<last and float(clip[playback_index].clock)<sample_clock:
+		playback_index+=1
+	while playback_index>1 and float(clip[playback_index-1].clock)>=sample_clock:
+		playback_index-=1
+	var a:Dictionary=clip[playback_index-1]
+	var b:Dictionary=clip[playback_index]
 	var blend:=clampf((sample_clock-float(a.clock))/maxf(0.0001,float(b.clock)-float(a.clock)),0,1)
+	var a_rotations:PackedVector4Array=a.rotations
+	var b_rotations:PackedVector4Array=b.rotations
+	var a_transforms:Array[Transform3D]=a.rigs
+	var b_transforms:Array[Transform3D]=b.rigs
+	var visible_now:PackedByteArray=a.visible if blend<0.5 else b.visible
 	var offset:=0
-	for i in range(ghost_rigs.size()):
+	for i in ghost_rigs.size():
 		var rig:=ghost_rigs[i]
-		rig.global_transform=Transform3D(a.rigs[i]).interpolate_with(Transform3D(b.rigs[i]),blend)
-		rig.visible=bool(a.visible[i] if blend<0.5 else b.visible[i])
+		rig.global_transform=a_transforms[i].interpolate_with(b_transforms[i],blend)
+		rig.visible=bool(visible_now[i])
 		var skeleton:=ghost_skeletons[i]
-		for j in range(skeleton.get_bone_count()):
-			var qa:=Quaternion(float(a.rotations[offset]),float(a.rotations[offset+1]),float(a.rotations[offset+2]),float(a.rotations[offset+3]))
-			var qb:=Quaternion(float(b.rotations[offset]),float(b.rotations[offset+1]),float(b.rotations[offset+2]),float(b.rotations[offset+3]))
+		for j in ghost_bone_counts[i]:
+			var va:=a_rotations[offset]
+			var vb:=b_rotations[offset]
+			var qa:=Quaternion(va.x,va.y,va.z,va.w)
+			var qb:=Quaternion(vb.x,vb.y,vb.z,vb.w)
 			skeleton.set_bone_pose_rotation(j,qa.slerp(qb,blend))
-			offset+=4
+			offset+=1
 	ghost_ball.global_transform=Transform3D(a.ball).interpolate_with(Transform3D(b.ball),blend)
 	apply_angle()
 
@@ -241,6 +299,8 @@ func stop_playback()->void:
 	ghost_root=null
 	ghost_rigs.clear()
 	ghost_skeletons.clear()
+	ghost_bone_counts.clear()
+	playback_index=1
 	ghost_ball=null
 	replay_camera=null
 	live_camera=null

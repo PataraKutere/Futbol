@@ -54,6 +54,14 @@ static func landmarks(face:int)->Vector4:
 static func face_scale(face:int)->Vector3:
 	return [Vector3.ONE,Vector3(1.07,0.96,1.03),Vector3(0.94,1.04,1.0),Vector3(1.04,0.98,1.02),Vector3(0.96,1.035,1.0),Vector3(1.01,0.99,1.01),Vector3(0.99,0.98,1.02),Vector3(0.98,1.025,1.0)][clampi(face,0,7)]
 
+# Adult head size does not scale one-for-one with body mass or height.
+# Keep facial choice while moderating extreme avatar build proportions;
+# hair attachment follows exactly the same head transform.
+static func proportional_head(face:int,bulk:float,stature:float)->Vector3:
+	var width:=pow(clampf(bulk,0.81,1.19),-0.72)
+	var height:=pow(clampf(stature,0.85,1.13),-0.55)
+	return face_scale(face)*Vector3(width,height,width)
+
 static func morph_position(p:Vector3,face:int)->Vector3:
 	if not FACE_MORPH.has(face) or p.y<1.525 or p.y>1.694: return p
 	var profile:Vector4=FACE_MORPH[face]

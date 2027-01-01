@@ -1,0 +1,19 @@
+# EDO 2.0.0 — saha içi revizyon
+Baseline: f658470be616e9b91d884e9eb5342680679f0ebf. Android package unchanged, version 81, Godot 4.8 Mobile Vulkan; one private signed ARM64 export only after the workflow passes.
+
+## Scope and verification
+1. Professional controls: contextual attack/defence/off-ball; PAS hold/drag selects normal, driven, lofted, lofted-through, outside foot or defensive clearance. Existing shot/cross gestures, tackle/slide/press, manual priority and LAN routing retained. Aerial shot chooses contact technique from live height/fall rate/body geometry. `pro_controls_2000.gd`.
+2. Physical delivery: named recipient follows reachable ground/aerial path on neutral stick; manual input wins. Actual impulse, receiving and contact timing retained. Secure keeper catch stabilizes via force-limited hand hold then releases physically; fast heavy touches beyond reach stay loose. `match_realism_200.gd` plus live pass/shot/keeper suites.
+3. Endurance: role, stamina skill, effort, sprint and match duration govern drain and recovery. Low intensity recovers without magical full reset. Updated duration fixture verifies the deliberately revised exact formula.
+4. Configurable unsaved test match: role, OVR, body, age, foot/weak foot, formations, opponent level, both keeper ratings, weather and duration. Actual menu launch tested; no career side effects. Rain is presentation-only at this stage. `test_match_setup_200.gd`.
+5. Team identity: rated role profiles, stable fictional roster names, differing formations, actual ability/keeper quality, score/opponent/fatigue-based tactical shape and pressure. Old resume layouts preserved; new snapshots include optional formation layout. No false claim that fictional squads are real club rosters.
+6. Graphics: existing credited CC0 rig and existing licensed/authorized sources remain; improved head/body scale, matte-aware badge alpha/aspect, mowing stripes and lit goal net. No expensive screen blur. `visual_200_quality.gd` and real CI Vulkan frames.
+7. Animation: softer foot-support release, real weak-foot selection at windup/impact, half-volley and overhead authored bone poses. Existing skeleton, mocap, IK and contact timing remain, and old tests stay in the workflow. `aerial_foot_pose_200.gd`.
+8. Sound: actual stance transitions, motion/ground/animation eligibility, varied original transient SFX and bounded local/nearby voices; distance, impact strength and actual goal/net timing. No fatigue grass loop or added music. `sound_engine_200.gd`.
+9. Rules and depth: actual short-window advantage with recall, weak-foot effect and role profiles, existing support/press/marking, positional evaluation, replays and control customization retained.
+10. Remove clutter: context-dependent control visibility, small on-field marker, reduced redundant action display; technique label + charge appear only while holding. No misleading assist or virtual possession.
+11. Mobile: existing adaptive graphics, 60/90/120 render settings, 20:9 safe areas, fixed simulation, embedded assets and ARM64 signer/resource checks. Cached full replay poses, exact live-roster shadow batching (including substitute and dismissed players), and a paired scene benchmark without reducing sample rate or skeleton data. Software Vulkan frame checks are not physical-phone thermal/FPS evidence.
+12. Delivery: test thresholds retained; fixtures reflecting deliberately changed requirements updated without reducing assertions (legal onside timed pass, actual role-weighted OVR, extra creator field). Existing saves read with schema 1; no forced migration or reset.
+13. On-field presentation: one small carrier label using live name/role/OVR, real charge indicator near controlled athlete and selected technique; no large yellow star.
+
+No physical POCO X6 Pro performance or human hands-on certification is claimed from headless or software rendering.

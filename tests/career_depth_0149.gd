@@ -121,7 +121,9 @@ func run()->void:
 	root.add_child(match_scene)
 	await physics_frame
 	match_scene.set_physics_process(false)
-	check(match_scene.career_match and match_scene.players[11].identity.get("pass",60)==60+clampi(roundi((strength-60.0)*0.32),-3,4),"actual opponent AI ability reflects fixture strength")
+	var opponent_identity:Dictionary=match_scene.players[11].identity
+	var expected_gen:=clampi(clampi(strength,45,90)+1,40,99)
+	check(match_scene.career_match and opponent_identity.role=="ST" and Profile.rating(opponent_identity)==expected_gen and int(opponent_identity.shot)>int(opponent_identity.defense),"actual role-weighted opponent ability exactly reflects fixture strength")
 	check(match_scene.user.identity.pass==Career.effective_profile(Profile.current).pass,"controlled player attributes unchanged")
 	match_scene.queue_free()
 	await process_frame

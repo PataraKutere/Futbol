@@ -97,13 +97,16 @@ func capture_controls()->Dictionary:
 	net_sequence+=1
 	var action:=""
 	var aim:=Vector3.ZERO
+	var power:=0.5
+	var action_style:=""
 	for i in range(controls.actions.size()):
 		var a:String=controls.actions[i]
 		if a in Link.ACTIONS:
 			action=a; aim=controls.kick_heading(i)
+			power=controls.kick_power(i,a)
+			action_style=controls.kick_style(i)
 			if a=="DEĞİŞTİR": break
-	var power:float=controls.shot_power if action=="ŞUT" else (controls.cross_power if action in ["ORTA","ORTA İSTE","LOB"] else controls.pass_power)
-	var raw:Dictionary={"seq":net_sequence,"axis":controls.camera_pitch_axis(controls.movement()),"aim":aim,"action":action,"power":power,"sprint":controls.sprint or Input.is_physical_key_pressed(KEY_SHIFT),"chase":controls.chasing_ball() or controls.pressing(),"style":controls.style}
+	var raw:Dictionary={"seq":net_sequence,"axis":controls.camera_pitch_axis(controls.movement()),"aim":aim,"action":action,"power":power,"sprint":controls.sprint or Input.is_physical_key_pressed(KEY_SHIFT),"chase":controls.chasing_ball() or controls.pressing(),"style":action_style}
 	controls.clear_actions()
 	return Link.clean_input(raw)
 func accept_input(side:int,raw:Dictionary)->void:
@@ -191,6 +194,12 @@ func lan_actions_both()->void:
 			if restart!="": break
 		pending_inputs[side].clear()
 		if restart!="": break
+func manual_air_shot_input(p:CharacterBody3D)->bool:
+	if not is_instance_valid(p) or p.team not in [0,1]: return false
+	for data in pending_inputs[p.team]:
+		if data.get("action","")=="ŞUT": return true
+	return false
+
 func lan_action(p:CharacterBody3D,data:Dictionary,side:int)->bool:
 	if not valid_selection(p,side) or restart!="" or finished: return false
 	var action:String=data.action
@@ -203,22 +212,31 @@ func lan_action(p:CharacterBody3D,data:Dictionary,side:int)->bool:
 		tracked_slide[side]=carrier if sliding else null
 		if not sliding: resolve_actor_tackle(p,false,direction if aim.length()>0.12 else flat(ball.position-p.position))
 		return true
-	if action=="ŞUT" and can_request_header(p):
-		return p.begin_header(flat(Vector3(0,0,-52.5 if side==0 else 52.5)-p.position),ball.position,ball.linear_velocity)
-	if carrier!=p or cooldown>0.0 or not pending_kick.is_empty(): return false
+	var aerial_style:=manual_air_shot_style(p) if action=="ŞUT" else ""
+	if action=="ŞUT" and can_request_header(p) and aerial_style not in ["VOLE","YARIM VOLE","RÖVEŞATA"]:
+		return p.begin_header(direction if aim.length()>0.12 else flat(Vector3(0,0,-52.5 if side==0 else 52.5)-p.position),ball.position,ball.linear_velocity)
+	if (carrier!=p and aerial_style not in ["VOLE","YARIM VOLE","RÖVEŞATA"]) or cooldown>0.0 or not pending_kick.is_empty(): return false
 	if action=="ÇALIM": return begin_actor_skill_move(p,direction)
 	cancel_skill_move("kick")
 	queued_action=action; queued_style=str(data.style)
+	if action=="ŞUT" and aerial_style in ["VOLE","YARIM VOLE","RÖVEŞATA"]:
+		if offside_contact(p,"volley"):
+			queued_action=""
+			queued_style=""
+			return false
+		queued_style=aerial_style
 	var ok:=false
 	if action in ["ORTA","ORTA İSTE"]:
 		var route:=cross_plan(p,aim,float(data.power),str(data.style),0)
 		ok=schedule_kick(p,route.aim,route.power,route.lift,route.spin,"pass",route.receiver,true)
 	elif action in ["PAS","SERT PAS","ARA PAS","İSTE","LOB"]:
-		ok=play_pass(p,action=="ARA PAS",aim,action=="LOB",action=="SERT PAS",true,0,float(data.power))
+		ok=play_pass(p,action=="ARA PAS" or (action=="LOB" and str(data.style)=="ARA LOB"),aim,action=="LOB",action=="SERT PAS",true,0,float(data.power),str(data.style))
 	elif action=="ŞUT":
 		# Shared manual ray and actual tuning on both sides, including an
 		# intentional miss; no automatic goal-mouth targeting.
 		var goal_z:float=-52.5 if side==0 else 52.5
+		if aerial_style=="RÖVEŞATA" and aim.length()<=0.12:
+			aim=flat(Vector3(0,0,goal_z)-ball.position).normalized()
 		var dir:Vector3=ShotAssist.plan(ball.position,aim,p.facing,signf(goal_z),0,func(point:Vector3):return clear_shot_lane(p,point)).direction
 		var target:=ball.position+dir*clampf(flat(Vector3(0,0,goal_z)-ball.position).length(),1.0,45.0)
 		var power:float=clampf(float(data.power),0.2,1.0)
@@ -231,12 +249,15 @@ func lan_action(p:CharacterBody3D,data:Dictionary,side:int)->bool:
 			lift=clampf((height-ball.position.y)/t+4.98*t,Tuning.SHOT_LOFT_MIN,Tuning.SHOT_LOFT_MAX)
 		var foot:=1.0 if p.kick_leg==1 else -1.0
 		var curve:=0.0
-		match str(data.style):
+		match queued_style:
+			"YARIM VOLE": speed=clampf(speed+1.0,14.0,28.0); lift=1.35+power*0.7
+			"VOLE": speed=clampf(speed+2,18,29); lift=2.2
+			"RÖVEŞATA": speed=clampf(speed*0.90+1.0,15.0,27.0); lift=1.65
 			"PLASE": speed*=0.85; curve=-9.0*foot; lift=maxf(3.6,lift)
 			"DIŞ": curve=9.0*foot; lift=maxf(3.8,lift)
 			"GÜÇ": speed=maxf(Tuning.SHOT_MIN,SkillEffects.power_shot_speed(power,p.skill("shot"))); lift=lerpf(1.8,5.1,power)
 			"AŞIRT": lift=maxf(5.5,lift)
-		ok=schedule_kick(p,target,speed,lift,curve,"shot",null,false,false,"",false,false,false,str(data.style))
+		ok=schedule_kick(p,target,speed,lift,curve,"shot",null,false,false,"",false,false,false,queued_style)
 
 	queued_action=""; queued_style=""
 	return ok

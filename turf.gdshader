@@ -99,15 +99,17 @@ void fragment(){
 	float edge=smoothstep(24.0,34.0,abs(field.x));
 	// Earthier, less fluorescent palette with real mowing bands. World
 	// coordinates make both material batches and their shared ends seamless.
-	vec3 base=grass.rgb*vec3(0.64,0.58,0.48);
-	base*=1.0+0.20*macro+0.15*blades-0.07*edge+0.18*cut;
+	vec3 base=grass.rgb*vec3(0.69,0.66,0.56);
+	base*=1.0+0.17*macro+0.12*blades-0.05*edge+0.14*cut;
 	// Long mower passes and subtle blade lay visible in the broadcast
 	// view. Fade at the pixel footprint; do not add meshes or texture reads.
-	float mower=sin(field.y*0.5984);
+	// Real mowing lanes read as broad, softened direction changes, not
+	// bright sine-wave bands. Existing world-space coordinate is seamless.
+	float mower=smoothstep(-0.26,0.26,sin(field.y*0.5984))-0.5;
 	float mower_fade=1.0-smoothstep(0.9,2.4,footprint);
 	// Cross-cut lanes and worn turning areas at the two penalty spots.
 	float lane=smoothstep(-0.28,0.28,sin(field.x*0.462));
-	base*=1.0+(0.065*mower+0.052*(lane-0.5))*mower_fade;
+	base*=1.0+(0.096*mower+0.024*(lane-0.5))*mower_fade;
 	vec2 scuff=vec2(field.x,abs(field.y)-41.5);
 	float patch=(1.0-smoothstep(0.24,1.65,length(scuff)+macro*0.46));
 	base=mix(base,vec3(0.21,0.15,0.064),patch*(0.19+0.12*blades));
@@ -117,7 +119,7 @@ void fragment(){
 	// read as short grass rather than flat painted plastic. The existing
 	// derivative footprint fades it completely at broadcast distance.
 	float trampled=max(goal_wear,centre_wear)*0.55+wear*0.12;
-	float relief=fade*0.075*(1.0-0.55*trampled);
+	float relief=fade*0.070*(1.0-0.55*trampled);
 	float paint_roughness=0.0;
 	if(runoff){
 		// Muted perimeter, distinct service path and painted technical area.
@@ -147,6 +149,6 @@ void fragment(){
 		NORMAL_MAP.xy+=clamp(vec2(-blade_slope.x,blade_slope.y)*0.80+vec2(0.32*mower,0.0),vec2(-1.10),vec2(1.10))*relief;
 	}
 	NORMAL_MAP_DEPTH=0.55;
-	ROUGHNESS=clamp(0.94-0.13*trampled+0.045*paint_roughness,0.78,0.98);
+	ROUGHNESS=clamp(0.94-0.13*trampled+0.045*paint_roughness+0.025*mower*mower_fade,0.78,0.98);
 	SPECULAR=0.12;
 }

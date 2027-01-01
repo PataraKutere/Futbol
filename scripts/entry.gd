@@ -1,6 +1,7 @@
 extends Node
 const SceneLoading=preload("res://scripts/scene_loading.gd")
 const Profile=preload("res://scripts/profile.gd")
+const TestSetup=preload("res://scripts/test_match_setup.gd")
 const Career=preload("res://scripts/career.gd")
 const Identity=preload("res://scripts/club_identity.gd")
 const ControlPreferences=preload("res://scripts/control_preferences.gd")
@@ -588,12 +589,67 @@ func build_settings_controls()->void:
 	laboratory.add_theme_color_override("font_color",Color("#ffe4a0"))
 	footer.add_child(laboratory)
 	laboratory.pressed.connect(open_first_touch_lab)
-	var guide_text:=text_label(tools,"Hücum: kısa PAS normal, uzun PAS sert; ARA PAS • ORTA. Şut ve ortayı basılı tutup bırak.\nSavunma: KAY (kayarak), MÜDAHALE (ayakta), BASKI (basılı tut).\nTop sende değilken TOPA KOŞ’u tut; joystick öncelikli. İSTE: pas, KOŞU İSTE: derin pas.\nDuran top: yönü/temas noktasını seç; VUR tuşunu basılı tutup bırak.\nEDO bağımsız bir kariyer simülasyonudur; kulüplerle resmî bağlantısı yoktur.",15,MUTED)
+	build_test_setup(tools)
+	var guide_text:=text_label(tools,"Hücum: PAS kısa normal, uzun sert. PAS yukarı: havadan; çapraz yukarı: havadan ara; yana: dış ayak; kendi savunma üçte birinde aşağı: uzaklaştır. ARA PAS • ORTA. ŞUT/ORTA: basılı tut, teknik için kaydır ve bırak. Güç futbolcunun altında. Havadan top uygun temas yüksekliğinde kafa, yarım vole, vole veya röveşataya dönüşür.\nSavunma: KAY (kayarak), MÜDAHALE (ayakta), BASKI (basılı tut).\nTop sende değilken TOPA KOŞ’u tut; joystick öncelikli. İSTE: pas, KOŞU İSTE: derin pas.\nDuran top: yönü/temas noktasını seç; VUR tuşunu basılı tutup bırak.\nEDO bağımsız bir kariyer simülasyonudur; kulüplerle resmî bağlantısı yoktur.",15,MUTED)
 	guide_text.name="ControlGuideText"
 	guide_text.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	guide_text.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	guide_text.hide()
 	guide.pressed.connect(func(): guide_text.visible=not guide_text.visible)
+
+func build_test_setup(parent:VBoxContainer)->void:
+	var button:=Button.new()
+	button.name="CustomTestMatch"
+	button.text="ÖZEL TEST MAÇI"
+	button.custom_minimum_size.y=48
+	tune_button(button,true)
+	parent.add_child(button)
+	var form:=VBoxContainer.new()
+	form.name="TestMatchForm"
+	form.hide()
+	parent.add_child(form)
+	button.pressed.connect(func(): form.visible=not form.visible)
+	var values:=TestSetup.defaults()
+	var selects:Dictionary={"role":Profile.ROLES,"foot":["Sağ","Sol"],"own_formation":TestSetup.FORMATIONS,"enemy_formation":TestSetup.FORMATIONS,"difficulty":TestSetup.DIFFICULTIES,"weather":TestSetup.WEATHER,"minutes":[4,6,8]}
+	var captions:Dictionary={"role":"Mevki","ovr":"Oyuncu gücü (OVR)","age":"Yaş","height":"Boy (cm)","weight":"Kilo (kg)","foot":"Baskın ayak","weak_foot":"Zayıf ayak (1–5)","own_formation":"Takım dizilişi","enemy_formation":"Rakip dizilişi","difficulty":"Zorluk","own_rating":"Takım gücü","enemy_rating":"Rakip gücü","own_gk":"Takım kalecisi","enemy_gk":"Rakip kalecisi","weather":"Hava","minutes":"Gerçek maç süresi (dk)"}
+	for key in values:
+		var row:=HBoxContainer.new()
+		form.add_child(row)
+		var label:=text_label(row,captions[key],14,MUTED)
+		label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		if selects.has(key):
+			var choice:=OptionButton.new()
+			for item in selects[key]: choice.add_item(str(item))
+			choice.select(selects[key].find(values[key]))
+			choice.custom_minimum_size=Vector2(130,40)
+			row.add_child(choice)
+			var selected_key:String=key
+			choice.item_selected.connect(func(i:int): values[selected_key]=selects[selected_key][i])
+		else:
+			var spin:=SpinBox.new()
+			var bounds:Vector2i={"age":Vector2i(16,40),"height":Vector2i(155,200),"weight":Vector2i(48,100),"weak_foot":Vector2i(1,5)}.get(key,Vector2i(40,99))
+			spin.min_value=bounds.x
+			spin.max_value=bounds.y
+			spin.value=values[key]
+			spin.custom_minimum_size=Vector2(115,40)
+			row.add_child(spin)
+			var numeric_key:String=key
+			spin.value_changed.connect(func(n:float): values[numeric_key]=roundi(n))
+	var start:=Button.new()
+	start.name="LaunchCustomTestMatch"
+	start.text="KAYITSIZ MAÇI BAŞLAT"
+	start.custom_minimum_size.y=48
+	tune_button(start,true)
+	form.add_child(start)
+	start.pressed.connect(func():
+		if get_tree().get_first_node_in_group("scene_loading_overlay")!=null: return
+		FirstTouchLab.clear()
+		DeviceProbe.benchmark_active=false
+		TestSetup.arm(values)
+		if SceneLoading.open(get_tree(),"res://main.tscn")!=OK:
+			TestSetup.clear()
+			set_status("Özel test maçı açılamadı.")
+	)
 
 func layout_settings(extent:Vector2,padding:Vector4)->void:
 	if not is_instance_valid(settings_window): return

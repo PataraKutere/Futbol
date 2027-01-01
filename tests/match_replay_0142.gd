@@ -33,7 +33,7 @@ func run()->void:
 	check(not is_instance_valid(replay.ghost_root) and not is_instance_valid(replay.replay_camera),"no duplicate meshes or replay camera during live play")
 	var packed_bytes:=0
 	for frame in replay.ring:
-		packed_bytes+=frame.rotations.size()*4+frame.rigs.size()*48+frame.visible.size()+48
+		packed_bytes+=frame.rotations.size()*(16 if frame.rotations is PackedVector4Array else 4)+frame.rigs.size()*48+frame.visible.size()+48
 	check(packed_bytes<500000,"raw ring payload under 500 KB; at most one additional clip")
 	print("REPLAY_RING_PAYLOAD_BYTES ",packed_bytes)
 	replay.clear_history(true)
