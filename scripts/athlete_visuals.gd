@@ -90,7 +90,8 @@ static func morph_position(p:Vector3,face:int)->Vector3:
 static func face_mesh(body:Mesh,face:int,detail:bool=false)->Mesh:
 	if face<3 or face>7: return body
 	var cache:=detail_face_cache if detail else face_mesh_cache
-	if cache.has(face): return cache[face]
+	var cache_key:=[body.resource_name,face]
+	if cache.has(cache_key): return cache[cache_key]
 	var mesh:=ArrayMesh.new()
 	for i in body.get_surface_count():
 		var arrays:=body.surface_get_arrays(i)
@@ -115,7 +116,7 @@ static func face_mesh(body:Mesh,face:int,detail:bool=false)->Mesh:
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,[],{},body.surface_get_format(i)&(Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS))
 		mesh.surface_set_material(i,mat)
 	mesh.resource_name="AthleteFace_%d"%face
-	cache[face]=mesh
+	cache[cache_key]=mesh
 	return mesh
 
 # Three deterministic build silhouettes for otherwise identical AI bodies.
@@ -311,6 +312,7 @@ static func skin(skin_tint:Color,hair_tint:Color,stubble:float,face:int=0,beard:
 		face_shader.code="""shader_type spatial;
 uniform vec4 skin_tint:source_color;
 instance uniform float reaction_expression : instance_index(1) = 0.0;
+instance uniform bool keeper_kit : instance_index(3) = false;
 uniform vec4 brow_tint:source_color;
 uniform float stubble;
 uniform int beard_style;
@@ -429,6 +431,21 @@ void fragment(){
 			float fringe=smoothstep(-fade,0.005,h);
 			ALBEDO=mix(ALBEDO,brow_tint.rgb,fringe*0.56);
 		}
+	}
+	if(keeper_kit && local.y<0.875 && local.y>0.635 && abs(local.x)>0.105){
+		// Original rest-space glove shell, wrist support and padded fingers.
+		// No extra skin surfaces, colliders or draw calls.
+		float aa=max(footprint,0.001);
+		float cuff=1.0-smoothstep(0.849-aa,0.867+aa,local.y);
+		float band=smoothstep(0.813-aa,0.820+aa,local.y);
+		float dorsal=smoothstep(-0.034,0.031,local.z);
+		float pads=(0.5+0.5*cos(local.y*144.0+local.x*33.0))*body_detail;
+		vec3 glove=mix(vec3(0.04,0.055,0.067),vec3(0.72,0.79,0.76),dorsal);
+		glove=mix(glove,vec3(0.08,0.43,0.39),band*0.90);
+		glove*=1.0-0.10*pads*dorsal;
+		ALBEDO=mix(ALBEDO,glove,cuff);
+		ROUGHNESS=mix(ROUGHNESS,0.80,cuff);
+		SPECULAR=mix(SPECULAR,0.23,cuff);
 	}
 }"""
 	var mat:=ShaderMaterial.new()

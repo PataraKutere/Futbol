@@ -394,6 +394,7 @@ func joint(parent: Node3D, p: Vector3) -> Node3D:
 
 func setup(side: int, start: Vector3, keeper: bool, number: int = 9, custom: Dictionary = {},club_color:Color=Color.TRANSPARENT,club_kit:Dictionary={}) -> void:
 	identity=custom.duplicate()
+	npc_visual_build=AthleteVisuals.npc_build(number,side) if custom.is_empty() else -1
 	jersey_number=number
 	kick_leg=0 if custom.get("foot","Sağ")=="Sol" else 1
 	team = side
@@ -459,6 +460,7 @@ func setup(side: int, start: Vector3, keeper: bool, number: int = 9, custom: Dic
 			"shorts": athlete_mesh.set_surface_override_material(j,AthleteVisuals.apparel(shorts,0))
 			"boots": athlete_mesh.set_surface_override_material(j,AthleteVisuals.boots(boot_color))
 	athlete_mesh.set_instance_shader_parameter("match_wear",match_wear)
+	athlete_mesh.set_instance_shader_parameter("keeper_kit",is_keeper)
 	var head_attachment:=BoneAttachment3D.new()
 	head_attachment.bone_name="head"
 	athlete_skeleton.add_child(head_attachment)
@@ -523,6 +525,11 @@ func apply_cmu_motion(visual_pace:float,delta:float,action_base:bool=false)->voi
 			var w:=0.52*smoothstep(0.20,0.38,t)*(1.0-smoothstep(0.68,0.95,t))
 			if w>0.01:
 				blend_cmu_upper("high_reach","motion",clampf((t-0.20)/0.75,0.0,1.0),w)
+				mocap_extra_frames+=1
+		elif anim_bridge.active==AnimBridge.Action.LOCOMOTION and not keeper_hands and dive_time<=0.0 and save_time<=0.0 and visual_pace>0.7 and visual_pace<4.2:
+			var shuffle:=smoothstep(0.7,1.7,visual_pace)*(1.0-smoothstep(3.1,4.2,visual_pace))*0.24
+			if shuffle>0.01:
+				blend_cmu_upper("careful_run","motion",phase,shuffle)
 				mocap_extra_frames+=1
 		return
 	if not action_base and anim_bridge.active==AnimBridge.Action.HEADER and header_time>0.0 and header_form!="dive":
@@ -1088,6 +1095,7 @@ func fatigue_acceleration() -> float:
 
 var keeper_hands:=false
 var keeper_hold_target:=Vector3.INF
+var npc_visual_build:=-1
 var keeper_hold_blend:=0.0
 var keeper_hold_rotations:Array[Quaternion]=[]
 var save_form:="dive_low"
@@ -1212,7 +1220,7 @@ func begin_save(lateral:float,speed:float=0.0,corner:float=0.0,secured:bool=fals
 	keeper_hold_blend=0.0
 	keeper_hold_rotations.clear()
 	save_form="dive_low" if save_height<1.05 else "dive_high"
-	if keeper_hands: save_form="smother_1v1"
+	if keeper_hands: save_form="chest_catch" if response=="chest_catch" else "smother_1v1"
 	elif response=="punch": save_form="punch"
 	elif response=="corner" and save_height>1.05: save_form="high_one_hand_tip"
 	elif save_height>1.76 and absf(corner)>1.85: save_form="high_one_hand_tip"
@@ -1236,7 +1244,7 @@ func fit_save_gloves(contact:Vector3)->void:
 	athlete_skeleton.force_update_all_bone_transforms()
 	var torso:=athlete_skeleton.get_bone_global_pose(torso_bone)
 	var target:=torso.affine_inverse()*athlete_skeleton.to_local(contact)
-	var two:=save_form in ["smother_1v1","punch"]
+	var two:=save_form in ["smother_1v1","punch","chest_catch"]
 	var local_side:=save_side if team==0 else -save_side
 	var lead:=0 if local_side<0 else 1
 	var primary:=athlete_skeleton.get_bone_rest(joint_bones[lead*6+3]).origin
@@ -1298,12 +1306,13 @@ func save_pose(weight:float)->void:
 	var local_side:=save_side if team==0 else -save_side
 	var leading:=0 if local_side<0 else 1
 	var low:=save_form=="dive_low"
-	var two:=save_form in ["smother_1v1","punch"]
+	var two:=save_form in ["smother_1v1","punch","chest_catch"]
 	var tip:=save_form=="high_one_hand_tip"
 	var tuck:=save_form=="smother_1v1"
+	var chest:=save_form=="chest_catch"
 	rig.rotation.z=0.0 if two else -local_side*reach*(0.83 if low else 0.51)*glove_dive_scale
 	rig.position.x=0.0 if two else save_side*reach*0.24*glove_dive_scale
-	rig.position.y=lerpf(base_height,pelvis_bob+jump_height-(0.42 if tuck else (0.30 if low else 0.0)),reach)
+	rig.position.y=lerpf(base_height,pelvis_bob+jump_height-(0.42 if tuck else (0.12 if chest else (0.30 if low else 0.0))),reach)
 	var low_collection:=1.0-smoothstep(0.24,0.65,save_height) if tuck and glove_impact_target.is_finite() else 0.0
 	rig.position.y-=0.18*low_collection*reach
 	upper_balance.x=lerpf(upper_balance.x,(-0.58-0.18*low_collection if tuck else -0.12),reach)-0.18*landing
@@ -1315,15 +1324,19 @@ func save_pose(weight:float)->void:
 		var lift:=0.54 if low else 1.28
 		var spread:=1.38 if lead else 0.72
 		if two:
-			lift=0.82 if tuck else 1.94
+			lift=0.82 if tuck else (1.17 if chest else 1.94)
 			spread=0.16
 		elif tip:
 			lift=2.44 if lead else 0.56
 			spread=0.78 if lead else 0.55
 		arms[j].rotation.x=lerpf(arms[j].rotation.x,lift,reach)
 		arms[j].rotation.z=lerpf(arms[j].rotation.z,(2*j-1)*spread,reach)
-		elbows[j].rotation.x=lerpf(elbows[j].rotation.x,0.48 if tuck else 0.09,reach)+0.50*recovery*reach
-		if not tuck:
+		elbows[j].rotation.x=lerpf(elbows[j].rotation.x,0.48 if tuck else (0.84 if chest else 0.09),reach)+0.50*recovery*reach
+		if chest:
+			# Chest absorption keeps the feet beneath the body; no fake dive.
+			legs[j].rotation.x=lerpf(legs[j].rotation.x,0.22,reach)
+			knees[j].rotation.x=lerpf(knees[j].rotation.x,-0.42,reach)
+		if not tuck and not chest:
 			var trailing:=0.72 if lead else 1.0
 			legs[j].rotation.x=lerpf(legs[j].rotation.x,0.36*trailing,landing)
 			knees[j].rotation.x=lerpf(knees[j].rotation.x,-0.88*trailing,landing)
@@ -2535,6 +2548,7 @@ func set_match_keeper(value:bool)->void:
 	if is_keeper==value: return
 	set_close_detail(false)
 	is_keeper=value
+	if is_instance_valid(athlete_mesh): athlete_mesh.set_instance_shader_parameter("keeper_kit",value)
 	shirt=Color("#d7b932") if team==0 else Color("#59ad73")
 	if not value: shirt=match_original_shirt
 	if is_instance_valid(athlete_mesh):

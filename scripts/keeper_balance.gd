@@ -109,6 +109,12 @@ static func save_response(ball_at:Vector3,incoming:Vector3,goal:Vector3,side:flo
 		return {"kind":"hold" if contact_speed>=12.0 else "catch","secured":true,"velocity":Vector3(keeper_velocity.x,0,keeper_velocity.z)*0.40+Vector3(0,0,side)*0.55}
 	if direct and edge<0.50 and ball_at.y>=0.48 and ball_at.y<0.98 and contact_speed<13.0*quality and absf(lateral)<0.52:
 		return {"kind":"catch","secured":true,"velocity":Vector3(keeper_velocity.x,0,keeper_velocity.z)*0.35+Vector3(0,0,side)*0.45}
+	# Two hands can absorb a slow, central chest-height arrival. Use the
+	# existing proved body contact, a tight forward pocket and total energy.
+	# High, glancing or fast balls keep the ordinary parry path.
+	var forward_gap:float=(ball_at.z-keeper_at.z)*side
+	if direct and edge<0.57 and ball_at.y>=0.98 and ball_at.y<=1.30 and absf(lateral)<0.43 and forward_gap>=0.18 and forward_gap<=0.88 and relative.z*side< -2.0 and contact_speed<10.8*quality and absf(relative.y)<4.0:
+		return {"kind":"chest_catch","secured":true,"velocity":Vector3(keeper_velocity.x,0,keeper_velocity.z)*0.35+Vector3(0,-0.32,side*0.38)}
 	# Preserve the verified near-post corner path; ordinary saves do not
 	# use its minimum speed or its fixed longitudinal component.
 	var legacy:=parry_velocity(ball_at,incoming,goal,side)

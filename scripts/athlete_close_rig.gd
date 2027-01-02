@@ -47,13 +47,24 @@ func setup(actor:CharacterBody3D)->bool:
 		target_bones.append(target)
 	var original:=mesh_node.mesh
 	var face:int=clampi(int(actor.identity.get("face",Visual.ai_face(actor.jersey_number,actor.team))),0,7)
-	mesh_node.mesh=Visual.npc_body(original,Visual.npc_build(actor.jersey_number,actor.team),true) if actor.identity.is_empty() else Visual.face_mesh(original,face,true)
+	# Three shared close NPC builds retain the low-detail body silhouette
+	# but receive true facial geometry instead of a painted generic head.
+	if actor.npc_visual_build>=0:
+		face=3+actor.npc_visual_build
+		mesh_node.mesh=Visual.face_mesh(Visual.npc_body(original,actor.npc_visual_build,true),face,true)
+	else:
+		mesh_node.mesh=Visual.face_mesh(original,face,true)
 	for i in mesh_node.mesh.get_surface_count():
 		var material_name:=mesh_node.mesh.surface_get_material(i).resource_name
 		for j in actor.athlete_mesh.mesh.get_surface_count():
 			if actor.athlete_mesh.mesh.surface_get_material(j).resource_name==material_name:
-				mesh_node.set_surface_override_material(i,actor.athlete_mesh.get_surface_override_material(j))
+				var original_material:Material=actor.athlete_mesh.get_surface_override_material(j)
+				if material_name=="skin" and actor.npc_visual_build>=0:
+					var skin:=original_material as ShaderMaterial
+					original_material=Visual.skin(skin.get_shader_parameter("skin_tint"),skin.get_shader_parameter("brow_tint"),skin.get_shader_parameter("stubble"),face,skin.get_shader_parameter("beard_style"),skin.get_shader_parameter("hair_style"))
+				mesh_node.set_surface_override_material(i,original_material)
 				break
+	mesh_node.set_instance_shader_parameter("keeper_kit",actor.is_keeper)
 	mesh_node.cast_shadow=actor.athlete_mesh.cast_shadow
 	mesh_node.layers=actor.athlete_mesh.layers
 	for side_index in range(2):

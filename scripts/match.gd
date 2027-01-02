@@ -5496,7 +5496,19 @@ func begin_goal_reaction(members:Array[Dictionary],attack:int,prior_camera:Trans
 		# No new camera or replay cut. A visible scorer earns a small eased
 		# focus correction from the last gameplay camera, then blend to the
 		# ordinary kickoff view. Offscreen goals keep the normal kickoff view.
-		var aim:=Vector3(members[0].origin)+Vector3.UP*1.0
+		var leader_at:=Vector3(members[0].origin)
+		# Credited scorer remains the focus; real nearby teammates offset
+		# the shot just enough to keep an embrace in the same composition.
+		var group:=Vector3.ZERO
+		var near_count:=0
+		for entry in members:
+			if entry==members[0]: continue
+			var separation:=flat(Vector3(entry.origin)-leader_at)
+			if separation.length()<=4.5:
+				group+=separation
+				near_count+=1
+		if near_count>0: group=(group/float(near_count)).limit_length(1.2)*0.35
+		var aim:=leader_at+group+Vector3.UP*1.0
 		goal_camera_target=prior_camera.interpolate_with(prior_camera.looking_at(aim,Vector3.UP),0.24)
 		# Near the scorer, push in along the existing line of sight instead
 		# of cutting to a new camera. Stay within playable pitch margins.
