@@ -224,6 +224,7 @@ func kit(tint:Color) -> ShaderMaterial:
 		uniform bool has_badge=false;
 		uniform float badge_aspect=1.0;
 		instance uniform float match_wear : instance_index(0)=0.0;
+		instance uniform float cloth_load : instance_index(2)=0.0;
 		varying vec3 local;
 		void vertex(){local=VERTEX;}
 		void fragment(){
@@ -300,7 +301,25 @@ func kit(tint:Color) -> ShaderMaterial:
 				vec4 logo=textureGrad(club_badge_tex,badge_uv,dFdx(badge_uv),dFdy(badge_uv));
 				ALBEDO=mix(ALBEDO,logo.rgb,logo.a);
 			}
-			// Retain the established dry/wet roughness range. The weave stays in ALBEDO.
+			// Fabric load follows actual shoulder/torso motion. World lighting
+			// reveals folds instead of baking flat dark stripes onto the jersey.
+			// Analytic height gradients need no normal texture, extra mesh or draw.
+			float fold_visibility=1.0-smoothstep(0.006,0.024,footprint);
+			float tension=clamp(cloth_load,0.0,1.0);
+			float fold_phase=local.y*49.0+abs(local.x)*34.0+local.z*17.0+tension*1.7;
+			float fold_height=sin(fold_phase)*underarm_fold*(0.00055+0.0022*tension)
+				+sin(local.y*68.0-local.x*18.0)*waist_fold*0.0014;
+			fold_height=fold_height*fold_visibility+weave*weave_visibility*0.000075;
+			// Derivative surface gradient in view space: also valid on skinned
+			// surfaces without a dependable UV tangent at a material seam.
+			vec3 dpdx=dFdx(VERTEX);
+			vec3 dpdy=dFdy(VERTEX);
+			vec3 r1=cross(dpdy,NORMAL);
+			vec3 r2=cross(NORMAL,dpdx);
+			float det=dot(dpdx,r1);
+			vec3 gradient=sign(det)*(dFdx(fold_height)*r1+dFdy(fold_height)*r2);
+			NORMAL=normalize(NORMAL-gradient/max(abs(det),0.00000001));
+			// Retain the established dry/wet roughness range.
 			ROUGHNESS=mix(0.78,0.69,damp);
 			SPECULAR=0.27;
 		}"""
@@ -603,6 +622,8 @@ func apply_cmu_motion(visual_pace:float,delta:float,action_base:bool=false)->voi
 var coalesce_skin_uploads:=false
 var skin_pose_pending:=false
 var skin_uploads:=0
+var cloth_load:=0.0
+var cloth_uploads:=0
 var skin_coalesced:=0
 
 func set_skin_coalescing(enabled:bool)->void:
@@ -647,6 +668,14 @@ func sync_skin() -> void:
 	if not is_instance_valid(athlete_skeleton):
 		return
 	skin_uploads+=1
+	# Quantised real body load: at most 9 values, same material on both LODs.
+	# Headless physics skips render-only instance uploads.
+	if DisplayServer.get_name()!="headless" and is_instance_valid(athlete_mesh):
+		var wanted:=snappedf(clampf(locomotion.activity*0.36+locomotion.pivot_load*0.36+absf(upper_balance.x)*0.8+absf(upper_balance.z)*0.5,0.0,1.0),0.125)
+		if wanted!=cloth_load:
+			cloth_load=wanted
+			athlete_mesh.set_instance_shader_parameter("cloth_load",cloth_load)
+			cloth_uploads+=1
 	# Upper-body counterrotation on the existing weighted torso. Thighs
 	# compensate its rotation so the stance leg is not dragged by shoulders.
 	# Hip offset still follows the pelvis naturally; there is no second skin.

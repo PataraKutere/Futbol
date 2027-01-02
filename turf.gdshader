@@ -119,14 +119,14 @@ void fragment(){
 	float pitch_blend=1.0-smoothstep(-max(0.002,footprint)*0.5,max(0.002,footprint)*0.5,boundary);
 	vec3 surface_grass=grass.rgb;
 	if(unified_pitch){ surface_grass=mix(grass.rgb,mix(stripe_dark.rgb,stripe_light.rgb,band_light),pitch_blend); }
-	vec3 base=mix(vec3(0.038,0.118,0.037),surface_grass,0.83)*vec3(0.80,0.69,0.45);
+	vec3 base=mix(vec3(0.038,0.118,0.037),surface_grass,0.83)*vec3(0.90,0.88,0.66);
 	// Damp broad patches retain natural olive/chlorophyll variation rather
 	// than one neon hue. Existing LUT, no added sample or draw.
 	base*=vec3(1.0+0.21*moisture,1.0+0.045*moisture,1.0-0.17*moisture);
 	// Warm/dark blades produce actual chroma variation, instead
 	// of monochrome brightness noise on a uniformly painted field.
 	base*=vec3(1.0+0.22*macro+0.15*blades,1.0+0.15*macro+0.17*blades,1.0+0.10*macro+0.20*blades);
-	base*=1.0-0.090*edge+0.20*cut;
+	base*=1.0-0.065*edge+0.30*cut;
 	// Long mower passes and subtle blade lay visible in the broadcast
 	// view. Fade at the pixel footprint; do not add meshes or texture reads.
 	// Real mowing lanes read as broad, softened direction changes, not
@@ -135,7 +135,7 @@ void fragment(){
 	float mower_fade=1.0-smoothstep(0.9,2.4,footprint);
 	// Cross-cut lanes and worn turning areas at the two penalty spots.
 	float lane=smoothstep(-0.28,0.28,sin(field.x*0.462));
-	base*=1.0+(0.076*mower+0.035*(lane-0.5))*mower_fade;
+	base*=1.0+(0.10*mower+0.025*(lane-0.5))*mower_fade;
 	vec2 scuff=vec2(field.x,abs(field.y)-41.5);
 	float patch=(1.0-smoothstep(0.24,1.65,length(scuff)+macro*0.46));
 	base=mix(base,vec3(0.21,0.15,0.064),patch*(0.22+0.18*blades+0.11*macro));
@@ -145,7 +145,7 @@ void fragment(){
 	// read as short grass rather than flat painted plastic. The existing
 	// derivative footprint fades it completely at broadcast distance.
 	float trampled=max(goal_wear,centre_wear)*0.55+wear*0.12;
-	float relief=fade*0.093*(1.0-0.55*trampled);
+	float relief=fade*0.14*(1.0-0.55*trampled);
 	float paint_roughness=0.0;
 	if(runoff && (!unified_pitch || boundary>0.0)){
 		// Muted perimeter, distinct service path and painted technical area.
@@ -174,7 +174,8 @@ void fragment(){
 		// Long roller stripes lay blades subtly in opposite directions.
 		NORMAL_MAP.xy+=clamp(vec2(-blade_slope.x,blade_slope.y)*0.80+vec2(0.32*mower,0.0),vec2(-1.10),vec2(1.10))*relief;
 	}
-	NORMAL_MAP_DEPTH=0.55;
+	NORMAL_MAP_DEPTH=0.68;
 	ROUGHNESS=clamp(0.94-0.13*trampled+0.045*paint_roughness+0.025*mower*mower_fade,0.78,0.98);
-	SPECULAR=0.12;
+	// Short wet blades scatter light softly along the alternating mower lay.
+	SPECULAR=clamp(0.16+0.09*moisture+0.035*mower*mower_fade,0.10,0.24);
 }

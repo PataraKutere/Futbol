@@ -14,7 +14,15 @@ void fragment() {
 	// Half-texel inset prevents bleeding from adjacent artwork rows.
 	vec2 atlas_uv = vec2(mix(0.5/1024.0, 1023.5/1024.0, UV.x),
 		(tile + mix(0.5/128.0, 127.5/128.0, UV.y)) / 3.0);
-	ALBEDO = texture(atlas, atlas_uv).rgb;
+	vec3 artwork=texture(atlas, atlas_uv).rgb;
+	// Original LED screen surface: antialiased subpixel pitch, matte
+	// perimeter and a soft illumination sweep. No bloom/extra light.
+	vec2 cells=UV*vec2(420.0,52.0);
+	float led_visible=1.0-smoothstep(0.45,1.1,max(fwidth(cells.x),fwidth(cells.y)));
+	float cell_mask=smoothstep(0.06,0.21,min(fract(cells.x),fract(cells.y)));
+	float edge=1.0-smoothstep(0.008,0.023,min(min(UV.x,1.0-UV.x),min(UV.y,1.0-UV.y)));
+	float sweep=0.98+0.025*sin(UV.x*6.2831853-TIME*0.55+tile*1.2);
+	ALBEDO=mix(artwork*sweep*(1.0-0.12*led_visible*(1.0-cell_mask)),vec3(0.023,0.029,0.035),edge);
 }
 """
 

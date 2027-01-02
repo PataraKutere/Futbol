@@ -95,6 +95,28 @@ static func carry_response(offset:Vector3,velocity:Vector3,facing:Vector3,ball_o
 	next=next.lerp(direction*minf(next.length(),0.66),redirect)
 	return {"offset":next,"guide":clampf(guide,0.50,1.0)}
 
+# Feathering the stick keeps the next touch closer; releasing it cushions
+# a ball already inside the foot pocket. Fast, airborne, behind-body or
+# out-of-reach balls keep their original response. Never add guide force.
+static func precision_carry(offset:Vector3,velocity:Vector3,facing:Vector3,ball_offset:Vector3,incoming:Vector3,manual:Vector3,skill:float,stamina:float,rival_offset:Vector3)->Dictionary:
+	var pace:=flat(velocity).length()
+	var gap:=flat(ball_offset).length()
+	var relative:=flat(incoming-velocity)
+	var stick:=clampf(flat(manual).length(),0.0,1.0)
+	var forward:=flat(facing).normalized()
+	if stick>=0.65 or pace>=3.4 or relative.length()>3.6 or gap<0.28 or gap>0.87 or forward.dot(ball_offset.normalized())<0.45:
+		return {"offset":offset,"guide":1.0}
+	var near:=1.0-smoothstep(0.66,0.87,gap)
+	var control:=(1.0-smoothstep(0.15,0.65,stick))*(1.0-smoothstep(1.3,3.4,pace))*near
+	var mastery:=smoothstep(0.65,1.35,skill)
+	var pressure:=1.0-smoothstep(0.8,1.9,rival_offset.length()) if rival_offset.is_finite() else 0.0
+	var fatigue:=1.0-clampf(stamina,0.0,1.0)
+	# Keep the ball on its current reachable side, not across both boots.
+	var heading:=ball_offset.normalized()
+	var pocket:=lerpf(0.37,0.31,mastery)
+	var target:=offset.lerp(heading*minf(offset.length(),pocket),control*(1.0-pressure*0.45))
+	return {"offset":target,"guide":1.0-control*(0.10+0.13*fatigue+0.15*pressure)}
+
 # Evaluate one real side-on capsule impact. Rear contact remains the
 # referee's responsibility. A shielded far-side ball is not dislodged
 # by shoulder contact alone, and this never assigns the rival control.

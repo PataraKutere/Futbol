@@ -385,8 +385,18 @@ void fragment(){
 		ALBEDO*=1.0-0.075*lid;
 		float iris=oval(vec2(x-landmarks.x,local.y-1.666),vec2(0.0049,0.0050),0.45);
 		float pupil=oval(vec2(x-landmarks.x,local.y-1.666),vec2(0.0024,0.0028),0.42);
-		vec3 iris_color=mix(vec3(0.10,0.067,0.045),vec3(0.021,0.018,0.016),pupil);
-		ALBEDO=mix(ALBEDO,mix(vec3(0.48,0.45,0.42),iris_color,iris),eye*0.91);
+		// Distinct original iris palettes, darker limbal ring and wet
+		// corneal response. No photographs or third-party faces.
+		vec3 iris_base=vec3(0.115,0.072,0.044);
+		if(face_style==2 || face_style==5) iris_base=vec3(0.20,0.26,0.28);
+		else if(face_style==4 || face_style==7) iris_base=vec3(0.20,0.24,0.105);
+		float inner_iris=oval(vec2(x-landmarks.x,local.y-1.666),vec2(0.0038,0.0040),0.30);
+		vec3 iris_color=mix(iris_base*0.45,iris_base,inner_iris);
+		iris_color=mix(iris_color,vec3(0.012,0.010,0.009),pupil);
+		vec3 sclera=mix(vec3(0.69,0.65,0.61),vec3(0.42,0.37,0.35),1.0-inner_iris);
+		ALBEDO=mix(ALBEDO,mix(sclera,iris_color,iris),eye*0.95);
+		ROUGHNESS=mix(ROUGHNESS,0.30,eye);
+		SPECULAR=mix(SPECULAR,0.48,eye);
 		float arch=landmarks.z*(1.0-smoothstep(0.004,0.019,abs(x-landmarks.x)));
 		float brow=oval(vec2(x-landmarks.x-0.002,local.y-1.679-arch),vec2(landmarks.y+0.003,0.0032),0.55)*front*detail;
 		ALBEDO=mix(ALBEDO,brow_tint.rgb,brow*0.70);

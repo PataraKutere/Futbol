@@ -17,6 +17,7 @@ var neck:=-1
 var grip:=[0.0,0.0]
 var last_expression:=0.0
 var last_wear:=-1.0
+var last_cloth_load:=-1.0
 var spread:=[0.0,0.0]
 var last_skin_revision:=-1
 var native_pose_writes:=0
@@ -167,3 +168,6 @@ func sync(actor:CharacterBody3D,dt:float)->void:
 	if absf(last_wear-actor.match_wear)>0.002:
 		mesh_node.set_instance_shader_parameter("match_wear",actor.match_wear)
 		last_wear=actor.match_wear
+	if last_cloth_load!=actor.cloth_load:
+		mesh_node.set_instance_shader_parameter("cloth_load",actor.cloth_load)
+		last_cloth_load=actor.cloth_load

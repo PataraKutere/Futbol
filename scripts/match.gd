@@ -747,8 +747,8 @@ func _ready() -> void:
 	grass_surround.set_shader_parameter("grass",Color("#2a5934"))
 	grass_surround.set_shader_parameter("runoff",true)
 	grass_surround.set_shader_parameter("unified_pitch",true)
-	grass_surround.set_shader_parameter("stripe_light",Color("#367747"))
-	grass_surround.set_shader_parameter("stripe_dark",Color("#2b6239"))
+	grass_surround.set_shader_parameter("stripe_light",Color("#43894a"))
+	grass_surround.set_shader_parameter("stripe_dark",Color("#33743d"))
 	surround.material_override=grass_surround
 	ball = Football.new()
 	ball.name = "Ball"
@@ -2804,9 +2804,17 @@ func update_carrier(delta: float) -> void:
 				offset=tight.offset
 				control*=float(tight.guide)
 			if skill_exit.is_empty() and carrier.shield_weight<=0.0 and not carrier.charge_pose>0.02:
-				var carry:=ContactFeel.carry_response(offset,carrier.velocity,carrier.facing,flat(ball.position-carrier.position),ball.linear_velocity,manual_carry_intent(carrier),carrier.skill("dribble"),carrier.stamina,rival,weak_contact_factor(carrier,carrier.receiving_foot(ball.position)))
+				var intent:=manual_carry_intent(carrier)
+				var displacement:=flat(ball.position-carrier.position)
+				var carry:=ContactFeel.carry_response(offset,carrier.velocity,carrier.facing,displacement,ball.linear_velocity,intent,carrier.skill("dribble"),carrier.stamina,rival,weak_contact_factor(carrier,carrier.receiving_foot(ball.position)))
 				offset=carry.offset
 				control*=float(carry.guide)
+				# Fine analog touches and the neutral stop are actual bounded
+				# rigid-body guidance, not a new possession or skill event.
+				if carrier==user and not lan_mode and carrier.charge_pose<=0.02 and ball.position.y<0.18 and absf(ball.linear_velocity.y)<0.7:
+					var close:=ContactFeel.precision_carry(offset,carrier.velocity,carrier.facing,displacement,ball.linear_velocity,intent,carrier.skill("dribble"),carrier.stamina,rival)
+					offset=close.offset
+					control*=float(close.guide)
 		if carrier==touch_settle_owner and touch_settle_left>0.0:
 			control*=1.0-smoothstep(0.0,TOUCH_SETTLE_TIME,touch_settle_left)
 		if control>0.001:
