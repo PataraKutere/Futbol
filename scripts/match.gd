@@ -956,6 +956,8 @@ func apply_test_weather()->void:
 		add_child(rain)
 
 func reset_ball(at: Vector3) -> void:
+	loose_ground_picks.clear()
+	loose_ground_pick_tick=-100
 	period_last_release.clear()
 	pending_advantage.clear()
 	if is_instance_valid(carrier) and carrier.is_keeper: carrier.keeper_hands=false
@@ -2541,6 +2543,8 @@ var aerial_contest_point:=Vector3.INF
 var route_receive_remaining:=0.0
 var loose_pass_runner:CharacterBody3D
 var loose_pass_runner_tick:=-100
+var loose_ground_pick_tick:=-100
+var loose_ground_picks:Array=[]
 
 func update_carrier(delta: float) -> void:
 	if not skill_exit.is_empty() and carrier!=skill_exit.actor: skill_exit.clear()
@@ -2951,9 +2955,59 @@ func ground_receive_plan(p:CharacterBody3D)->Dictionary:
 		if gap<=0.30: break
 	return {"point":best,"gap":best_gap,"time":best_time}
 
+# A truly loose rolling ball needs a reachable meeting point, including its
+# actual stopping point. Do not extrapolate past zero speed or invent an
+# intercept on the boundary. Keep the original named-pass route separate.
+func loose_ground_plan(p:CharacterBody3D)->Dictionary:
+	var origin:=flat(ball.position)
+	var velocity:=flat(ball.linear_velocity)
+	var speed:=velocity.length()
+	var best:=origin
+	var best_gap:=origin.distance_to(flat(p.position))
+	var best_time:=0.0
+	var run_speed:=receiving_run_speed(p)
+	var direction:=velocity.normalized()
+	for k in range(1,15):
+		var t:=float(k)*0.11
+		var predicted:=origin+direction*GroundPass.travel(speed,t)
+		if absf(predicted.x)>33.7 or absf(predicted.z)>52.0: break
+		var offset:=predicted-flat(p.position)
+		var reachable:=FirstTouch.approach_distance(offset,p.velocity,run_speed,receiving_accel(p,offset),t)
+		var gap:=offset.length()-reachable
+		if gap<best_gap:
+			best=predicted
+			best_gap=gap
+			best_time=t
+		if gap<=0.50: break
+	return {"point":best,"gap":best_gap,"time":best_time}
+
+func rolling_free_ball()->bool:
+	return carrier==null and intended_receiver==null and restart=="" and not ball.freeze and ball.position.y<0.24 and absf(ball.linear_velocity.y)<0.8
+
+func loose_ground_runner(side_index:int,primary:CharacterBody3D)->CharacterBody3D:
+	if not is_instance_valid(primary): return null
+	var primary_plan:=loose_ground_plan(primary)
+	# Give a nearby manually controlled player room to act. When a manual
+	# actor is far from the path, allow a teammate to recover a real ball.
+	if manual_actor(primary) and flat(primary.position-ball.position).length()<1.6: return primary
+	var chosen:=primary
+	var best:=float(primary_plan.time)+maxf(0.0,float(primary_plan.gap))*0.45
+	if not receive_eligible(primary): best=INF
+	for candidate in side_roster(side_index):
+		if candidate==primary or manual_actor(candidate) or candidate.is_keeper or not receive_eligible(candidate): continue
+		if flat(candidate.position-ball.position).length()>20.0: continue
+		var plan:=loose_ground_plan(candidate)
+		var cost:=float(plan.time)+maxf(0.0,float(plan.gap))*0.45
+		# Require a clear improvement rather than switch between equals.
+		if cost+0.15<best:
+			chosen=candidate
+			best=cost
+	return chosen
+
 func receive_target(p:CharacterBody3D) -> Vector3:
 	if ground_pass_active and pass_awaited:
 		return ground_receive_plan(p).point
+	if rolling_free_ball(): return loose_ground_plan(p).point
 	# Find the first reachable point along the rolling pass, not the current
 	# position of a fast-moving ball. All players use the same physical estimate.
 	var origin:=flat(ball.position)
@@ -4813,6 +4867,8 @@ func _team_work(dt:float)->void:
 	ai_active_count=0
 	ai_tick_lod_count=0
 	if ai_previous_carrier!=carrier or ai_previous_receiver!=intended_receiver:
+		loose_ground_picks.clear()
+		loose_ground_pick_tick=-100
 		goal_side_plan.clear()
 		ai_targets.clear()
 		tactical_marks.clear()
@@ -4846,7 +4902,20 @@ func _team_work(dt:float)->void:
 	# For a genuinely free rolling ball, choose the runner who can intercept
 	# its projected path, rather than the player nearest its stale position.
 	# Preserve the manual player's priority and the designated pass receiver.
-	if carrier==null and intended_receiver==null and ball.position.y<0.48 and flat(ball.linear_velocity).length()>2.5:
+	if rolling_free_ball() and not (ground_pass_active and pass_awaited):
+		if ai_tick-loose_ground_pick_tick>=6 or loose_ground_picks.size()!=2:
+			loose_ground_pick_tick=ai_tick
+			loose_ground_picks=[loose_ground_runner(0,pressers[0]),loose_ground_runner(1,pressers[1])]
+		for side_index in 2:
+			var choice:CharacterBody3D=loose_ground_picks[side_index]
+			if is_instance_valid(choice) and receive_eligible(choice):
+				# An actual manual approach always wins at contact range.
+				if not (is_instance_valid(pressers[side_index]) and manual_actor(pressers[side_index]) and flat(pressers[side_index].position-ball.position).length()<1.6):
+					pressers[side_index]=choice
+	else:
+		loose_ground_pick_tick=-100
+		loose_ground_picks.clear()
+	if not (rolling_free_ball() and not (ground_pass_active and pass_awaited)) and carrier==null and intended_receiver==null and ball.position.y<0.48 and flat(ball.linear_velocity).length()>2.5:
 		for side_index in range(2):
 			var primary:CharacterBody3D=pressers[side_index]
 			if not is_instance_valid(primary) or primary==user: continue

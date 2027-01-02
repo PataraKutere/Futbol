@@ -130,6 +130,7 @@ jobs:
           run_suite godot --headless --fixed-fps 120 --script res://tests/close_rig_next.gd
           run_suite godot --headless --fixed-fps 60 --script res://tests/close_motion_270.gd
           run_suite godot --headless --fixed-fps 120 --script res://tests/close_motion_270.gd
+          run_suite godot --headless --fixed-fps 60 --script res://tests/loose_ground_271.gd
           run_suite godot --headless --fixed-fps 60 --script res://tests/tactical_run_endgame_250.gd
           run_suite godot --headless --fixed-fps 60 --script res://tests/mobile_performance_250.gd
           run_suite godot --headless --fixed-fps 60 --script res://tests/extended_roles_250.gd
@@ -379,6 +380,7 @@ jobs:
           run_suite godot --headless --fixed-fps 60 --script res://tests/kit_wear.gd
           run_suite godot --headless --fixed-fps 60 --script res://tests/match_presentation.gd
           (cd tools && python3 -m unittest -v test_compare_match_quality.py test_compare_boundary_quality.py)
+          FUTBOL_MATCH_SEED=-1071019524286013433 timeout 120 godot --headless --fixed-fps 60 --script res://tests/match_flow.gd
           timeout 120 godot --headless --fixed-fps 60 --script res://tests/match_flow.gd
           for seed in 101 202 303 505 808 8443555966804531989 -2090308372330762129 1915830196031748777 5955357395767669803; do
             FUTBOL_MATCH_SEED=$seed timeout 120 godot --headless --fixed-fps 60 --script res://tests/match_flow.gd
