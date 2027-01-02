@@ -28,6 +28,20 @@ func run() -> void:
 	if DisplayServer.get_name()!="headless":
 		check(batch.get_instance_transform(0).is_equal_approx(Ads.board_transform(-1,0)),"renderer board transformation")
 		check(is_equal_approx(batch.get_instance_custom_data(2).r,1.0),"renderer tile data")
+	# Live LED movement must follow the node's actual processing clock, not
+	# global shader TIME (which continues during a pause).
+	var ads_material:=batch.mesh.material as ShaderMaterial
+	var first_phase:float=ads_material.get_shader_parameter("sweep_phase")
+	for i in 3: await process_frame
+	var live_phase:float=ads_material.get_shader_parameter("sweep_phase")
+	check(not is_equal_approx(first_phase,live_phase),"live LED sweep advances")
+	var old_mode:Node.ProcessMode=m.process_mode
+	m.process_mode=Node.PROCESS_MODE_DISABLED
+	for i in 3: await process_frame
+	check(is_equal_approx(live_phase,float(ads_material.get_shader_parameter("sweep_phase"))),"paused LED sweep stays fixed")
+	m.process_mode=old_mode
+	for i in 3: await process_frame
+	check(not is_equal_approx(live_phase,float(ads_material.get_shader_parameter("sweep_phase"))),"resumed LED sweep advances")
 	var hud=m.controls
 	var button:Rect2=hud.telemetry_button()
 	hud.touch(100,button.get_center(),true)
