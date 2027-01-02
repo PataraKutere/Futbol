@@ -965,6 +965,9 @@ func clear_tackle() -> void:
 	impact_foot=Vector3.INF
 	cancel_celebration()
 	keeper_hands=false
+	keeper_hold_target=Vector3.INF
+	keeper_hold_blend=0.0
+	keeper_hold_rotations.clear()
 	save_time=0.0
 	glove_impact_pose.clear()
 	glove_impact_target=Vector3.INF
@@ -1055,6 +1058,9 @@ func fatigue_acceleration() -> float:
 	return lerpf(0.66,1.0,smoothstep(0.08,0.46,stamina))
 
 var keeper_hands:=false
+var keeper_hold_target:=Vector3.INF
+var keeper_hold_blend:=0.0
+var keeper_hold_rotations:Array[Quaternion]=[]
 var save_form:="dive_low"
 var glove_impact_target:=Vector3.INF
 var glove_impact_pose:Array[Vector3]=[]
@@ -1114,6 +1120,53 @@ func keeper_hold_pose(weight:float)->void:
 		elbows[j].rotation.x=lerpf(elbows[j].rotation.x,1.38,weight)
 
 
+# Follow the real, already secured rigid body with the weighted hands. This
+# is an analytic two-link arm solve only; the spring/claim still belongs to
+# match.gd. A ball outside anatomical reach cannot gain a phantom catch.
+func fit_keeper_hold(dt:float)->void:
+	var valid:=keeper_hands and save_time<=0.0 and anim_bridge.active==AnimBridge.Action.LOCOMOTION and keeper_hold_target.is_finite() and position.distance_to(keeper_hold_target)<1.35
+	keeper_hold_blend=move_toward(keeper_hold_blend,1.0 if valid else 0.0,maxf(dt,0.0)*12.0)
+	if not valid:
+		# A lost ball relaxes the last IK pose over time. Authored save or
+		# distribution clips win immediately instead of fighting this layer.
+		if keeper_hold_blend>0.0 and keeper_hold_rotations.size()==4 and anim_bridge.active==AnimBridge.Action.LOCOMOTION and save_time<=0.0:
+			for j in 2:
+				arms[j].rotation=Quaternion.from_euler(arms[j].rotation).slerp(keeper_hold_rotations[j*2],keeper_hold_blend).get_euler()
+				elbows[j].rotation=Quaternion.from_euler(elbows[j].rotation).slerp(keeper_hold_rotations[j*2+1],keeper_hold_blend).get_euler()
+		elif keeper_hold_blend<=0.0: keeper_hold_rotations.clear()
+		return
+	if keeper_hold_rotations.size()!=4:
+		keeper_hold_rotations=[Quaternion.from_euler(arms[0].rotation),Quaternion.from_euler(elbows[0].rotation),Quaternion.from_euler(arms[1].rotation),Quaternion.from_euler(elbows[1].rotation)]
+	var torso:=Transform3D(Basis(Quaternion.from_euler(upper_balance)),athlete_skeleton.get_bone_rest(torso_bone).origin)
+	var center:=torso.affine_inverse()*athlete_skeleton.to_local(keeper_hold_target)
+	for j in 2:
+		var shoulder:=athlete_skeleton.get_bone_rest(joint_bones[j*6+3]).origin
+		var upper_len:=athlete_skeleton.get_bone_rest(joint_bones[j*6+4]).origin.length()
+		var forearm_len:=athlete_skeleton.get_bone_rest(joint_bones[j*6+5]).origin.length()
+		# Cupped palms approach opposite ball surfaces, with wrist centers
+		# outside the sphere and the hand extending over its surface.
+		var target:=center+Vector3(float(2*j-1)*0.115,0.015,0.055)
+		var toward:=target-shoulder
+		if toward.length_squared()<0.012: continue
+		var axis:=toward.normalized()
+		var reach:=clampf(toward.length(),absf(upper_len-forearm_len)+0.025,upper_len+forearm_len-0.008)
+		var pole:=Vector3(float(2*j-1)*0.65,-0.85,0.25)
+		pole=(pole-axis*axis.dot(pole)).normalized()
+		if pole.length_squared()<0.5: continue
+		var along:=(upper_len*upper_len+reach*reach-forearm_len*forearm_len)/(2.0*reach)
+		var elbow:=axis*along+pole*sqrt(maxf(0.0,upper_len*upper_len-along*along))
+		var up_dir:=elbow.normalized()
+		var low_dir:=(axis*reach-elbow).normalized()
+		var hinge:=up_dir.cross(low_dir).normalized()
+		if hinge.length_squared()<0.5: continue
+		var upper_basis:=Basis(hinge,-up_dir,hinge.cross(-up_dir)).orthonormalized()
+		var lower_basis:=Basis(hinge,-low_dir,hinge.cross(-low_dir)).orthonormalized()
+		keeper_hold_rotations[j*2]=upper_basis.get_rotation_quaternion()
+		keeper_hold_rotations[j*2+1]=(upper_basis.inverse()*lower_basis).get_rotation_quaternion()
+		arms[j].rotation=Quaternion.from_euler(arms[j].rotation).slerp(keeper_hold_rotations[j*2],keeper_hold_blend).get_euler()
+		elbows[j].rotation=Quaternion.from_euler(elbows[j].rotation).slerp(keeper_hold_rotations[j*2+1],keeper_hold_blend).get_euler()
+
+
 func begin_save(lateral:float,speed:float=0.0,corner:float=0.0,secured:bool=false,hit:bool=true,response:String="",contact_world:Vector3=Vector3.INF)->void:
 	if not is_keeper:
 		anim_bridge.trigger(AnimBridge.Action.SAVE,0.38,0.8,lateral)
@@ -1126,6 +1179,9 @@ func begin_save(lateral:float,speed:float=0.0,corner:float=0.0,secured:bool=fals
 	glove_impact_elapsed=0.0
 	glove_dive_scale=lerpf(0.34,1.0,smoothstep(0.20,1.20,absf(contact_world.x-position.x))) if glove_impact_target.is_finite() else 1.0
 	keeper_hands=secured and hit
+	keeper_hold_target=contact_world if keeper_hands else Vector3.INF
+	keeper_hold_blend=0.0
+	keeper_hold_rotations.clear()
 	save_form="dive_low" if save_height<1.05 else "dive_high"
 	if keeper_hands: save_form="smother_1v1"
 	elif response=="punch": save_form="punch"
@@ -2118,6 +2174,7 @@ func animate(delta:float,pace:float,actual_motion:Vector3=Vector3.INF)->void:
 			keeper_hold_pose(1.0)
 		if save_time>0:
 			save_pose(1.0)
+		fit_keeper_hold(delta)
 	if not is_keeper:
 		for j in range(2):
 			var spread:=0.11+0.24*brake+0.12*absf(gait_turn)+0.12*pivot

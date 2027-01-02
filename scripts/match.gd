@@ -2558,6 +2558,7 @@ func update_carrier(delta: float) -> void:
 	if is_instance_valid(carrier) and carrier.is_keeper and carrier.keeper_hands:
 		var grip:Vector3=carrier.position+carrier.facing*0.48+Vector3.UP*0.77
 		if keeper_hand_area(carrier.team,ball.position) and flat(carrier.position-ball.position).length()<1.35 and ball.position.y<1.35:
+			carrier.keeper_hold_target=ball.position
 			# Physical damped spring, not ball parenting/freezing/teleportation.
 			# Carry follows the hands only after a save was actually secured.
 			var desired:Vector3=flat(carrier.velocity)+((grip-ball.position)*11.0).limit_length(5.0)
@@ -2567,6 +2568,7 @@ func update_carrier(delta: float) -> void:
 			touch_delay=maxf(0,touch_delay-delta)
 			return
 		carrier.keeper_hands=false
+		carrier.keeper_hold_target=Vector3.INF
 		carrier=null
 	if check_jam(delta): return
 	touch_delay=maxf(0,touch_delay-delta)
@@ -7811,6 +7813,26 @@ const CLOSE_DETAIL_EXIT:=9.0
 const CLOSE_DETAIL_MAX:=2
 var close_detail_actors:Array[CharacterBody3D]=[]
 var close_detail_timer:=0.0
+var close_detail_budget:=0
+
+func close_detail_capacity(fps:float)->int:
+	# Schmitt-trigger thresholds prevent a sustained 54/56 FPS oscillation
+	# from allocating/freeing an expensive second skeleton six times/sec.
+	if fps<35.0: return 0
+	if close_detail_budget==2: return 2 if fps>=50.0 else 1
+	if close_detail_budget==1: return 2 if fps>=58.0 else 1
+	return 2 if fps>=55.0 else (1 if fps>=40.0 else 0)
+
+func close_detail_rank(actor:CharacterBody3D)->float:
+	var distance:=camera.global_position.distance_to(actor.rig.global_position+Vector3.UP*0.9)
+	# Keep visible decisive actions near the camera preferentially detailed;
+	# all candidates must still satisfy the original distance/frustum limit.
+	if actor.celebration_style!="": distance-=2.0
+	elif actor.is_keeper and actor.save_time>0.0: distance-=1.5
+	elif actor==user: distance-=0.80
+	if close_detail_actors.has(actor): distance-=0.65
+	return distance
+
 
 func clear_close_detail()->void:
 	for actor in close_detail_actors:
@@ -7822,20 +7844,22 @@ func update_close_detail(delta:float,fps:float)->void:
 	# and replay snapshots. Hysteresis avoids rapid skin switching at the edge.
 	if not is_instance_valid(camera) or replay_running() or (rate>1 and not on_field) or finished:
 		clear_close_detail()
+		close_detail_budget=0
 		return
 	close_detail_timer+=maxf(delta,0.0)
 	if close_detail_timer>=0.15:
 		close_detail_timer=0.0
-		var budget:=CLOSE_DETAIL_MAX if fps>=55.0 else (1 if fps>=40.0 else 0)
+		close_detail_budget=close_detail_capacity(fps)
+		var budget:=mini(CLOSE_DETAIL_MAX,close_detail_budget)
 		var eligible:Array[CharacterBody3D]=[]
 		if budget>0:
 			for actor in active_roster:
-				if not is_instance_valid(actor) or not actor.visible: continue
+				if not is_instance_valid(actor) or not actor.visible or actor.discipline_dismissed: continue
 				var center:Vector3=actor.rig.global_position+Vector3.UP*0.9
 				var reach:=CLOSE_DETAIL_EXIT if close_detail_actors.has(actor) else CLOSE_DETAIL_ENTER
 				if camera.global_position.distance_squared_to(center)>reach*reach or not camera.is_position_in_frustum(center): continue
 				eligible.append(actor)
-			eligible.sort_custom(func(a,b): return camera.global_position.distance_squared_to(a.rig.global_position)<camera.global_position.distance_squared_to(b.rig.global_position))
+			eligible.sort_custom(func(a,b): return close_detail_rank(a)<close_detail_rank(b))
 			eligible.resize(mini(budget,eligible.size()))
 		for actor in close_detail_actors.duplicate():
 			if not eligible.has(actor):
