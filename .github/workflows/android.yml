@@ -31,12 +31,14 @@ jobs:
           curl -fL --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/godot.zip
           unzip -q /tmp/godot.zip -d /tmp/godot
           sudo install /tmp/godot/Godot_v4.8-stable_linux.x86_64 /usr/local/bin/godot
-          godot --headless --editor --import --quit
+          timeout --kill-after=10s 120s godot --headless --editor --import --quit 2>&1 | tee /tmp/gate-import.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/gate-import.log; then exit 1; fi
       - name: Four-minute complete match, manual pass direction gate
         run: |
           set -euo pipefail
           timeout 240 godot --headless --fixed-fps 60 --script res://tests/full_match_report.gd -- --direction-test 2>&1 | tee match-0300.log
           grep -F 'DIRECTION_MATCH_GATE' match-0300.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' match-0300.log; then exit 1; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -113,11 +115,18 @@ jobs:
           ! grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/import.log
           suite_failures=0
           run_suite() {
-            local rc=0
-            "$@" || rc=$?
+            local rc=0 log
+            log=$(mktemp)
+            timeout --kill-after=10s 240s "$@" 2>&1 | tee "$log" || rc=$?
+            if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' "$log"; then
+              printf '::error::Script failure: %s\n' "$*"
+              rm -f "$log"
+              exit 1
+            fi
+            rm -f "$log"
             if [ "$rc" -ne 0 ]; then
               printf '::error::Test failed (%s): %s\n' "$rc" "$*"
-              suite_failures=$((suite_failures+1))
+              exit "$rc"
             fi
           }
           run_suite godot --headless --script res://tests/smoke.gd
@@ -425,6 +434,10 @@ jobs:
           test ! -e override.cfg
           printf '[threading]\nworker_pool/max_threads=8\n' >override.cfg
           trap 'rm -f override.cfg' EXIT
+          timeout 240 xvfb-run -a -s "-screen 0 1280x720x24" godot --audio-driver Dummy --fixed-fps 60 --rendering-method mobile --rendering-driver vulkan --resolution 1280x576 --script res://tests/performance_240.gd -- --render-proof 2>&1 | tee /tmp/edo-240-performance-render.log
+          grep -F 'PERFORMANCE_240 9/9' /tmp/edo-240-performance-render.log
+          grep -F '"isolated_stadium_exact":true' /tmp/edo-240-performance-render.log
+          ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error' /tmp/edo-240-performance-render.log
           timeout 150 xvfb-run -a -s "-screen 0 1920x1080x24" godot --audio-driver Dummy --disable-vsync --rendering-method mobile --rendering-driver vulkan --resolution 1920x1080 --script res://tests/visual_capture_017.gd 2>&1 | tee /tmp/futbol-vulkan-017.log
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error' /tmp/futbol-vulkan-017.log
           cp "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/visual_017/"*.png build/visual-2.9.0/
@@ -576,10 +589,6 @@ jobs:
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error' /tmp/edo-240-replay-render.log
           test -s "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/replay_analysis_240/01_postmatch_analysis.png"
           test -s "$XDG_DATA_HOME/godot/app_userdata/FUTBOL/replay_analysis_240/02_goal_replay.png"
-          timeout 240 xvfb-run -a -s "-screen 0 1280x720x24" godot --audio-driver Dummy --fixed-fps 60 --rendering-method mobile --rendering-driver vulkan --resolution 1280x576 --script res://tests/performance_240.gd -- --render-proof 2>&1 | tee /tmp/edo-240-performance-render.log
-          grep -F 'PERFORMANCE_240 9/9' /tmp/edo-240-performance-render.log
-          grep -F '"isolated_stadium_exact":true' /tmp/edo-240-performance-render.log
-          ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error' /tmp/edo-240-performance-render.log
           timeout 240 xvfb-run -a -s "-screen 0 1280x720x24" godot --audio-driver Dummy --disable-vsync --fixed-fps 60 --rendering-method mobile --rendering-driver vulkan --resolution 1280x576 --script res://tests/pitch_seams_250.gd -- --render-proof 2>&1 | tee /tmp/edo-250-pitch.log
           grep -F 'PITCH_SEAMS_250 15/15' /tmp/edo-250-pitch.log
           ! grep -E 'SHADER ERROR|SCRIPT ERROR|Parse Error|FAIL PITCH_SEAMS' /tmp/edo-250-pitch.log

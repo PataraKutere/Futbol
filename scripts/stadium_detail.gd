@@ -224,7 +224,7 @@ func apply_roof_visibility()->void:
 # prefix. No visible person's triangles can intersect the viewport.
 func register_crowd_batch(batch:MultiMeshInstance3D,transforms:Array[Transform3D],colors:Array[Color],side_stand:bool)->void:
 	var groups:Array=[[],[]]
-	var bounds:Array=[AABB(),AABB()]
+	var bounds:Array[AABB]=[AABB(),AABB()]
 	var mesh_bounds:=batch.multimesh.mesh.get_aabb()
 	for i in transforms.size():
 		var t:=transforms[i]
@@ -237,7 +237,7 @@ func register_crowd_batch(batch:MultiMeshInstance3D,transforms:Array[Transform3D
 	# Keep the full original bounds fixed across prefix changes. Godot's
 	# automatic MultiMesh bounds can change with visible_instance_count,
 	# affecting Mobile renderer light selection for the remaining spectators.
-	var full_bounds:=bounds[0] if not groups[0].is_empty() else bounds[1]
+	var full_bounds:AABB=bounds[0] if not groups[0].is_empty() else bounds[1]
 	if not groups[1].is_empty(): full_bounds=full_bounds.merge(bounds[1])
 	batch.multimesh.custom_aabb=full_bounds
 	batch.multimesh.visible_instance_count=transforms.size()
