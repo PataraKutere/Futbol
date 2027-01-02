@@ -234,6 +234,12 @@ func register_crowd_batch(batch:MultiMeshInstance3D,transforms:Array[Transform3D
 		else: bounds[g]=bounds[g].merge(instance_bounds)
 		groups[g].append(i)
 	var source:=InstanceBuffer.pack(transforms,colors)
+	# Keep the full original bounds fixed across prefix changes. Godot's
+	# automatic MultiMesh bounds can change with visible_instance_count,
+	# affecting Mobile renderer light selection for the remaining spectators.
+	var full_bounds:=bounds[0] if not groups[0].is_empty() else bounds[1]
+	if not groups[1].is_empty(): full_bounds=full_bounds.merge(bounds[1])
+	batch.multimesh.custom_aabb=full_bounds
 	batch.multimesh.visible_instance_count=transforms.size()
 	# No buffer copy is required when zero or all groups are drawn; one
 	# contiguous prefix may also use the same source allocation.
